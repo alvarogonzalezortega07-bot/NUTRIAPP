@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
 import 'application/compra/servicio_compra.dart';
+import 'application/copias/servicio_copias.dart';
 import 'application/dieta/repositorio_planes.dart';
 import 'application/dieta/servicio_dietas.dart';
 import 'application/escaner/servicio_escaner.dart';
@@ -12,12 +13,14 @@ import 'application/informes/servicio_informes.dart';
 import 'application/perfil/repositorio_perfil.dart';
 import 'data/cifrado/almacen_cifrado.dart';
 import 'data/compra/repositorio_marcas_cifrado.dart';
+import 'data/copias/cifrador_copias.dart';
 import 'data/dieta/repositorio_planes_cifrado.dart';
 import 'data/escaner/fuente_open_food_facts.dart';
 import 'data/informes/pdf_informe.dart';
 import 'data/informes/pdf_plan.dart';
 import 'data/perfil/repositorio_perfil_cifrado.dart';
 import 'data/plataforma/almacen_clave_seguro.dart';
+import 'data/plataforma/canal_copias_sistema.dart';
 import 'data/plataforma/exportador_pdf_sistema.dart';
 import 'domain/alimentos/alimento.dart';
 import 'domain/alimentos/base_completa.dart';
@@ -30,6 +33,7 @@ class Dependencias {
     required this.compra,
     required this.informes,
     required this.escaner,
+    required this.copias,
     required Future<BaseCompleta> Function() cargarBaseCompleta,
   }) : _cargarBaseCompleta = cargarBaseCompleta;
 
@@ -38,6 +42,7 @@ class Dependencias {
   final ServicioCompra compra;
   final ServicioInformes informes;
   final ServicioEscaner escaner;
+  final ServicioCopias copias;
   final Future<BaseCompleta> Function() _cargarBaseCompleta;
   Future<BaseCompleta>? _baseCompleta;
 
@@ -66,7 +71,9 @@ Dependencias crearDependencias() {
   final RepositorioPerfil perfiles;
   final RepositorioPlanes planes;
   final RepositorioMarcasCompra marcas;
+  final AlmacenDocumentos documentos;
   if (kIsWeb) {
+    documentos = AlmacenDocumentosMemoria();
     perfiles = RepositorioPerfilMemoria();
     planes = RepositorioPlanesMemoria();
     marcas = RepositorioMarcasCompraMemoria();
@@ -75,6 +82,7 @@ Dependencias crearDependencias() {
       clave: AlmacenClaveSeguro(),
       directorio: getApplicationSupportDirectory,
     );
+    documentos = almacen;
     perfiles = RepositorioPerfilCifrado(almacen);
     planes = RepositorioPlanesCifrado(almacen);
     marcas = RepositorioMarcasCompraCifrado(almacen);
@@ -90,6 +98,10 @@ Dependencias crearDependencias() {
         renderizarInforme: generarPdfInforme,
         exportador: const ExportadorPdfSistema()),
     escaner: ServicioEscaner(fuente: FuenteOpenFoodFacts(), perfiles: perfiles),
+    copias: ServicioCopias(
+        almacen: documentos,
+        cifrador: const CifradorCopiasArgon2(),
+        canal: const CanalCopiasSistema()),
     cargarBaseCompleta: cargarBaseCompleta,
   );
 }

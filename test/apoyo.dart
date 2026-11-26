@@ -7,12 +7,14 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/app.dart';
 import 'package:nutriapp/application/compra/servicio_compra.dart';
+import 'package:nutriapp/application/copias/servicio_copias.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/dieta/servicio_dietas.dart';
 import 'package:nutriapp/application/escaner/servicio_escaner.dart';
 import 'package:nutriapp/application/informes/exportador_pdf.dart';
 import 'package:nutriapp/application/informes/servicio_informes.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
+import 'package:nutriapp/data/copias/cifrador_copias.dart';
 import 'package:nutriapp/data/informes/pdf_informe.dart';
 import 'package:nutriapp/data/informes/pdf_plan.dart';
 import 'package:nutriapp/composicion.dart';
@@ -91,12 +93,34 @@ const fichaGalletas = <String, Object?>{
   },
 };
 
+/// Canal de copias en memoria: guarda lo exportado y entrega lo importado.
+class CanalCopiasFalso implements CanalCopias {
+  final List<(String, Uint8List)> exportados = [];
+  Uint8List? paraImportar;
+
+  @override
+  Future<void> exportar(Uint8List bytes, String nombreArchivo) async =>
+      exportados.add((nombreArchivo, bytes));
+
+  @override
+  Future<Uint8List?> importar() async => paraImportar;
+}
+
+/// Iteraciones reducidas solo en pruebas (el formato las registra).
+ServicioCopias copiasPrueba(AlmacenDocumentos almacen, CanalCopias canal) =>
+    ServicioCopias(
+        almacen: almacen,
+        cifrador: const CifradorCopiasArgon2(memoriaKiB: 64, pasadas: 1, enAislado: false),
+        canal: canal,
+        reloj: noviembre2026);
+
 NutriApp appPrueba(
     {RepositorioPerfil? perfil,
     RepositorioPlanes? planes,
     ExportadorPdf? exportador,
     FuenteProductos? fuente,
-    AbrirCamara? abrirCamara}) {
+    AbrirCamara? abrirCamara,
+    ServicioCopias? copias}) {
   final perfiles = perfil ?? RepositorioPerfilMemoria();
   final dietas = servicioDietasPrueba(perfiles, planes ?? RepositorioPlanesMemoria());
   return NutriApp(
@@ -113,6 +137,8 @@ NutriApp appPrueba(
           exportador: exportador ?? ExportadorFalso()),
       escaner: ServicioEscaner(
           fuente: fuente ?? FuenteProductosFalsa(), perfiles: perfiles),
+      copias: copias ??
+          copiasPrueba(AlmacenDocumentosMemoria(), CanalCopiasFalso()),
       cargarBaseCompleta: () async => baseCompletaPrueba,
     ),
   );

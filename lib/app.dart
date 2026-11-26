@@ -83,10 +83,23 @@ class _ArmazonState extends State<Armazon> {
     if (_historial.length > 1) setState(_historial.removeLast);
   }
 
-  void _abrirAjustes() {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const PantallaAjustes()),
+  /// Se incrementa tras restaurar una copia para recargar todas las
+  /// carpetas con los datos restaurados.
+  int _generacion = 0;
+
+  Future<void> _abrirAjustes() async {
+    final restaurado = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+          builder: (_) => PantallaAjustes(copias: widget.dependencias.copias)),
     );
+    if (restaurado == true && mounted) {
+      setState(() {
+        _historial
+          ..clear()
+          ..add(Carpeta.inicio);
+        _generacion++;
+      });
+    }
   }
 
   void _abrirAlimentos() {
@@ -105,7 +118,9 @@ class _ArmazonState extends State<Armazon> {
             alAbrir: _abrir,
             fecha: widget.reloj(),
             alBuscarAlimentos: _abrirAlimentos,
-            planDelMes: widget.dependencias.dietas.planDelMes(widget.reloj()));
+            planDelMes: widget.dependencias.dietas.planDelMes(widget.reloj()),
+            necesitaCopia: widget.dependencias.copias.necesitaCopia(),
+            alAbrirAjustes: _abrirAjustes);
       case Carpeta.perfil:
         return PantallaPerfil(
             repositorio: widget.dependencias.perfiles,
@@ -161,7 +176,7 @@ class _ArmazonState extends State<Armazon> {
             ),
             Expanded(
               child: KeyedSubtree(
-                key: ValueKey(_activa),
+                key: ValueKey('$_activa-$_generacion'),
                 child: _contenido(),
               ),
             ),

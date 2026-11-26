@@ -23,7 +23,13 @@ class PantallaInicio extends StatelessWidget {
     required this.fecha,
     required this.alBuscarAlimentos,
     this.planDelMes,
+    this.necesitaCopia,
+    this.alAbrirAjustes,
   });
+
+  /// Recordatorio de copia de seguridad (hay datos y no hay copia reciente).
+  final Future<bool>? necesitaCopia;
+  final VoidCallback? alAbrirAjustes;
 
   final ValueChanged<Carpeta> alAbrir;
   final DateTime fecha;
@@ -46,6 +52,32 @@ class PantallaInicio extends StatelessWidget {
             padding: EdgeInsets.fromLTRB(relleno, 8, relleno, 24),
             children: [
               _BuscadorRapido(alPulsar: alBuscarAlimentos),
+              FutureBuilder<bool>(
+                future: necesitaCopia,
+                builder: (context, s) => s.data == true
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 12),
+                        child: Material(
+                          color: const Color(0xFFFFF4E0),
+                          borderRadius: BorderRadius.circular(16),
+                          child: ListTile(
+                            key: const Key('aviso_copia'),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16)),
+                            leading: const Icon(Icons.shield_rounded,
+                                color: Color(0xFFB45F00)),
+                            title: const Text('Haz una copia de seguridad',
+                                style: TextStyle(fontWeight: FontWeight.w800)),
+                            subtitle: const Text(
+                                'Guarda tus datos cifrados para no perderlos si '
+                                'cambias o pierdes el dispositivo.'),
+                            trailing: const Icon(Icons.chevron_right_rounded),
+                            onTap: alAbrirAjustes,
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
               const SizedBox(height: 16),
               const _TituloZona('MI INFORMACIÓN PERSONAL'),
               const SizedBox(height: 10),

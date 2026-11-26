@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nutriapp/app.dart';
+import 'package:nutriapp/application/copias/servicio_copias.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/dieta/servicio_dietas.dart';
 import 'package:nutriapp/application/informes/exportador_pdf.dart';
@@ -545,5 +546,50 @@ void main() {
     await tester.flingFrom(Offset(6, y), const Offset(300, 0), 1200);
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('campo_edad')), findsOneWidget);
+  });
+
+  testWidgets('AJUSTES: crear copia cifrada y restaurarla', (tester) async {
+    await _tamano(tester, const Size(390, 1400));
+    final almacen = AlmacenDocumentosMemoria();
+    await almacen.guardar('perfil', perfilCompletoPrueba.aJson());
+    final canal = CanalCopiasFalso();
+    final copias = copiasPrueba(almacen, canal);
+    await tester.pumpWidget(appPrueba(copias: copias));
+    await tester.pumpAndSettle();
+    // Hay datos y no hay copia: la portada lo recuerda.
+    expect(find.byKey(const Key('aviso_copia')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('aviso_copia')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('seccion_copias')), findsOneWidget);
+    expect(find.text('Aún no has hecho ninguna copia.'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('boton_crear_copia')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('contrasena_copia')), 'corta');
+    await tester.enterText(find.byKey(const Key('contrasena_copia_2')), 'corta');
+    await tester.tap(find.byKey(const Key('confirmar_contrasena')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('error_contrasena')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('contrasena_copia')), 'contraseña-segura');
+    await tester.enterText(find.byKey(const Key('contrasena_copia_2')), 'contraseña-segura');
+    await tester.tap(find.byKey(const Key('confirmar_contrasena')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
+    await tester.pumpAndSettle();
+    expect(canal.exportados.single.$1, 'NUTRIAPP_COPIA_2026-11-26_0000.nutriapp');
+    expect(find.textContaining('Última copia: 26/11/2026'), findsOneWidget);
+
+    // Se pierde el perfil y se restaura desde la copia.
+    almacen.documentos.remove('perfil');
+    canal.paraImportar = canal.exportados.single.$2;
+    await tester.tap(find.byKey(const Key('boton_restaurar_copia')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('contrasena_copia')), 'contraseña-segura');
+    await tester.tap(find.byKey(const Key('confirmar_contrasena')));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(seconds: 3)));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Restaurar esta copia?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirmar_restaurar')));
+    await tester.pumpAndSettle();
+    expect(almacen.documentos['perfil'], perfilCompletoPrueba.aJson());
   });
 }

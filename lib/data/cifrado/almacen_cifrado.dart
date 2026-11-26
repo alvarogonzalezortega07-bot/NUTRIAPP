@@ -4,6 +4,8 @@ import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 
+import '../../application/copias/servicio_copias.dart';
+
 /// Guarda la clave de cifrado. En Android: Keystore (flutter_secure_storage).
 abstract interface class AlmacenClave {
   Future<List<int>?> leer();
@@ -32,7 +34,7 @@ class ErrorDescifrado implements Exception {
 
 /// Cifrado AES-256-GCM de documentos JSON en archivos locales.
 /// Formato del archivo: JSON {v, nonce, mac, datos} en base64.
-class AlmacenCifrado {
+class AlmacenCifrado implements AlmacenDocumentos {
   AlmacenCifrado({required this.clave, required this.directorio});
 
   final AlmacenClave clave;
@@ -57,6 +59,21 @@ class AlmacenCifrado {
     return File('${dir.path}${Platform.pathSeparator}$nombre.cifrado');
   }
 
+  /// Nombres de todos los documentos guardados (para las copias).
+  @override
+  Future<List<String>> nombres() async {
+    final dir = await directorio();
+    if (!await dir.exists()) return const [];
+    const ext = '.cifrado';
+    return [
+      await for (final e in dir.list())
+        if (e is File && e.path.endsWith(ext))
+          e.uri.pathSegments.last.substring(
+              0, e.uri.pathSegments.last.length - ext.length),
+    ]..sort();
+  }
+
+  @override
   Future<void> guardar(String nombre, Map<String, Object?> datos) async {
     final secreto = await _obtenerClave();
     final caja = await _algoritmo.encrypt(
@@ -76,6 +93,7 @@ class AlmacenCifrado {
     await temporal.rename(archivo.path);
   }
 
+  @override
   Future<Map<String, Object?>?> leer(String nombre) async {
     final archivo = await _archivo(nombre);
     if (!await archivo.exists()) return null;
