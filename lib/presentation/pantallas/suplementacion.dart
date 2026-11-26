@@ -58,9 +58,9 @@ class PantallaSuplementacion extends StatelessWidget {
               )
             else ...[
               if (r.ningunoAValorar)
-                Aparicion(
+                const Aparicion(
                   orden: 1,
-                  child: const Card(
+                  child: Card(
                     color: Color(0xFFE8F7EE),
                     child: ListTile(
                       key: Key('sin_suplementos'),
