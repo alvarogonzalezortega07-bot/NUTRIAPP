@@ -78,6 +78,10 @@ jobs:
         if: contains(github.event.head_commit.message, '[apk]') || github.event_name == 'workflow_dispatch'
         run: flutter build apk --release 2>&1 | tail -n 200 | tee ci-logs/06-build.log
 
+      - name: Huella del certificado de firma
+        if: steps.build.outcome == 'success'
+        run: keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk 2>&1 | grep -E "SHA256:|Owner" | tee ci-logs/09-certificado.log
+
       - name: Subir APK
         if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
