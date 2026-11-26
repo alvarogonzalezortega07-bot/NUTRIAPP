@@ -60,9 +60,9 @@ class PantallaSuplementacion extends StatelessWidget {
               if (r.ningunoAValorar)
                 Aparicion(
                   orden: 1,
-                  child: Card(
-                    color: const Color(0xFFE8F7EE),
-                    child: const ListTile(
+                  child: const Card(
+                    color: Color(0xFFE8F7EE),
+                    child: ListTile(
                       key: Key('sin_suplementos'),
                       leading: Icon(Icons.verified_rounded, color: Color(0xFF178A4C)),
                       title: Text('No se recomienda suplementación adicional',
