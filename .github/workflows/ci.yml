@@ -80,7 +80,9 @@ jobs:
 
       - name: Huella del certificado de firma
         if: steps.build.outcome == 'success'
-        run: keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk 2>&1 | grep -E "SHA256:|Owner" | tee ci-logs/09-certificado.log
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk 2>&1 | grep -E "SHA-256|DN" | tee ci-logs/09-certificado.log
 
       - name: Subir APK
         if: steps.build.outcome == 'success'
