@@ -4,21 +4,36 @@
   "nombre": "Pechuga de pollo (cruda)",
   "grupo": "proteina",
   "alergenos": [],
-  "usda": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw"
+  "usda": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "pavo_pechuga",
   "nombre": "Pechuga de pavo (cruda)",
   "grupo": "proteina",
   "alergenos": [],
-  "usda": "Turkey, whole, breast, meat only, raw"
+  "usda": "Turkey, whole, breast, meat only, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "ternera_picada_magra",
   "nombre": "Ternera picada magra 95/5 (cruda)",
   "grupo": "proteina",
   "alergenos": [],
-  "usda": "Beef, ground, 95% lean meat / 5% fat, raw"
+  "usda": "Beef, ground, 95% lean meat / 5% fat, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "salmon",
@@ -27,7 +42,12 @@
   "alergenos": [
    "pescado"
   ],
-  "usda": "Fish, salmon, Atlantic, farmed, raw"
+  "usda": "Fish, salmon, Atlantic, farmed, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "bacalao",
@@ -36,7 +56,12 @@
   "alergenos": [
    "pescado"
   ],
-  "usda": "Fish, cod, Atlantic, raw"
+  "usda": "Fish, cod, Atlantic, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "atun_natural",
@@ -45,7 +70,16 @@
   "alergenos": [
    "pescado"
   ],
-  "usda": "Fish, tuna, light, canned in water, without salt, drained solids"
+  "usda": "Fish, tuna, light, canned in water, without salt, drained solids",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   50,
+   200
+  ],
+  "frecuencia": 3
  },
  {
   "id": "huevo",
@@ -54,7 +88,16 @@
   "alergenos": [
    "huevo"
   ],
-  "usda": "Egg, whole, raw, fresh"
+  "usda": "Egg, whole, raw, fresh",
+  "roles": [
+   "desayuno_proteina",
+   "principal_cena"
+  ],
+  "racion_g": [
+   50,
+   180
+  ],
+  "frecuencia": 3
  },
  {
   "id": "clara_huevo",
@@ -63,7 +106,16 @@
   "alergenos": [
    "huevo"
   ],
-  "usda": "Egg, white, raw, fresh"
+  "usda": "Egg, white, raw, fresh",
+  "roles": [
+   "desayuno_proteina",
+   "principal_cena"
+  ],
+  "racion_g": [
+   60,
+   250
+  ],
+  "frecuencia": 3
  },
  {
   "id": "tofu",
@@ -72,21 +124,45 @@
   "alergenos": [
    "soja"
   ],
-  "usda": "Tofu, raw, firm, prepared with calcium sulfate"
+  "usda": "Tofu, raw, firm, prepared with calcium sulfate",
+  "roles": [
+   "desayuno_proteina",
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 2
  },
  {
   "id": "lentejas_cocidas",
   "nombre": "Lentejas cocidas",
   "grupo": "legumbre",
   "alergenos": [],
-  "usda": "Lentils, mature seeds, cooked, boiled, without salt"
+  "usda": "Lentils, mature seeds, cooked, boiled, without salt",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   100,
+   350
+  ],
+  "frecuencia": 3
  },
  {
   "id": "garbanzos_cocidos",
   "nombre": "Garbanzos cocidos",
   "grupo": "legumbre",
   "alergenos": [],
-  "usda": "Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt"
+  "usda": "Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   100,
+   350
+  ],
+  "frecuencia": 3
  },
  {
   "id": "yogur_griego_0",
@@ -95,7 +171,12 @@
   "alergenos": [
    "leche"
   ],
-  "usda": "Yogurt, Greek, plain, nonfat (Includes foods for USDA's Food Distribution Program)"
+  "usda": "Yogurt, Greek, plain, nonfat (Includes foods for USDA's Food Distribution Program)",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "leche_semidesnatada",
@@ -104,7 +185,12 @@
   "alergenos": [
    "leche"
   ],
-  "usda": "Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D"
+  "usda": "Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "queso_cottage",
@@ -113,7 +199,12 @@
   "alergenos": [
    "leche"
   ],
-  "usda": "Cheese, cottage, lowfat, 2% milkfat"
+  "usda": "Cheese, cottage, lowfat, 2% milkfat",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "avena",
@@ -122,21 +213,39 @@
   "alergenos": [
    "gluten"
   ],
-  "usda": "Cereals, oats, regular and quick, not fortified, dry"
+  "usda": "Cereals, oats, regular and quick, not fortified, dry",
+  "roles": [
+   "desayuno_cereal"
+  ],
+  "racion_g": [
+   20,
+   90
+  ],
+  "frecuencia": 3
  },
  {
   "id": "arroz_blanco_cocido",
   "nombre": "Arroz blanco cocido",
   "grupo": "cereal",
   "alergenos": [],
-  "usda": "Rice, white, long-grain, regular, enriched, cooked"
+  "usda": "Rice, white, long-grain, regular, enriched, cooked",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "arroz_integral_cocido",
   "nombre": "Arroz integral cocido",
   "grupo": "cereal",
   "alergenos": [],
-  "usda": "Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)"
+  "usda": "Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "pasta_cocida",
@@ -145,7 +254,11 @@
   "alergenos": [
    "gluten"
   ],
-  "usda": "Pasta, cooked, enriched, without added salt"
+  "usda": "Pasta, cooked, enriched, without added salt",
+  "roles": [
+   "guarnicion_comida"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "pan_integral",
@@ -154,133 +267,225 @@
   "alergenos": [
    "gluten"
   ],
-  "usda": "Bread, whole-wheat, commercially prepared"
+  "usda": "Bread, whole-wheat, commercially prepared",
+  "roles": [
+   "desayuno_cereal",
+   "guarnicion_cena"
+  ],
+  "racion_g": [
+   20,
+   120
+  ],
+  "frecuencia": 3
  },
  {
   "id": "quinoa_cocida",
   "nombre": "Quinoa cocida",
   "grupo": "cereal",
   "alergenos": [],
-  "usda": "Quinoa, cooked"
+  "usda": "Quinoa, cooked",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "patata_cocida",
   "nombre": "Patata cocida sin piel",
   "grupo": "tuberculo",
   "alergenos": [],
-  "usda": "Potatoes, boiled, cooked without skin, flesh, without salt"
+  "usda": "Potatoes, boiled, cooked without skin, flesh, without salt",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "boniato_asado",
   "nombre": "Boniato asado",
   "grupo": "tuberculo",
   "alergenos": [],
-  "usda": "Sweet potato, cooked, baked in skin, flesh, without salt"
+  "usda": "Sweet potato, cooked, baked in skin, flesh, without salt",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "platano",
   "nombre": "Plátano",
   "grupo": "fruta",
   "alergenos": [],
-  "usda": "Bananas, raw"
+  "usda": "Bananas, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "manzana",
   "nombre": "Manzana con piel",
   "grupo": "fruta",
   "alergenos": [],
-  "usda": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)"
+  "usda": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "naranja",
   "nombre": "Naranja",
   "grupo": "fruta",
   "alergenos": [],
-  "usda": "Oranges, raw, all commercial varieties"
+  "usda": "Oranges, raw, all commercial varieties",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "fresas",
   "nombre": "Fresas",
   "grupo": "fruta",
   "alergenos": [],
-  "usda": "Strawberries, raw"
+  "usda": "Strawberries, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "kiwi",
   "nombre": "Kiwi verde",
   "grupo": "fruta",
   "alergenos": [],
-  "usda": "Kiwifruit, green, raw"
+  "usda": "Kiwifruit, green, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "arandanos",
   "nombre": "Arándanos",
   "grupo": "fruta",
   "alergenos": [],
-  "usda": "Blueberries, raw"
+  "usda": "Blueberries, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 2
  },
  {
   "id": "brocoli",
   "nombre": "Brócoli (crudo)",
   "grupo": "verdura",
   "alergenos": [],
-  "usda": "Broccoli, raw"
+  "usda": "Broccoli, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "espinacas",
   "nombre": "Espinacas (crudas)",
   "grupo": "verdura",
   "alergenos": [],
-  "usda": "Spinach, raw"
+  "usda": "Spinach, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "tomate",
   "nombre": "Tomate",
   "grupo": "verdura",
   "alergenos": [],
-  "usda": "Tomatoes, red, ripe, raw, year round average"
+  "usda": "Tomatoes, red, ripe, raw, year round average",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "lechuga_romana",
   "nombre": "Lechuga romana",
   "grupo": "verdura",
   "alergenos": [],
-  "usda": "Lettuce, cos or romaine, raw"
+  "usda": "Lettuce, cos or romaine, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "zanahoria",
   "nombre": "Zanahoria",
   "grupo": "verdura",
   "alergenos": [],
-  "usda": "Carrots, raw"
+  "usda": "Carrots, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "calabacin",
   "nombre": "Calabacín con piel",
   "grupo": "verdura",
   "alergenos": [],
-  "usda": "Squash, summer, zucchini, includes skin, raw"
+  "usda": "Squash, summer, zucchini, includes skin, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "pimiento_rojo",
   "nombre": "Pimiento rojo",
   "grupo": "verdura",
   "alergenos": [],
-  "usda": "Peppers, sweet, red, raw"
+  "usda": "Peppers, sweet, red, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
  },
  {
   "id": "aceite_oliva",
   "nombre": "Aceite de oliva",
   "grupo": "grasa",
   "alergenos": [],
-  "usda": "Oil, olive, salad or cooking"
+  "usda": "Oil, olive, salad or cooking",
+  "roles": [
+   "grasa"
+  ],
+  "racion_g": [
+   0,
+   20
+  ],
+  "frecuencia": 3
  },
  {
   "id": "aguacate",
   "nombre": "Aguacate",
   "grupo": "grasa",
   "alergenos": [],
-  "usda": "Avocados, raw, all commercial varieties"
+  "usda": "Avocados, raw, all commercial varieties",
+  "roles": [
+   "grasa"
+  ],
+  "racion_g": [
+   0,
+   100
+  ],
+  "frecuencia": 2
  },
  {
   "id": "almendras",
@@ -289,7 +494,15 @@
   "alergenos": [
    "frutos_de_cascara"
   ],
-  "usda": "Nuts, almonds"
+  "usda": "Nuts, almonds",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 3
  },
  {
   "id": "nueces",
@@ -298,6 +511,3877 @@
   "alergenos": [
    "frutos_de_cascara"
   ],
-  "usda": "Nuts, walnuts, english"
+  "usda": "Nuts, walnuts, english",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "sardina_aceite",
+  "nombre": "Sardinas en aceite (escurridas)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, sardine, Atlantic, canned in oil, drained solids with bone",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   50,
+   150
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "sardina_tomate",
+  "nombre": "Sardinas en tomate (escurridas)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, sardine, Pacific, canned in tomato sauce, drained solids with bone",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   50,
+   150
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "boqueron",
+  "nombre": "Boquerón (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, anchovy, european, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "anchoa_aceite",
+  "nombre": "Anchoas en aceite (escurridas)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, anchovy, european, canned in oil, drained solids",
+  "roles": [],
+  "racion_g": [
+   5,
+   30
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "caballa",
+  "nombre": "Caballa (cruda)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, mackerel, Atlantic, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "jurel_conserva",
+  "nombre": "Jurel en conserva (escurrido)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, mackerel, jack, canned, drained solids",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   50,
+   150
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "merlan",
+  "nombre": "Merlán (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, whiting, mixed species, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "lubina",
+  "nombre": "Lubina (cruda)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, sea bass, mixed species, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "atun_rojo",
+  "nombre": "Atún rojo fresco (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, tuna, fresh, bluefin, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "atun_listado",
+  "nombre": "Atún listado fresco (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, tuna, fresh, skipjack, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "atun_rabil",
+  "nombre": "Atún rabil fresco (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, tuna, fresh, yellowfin, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "bonito_aceite",
+  "nombre": "Bonito del norte en aceite (escurrido)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, tuna, white, canned in oil, drained solids",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   50,
+   150
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "bonito_natural",
+  "nombre": "Bonito del norte al natural (escurrido)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, tuna, white, canned in water, drained solids",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   50,
+   200
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "atun_aceite",
+  "nombre": "Atún claro en aceite (escurrido)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, tuna, light, canned in oil, drained solids",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   50,
+   150
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "trucha",
+  "nombre": "Trucha arcoíris (cruda)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, trout, rainbow, farmed, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "lenguado",
+  "nombre": "Lenguado/platija (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, flatfish (flounder and sole species), raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "pez_espada",
+  "nombre": "Pez espada (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, swordfish, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "rape",
+  "nombre": "Rape (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, monkfish, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "eglefino",
+  "nombre": "Eglefino (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, haddock, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "carbonero",
+  "nombre": "Carbonero/abadejo atlántico (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, pollock, Atlantic, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "colin_alaska",
+  "nombre": "Colín de Alaska (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, pollock, Alaska, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "salmon_salvaje",
+  "nombre": "Salmón salvaje (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, salmon, Atlantic, wild, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "salmon_ahumado",
+  "nombre": "Salmón ahumado",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, salmon, chinook, smoked",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   30,
+   90
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "mujol",
+  "nombre": "Mújol (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, mullet, striped, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pargo",
+  "nombre": "Pargo (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, snapper, mixed species, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "rodaballo",
+  "nombre": "Rodaballo (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, turbot, european, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "arenque",
+  "nombre": "Arenque (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, herring, Atlantic, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "mero",
+  "nombre": "Mero (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, grouper, mixed species, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "fletan",
+  "nombre": "Fletán (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, halibut, Atlantic and Pacific, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "anjova",
+  "nombre": "Anjova (cruda)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, bluefish, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "maruca",
+  "nombre": "Maruca (cruda)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, ling, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "anguila",
+  "nombre": "Anguila (cruda)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, eel, mixed species, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "gamba",
+  "nombre": "Gamba/langostino (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "crustaceos"
+  ],
+  "usda": "Crustaceans, shrimp, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "gamba_cocida",
+  "nombre": "Gamba cocida",
+  "grupo": "proteina",
+  "alergenos": [
+   "crustaceos"
+  ],
+  "usda": "Crustaceans, shrimp, cooked",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "bogavante",
+  "nombre": "Bogavante (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "crustaceos"
+  ],
+  "usda": "Crustaceans, lobster, northern, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "langosta",
+  "nombre": "Langosta (cruda)",
+  "grupo": "proteina",
+  "alergenos": [
+   "crustaceos"
+  ],
+  "usda": "Crustaceans, spiny lobster, mixed species, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "cangrejo",
+  "nombre": "Cangrejo azul (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "crustaceos"
+  ],
+  "usda": "Crustaceans, crab, blue, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "cangrejo_rio",
+  "nombre": "Cangrejo de río (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "crustaceos"
+  ],
+  "usda": "Crustaceans, crayfish, mixed species, farmed, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "mejillon",
+  "nombre": "Mejillón (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "moluscos"
+  ],
+  "usda": "Mollusks, mussel, blue, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "pulpo",
+  "nombre": "Pulpo (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "moluscos"
+  ],
+  "usda": "Mollusks, octopus, common, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "almeja",
+  "nombre": "Almeja (cruda)",
+  "grupo": "proteina",
+  "alergenos": [
+   "moluscos"
+  ],
+  "usda": "Mollusks, clam, mixed species, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "ostra",
+  "nombre": "Ostra (cruda)",
+  "grupo": "proteina",
+  "alergenos": [
+   "moluscos"
+  ],
+  "usda": "Mollusks, oyster, Pacific, raw",
+  "roles": [
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "calamar",
+  "nombre": "Calamar (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "moluscos"
+  ],
+  "usda": "Mollusks, squid, mixed species, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "sepia",
+  "nombre": "Sepia (cruda)",
+  "grupo": "proteina",
+  "alergenos": [
+   "moluscos"
+  ],
+  "usda": "Mollusks, cuttlefish, mixed species, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "vieira",
+  "nombre": "Vieira (cruda)",
+  "grupo": "proteina",
+  "alergenos": [
+   "moluscos"
+  ],
+  "usda": "Mollusks, scallop, mixed species, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pollo_muslo",
+  "nombre": "Muslo de pollo sin piel (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Chicken, broilers or fryers, dark meat, thigh, meat only, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "pollo_jamoncito",
+  "nombre": "Jamoncito de pollo sin piel (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Chicken, broilers or fryers, dark meat, drumstick, meat only, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "pollo_picado",
+  "nombre": "Pollo picado (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Chicken, ground, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pavo_picado",
+  "nombre": "Pavo picado 93/7 (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Turkey, ground, 93% lean, 7% fat, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "pavo_muslo",
+  "nombre": "Muslo de pavo sin piel (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Turkey, retail parts, thigh, meat only, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "conejo",
+  "nombre": "Conejo (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Game meat, rabbit, domesticated, composite of cuts, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "codorniz",
+  "nombre": "Codorniz (cruda)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Quail, meat only, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pato",
+  "nombre": "Pato sin piel (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Duck, domesticated, meat only, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "ternera_picada_90",
+  "nombre": "Ternera picada 90/10 (cruda)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Beef, ground, 90% lean meat / 10% fat, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "ternera_lechal",
+  "nombre": "Ternera lechal, pierna (cruda)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Veal, leg (top round), separable lean only, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "cerdo_solomillo",
+  "nombre": "Solomillo de cerdo (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Pork, fresh, loin, tenderloin, separable lean only, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "cordero_pierna",
+  "nombre": "Pierna de cordero magra (cruda)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Lamb, leg, whole (shank and sirloin), separable lean only, trimmed to 1/4\" fat, choice, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "cordero_picado",
+  "nombre": "Cordero picado (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Lamb, ground, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "cabrito",
+  "nombre": "Cabrito (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Game meat, goat, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "venado",
+  "nombre": "Venado (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Game meat, deer, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "jabali",
+  "nombre": "Jabalí (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Game meat, boar, wild, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "higado_pollo",
+  "nombre": "Hígado de pollo (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Chicken, liver, all classes, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "higado_ternera",
+  "nombre": "Hígado de ternera (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Beef, variety meats and by-products, liver, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "jamon_cocido",
+  "nombre": "Jamón cocido extra (fiambre)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Ham, sliced, pre-packaged, deli meat (96%fat free, water added)",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   30,
+   90
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "pavo_fiambre",
+  "nombre": "Pechuga de pavo (fiambre)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Turkey breast, sliced, prepackaged",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   30,
+   90
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "huevo_codorniz",
+  "nombre": "Huevo de codorniz (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "huevo"
+  ],
+  "usda": "Egg, quail, whole, fresh, raw",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   30,
+   100
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "alubia_blanca",
+  "nombre": "Alubia blanca cocida",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Beans, white, mature seeds, cooked, boiled, without salt",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   100,
+   350
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "alubia_roja",
+  "nombre": "Alubia roja cocida",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Beans, kidney, red, mature seeds, cooked, boiled, without salt",
+  "roles": [
+   "principal_comida"
+  ],
+  "racion_g": [
+   100,
+   350
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "alubia_pinta",
+  "nombre": "Alubia pinta cocida",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Beans, pinto, mature seeds, cooked, boiled, without salt",
+  "roles": [
+   "principal_comida"
+  ],
+  "racion_g": [
+   100,
+   350
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "alubia_negra",
+  "nombre": "Alubia negra cocida",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Beans, black, mature seeds, cooked, boiled, without salt",
+  "roles": [
+   "principal_comida"
+  ],
+  "racion_g": [
+   100,
+   350
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "judion",
+  "nombre": "Judión/garrofón cocido",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Lima beans, large, mature seeds, cooked, boiled, without salt",
+  "roles": [
+   "principal_comida"
+  ],
+  "racion_g": [
+   100,
+   350
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "habas_secas",
+  "nombre": "Habas secas cocidas",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Broadbeans (fava beans), mature seeds, cooked, boiled, without salt",
+  "roles": [
+   "principal_comida"
+  ],
+  "racion_g": [
+   100,
+   350
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "guisante_seco",
+  "nombre": "Guisante seco partido cocido",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Peas, split, mature seeds, cooked, boiled, without salt",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   100,
+   350
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "carillas",
+  "nombre": "Carillas cocidas",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Cowpeas, common (blackeyes, crowder, southern), mature seeds, cooked, boiled, without salt",
+  "roles": [
+   "principal_comida"
+  ],
+  "racion_g": [
+   100,
+   350
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "soja_cocida",
+  "nombre": "Soja cocida",
+  "grupo": "legumbre",
+  "alergenos": [
+   "soja"
+  ],
+  "usda": "Soybeans, mature cooked, boiled, without salt",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   80,
+   250
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "edamame",
+  "nombre": "Edamame (soja verde) cocido",
+  "grupo": "legumbre",
+  "alergenos": [
+   "soja"
+  ],
+  "usda": "Soybeans, green, cooked, boiled, drained, without salt",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   80,
+   250
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "altramuz",
+  "nombre": "Altramuces cocidos",
+  "grupo": "legumbre",
+  "alergenos": [
+   "altramuces"
+  ],
+  "usda": "Lupins, mature seeds, cooked, boiled, without salt",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   60,
+   200
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "tempeh",
+  "nombre": "Tempeh",
+  "grupo": "legumbre",
+  "alergenos": [
+   "soja"
+  ],
+  "usda": "Tempeh",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   60,
+   200
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "hummus",
+  "nombre": "Hummus",
+  "grupo": "legumbre",
+  "alergenos": [
+   "sesamo"
+  ],
+  "usda": "Hummus, commercial",
+  "roles": [],
+  "racion_g": [
+   20,
+   80
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "yogur_natural",
+  "nombre": "Yogur natural entero",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Yogurt, plain, whole milk",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "yogur_desnatado",
+  "nombre": "Yogur natural desnatado",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Yogurt, plain, skim milk",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "yogur_bajo",
+  "nombre": "Yogur natural bajo en grasa",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Yogurt, plain, low fat",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "yogur_griego_entero",
+  "nombre": "Yogur griego natural entero",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Yogurt, Greek, plain, whole milk",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "yogur_griego_bajo",
+  "nombre": "Yogur griego natural bajo en grasa",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Yogurt, Greek, plain, lowfat",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "kefir",
+  "nombre": "Kéfir natural",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Kefir, lowfat, plain, LIFEWAY",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "leche_entera",
+  "nombre": "Leche entera",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Milk, whole, 3.25% milkfat, with added vitamin D",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "leche_desnatada",
+  "nombre": "Leche desnatada",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Milk, nonfat, fluid, with added vitamin A and vitamin D (fat free or skim)",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "leche_cabra",
+  "nombre": "Leche de cabra",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Milk, goat, fluid, with added vitamin D",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "queso_fresco",
+  "nombre": "Queso fresco",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, fresh, queso fresco",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "racion_g": [
+   40,
+   150
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "requeson",
+  "nombre": "Requesón/ricotta semidesnatada",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, ricotta, part skim milk",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "racion_g": [
+   50,
+   200
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "ricotta",
+  "nombre": "Ricotta entera",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, ricotta, whole milk",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "racion_g": [
+   40,
+   150
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "queso_cottage_entero",
+  "nombre": "Queso cottage",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, cottage, creamed, large or small curd",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "mozzarella",
+  "nombre": "Mozzarella semidesnatada",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, mozzarella, part skim milk",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   30,
+   100
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "mozzarella_entera",
+  "nombre": "Mozzarella entera",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, mozzarella, whole milk",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   30,
+   90
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "queso_feta",
+  "nombre": "Queso feta",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, feta",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   20,
+   60
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "queso_cabra_tierno",
+  "nombre": "Queso de cabra tierno",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, goat, soft type",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   20,
+   60
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "queso_cabra_semi",
+  "nombre": "Queso de cabra semicurado",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, goat, semisoft type",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   20,
+   50
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "queso_cabra_curado",
+  "nombre": "Queso de cabra curado",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, goat, hard type",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   15,
+   40
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "queso_emmental",
+  "nombre": "Queso emmental",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, swiss",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   20,
+   50
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "queso_provolone",
+  "nombre": "Queso provolone",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, provolone",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   20,
+   50
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "queso_gouda",
+  "nombre": "Queso gouda",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, gouda",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   20,
+   50
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "queso_edam",
+  "nombre": "Queso edam",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, edam",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   20,
+   50
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "queso_gruyere",
+  "nombre": "Queso gruyère",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, gruyere",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   15,
+   40
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "queso_brie",
+  "nombre": "Queso brie",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, brie",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   20,
+   50
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "queso_camembert",
+  "nombre": "Queso camembert",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, camembert",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   20,
+   50
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "parmesano",
+  "nombre": "Queso parmesano",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, parmesan, hard",
+  "roles": [],
+  "racion_g": [
+   5,
+   30
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "pecorino",
+  "nombre": "Queso pecorino romano",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, romano",
+  "roles": [],
+  "racion_g": [
+   5,
+   30
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "bebida_soja",
+  "nombre": "Bebida de soja",
+  "grupo": "lacteo",
+  "alergenos": [
+   "soja"
+  ],
+  "usda": "Soymilk, original and vanilla, unfortified",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "bebida_almendra",
+  "nombre": "Bebida de almendra sin azúcar",
+  "grupo": "lacteo",
+  "alergenos": [
+   "frutos_de_cascara"
+  ],
+  "usda": "Beverages, almond milk, unsweetened, shelf stable",
+  "roles": [],
+  "frecuencia": 2
+ },
+ {
+  "id": "pan_blanco",
+  "nombre": "Pan blanco de molde",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Bread, white, commercially prepared (includes soft bread crumbs)",
+  "roles": [
+   "desayuno_cereal",
+   "guarnicion_cena"
+  ],
+  "racion_g": [
+   20,
+   120
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "pan_barra",
+  "nombre": "Pan de barra/masa madre",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Bread, french or vienna (includes sourdough)",
+  "roles": [
+   "desayuno_cereal",
+   "guarnicion_cena"
+  ],
+  "racion_g": [
+   20,
+   120
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "pan_italiano",
+  "nombre": "Pan italiano",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Bread, Italian",
+  "roles": [
+   "desayuno_cereal",
+   "guarnicion_cena"
+  ],
+  "racion_g": [
+   20,
+   120
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pan_centeno",
+  "nombre": "Pan de centeno",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Bread, rye",
+  "roles": [
+   "desayuno_cereal",
+   "guarnicion_cena"
+  ],
+  "racion_g": [
+   20,
+   120
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "pan_multicereal",
+  "nombre": "Pan multicereal",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Bread, multi-grain (includes whole-grain)",
+  "roles": [
+   "desayuno_cereal",
+   "guarnicion_cena"
+  ],
+  "racion_g": [
+   20,
+   120
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "pan_trigo",
+  "nombre": "Pan de trigo",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Bread, wheat",
+  "roles": [
+   "desayuno_cereal",
+   "guarnicion_cena"
+  ],
+  "racion_g": [
+   20,
+   120
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pan_pita_integral",
+  "nombre": "Pan de pita integral",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Bread, pita, whole-wheat",
+  "roles": [
+   "desayuno_cereal",
+   "guarnicion_cena"
+  ],
+  "racion_g": [
+   20,
+   120
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pan_pita",
+  "nombre": "Pan de pita",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Bread, pita, white, enriched",
+  "roles": [
+   "desayuno_cereal",
+   "guarnicion_cena"
+  ],
+  "racion_g": [
+   20,
+   120
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pan_sin_gluten",
+  "nombre": "Pan sin gluten",
+  "grupo": "cereal",
+  "alergenos": [
+   "huevo",
+   "leche"
+  ],
+  "usda": "Bread, gluten-free, white, made with tapioca starch and brown rice flour",
+  "roles": [
+   "desayuno_cereal",
+   "guarnicion_cena"
+  ],
+  "racion_g": [
+   20,
+   120
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "biscote_integral",
+  "nombre": "Biscotes/galletas saladas integrales",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Crackers, whole-wheat",
+  "roles": [
+   "desayuno_cereal"
+  ],
+  "racion_g": [
+   10,
+   50
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "tortitas_arroz",
+  "nombre": "Tortitas de arroz integral",
+  "grupo": "cereal",
+  "alergenos": [],
+  "usda": "Snacks, rice cakes, brown rice, plain, unsalted",
+  "roles": [
+   "desayuno_cereal"
+  ],
+  "racion_g": [
+   10,
+   45
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "salvado_avena",
+  "nombre": "Salvado de avena",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Oat bran, raw",
+  "roles": [
+   "desayuno_cereal"
+  ],
+  "racion_g": [
+   15,
+   50
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "cuscus",
+  "nombre": "Cuscús cocido",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Couscous, cooked",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "bulgur",
+  "nombre": "Bulgur cocido",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Bulgur, cooked",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pasta_integral",
+  "nombre": "Pasta integral cocida",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Pasta, whole-wheat, cooked (Includes foods for USDA's Food Distribution Program)",
+  "roles": [
+   "guarnicion_comida"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "pasta_fresca",
+  "nombre": "Pasta fresca cocida",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten",
+   "huevo"
+  ],
+  "usda": "Pasta, fresh-refrigerated, plain, cooked",
+  "roles": [
+   "guarnicion_comida"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pasta_sin_gluten",
+  "nombre": "Pasta sin gluten (maíz) cocida",
+  "grupo": "cereal",
+  "alergenos": [],
+  "usda": "Pasta, gluten-free, corn, cooked",
+  "roles": [
+   "guarnicion_comida"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "fideos_arroz",
+  "nombre": "Fideos de arroz cocidos",
+  "grupo": "cereal",
+  "alergenos": [],
+  "usda": "Rice noodles, cooked",
+  "roles": [
+   "guarnicion_comida"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "arroz_redondo",
+  "nombre": "Arroz redondo cocido",
+  "grupo": "cereal",
+  "alergenos": [],
+  "usda": "Rice, white, medium-grain, enriched, cooked",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "arroz_salvaje",
+  "nombre": "Arroz salvaje cocido",
+  "grupo": "cereal",
+  "alergenos": [],
+  "usda": "Wild rice, cooked",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "mijo",
+  "nombre": "Mijo cocido",
+  "grupo": "cereal",
+  "alergenos": [],
+  "usda": "Millet, cooked",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "cebada",
+  "nombre": "Cebada perlada cocida",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Barley, pearled, cooked",
+  "roles": [
+   "guarnicion_comida"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "trigo_sarraceno",
+  "nombre": "Trigo sarraceno cocido",
+  "grupo": "cereal",
+  "alergenos": [],
+  "usda": "Buckwheat groats, roasted, cooked",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "amaranto",
+  "nombre": "Amaranto cocido",
+  "grupo": "cereal",
+  "alergenos": [],
+  "usda": "Amaranth grain, cooked",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "espelta",
+  "nombre": "Espelta cocida",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Spelt, cooked",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "maiz_dulce",
+  "nombre": "Maíz dulce",
+  "grupo": "cereal",
+  "alergenos": [],
+  "usda": "Corn, sweet, yellow, raw",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "patata_asada",
+  "nombre": "Patata asada con piel",
+  "grupo": "tuberculo",
+  "alergenos": [],
+  "usda": "Potatoes, baked, flesh and skin, without salt",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "patata_cruda",
+  "nombre": "Patata con piel (cruda)",
+  "grupo": "tuberculo",
+  "alergenos": [],
+  "usda": "Potatoes, flesh and skin, raw",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "boniato_cocido",
+  "nombre": "Boniato cocido",
+  "grupo": "tuberculo",
+  "alergenos": [],
+  "usda": "Sweet potato, cooked, boiled, without skin",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "chirivia",
+  "nombre": "Chirivía cocida",
+  "grupo": "tuberculo",
+  "alergenos": [],
+  "usda": "Parsnips, cooked, boiled, drained, without salt",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "tupinambo",
+  "nombre": "Tupinambo (crudo)",
+  "grupo": "tuberculo",
+  "alergenos": [],
+  "usda": "Jerusalem-artichokes, raw",
+  "roles": [
+   "guarnicion_comida",
+   "guarnicion_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "castanas",
+  "nombre": "Castañas asadas",
+  "grupo": "frutos_secos",
+  "alergenos": [],
+  "usda": "Nuts, chestnuts, european, roasted",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   20,
+   80
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pera",
+  "nombre": "Pera",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Pears, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "melocoton",
+  "nombre": "Melocotón",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Peaches, yellow, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "nectarina",
+  "nombre": "Nectarina",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Nectarines, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "albaricoque",
+  "nombre": "Albaricoque",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Apricots, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "ciruela",
+  "nombre": "Ciruela",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Plums, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "cereza",
+  "nombre": "Cerezas",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Cherries, sweet, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "guinda",
+  "nombre": "Guindas",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Cherries, sour, red, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "uva",
+  "nombre": "Uvas",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Grapes, red or green (European type, such as Thompson seedless), raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "higo",
+  "nombre": "Higos",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Figs, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "granada",
+  "nombre": "Granada",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Pomegranates, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "mandarina",
+  "nombre": "Mandarina",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Tangerines, (mandarin oranges), raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "clementina",
+  "nombre": "Clementina",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Clementines, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "pomelo",
+  "nombre": "Pomelo rosa",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Grapefruit, raw, pink and red, all areas",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "melon",
+  "nombre": "Melón cantalupo",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Melons, cantaloupe, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "melon_blanco",
+  "nombre": "Melón blanco (honeydew)",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Melons, honeydew, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "melon_amarillo",
+  "nombre": "Melón amarillo (casaba)",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Melons, casaba, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "sandia",
+  "nombre": "Sandía",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Watermelon, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "frambuesa",
+  "nombre": "Frambuesas",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Raspberries, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "mora",
+  "nombre": "Moras",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Blackberries, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "grosella",
+  "nombre": "Grosellas",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Currants, red and white, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "grosella_espinosa",
+  "nombre": "Grosella espinosa",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Gooseberries, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "mora_morera",
+  "nombre": "Moras de morera",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Mulberries, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pina",
+  "nombre": "Piña",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Pineapple, raw, all varieties",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "mango",
+  "nombre": "Mango",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Mangos, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "papaya",
+  "nombre": "Papaya",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Papayas, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "caqui",
+  "nombre": "Caqui",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Persimmons, japanese, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "chirimoya",
+  "nombre": "Chirimoya",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Cherimoya, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "nispero",
+  "nombre": "Níspero",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Loquats, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "membrillo",
+  "nombre": "Membrillo (fruta)",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Quinces, raw",
+  "roles": [],
+  "frecuencia": 2
+ },
+ {
+  "id": "higo_chumbo",
+  "nombre": "Higo chumbo",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Prickly pears, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "azufaifa",
+  "nombre": "Azufaifa",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Jujube, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "kumquat",
+  "nombre": "Kumquat",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Kumquats, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "lichi",
+  "nombre": "Lichi",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Litchis, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "nashi",
+  "nombre": "Pera nashi",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Pears, asian, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "maracuya",
+  "nombre": "Maracuyá",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Passion-fruit, (granadilla), purple, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "kiwi_amarillo",
+  "nombre": "Kiwi amarillo",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Kiwifruit, ZESPRI SunGold, raw",
+  "roles": [
+   "fruta"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "datil_medjool",
+  "nombre": "Dátil medjool",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Dates, medjool",
+  "roles": [
+   "fruta"
+  ],
+  "racion_g": [
+   15,
+   60
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "datil",
+  "nombre": "Dátil deglet noor",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Dates, deglet noor",
+  "roles": [
+   "fruta"
+  ],
+  "racion_g": [
+   15,
+   60
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "higo_seco",
+  "nombre": "Higos secos",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Figs, dried, uncooked",
+  "roles": [
+   "fruta"
+  ],
+  "racion_g": [
+   20,
+   60
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "pasas",
+  "nombre": "Uvas pasas",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Raisins, dark, seedless (Includes foods for USDA's Food Distribution Program)",
+  "roles": [
+   "fruta"
+  ],
+  "racion_g": [
+   15,
+   45
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "orejones",
+  "nombre": "Orejones de albaricoque",
+  "grupo": "fruta",
+  "alergenos": [
+   "sulfitos"
+  ],
+  "usda": "Apricots, dried, sulfured, uncooked",
+  "roles": [
+   "fruta"
+  ],
+  "racion_g": [
+   20,
+   60
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "ciruela_pasa",
+  "nombre": "Ciruelas pasas",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Plums, dried (prunes), uncooked",
+  "roles": [
+   "fruta"
+  ],
+  "racion_g": [
+   20,
+   60
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "limon",
+  "nombre": "Limón (pulpa)",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Lemons, raw, without peel",
+  "roles": [],
+  "frecuencia": 2
+ },
+ {
+  "id": "lima",
+  "nombre": "Lima",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Limes, raw",
+  "roles": [],
+  "frecuencia": 2
+ },
+ {
+  "id": "berenjena",
+  "nombre": "Berenjena",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Eggplant, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "cebolla",
+  "nombre": "Cebolla",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Onions, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "cebolleta",
+  "nombre": "Cebolleta",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Onions, spring or scallions (includes tops and bulb), raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "ajo",
+  "nombre": "Ajo",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Garlic, raw",
+  "roles": [],
+  "racion_g": [
+   1,
+   15
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "pepino",
+  "nombre": "Pepino con piel",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Cucumber, with peel, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "judia_verde",
+  "nombre": "Judía verde",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Beans, snap, green, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "alcachofa",
+  "nombre": "Alcachofa",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Artichokes, (globe or french), raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "esparrago",
+  "nombre": "Espárrago verde",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Asparagus, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "coliflor",
+  "nombre": "Coliflor",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Cauliflower, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "col_bruselas",
+  "nombre": "Coles de Bruselas",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Brussels sprouts, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "repollo",
+  "nombre": "Repollo",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Cabbage, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "lombarda",
+  "nombre": "Lombarda",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Cabbage, red, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "col_milan",
+  "nombre": "Col de Milán",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Cabbage, savoy, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "acelga",
+  "nombre": "Acelga",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Chard, swiss, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "puerro",
+  "nombre": "Puerro",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Leeks, (bulb and lower leaf-portion), raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "apio",
+  "nombre": "Apio",
+  "grupo": "verdura",
+  "alergenos": [
+   "apio"
+  ],
+  "usda": "Celery, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "apionabo",
+  "nombre": "Apionabo",
+  "grupo": "verdura",
+  "alergenos": [
+   "apio"
+  ],
+  "usda": "Celeriac, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "champinon",
+  "nombre": "Champiñón",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Mushrooms, white, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "seta_ostra",
+  "nombre": "Seta de ostra",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Mushrooms, oyster, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "champinon_marron",
+  "nombre": "Champiñón marrón",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Mushrooms, brown, italian, or crimini, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "portobello",
+  "nombre": "Portobello",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Mushrooms, portabella, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "rebozuelo",
+  "nombre": "Rebozuelo",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Mushrooms, Chanterelle, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "colmenilla",
+  "nombre": "Colmenilla",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Mushrooms, morel, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pimiento_verde",
+  "nombre": "Pimiento verde",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Peppers, sweet, green, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "pimiento_amarillo",
+  "nombre": "Pimiento amarillo",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Peppers, sweet, yellow, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "calabaza",
+  "nombre": "Calabaza",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Pumpkin, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "calabaza_moscada",
+  "nombre": "Calabaza moscada",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Squash, winter, butternut, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "remolacha",
+  "nombre": "Remolacha",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Beets, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "rabano",
+  "nombre": "Rábano",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Radishes, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "rucula",
+  "nombre": "Rúcula",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Arugula, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "escarola",
+  "nombre": "Escarola",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Endive, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "endibia",
+  "nombre": "Endibia",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Chicory, witloof, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "achicoria",
+  "nombre": "Achicoria (hojas)",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Chicory greens, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "radicchio",
+  "nombre": "Radicchio",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Radicchio, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "lechuga_iceberg",
+  "nombre": "Lechuga iceberg",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Lettuce, iceberg (includes crisphead types), raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "lechuga_hoja",
+  "nombre": "Lechuga de hoja verde",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Lettuce, green leaf, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "lechuga_roja",
+  "nombre": "Lechuga hoja de roble",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Lettuce, red leaf, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "lechuga_mantecosa",
+  "nombre": "Lechuga trocadero",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Lettuce, butterhead (includes boston and bibb types), raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "berros",
+  "nombre": "Berros",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Watercress, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "hinojo",
+  "nombre": "Hinojo",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Fennel, bulb, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "nabo",
+  "nombre": "Nabo",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Turnips, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "grelos",
+  "nombre": "Grelos",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Turnip greens, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "rapini",
+  "nombre": "Brócoli rabe (rapini)",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Broccoli raab, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "kale",
+  "nombre": "Col rizada (kale)",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Kale, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "cardo",
+  "nombre": "Cardo",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Cardoon, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "verdolaga",
+  "nombre": "Verdolaga",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Purslane, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "colinabo",
+  "nombre": "Colinabo",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Kohlrabi, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "quimbombo",
+  "nombre": "Quimbombó (okra)",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Okra, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "guisante",
+  "nombre": "Guisantes",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Peas, green, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "tirabeque",
+  "nombre": "Tirabeques",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Peas, edible-podded, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "avellanas",
+  "nombre": "Avellanas",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "frutos_de_cascara"
+  ],
+  "usda": "Nuts, hazelnuts or filberts",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "pistachos",
+  "nombre": "Pistachos",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "frutos_de_cascara"
+  ],
+  "usda": "Nuts, pistachio nuts, raw",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "anacardos",
+  "nombre": "Anacardos",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "frutos_de_cascara"
+  ],
+  "usda": "Nuts, cashew nuts, raw",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "nuez_brasil",
+  "nombre": "Nuez de Brasil",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "frutos_de_cascara"
+  ],
+  "usda": "Nuts, brazilnuts, dried, unblanched",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   5,
+   20
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "macadamia",
+  "nombre": "Nuez de macadamia",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "frutos_de_cascara"
+  ],
+  "usda": "Nuts, macadamia nuts, raw",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pecana",
+  "nombre": "Nuez pecana",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "frutos_de_cascara"
+  ],
+  "usda": "Nuts, pecans",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "pinones",
+  "nombre": "Piñones",
+  "grupo": "frutos_secos",
+  "alergenos": [],
+  "usda": "Nuts, pine nuts, dried",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "almendras_tostadas",
+  "nombre": "Almendras tostadas sin sal",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "frutos_de_cascara"
+  ],
+  "usda": "Nuts, almonds, dry roasted, without salt added",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "crema_almendra",
+  "nombre": "Crema de almendra",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "frutos_de_cascara"
+  ],
+  "usda": "Nuts, almond butter, plain, without salt added",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "cacahuetes",
+  "nombre": "Cacahuetes",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "cacahuete"
+  ],
+  "usda": "Peanuts, all types, raw",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "crema_cacahuete",
+  "nombre": "Crema de cacahuete sin sal",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "cacahuete"
+  ],
+  "usda": "Peanut butter, smooth style, without salt",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "pipas_girasol",
+  "nombre": "Pipas de girasol peladas",
+  "grupo": "frutos_secos",
+  "alergenos": [],
+  "usda": "Seeds, sunflower seed kernels, dried",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "pipas_calabaza",
+  "nombre": "Pipas de calabaza peladas",
+  "grupo": "frutos_secos",
+  "alergenos": [],
+  "usda": "Seeds, pumpkin and squash seed kernels, dried",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "sesamo",
+  "nombre": "Semillas de sésamo",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "sesamo"
+  ],
+  "usda": "Seeds, sesame seeds, whole, dried",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   5,
+   20
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "tahini",
+  "nombre": "Tahini (crema de sésamo)",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "sesamo"
+  ],
+  "usda": "Seeds, sesame butter, tahini, from roasted and toasted kernels (most common type)",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "lino",
+  "nombre": "Semillas de lino",
+  "grupo": "frutos_secos",
+  "alergenos": [],
+  "usda": "Seeds, flaxseed",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   5,
+   20
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "chia",
+  "nombre": "Semillas de chía",
+  "grupo": "frutos_secos",
+  "alergenos": [],
+  "usda": "Seeds, chia seeds, dried",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   5,
+   20
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "aceituna_verde",
+  "nombre": "Aceitunas verdes",
+  "grupo": "grasa",
+  "alergenos": [],
+  "usda": "Olives, pickled, canned or bottled, green",
+  "roles": [
+   "grasa"
+  ],
+  "racion_g": [
+   15,
+   50
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "aceituna_negra",
+  "nombre": "Aceitunas negras",
+  "grupo": "grasa",
+  "alergenos": [],
+  "usda": "Olives, ripe, canned (small-extra large)",
+  "roles": [
+   "grasa"
+  ],
+  "racion_g": [
+   15,
+   50
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "aceite_girasol",
+  "nombre": "Aceite de girasol",
+  "grupo": "grasa",
+  "alergenos": [],
+  "usda": "Oil, sunflower, linoleic, (approx. 65%)",
+  "roles": [
+   "grasa"
+  ],
+  "racion_g": [
+   0,
+   20
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "aceite_sesamo",
+  "nombre": "Aceite de sésamo",
+  "grupo": "grasa",
+  "alergenos": [
+   "sesamo"
+  ],
+  "usda": "Oil, sesame, salad or cooking",
+  "roles": [],
+  "racion_g": [
+   0,
+   15
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "aceite_nuez",
+  "nombre": "Aceite de nuez",
+  "grupo": "grasa",
+  "alergenos": [
+   "frutos_de_cascara"
+  ],
+  "usda": "Oil, walnut",
+  "roles": [],
+  "racion_g": [
+   0,
+   15
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "mantequilla",
+  "nombre": "Mantequilla sin sal",
+  "grupo": "grasa",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Butter, without salt",
+  "roles": [],
+  "racion_g": [
+   0,
+   15
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "ternera_solomillo",
+  "nombre": "Solomillo de ternera (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Beef, tenderloin, steak, separable lean only, trimmed to 1/8\" fat, all grades, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "ternera_redondo",
+  "nombre": "Redondo de ternera (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Beef, round, eye of round, roast, separable lean only, trimmed to 1/8\" fat, all grades, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "ternera_cadera",
+  "nombre": "Cadera de ternera (cruda)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Beef, top sirloin, steak, separable lean only, trimmed to 1/8\" fat, all grades, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "cerdo_lomo",
+  "nombre": "Lomo de cerdo magro (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Pork, fresh, loin, center loin (chops), boneless, separable lean only, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "cordero_lomo",
+  "nombre": "Lomo de cordero magro (crudo)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Lamb, loin, separable lean only, trimmed to 1/4\" fat, choice, raw",
+  "roles": [
+   "principal_comida"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "gallineta",
+  "nombre": "Gallineta del Pacífico (cruda)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, rockfish, Pacific, mixed species, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "bacalao_pacifico",
+  "nombre": "Bacalao del Pacífico (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, cod, Pacific, raw (may have been previously frozen)",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "salmon_coho",
+  "nombre": "Salmón plateado salvaje (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, salmon, coho, wild, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "salmon_lata",
+  "nombre": "Salmón en conserva (escurrido)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, salmon, pink, canned, drained solids",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   50,
+   150
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "cangrejo_nieves",
+  "nombre": "Cangrejo de las nieves (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "crustaceos"
+  ],
+  "usda": "Crustaceans, crab, queen, raw",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "alubia_blanca_peq",
+  "nombre": "Alubia blanca pequeña cocida",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Beans, navy, mature seeds, cooked, boiled, without salt",
+  "roles": [
+   "principal_comida"
+  ],
+  "racion_g": [
+   100,
+   350
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "alubia_blanca_gr",
+  "nombre": "Alubia blanca grande cocida",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Beans, great northern, mature seeds, cooked, boiled, without salt",
+  "roles": [
+   "principal_comida"
+  ],
+  "racion_g": [
+   100,
+   350
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "garbanzos_bote",
+  "nombre": "Garbanzos de bote (escurridos y enjuagados)",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Chickpeas (garbanzo beans, bengal gram), mature seeds, canned, drained, rinsed in tap water",
+  "roles": [
+   "principal_comida",
+   "principal_cena"
+  ],
+  "racion_g": [
+   100,
+   350
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "lentejas_rojas",
+  "nombre": "Lentejas rojas (secas)",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Lentils, pink or red, raw",
+  "roles": [],
+  "frecuencia": 2
+ },
+ {
+  "id": "guisante_congelado",
+  "nombre": "Guisantes congelados cocidos",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Peas, green, frozen, cooked, boiled, drained, without salt",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "espinaca_congelada",
+  "nombre": "Espinacas congeladas cocidas",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Spinach, frozen, chopped or leaf, cooked, boiled, drained, without salt",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "tomate_verde",
+  "nombre": "Tomate verde",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Tomatoes, green, raw",
+  "roles": [
+   "verdura"
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "hojas_parra",
+  "nombre": "Hojas de parra",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Grape leaves, raw",
+  "roles": [],
+  "frecuencia": 2
+ },
+ {
+  "id": "alcaparras",
+  "nombre": "Alcaparras",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Capers, canned",
+  "roles": [],
+  "racion_g": [
+   5,
+   15
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "guindilla",
+  "nombre": "Guindilla verde",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Peppers, hot chili, green, raw",
+  "roles": [],
+  "racion_g": [
+   1,
+   15
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "pepinillo",
+  "nombre": "Pepinillos en vinagre",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Pickles, cucumber, dill or kosher dill",
+  "roles": [],
+  "racion_g": [
+   10,
+   40
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "huevo_duro",
+  "nombre": "Huevo cocido",
+  "grupo": "proteina",
+  "alergenos": [
+   "huevo"
+  ],
+  "usda": "Egg, whole, cooked, hard-boiled",
+  "roles": [
+   "desayuno_proteina",
+   "principal_cena"
+  ],
+  "racion_g": [
+   50,
+   180
+  ],
+  "frecuencia": 3
+ },
+ {
+  "id": "huevo_pato",
+  "nombre": "Huevo de pato (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "huevo"
+  ],
+  "usda": "Egg, duck, whole, fresh, raw",
+  "roles": [
+   "desayuno_proteina"
+  ],
+  "racion_g": [
+   50,
+   150
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "leche_1",
+  "nombre": "Leche semidesnatada 1 %",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Milk, lowfat, fluid, 1% milkfat, with added vitamin A and vitamin D",
+  "roles": [
+   "desayuno_proteina",
+   "lacteo_tentempie"
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "canamo",
+  "nombre": "Semillas de cáñamo peladas",
+  "grupo": "frutos_secos",
+  "alergenos": [],
+  "usda": "Seeds, hemp seed, hulled",
+  "roles": [
+   "fruto_seco"
+  ],
+  "racion_g": [
+   10,
+   30
+  ],
+  "frecuencia": 1
+ },
+ {
+  "id": "perejil",
+  "nombre": "Perejil fresco",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Parsley, fresh",
+  "roles": [],
+  "racion_g": [
+   1,
+   15
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "albahaca",
+  "nombre": "Albahaca fresca",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Basil, fresh",
+  "roles": [],
+  "racion_g": [
+   1,
+   10
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "oregano",
+  "nombre": "Orégano seco",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Spices, oregano, dried",
+  "roles": [],
+  "racion_g": [
+   1,
+   5
+  ],
+  "frecuencia": 2
+ },
+ {
+  "id": "hierbabuena",
+  "nombre": "Hierbabuena fresca",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Spearmint, fresh",
+  "roles": [],
+  "racion_g": [
+   1,
+   10
+  ],
+  "frecuencia": 2
  }
 ]

@@ -66,6 +66,8 @@ def main(seleccion, salida, informe):
             "id": a["id"], "nombre": a["nombre"], "grupo": a["grupo"],
             "alergenos": a["alergenos"], "fdc_id": int(fdc),
             "descripcion_usda": a["usda"], "por_100g": por100,
+            "roles": a.get("roles", []),
+            **({"racion_g": a["racion_g"]} if "racion_g" in a else {}),
         })
     alimentos.sort(key=lambda x: x["id"])
     resultado = {
