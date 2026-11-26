@@ -7,12 +7,15 @@ import 'package:path_provider/path_provider.dart';
 import 'application/compra/servicio_compra.dart';
 import 'application/dieta/repositorio_planes.dart';
 import 'application/dieta/servicio_dietas.dart';
+import 'application/informes/servicio_informes.dart';
 import 'application/perfil/repositorio_perfil.dart';
 import 'data/cifrado/almacen_cifrado.dart';
 import 'data/compra/repositorio_marcas_cifrado.dart';
 import 'data/dieta/repositorio_planes_cifrado.dart';
+import 'data/informes/pdf_plan.dart';
 import 'data/perfil/repositorio_perfil_cifrado.dart';
 import 'data/plataforma/almacen_clave_seguro.dart';
+import 'data/plataforma/exportador_pdf_sistema.dart';
 import 'domain/alimentos/alimento.dart';
 import 'domain/alimentos/base_completa.dart';
 
@@ -22,12 +25,14 @@ class Dependencias {
     required this.perfiles,
     required this.dietas,
     required this.compra,
+    required this.informes,
     required Future<BaseCompleta> Function() cargarBaseCompleta,
   }) : _cargarBaseCompleta = cargarBaseCompleta;
 
   final RepositorioPerfil perfiles;
   final ServicioDietas dietas;
   final ServicioCompra compra;
+  final ServicioInformes informes;
   final Future<BaseCompleta> Function() _cargarBaseCompleta;
   Future<BaseCompleta>? _baseCompleta;
 
@@ -75,6 +80,8 @@ Dependencias crearDependencias() {
     perfiles: perfiles,
     dietas: dietas,
     compra: ServicioCompra(dietas: dietas, marcas: marcas),
+    informes: ServicioInformes(
+        renderizar: generarPdfPlan, exportador: const ExportadorPdfSistema()),
     cargarBaseCompleta: cargarBaseCompleta,
   );
 }

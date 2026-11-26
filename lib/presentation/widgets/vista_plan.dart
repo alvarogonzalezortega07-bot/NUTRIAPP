@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../application/informes/servicio_informes.dart';
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
 import 'icono_carpeta.dart';
@@ -231,6 +232,69 @@ class _Tarjeta extends StatelessWidget {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(padding: const EdgeInsets.all(14), child: child),
+    );
+  }
+}
+
+/// Ver/imprimir y descargar/compartir el PDF mensual del plan.
+class BotonesPdf extends StatefulWidget {
+  const BotonesPdf({super.key, required this.plan, required this.informes});
+
+  final PlanMensual plan;
+  final ServicioInformes informes;
+
+  @override
+  State<BotonesPdf> createState() => _BotonesPdfState();
+}
+
+class _BotonesPdfState extends State<BotonesPdf> {
+  bool _ocupado = false;
+
+  Future<void> _ejecutar(Future<void> Function() accion) async {
+    setState(() => _ocupado = true);
+    final mensajero = ScaffoldMessenger.of(context);
+    try {
+      await accion();
+    } on Exception catch (e) {
+      mensajero.showSnackBar(
+          SnackBar(content: Text('No se pudo preparar el PDF: $e')));
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: FilledButton.icon(
+            key: const Key('boton_ver_pdf'),
+            onPressed: _ocupado
+                ? null
+                : () => _ejecutar(() => widget.informes.verPlan(widget.plan)),
+            icon: const Icon(Icons.picture_as_pdf_rounded),
+            label: const Text('Ver PDF'),
+            style: FilledButton.styleFrom(
+                backgroundColor: ColoresApp.dietaFondo1,
+                minimumSize: const Size.fromHeight(48)),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton.icon(
+            key: const Key('boton_compartir_pdf'),
+            onPressed: _ocupado
+                ? null
+                : () =>
+                    _ejecutar(() => widget.informes.compartirPlan(widget.plan)),
+            icon: const Icon(Icons.download_rounded),
+            label: const Text('Descargar'),
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48)),
+          ),
+        ),
+      ],
     );
   }
 }

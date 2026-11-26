@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/dieta/servicio_dietas.dart';
+import '../../application/informes/servicio_informes.dart';
 import '../../domain/alimentos/alimento.dart';
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
@@ -9,10 +10,15 @@ import '../widgets/vista_plan.dart';
 /// Carpeta central — DIETA ACTUAL: plan del mes local vigente. Al cambiar de
 /// mes no muestra planes antiguos como vigentes y espera a GENERAR DIETA.
 class PantallaDietaActual extends StatefulWidget {
-  const PantallaDietaActual(
-      {super.key, required this.servicio, required this.reloj});
+  const PantallaDietaActual({
+    super.key,
+    required this.servicio,
+    required this.informes,
+    required this.reloj,
+  });
 
   final ServicioDietas servicio;
+  final ServicioInformes informes;
   final DateTime Function() reloj;
 
   @override
@@ -116,6 +122,8 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
           const SizedBox(height: 10),
         ],
         if (plan == null) ..._sinPlan() else ...[
+          BotonesPdf(plan: plan, informes: widget.informes),
+          const SizedBox(height: 12),
           VistaPlan(plan: plan),
           const SizedBox(height: 14),
           OutlinedButton.icon(

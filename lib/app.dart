@@ -99,9 +99,13 @@ class _ArmazonState extends State<Armazon> {
             carpeta: Carpeta.informes, fase: 'Fase 2 (IA local y documentos)');
       case Carpeta.dietaActual:
         return PantallaDietaActual(
-            servicio: widget.dependencias.dietas, reloj: widget.reloj);
+            servicio: widget.dependencias.dietas,
+            informes: widget.dependencias.informes,
+            reloj: widget.reloj);
       case Carpeta.misDietas:
-        return PantallaMisDietas(servicio: widget.dependencias.dietas);
+        return PantallaMisDietas(
+            servicio: widget.dependencias.dietas,
+            informes: widget.dependencias.informes);
       case Carpeta.suplementacion:
         return const PantallaCarpetaPendiente(
             carpeta: Carpeta.suplementacion, fase: 'Fase 4');

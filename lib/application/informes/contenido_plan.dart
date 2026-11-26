@@ -1,0 +1,119 @@
+import '../../domain/dieta/plan.dart';
+
+const _meses = [
+  'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', //
+  'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE',
+];
+
+String _f(double v) => v.toStringAsFixed(0);
+
+class FilaAlimento {
+  const FilaAlimento(this.nombre, this.gramos, this.kcal, this.estado);
+  final String nombre;
+  final String gramos;
+  final String kcal;
+
+  /// «crudo», «cocinado» o vacío (según la descripción del alimento).
+  final String estado;
+}
+
+class OpcionPdf {
+  const OpcionPdf(this.titulo, this.filas, this.totales);
+  final String titulo;
+  final List<FilaAlimento> filas;
+  final String totales;
+}
+
+class ComidaPdf {
+  const ComidaPdf(this.titulo, this.objetivo, this.opciones);
+  final String titulo;
+  final String objetivo;
+  final List<OpcionPdf> opciones;
+}
+
+/// Contenido del PDF mensual, derivado únicamente del plan validado. El
+/// PDF se dibuja a partir de aquí, de modo que PDF y datos coinciden.
+class ContenidoPlan {
+  ContenidoPlan(this.plan)
+      : titulo = 'DIETA - ${_meses[plan.mes - 1]} ${plan.anio}',
+        nombreArchivo =
+            'NUTRIAPP_DIETA_${_meses[plan.mes - 1]}_${plan.anio}_v${plan.version}.pdf';
+
+  final PlanMensual plan;
+  final String titulo;
+  final String nombreArchivo;
+
+  String get subtitulo =>
+      'Versión ${plan.version} · generado el ${plan.creado.day.toString().padLeft(2, '0')}/'
+      '${plan.creado.month.toString().padLeft(2, '0')}/${plan.creado.year} · modo autónomo';
+
+  List<(String, String)> get objetivos {
+    final p = plan;
+    return [
+      ('Energía diaria', '${p.kcalObjetivo} kcal'),
+      ('Proteínas', '${p.pctProteina} % · ${_f(p.kcalObjetivo * p.pctProteina / 100 / 4)} g'),
+      ('Grasas', '${p.pctGrasa} % · ${_f(p.kcalObjetivo * p.pctGrasa / 100 / 9)} g'),
+      ('Carbohidratos',
+          '${p.pctCarbohidratos} % · ${_f(p.kcalObjetivo * p.pctCarbohidratos / 100 / 4)} g'),
+      ('Comidas al día', '${p.comidas.length}'),
+      (
+        'Excluidos (alergias e intolerancias)',
+        p.alergenosExcluidos.isEmpty
+            ? 'Ninguno'
+            : p.alergenosExcluidos.map((a) => a.etiqueta).join(', ')
+      ),
+    ];
+  }
+
+  List<ComidaPdf> get comidas => [
+        for (final c in plan.comidas)
+          ComidaPdf(
+            c.tipo.etiqueta.toUpperCase(),
+            'Objetivo: ${c.kcalObjetivo} kcal',
+            [
+              for (var i = 0; i < c.alternativas.length; i++)
+                () {
+                  final alt = c.alternativas[i];
+                  final t = alt.totales;
+                  return OpcionPdf(
+                    'Opción ${i + 1}',
+                    [
+                      for (final r in alt.raciones)
+                        FilaAlimento(
+                          r.nombre,
+                          '${_f(r.gramos)} g',
+                          '${_f(r.nutrientes.kcal)} kcal',
+                          _estado(r.nombre),
+                        ),
+                    ],
+                    '${_f(t.kcal)} kcal · P ${_f(t.proteinaG)} g · '
+                        'G ${_f(t.grasaG)} g · HC ${_f(t.carbohidratosG)} g'
+                        '${t.fibraG == null ? '' : ' · Fibra ${_f(t.fibraG!)} g'}',
+                  );
+                }(),
+            ],
+          ),
+      ];
+
+  static String _estado(String nombre) {
+    final n = nombre.toLowerCase();
+    if (n.contains('crud')) return 'crudo';
+    if (n.contains('cocid') || n.contains('asad')) return 'cocinado';
+    return '';
+  }
+
+  String get rotacion {
+    final n = plan.comidas.isEmpty ? 1 : plan.comidas.first.alternativas.length;
+    return 'Cada día se come una opción de cada comida, rotando: día 1 = opción 1, '
+        'día 2 = opción 2... hasta la opción $n, y vuelta a empezar. La lista de '
+        'la compra sigue la misma rotación.';
+  }
+
+  List<String> get avisos => plan.avisos;
+
+  String get pie =>
+      'Datos nutricionales: ${plan.fuenteDatos}. Plan orientativo generado por el '
+      'motor autónomo de NUTRIAPP; no sustituye la valoración de un profesional '
+      'sanitario. Revisa siempre la etiqueta de cada producto: el plan no garantiza '
+      'la ausencia de trazas de alérgenos.';
+}

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/dieta/servicio_dietas.dart';
+import '../../application/informes/servicio_informes.dart';
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
 import '../widgets/icono_carpeta.dart';
@@ -9,9 +10,11 @@ import '../widgets/vista_plan.dart';
 /// Carpeta 3 — MIS DIETAS: archivo por año y mes. Solo consulta; las
 /// versiones de un mismo mes se conservan todas.
 class PantallaMisDietas extends StatefulWidget {
-  const PantallaMisDietas({super.key, required this.servicio});
+  const PantallaMisDietas(
+      {super.key, required this.servicio, required this.informes});
 
   final ServicioDietas servicio;
+  final ServicioInformes informes;
 
   @override
   State<PantallaMisDietas> createState() => _PantallaMisDietasState();
@@ -79,7 +82,11 @@ class _PantallaMisDietasState extends State<PantallaMisDietas> {
                           ),
                           body: ListView(
                             padding: const EdgeInsets.all(16),
-                            children: [VistaPlan(plan: p)],
+                            children: [
+                              BotonesPdf(plan: p, informes: widget.informes),
+                              const SizedBox(height: 12),
+                              VistaPlan(plan: p),
+                            ],
                           ),
                         ),
                       ),

@@ -1,13 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/app.dart';
 import 'package:nutriapp/application/compra/servicio_compra.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/dieta/servicio_dietas.dart';
+import 'package:nutriapp/application/informes/exportador_pdf.dart';
+import 'package:nutriapp/application/informes/servicio_informes.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
+import 'package:nutriapp/data/informes/pdf_plan.dart';
 import 'package:nutriapp/composicion.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
 import 'package:nutriapp/domain/alimentos/base_completa.dart';
@@ -26,11 +30,27 @@ final BaseCompleta _baseCompleta = BaseCompleta.deJson(jsonDecode(
         File('assets/alimentos/base_completa.json').readAsStringSync())
     as Map<String, Object?>);
 
+class _ExportadorFalso implements ExportadorPdf {
+  final List<(String, List<int>)> vistos = [];
+  final List<(String, List<int>)> compartidos = [];
+
+  @override
+  Future<void> ver(Uint8List bytes, String nombre) async =>
+      vistos.add((nombre, bytes));
+
+  @override
+  Future<void> compartir(Uint8List bytes, String nombre) async =>
+      compartidos.add((nombre, bytes));
+}
+
 ServicioDietas _servicioDietas(RepositorioPerfil perfiles, RepositorioPlanes planes) =>
     ServicioDietas(
         perfiles: perfiles, planes: planes, cargarBase: () async => _base);
 
-NutriApp _app({RepositorioPerfil? perfil, RepositorioPlanes? planes}) {
+NutriApp _app(
+    {RepositorioPerfil? perfil,
+    RepositorioPlanes? planes,
+    ExportadorPdf? exportador}) {
   final perfiles = perfil ?? RepositorioPerfilMemoria();
   final dietas = _servicioDietas(perfiles, planes ?? RepositorioPlanesMemoria());
   return NutriApp(
@@ -40,6 +60,9 @@ NutriApp _app({RepositorioPerfil? perfil, RepositorioPlanes? planes}) {
       dietas: dietas,
       compra: ServicioCompra(
           dietas: dietas, marcas: RepositorioMarcasCompraMemoria()),
+      informes: ServicioInformes(
+          renderizar: generarPdfPlan,
+          exportador: exportador ?? _ExportadorFalso()),
       cargarBaseCompleta: () async => _baseCompleta,
     ),
   );
@@ -400,5 +423,34 @@ void main() {
     await tester.tap(find.text('Mes'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Mes completo (días 1–30)'), findsOneWidget);
+  });
+
+  testWidgets('PDF: ver y descargar desde DIETA ACTUAL', (tester) async {
+    await _tamano(tester, const Size(1194, 3000));
+    final perfiles = RepositorioPerfilMemoria(_perfilCompleto);
+    final planes = RepositorioPlanesMemoria();
+    await _servicioDietas(perfiles, planes).generar(_noviembre2026());
+    final exportador = _ExportadorFalso();
+    await tester.pumpWidget(
+        _app(perfil: perfiles, planes: planes, exportador: exportador));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dieta'));
+    await tester.pumpAndSettle();
+
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('boton_ver_pdf')));
+      await Future<void>.delayed(const Duration(seconds: 2));
+    });
+    await tester.pumpAndSettle();
+    expect(exportador.vistos.single.$1, 'NUTRIAPP_DIETA_NOVIEMBRE_2026_v1.pdf');
+    expect(String.fromCharCodes(exportador.vistos.single.$2.sublist(0, 5)),
+        '%PDF-');
+
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('boton_compartir_pdf')));
+      await Future<void>.delayed(const Duration(seconds: 2));
+    });
+    await tester.pumpAndSettle();
+    expect(exportador.compartidos.length, 1);
   });
 }
