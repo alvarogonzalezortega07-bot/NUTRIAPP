@@ -25,7 +25,10 @@ class MotorGemma implements MotorAnalisis {
 
   LiteRtLmVariant get _variante => _usarE2b ? _e2b : _e4b;
   String get _nombre => _usarE2b ? 'Gemma 4 E2B' : 'Gemma 4 E4B';
-  double get _gb => (_variante.file?.sizeBytes ?? 0) / 1e9;
+  double get _gb {
+    final int? b = _variante.file.sizeBytes;
+    return (b ?? 0) / 1e9;
+  }
 
   Future<void> _iniciar() async {
     if (_iniciado) return;
@@ -36,7 +39,7 @@ class MotorGemma implements MotorAnalisis {
   }
 
   Future<bool> _instalado(LiteRtLmVariant v) async {
-    final f = v.file?.installFilename;
+    final String? f = v.file.installFilename;
     return f != null && await FlutterEdgeAi.isModelInstalled(f);
   }
 
