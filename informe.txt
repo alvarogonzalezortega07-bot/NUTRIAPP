@@ -1,0 +1,21 @@
+Anatomical heart -> assets/Anatomical heart/3D/anatomical_heart_3d.png
+Avocado -> assets/Avocado/3D/avocado_3d.png
+Bar chart -> assets/Bar chart/3D/bar_chart_3d.png
+Books -> assets/Books/3D/books_3d.png
+Camera with flash -> assets/Camera with flash/3D/camera_with_flash_3d.png
+Chart increasing -> assets/Chart increasing/3D/chart_increasing_3d.png
+Clipboard -> assets/Clipboard/3D/clipboard_3d.png
+Dna -> assets/Dna/3D/dna_3d.png
+Fork and knife with plate -> assets/Fork and knife with plate/3D/fork_and_knife_with_plate_3d.png
+Green salad -> assets/Green salad/3D/green_salad_3d.png
+House -> assets/House/3D/house_3d.png
+Magnifying glass tilted left -> assets/Magnifying glass tilted left/3D/magnifying_glass_tilted_left_3d.png
+Microscope -> assets/Microscope/3D/microscope_3d.png
+Mobile phone -> assets/Mobile phone/3D/mobile_phone_3d.png
+Notebook with decorative cover -> assets/Notebook with decorative cover/3D/notebook_with_decorative_cover_3d.png
+Person -> assets/Person/Default/3D/person_3d_default.png
+Pill -> assets/Pill/3D/pill_3d.png
+Red apple -> assets/Red apple/3D/red_apple_3d.png
+Shopping cart -> assets/Shopping cart/3D/shopping_cart_3d.png
+Spiral calendar -> assets/Spiral calendar/3D/spiral_calendar_3d.png
+Test tube -> assets/Test tube/3D/test_tube_3d.png
