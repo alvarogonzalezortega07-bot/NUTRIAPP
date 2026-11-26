@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'application/perfil/repositorio_perfil.dart';
+import 'composicion.dart';
 import 'presentation/pantallas/ajustes.dart';
 import 'presentation/pantallas/carpeta_pendiente.dart';
+import 'presentation/pantallas/dieta_actual.dart';
 import 'presentation/pantallas/inicio.dart';
+import 'presentation/pantallas/mis_dietas.dart';
 import 'presentation/pantallas/perfil.dart';
 import 'presentation/tema/carpetas.dart';
 import 'presentation/tema/tema.dart';
@@ -11,9 +13,9 @@ import 'presentation/widgets/barra_inferior.dart';
 import 'presentation/widgets/barra_superior.dart';
 
 class NutriApp extends StatelessWidget {
-  const NutriApp({super.key, required this.repositorioPerfil, this.reloj});
+  const NutriApp({super.key, required this.dependencias, this.reloj});
 
-  final RepositorioPerfil repositorioPerfil;
+  final Dependencias dependencias;
 
   /// Permite fijar la fecha en las pruebas. Por defecto, la fecha local.
   final DateTime Function()? reloj;
@@ -26,8 +28,7 @@ class NutriApp extends StatelessWidget {
       theme: temaClaro(),
       darkTheme: temaOscuro(),
       themeMode: ThemeMode.light,
-      home: Armazon(
-          reloj: reloj ?? DateTime.now, repositorioPerfil: repositorioPerfil),
+      home: Armazon(reloj: reloj ?? DateTime.now, dependencias: dependencias),
     );
   }
 }
@@ -35,11 +36,10 @@ class NutriApp extends StatelessWidget {
 /// Estructura común: barra superior (Inicio y Atrás), contenido de la
 /// carpeta activa y barra inferior. Mantiene el historial de navegación.
 class Armazon extends StatefulWidget {
-  const Armazon(
-      {super.key, required this.reloj, required this.repositorioPerfil});
+  const Armazon({super.key, required this.reloj, required this.dependencias});
 
   final DateTime Function() reloj;
-  final RepositorioPerfil repositorioPerfil;
+  final Dependencias dependencias;
 
   @override
   State<Armazon> createState() => _ArmazonState();
@@ -79,16 +79,15 @@ class _ArmazonState extends State<Armazon> {
       case Carpeta.inicio:
         return PantallaInicio(alAbrir: _abrir, fecha: widget.reloj());
       case Carpeta.perfil:
-        return PantallaPerfil(repositorio: widget.repositorioPerfil);
+        return PantallaPerfil(repositorio: widget.dependencias.perfiles);
       case Carpeta.informes:
         return const PantallaCarpetaPendiente(
             carpeta: Carpeta.informes, fase: 'Fase 2 (IA local y documentos)');
       case Carpeta.dietaActual:
-        return const PantallaCarpetaPendiente(
-            carpeta: Carpeta.dietaActual, fase: 'Fase 1 (generador autónomo)');
+        return PantallaDietaActual(
+            servicio: widget.dependencias.dietas, reloj: widget.reloj);
       case Carpeta.misDietas:
-        return const PantallaCarpetaPendiente(
-            carpeta: Carpeta.misDietas, fase: 'Fase 1 (archivo mensual)');
+        return PantallaMisDietas(servicio: widget.dependencias.dietas);
       case Carpeta.suplementacion:
         return const PantallaCarpetaPendiente(
             carpeta: Carpeta.suplementacion, fase: 'Fase 4');

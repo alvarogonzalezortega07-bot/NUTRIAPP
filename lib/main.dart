@@ -5,5 +5,5 @@ import 'composicion.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(NutriApp(repositorioPerfil: crearRepositorioPerfil()));
+  runApp(NutriApp(dependencias: crearDependencias()));
 }

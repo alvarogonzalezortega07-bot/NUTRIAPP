@@ -1,11 +1,47 @@
 import 'package:material_ui/material_ui.dart';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/app.dart';
+import 'package:nutriapp/application/dieta/repositorio_planes.dart';
+import 'package:nutriapp/application/dieta/servicio_dietas.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
+import 'package:nutriapp/composicion.dart';
+import 'package:nutriapp/domain/alimentos/alimento.dart';
+import 'package:nutriapp/domain/motor/modelos.dart';
+import 'package:nutriapp/domain/perfil/perfil.dart';
 import 'package:nutriapp/presentation/pantallas/inicio.dart';
 import 'package:nutriapp/presentation/tema/carpetas.dart';
 
 DateTime _noviembre2026() => DateTime(2026, 11, 26);
+
+final BaseAlimentos _base = BaseAlimentos.deJson(jsonDecode(
+        File('assets/alimentos/alimentos_usda.json').readAsStringSync())
+    as Map<String, Object?>);
+
+NutriApp _app({RepositorioPerfil? perfil, RepositorioPlanes? planes}) {
+  final perfiles = perfil ?? RepositorioPerfilMemoria();
+  return NutriApp(
+    reloj: _noviembre2026,
+    dependencias: Dependencias(
+      perfiles: perfiles,
+      dietas: ServicioDietas(
+        perfiles: perfiles,
+        planes: planes ?? RepositorioPlanesMemoria(),
+        cargarBase: () async => _base,
+      ),
+    ),
+  );
+}
+
+const _perfilCompleto = PerfilNutricional(
+    edad: 35,
+    sexo: Sexo.hombre,
+    alturaCm: 180,
+    pesoKg: 80,
+    objetivo: Objetivo.recomposicion,
+    numeroComidas: 5);
 
 Future<void> _tamano(WidgetTester tester, Size logico) async {
   tester.view.devicePixelRatio = 1;
@@ -23,7 +59,7 @@ void main() {
       (tester) async {
     await _tamano(tester, const Size(1194, 1600));
     await tester.pumpWidget(
-        NutriApp(repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
+        _app());
     await tester.pumpAndSettle();
 
     expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
@@ -42,7 +78,7 @@ void main() {
   testWidgets('portada en móvil sin desbordamientos', (tester) async {
     await _tamano(tester, const Size(390, 844));
     await tester.pumpWidget(
-        NutriApp(repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
+        _app());
     await tester.pumpAndSettle();
     expect(find.text('NUTRIAPP'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -50,8 +86,7 @@ void main() {
 
   testWidgets('menú Más, botón Atrás y botón Inicio', (tester) async {
     await _tamano(tester, const Size(1194, 1600));
-    await tester.pumpWidget(NutriApp(
-        repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
+    await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Más'));
@@ -82,8 +117,7 @@ void main() {
 
   testWidgets('el botón central abre DIETA ACTUAL', (tester) async {
     await _tamano(tester, const Size(390, 844));
-    await tester.pumpWidget(NutriApp(
-        repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
+    await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dieta'));
     await tester.pumpAndSettle();
@@ -95,7 +129,7 @@ void main() {
       (tester) async {
     await _tamano(tester, const Size(1194, 1600));
     await tester.pumpWidget(
-        NutriApp(repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
+        _app());
     await tester.pumpAndSettle();
 
     await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
@@ -119,7 +153,7 @@ void main() {
       (tester) async {
     await _tamano(tester, const Size(1194, 1600));
     await tester.pumpWidget(
-        NutriApp(repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
+        _app());
     await tester.pumpAndSettle();
     await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
     await tester.pumpAndSettle();
@@ -141,7 +175,7 @@ void main() {
     await _tamano(tester, const Size(1194, 1600));
     final repo = RepositorioPerfilMemoria();
     await tester.pumpWidget(
-        NutriApp(repositorioPerfil: repo, reloj: _noviembre2026));
+        _app(perfil: repo));
     await tester.pumpAndSettle();
     await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
     await tester.pumpAndSettle();
@@ -168,8 +202,7 @@ void main() {
   testWidgets('perfil: añade y elimina instrucciones con confirmación',
       (tester) async {
     await _tamano(tester, const Size(1194, 1600));
-    await tester.pumpWidget(NutriApp(
-        repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
+    await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
     await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
     await tester.pumpAndSettle();
@@ -189,5 +222,67 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Eliminar'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sin_instrucciones')), findsOneWidget);
+  });
+
+  testWidgets('DIETA ACTUAL sin perfil: pendiente y botón inactivo',
+      (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dieta'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('estado_pendiente')), findsOneWidget);
+    expect(find.text('Perfil incompleto'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('boton_generar')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('titulo_plan')), findsNothing);
+  });
+
+  testWidgets('GENERAR DIETA crea el plan, lo archiva y versiona',
+      (tester) async {
+    await _tamano(tester, const Size(1194, 2400));
+    final planes = RepositorioPlanesMemoria();
+    await tester.pumpWidget(_app(
+        perfil: RepositorioPerfilMemoria(_perfilCompleto), planes: planes));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dieta'));
+    await tester.pumpAndSettle();
+    expect(find.text('Perfil con datos esenciales'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('boton_generar')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('titulo_plan')), findsOneWidget);
+    expect(find.text('DIETA - NOVIEMBRE 2026'), findsOneWidget);
+    expect(find.text('Desayuno'), findsOneWidget);
+    expect(find.text('Cena'), findsOneWidget);
+    expect((await planes.listar()).single.id, '2026_11_v1');
+
+    await tester.tap(find.byKey(const Key('alt_desayuno_2')));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.byKey(const Key('boton_regenerar')));
+    await tester.tap(find.byKey(const Key('boton_regenerar')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Generar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Versión 2 · modo autónomo'), findsOneWidget);
+
+    await tester.tap(find.text('Más'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mas_misDietas')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('archivo_2026_11_v1')), findsOneWidget);
+    expect(find.byKey(const Key('archivo_2026_11_v2')), findsOneWidget);
+  });
+
+  testWidgets('MIS DIETAS vacío muestra estado vacío', (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Más'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mas_misDietas')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('archivo_vacio')), findsOneWidget);
   });
 }
