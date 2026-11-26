@@ -4,6 +4,7 @@ import 'composicion.dart';
 import 'presentation/pantallas/ajustes.dart';
 import 'presentation/pantallas/alimentos.dart';
 import 'presentation/pantallas/carpeta_pendiente.dart';
+import 'presentation/pantallas/compra.dart';
 import 'presentation/pantallas/dieta_actual.dart';
 import 'presentation/pantallas/inicio.dart';
 import 'presentation/pantallas/mis_dietas.dart';
@@ -111,8 +112,8 @@ class _ArmazonState extends State<Armazon> {
         return const PantallaCarpetaPendiente(
             carpeta: Carpeta.escaner, fase: 'Fase 3');
       case Carpeta.compra:
-        return const PantallaCarpetaPendiente(
-            carpeta: Carpeta.compra, fase: 'Fase 3');
+        return PantallaCompra(
+            servicio: widget.dependencias.compra, reloj: widget.reloj);
     }
   }
 

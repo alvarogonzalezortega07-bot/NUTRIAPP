@@ -104,6 +104,13 @@ class _VistaPlanState extends State<VistaPlan> {
           _comida(c),
           const SizedBox(height: 10),
         ],
+        const Text(
+          'Cómo usar las opciones: cada día se come una opción de cada comida, '
+          'rotando (día 1 → opción 1, día 2 → opción 2…). La lista de la compra '
+          'sigue esta misma rotación.',
+          style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario),
+        ),
+        const SizedBox(height: 6),
         Text(
           'Datos nutricionales: ${p.fuenteDatos}. Valores orientativos; '
           'no sustituyen la valoración de un profesional.',

@@ -20,6 +20,9 @@ class ServicioDietas {
 
   Future<BaseAlimentos> _obtenerBase() async => _base ??= await cargarBase();
 
+  /// Base de alimentos del generador (para otros casos de uso).
+  Future<BaseAlimentos> baseAlimentos() => _obtenerBase();
+
   /// Última versión del plan del mes local indicado, o null.
   Future<PlanMensual?> planDelMes(DateTime fecha) async {
     final delMes = (await planes.listar())

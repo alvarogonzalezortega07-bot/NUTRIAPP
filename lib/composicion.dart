@@ -4,10 +4,12 @@ import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
+import 'application/compra/servicio_compra.dart';
 import 'application/dieta/repositorio_planes.dart';
 import 'application/dieta/servicio_dietas.dart';
 import 'application/perfil/repositorio_perfil.dart';
 import 'data/cifrado/almacen_cifrado.dart';
+import 'data/compra/repositorio_marcas_cifrado.dart';
 import 'data/dieta/repositorio_planes_cifrado.dart';
 import 'data/perfil/repositorio_perfil_cifrado.dart';
 import 'data/plataforma/almacen_clave_seguro.dart';
@@ -19,11 +21,13 @@ class Dependencias {
   Dependencias({
     required this.perfiles,
     required this.dietas,
+    required this.compra,
     required Future<BaseCompleta> Function() cargarBaseCompleta,
   }) : _cargarBaseCompleta = cargarBaseCompleta;
 
   final RepositorioPerfil perfiles;
   final ServicioDietas dietas;
+  final ServicioCompra compra;
   final Future<BaseCompleta> Function() _cargarBaseCompleta;
   Future<BaseCompleta>? _baseCompleta;
 
@@ -51,9 +55,11 @@ Future<BaseAlimentos> cargarBaseAlimentos() async {
 Dependencias crearDependencias() {
   final RepositorioPerfil perfiles;
   final RepositorioPlanes planes;
+  final RepositorioMarcasCompra marcas;
   if (kIsWeb) {
     perfiles = RepositorioPerfilMemoria();
     planes = RepositorioPlanesMemoria();
+    marcas = RepositorioMarcasCompraMemoria();
   } else {
     final almacen = AlmacenCifrado(
       clave: AlmacenClaveSeguro(),
@@ -61,11 +67,14 @@ Dependencias crearDependencias() {
     );
     perfiles = RepositorioPerfilCifrado(almacen);
     planes = RepositorioPlanesCifrado(almacen);
+    marcas = RepositorioMarcasCompraCifrado(almacen);
   }
+  final dietas = ServicioDietas(
+      perfiles: perfiles, planes: planes, cargarBase: cargarBaseAlimentos);
   return Dependencias(
     perfiles: perfiles,
-    dietas: ServicioDietas(
-        perfiles: perfiles, planes: planes, cargarBase: cargarBaseAlimentos),
+    dietas: dietas,
+    compra: ServicioCompra(dietas: dietas, marcas: marcas),
     cargarBaseCompleta: cargarBaseCompleta,
   );
 }

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/app.dart';
+import 'package:nutriapp/application/compra/servicio_compra.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/dieta/servicio_dietas.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
@@ -25,17 +26,20 @@ final BaseCompleta _baseCompleta = BaseCompleta.deJson(jsonDecode(
         File('assets/alimentos/base_completa.json').readAsStringSync())
     as Map<String, Object?>);
 
+ServicioDietas _servicioDietas(RepositorioPerfil perfiles, RepositorioPlanes planes) =>
+    ServicioDietas(
+        perfiles: perfiles, planes: planes, cargarBase: () async => _base);
+
 NutriApp _app({RepositorioPerfil? perfil, RepositorioPlanes? planes}) {
   final perfiles = perfil ?? RepositorioPerfilMemoria();
+  final dietas = _servicioDietas(perfiles, planes ?? RepositorioPlanesMemoria());
   return NutriApp(
     reloj: _noviembre2026,
     dependencias: Dependencias(
       perfiles: perfiles,
-      dietas: ServicioDietas(
-        perfiles: perfiles,
-        planes: planes ?? RepositorioPlanesMemoria(),
-        cargarBase: () async => _base,
-      ),
+      dietas: dietas,
+      compra: ServicioCompra(
+          dietas: dietas, marcas: RepositorioMarcasCompraMemoria()),
       cargarBaseCompleta: () async => _baseCompleta,
     ),
   );
@@ -359,5 +363,42 @@ void main() {
         }
       }
     }
+  });
+
+  testWidgets('COMPRA sin plan muestra estado vacío', (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Más'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mas_compra')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('compra_vacia')), findsOneWidget);
+  });
+
+  testWidgets('COMPRA desde el plan vigente: lista semanal y marcas',
+      (tester) async {
+    await _tamano(tester, const Size(1194, 3000));
+    final perfiles = RepositorioPerfilMemoria(_perfilCompleto);
+    final planes = RepositorioPlanesMemoria();
+    final r = await _servicioDietas(perfiles, planes).generar(_noviembre2026());
+    expect(r.esValido, isTrue);
+    await tester.pumpWidget(_app(perfil: perfiles, planes: planes));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Más'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mas_compra')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('resumen_compra')), findsOneWidget);
+    final casilla = find.byType(CheckboxListTile).first;
+    expect(casilla, findsOneWidget);
+    expect(tester.widget<CheckboxListTile>(casilla).value, isFalse);
+    await tester.tap(casilla);
+    await tester.pumpAndSettle();
+    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile).first).value,
+        isTrue);
+    await tester.tap(find.text('Mes'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Mes completo (días 1–30)'), findsOneWidget);
   });
 }
