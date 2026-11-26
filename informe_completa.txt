@@ -1,0 +1,35 @@
+Alimentos totales: 7793
+Con macronutrientes completos: 7793
+Categorías: 25
+Sin traducir: []
+Nombres en español: 326
+Tamaño: 1572943 bytes
+  kcal: 7793/7793
+  proteina_g: 7793/7793
+  grasa_g: 7793/7793
+  carbohidratos_g: 7793/7793
+  fibra_g: 7231/7793
+  azucares_g: 6007/7793
+  grasa_saturada_g: 7450/7793
+  grasa_monoinsaturada_g: 7277/7793
+  grasa_poliinsaturada_g: 7279/7793
+  colesterol_mg: 7394/7793
+  agua_g: 7793/7793
+  sodio_mg: 7709/7793
+  potasio_mg: 7516/7793
+  calcio_mg: 7708/7793
+  hierro_mg: 7713/7793
+  magnesio_mg: 7421/7793
+  fosforo_mg: 7467/7793
+  zinc_mg: 7406/7793
+  vitamina_a_ug: 6918/7793
+  vitamina_c_mg: 7332/7793
+  vitamina_d_ug: 5185/7793
+  vitamina_e_mg: 5580/7793
+  vitamina_k_ug: 5054/7793
+  tiamina_mg: 7402/7793
+  riboflavina_mg: 7421/7793
+  niacina_mg: 7402/7793
+  vitamina_b6_mg: 7262/7793
+  folato_ug: 6851/7793
+  vitamina_b12_ug: 7113/7793
