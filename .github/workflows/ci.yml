@@ -101,6 +101,9 @@ jobs:
           mkdir -p /tmp/estado && cd /tmp/estado
           cp "$GITHUB_WORKSPACE"/ci-logs/*.log . 2>/dev/null || true
           if [ -d "$GITHUB_WORKSPACE/build/web" ]; then cp -r "$GITHUB_WORKSPACE/build/web" ./web; fi
+          mkdir -p gen
+          cp "$GITHUB_WORKSPACE"/android/app/build.gradle* gen/ 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE"/android/app/src/main/AndroidManifest.xml gen/ 2>/dev/null || true
           {
             echo "# Estado CI"
             echo "commit: $GITHUB_SHA"

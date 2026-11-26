@@ -1,14 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../application/perfil/repositorio_perfil.dart';
 import '../../domain/motor/calculadora.dart';
 import '../../domain/motor/modelos.dart';
+import '../../domain/perfil/perfil.dart';
 import '../tema/carpetas.dart';
 import 'carpeta_pendiente.dart';
 
-/// Fase 1: datos corporales básicos con cálculo visible de IMC, TMB y GET
-/// mediante el motor autónomo. La persistencia llega en el siguiente paso.
+/// Carpeta 1 — PERFIL NUTRICIONAL: datos, objetivos y preferencias, con
+/// guardado explícito y cálculo visible mediante el motor autónomo.
 class PantallaPerfil extends StatefulWidget {
-  const PantallaPerfil({super.key});
+  const PantallaPerfil({super.key, required this.repositorio});
+
+  final RepositorioPerfil repositorio;
 
   @override
   State<PantallaPerfil> createState() => _PantallaPerfilState();
@@ -21,8 +25,47 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   final _altura = TextEditingController();
   final _edad = TextEditingController();
   final _mlg = TextEditingController();
-  Sexo? _sexo;
-  NivelActividad _actividad = NivelActividad.moderado;
+  final _nuevaInstruccion = TextEditingController();
+
+  PerfilNutricional _perfil = const PerfilNutricional();
+  bool _cargando = true;
+  bool _cambios = false;
+  String? _errorCarga;
+  int _pestana = 0;
+  TipoInstruccion _tipoNueva = TipoInstruccion.gusto;
+  bool _permanenteNueva = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _cargar();
+  }
+
+  Future<void> _cargar() async {
+    try {
+      final p = await widget.repositorio.cargar();
+      if (!mounted) return;
+      setState(() {
+        _perfil = p ?? const PerfilNutricional();
+        _edad.text = _perfil.edad?.toString() ?? '';
+        _altura.text = _texto(_perfil.alturaCm);
+        _peso.text = _texto(_perfil.pesoKg);
+        _mlg.text = _texto(_perfil.masaLibreGrasaKg);
+        _cargando = false;
+      });
+    } on Exception catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _errorCarga = 'No se pudo leer el perfil guardado: $e';
+        _cargando = false;
+      });
+    }
+  }
+
+  String _texto(double? v) {
+    if (v == null) return '';
+    return v == v.roundToDouble() ? v.toInt().toString() : v.toString();
+  }
 
   @override
   void dispose() {
@@ -30,87 +73,172 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     _altura.dispose();
     _edad.dispose();
     _mlg.dispose();
+    _nuevaInstruccion.dispose();
     super.dispose();
   }
 
   double? _num(TextEditingController c) =>
       double.tryParse(c.text.trim().replaceAll(',', '.'));
 
+  void _modificar(PerfilNutricional nuevo) => setState(() {
+        _perfil = nuevo;
+        _cambios = true;
+      });
+
+  void _sincronizarCampos() {
+    _perfil = _perfil.copiar(
+      edad: () => int.tryParse(_edad.text.trim()),
+      alturaCm: () => _num(_altura),
+      pesoKg: () => _num(_peso),
+      masaLibreGrasaKg: () => _mlg.text.trim().isEmpty ? null : _num(_mlg),
+    );
+  }
+
+  Future<void> _guardar() async {
+    _sincronizarCampos();
+    final mensajero = ScaffoldMessenger.of(context);
+    try {
+      await widget.repositorio.guardar(_perfil);
+      if (!mounted) return;
+      setState(() => _cambios = false);
+      mensajero.showSnackBar(
+          const SnackBar(content: Text('Perfil guardado de forma cifrada.')));
+    } on Exception catch (e) {
+      mensajero.showSnackBar(
+          SnackBar(content: Text('No se pudo guardar el perfil: $e')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: EdgeInsets.zero,
+    if (_cargando) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final error = _errorCarga;
+    return Column(
       children: [
         const CabeceraCarpeta(
           carpeta: Carpeta.perfil,
-          subtitulo: 'Datos básicos y cálculo energético',
+          subtitulo: 'Datos, objetivos y preferencias personales',
         ),
+        if (error != null)
+          MaterialBanner(
+            content: Text(error),
+            actions: [
+              TextButton(
+                  onPressed: () => setState(() => _errorCarga = null),
+                  child: const Text('Cerrar')),
+            ],
+          ),
         Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          child: SegmentedButton<int>(
+            key: const Key('pestanas_perfil'),
+            segments: const [
+              ButtonSegment(value: 0, label: Text('Datos')),
+              ButtonSegment(value: 1, label: Text('Objetivos')),
+              ButtonSegment(value: 2, label: Text('Preferencias')),
+            ],
+            selected: {_pestana},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => setState(() => _pestana = s.first),
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(16),
             children: [
-              _tarjeta(
-                titulo: 'DATOS BÁSICOS',
-                hijos: [
-                  Row(children: [
-                    Expanded(
-                        child: _campo(_edad, 'Edad', 'años',
-                            const Key('campo_edad'))),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: DropdownButtonFormField<Sexo>(
-                        key: const Key('campo_sexo'),
-                        initialValue: _sexo,
-                        decoration: const InputDecoration(labelText: 'Sexo'),
-                        items: const [
-                          DropdownMenuItem(
-                              value: Sexo.hombre, child: Text('Hombre')),
-                          DropdownMenuItem(
-                              value: Sexo.mujer, child: Text('Mujer')),
-                        ],
-                        onChanged: (v) => setState(() => _sexo = v),
-                      ),
-                    ),
-                  ]),
-                  const SizedBox(height: 10),
-                  Row(children: [
-                    Expanded(
-                        child: _campo(_altura, 'Altura', 'cm',
-                            const Key('campo_altura'))),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: _campo(
-                            _peso, 'Peso', 'kg', const Key('campo_peso'))),
-                  ]),
-                  const SizedBox(height: 10),
-                  _campo(_mlg, 'Masa libre de grasa (opcional)', 'kg',
-                      const Key('campo_mlg')),
-                  const SizedBox(height: 10),
-                  DropdownButtonFormField<NivelActividad>(
-                    key: const Key('campo_actividad'),
-                    initialValue: _actividad,
-                    isExpanded: true,
-                    decoration:
-                        const InputDecoration(labelText: 'Actividad física'),
-                    items: [
-                      for (final a in NivelActividad.values)
-                        DropdownMenuItem(value: a, child: Text(a.etiqueta)),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _actividad = v);
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              _resultados(),
+              if (_pestana == 0) ..._pestanaDatos(),
+              if (_pestana == 1) ..._pestanaObjetivos(),
+              if (_pestana == 2) ..._pestanaPreferencias(),
             ],
           ),
         ),
+        _barraGuardar(),
       ],
     );
   }
+
+  Widget _barraGuardar() {
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              _cambios ? 'Cambios sin guardar' : 'Todo guardado',
+              key: const Key('estado_guardado'),
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: _cambios
+                    ? const Color(0xFF8A4A00)
+                    : Carpeta.perfil.colorOscuro,
+              ),
+            ),
+          ),
+          FilledButton.icon(
+            key: const Key('boton_guardar'),
+            onPressed: _guardar,
+            icon: const Icon(Icons.save_rounded),
+            label: const Text('Guardar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------- Pestaña DATOS ----------
+  List<Widget> _pestanaDatos() => [
+        _tarjeta(titulo: 'DATOS BÁSICOS', hijos: [
+          Row(children: [
+            Expanded(
+                child:
+                    _campo(_edad, 'Edad', 'años', const Key('campo_edad'))),
+            const SizedBox(width: 10),
+            Expanded(
+              child: DropdownButtonFormField<Sexo>(
+                key: const Key('campo_sexo'),
+                initialValue: _perfil.sexo,
+                decoration: const InputDecoration(labelText: 'Sexo'),
+                items: const [
+                  DropdownMenuItem(value: Sexo.hombre, child: Text('Hombre')),
+                  DropdownMenuItem(value: Sexo.mujer, child: Text('Mujer')),
+                ],
+                onChanged: (v) => _modificar(_perfil.copiar(sexo: () => v)),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(
+                child: _campo(
+                    _altura, 'Altura', 'cm', const Key('campo_altura'))),
+            const SizedBox(width: 10),
+            Expanded(
+                child: _campo(_peso, 'Peso', 'kg', const Key('campo_peso'))),
+          ]),
+          const SizedBox(height: 10),
+          _campo(_mlg, 'Masa libre de grasa (opcional)', 'kg',
+              const Key('campo_mlg')),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<NivelActividad>(
+            key: const Key('campo_actividad'),
+            initialValue: _perfil.actividad,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Actividad física'),
+            items: [
+              for (final a in NivelActividad.values)
+                DropdownMenuItem(value: a, child: Text(a.etiqueta)),
+            ],
+            onChanged: (v) {
+              if (v != null) _modificar(_perfil.copiar(actividad: v));
+            },
+          ),
+        ]),
+        const SizedBox(height: 12),
+        _resultados(),
+      ];
 
   Widget _campo(
       TextEditingController c, String etiqueta, String unidad, Key clave) {
@@ -119,10 +247,221 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       controller: c,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(labelText: etiqueta, suffixText: unidad),
-      onChanged: (_) => setState(() {}),
+      onChanged: (_) => setState(() {
+        _sincronizarCampos();
+        _cambios = true;
+      }),
     );
   }
 
+  Widget _resultados() {
+    final datos = _perfil.datosCorporales;
+    if (datos == null) {
+      return _tarjeta(titulo: 'RESULTADOS', hijos: const [
+        Text('Introduce edad, sexo, altura y peso para calcular.',
+            key: Key('aviso_faltan_datos')),
+      ]);
+    }
+    final tmb = _calc.calcularTmb(datos);
+    final valor = tmb.valor;
+    if (!tmb.esValido || valor == null) {
+      return _tarjeta(titulo: 'RESULTADOS', hijos: [
+        for (final e in tmb.errores)
+          Text('• ${e.mensaje}',
+              style: const TextStyle(color: Color(0xFF9E1F4B))),
+      ]);
+    }
+    final imc = _calc.imc(datos.pesoKg, datos.alturaCm);
+    final gastoTotal =
+        _calc.gastoEnergeticoTotal(valor.kcal, _perfil.actividad);
+    return _tarjeta(titulo: 'RESULTADOS', hijos: [
+      _fila(
+          'IMC',
+          '${imc.toStringAsFixed(1)} · ${_calc.categoriaImc(imc).etiqueta}',
+          const Key('resultado_imc')),
+      _fila('Metabolismo basal', '${valor.kcal.round()} kcal',
+          const Key('resultado_tmb')),
+      _fila('Gasto energético total', '${gastoTotal.round()} kcal',
+          const Key('resultado_get')),
+      const SizedBox(height: 8),
+      Text('Método: ${valor.metodo.nombre}',
+          style: const TextStyle(fontWeight: FontWeight.w600)),
+      for (final s in valor.supuestos)
+        Text('• $s',
+            style: const TextStyle(
+                fontSize: 12, color: ColoresApp.textoSecundario)),
+    ]);
+  }
+
+  // ---------- Pestaña OBJETIVOS ----------
+  List<Widget> _pestanaObjetivos() => [
+        _tarjeta(titulo: 'OBJETIVO', hijos: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final o in Objetivo.values)
+                ChoiceChip(
+                  key: Key('objetivo_${o.name}'),
+                  label: Text(o.etiqueta),
+                  selected: _perfil.objetivo == o,
+                  onSelected: (_) =>
+                      _modificar(_perfil.copiar(objetivo: () => o)),
+                ),
+            ],
+          ),
+        ]),
+        const SizedBox(height: 12),
+        _tarjeta(titulo: 'HÁBITOS', hijos: [
+          const Text('Número de comidas al día'),
+          const SizedBox(height: 6),
+          SegmentedButton<int>(
+            key: const Key('numero_comidas'),
+            segments: const [
+              ButtonSegment(value: 3, label: Text('3')),
+              ButtonSegment(value: 4, label: Text('4')),
+              ButtonSegment(value: 5, label: Text('5')),
+            ],
+            selected: {_perfil.numeroComidas},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) =>
+                _modificar(_perfil.copiar(numeroComidas: s.first)),
+          ),
+          const SizedBox(height: 14),
+          Text('Entrenamiento: ${_perfil.sesionesSemana} sesiones/semana'),
+          Slider(
+            key: const Key('sesiones_semana'),
+            value: _perfil.sesionesSemana.toDouble(),
+            min: 0,
+            max: 14,
+            divisions: 14,
+            label: '${_perfil.sesionesSemana}',
+            onChanged: (v) =>
+                _modificar(_perfil.copiar(sesionesSemana: v.round())),
+          ),
+          SwitchListTile(
+            key: const Key('turnos_rotatorios'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Trabajo a turnos rotatorios'),
+            value: _perfil.turnosRotatorios,
+            onChanged: (v) => _modificar(_perfil.copiar(turnosRotatorios: v)),
+          ),
+          SwitchListTile(
+            key: const Key('interes_ayuno'),
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Interés en ayuno intermitente'),
+            subtitle: const Text(
+                'Opcional. Se evaluará su seguridad; nunca se impone.'),
+            value: _perfil.interesAyuno,
+            onChanged: (v) => _modificar(_perfil.copiar(interesAyuno: v)),
+          ),
+        ]),
+      ];
+
+  // ---------- Pestaña PREFERENCIAS ----------
+  List<Widget> _pestanaPreferencias() => [
+        _tarjeta(titulo: 'PREFERENCIAS E INSTRUCCIONES PERSONALES', hijos: [
+          if (_perfil.instrucciones.isEmpty)
+            const Text('Aún no hay instrucciones.',
+                key: Key('sin_instrucciones')),
+          for (final i in _perfil.instrucciones)
+            Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              child: ListTile(
+                title: Text(i.texto),
+                subtitle: Text(
+                    '${i.tipo.etiqueta} · ${i.permanente ? 'Permanente' : 'Temporal'}'),
+                trailing: IconButton(
+                  tooltip: 'Eliminar instrucción',
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  onPressed: () => _confirmarEliminar(i),
+                ),
+              ),
+            ),
+          const SizedBox(height: 8),
+          TextField(
+            key: const Key('campo_instruccion'),
+            controller: _nuevaInstruccion,
+            minLines: 1,
+            maxLines: 3,
+            decoration: const InputDecoration(
+              labelText: 'Nueva instrucción',
+              hintText: 'Ej.: «No me gustan las alcachofas»',
+            ),
+          ),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<TipoInstruccion>(
+            key: const Key('tipo_instruccion'),
+            initialValue: _tipoNueva,
+            decoration: const InputDecoration(labelText: 'Tipo'),
+            items: [
+              for (final t in TipoInstruccion.values)
+                DropdownMenuItem(value: t, child: Text(t.etiqueta)),
+            ],
+            onChanged: (v) {
+              if (v != null) setState(() => _tipoNueva = v);
+            },
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Permanente'),
+            subtitle: const Text('Desactívalo si es temporal'),
+            value: _permanenteNueva,
+            onChanged: (v) => setState(() => _permanenteNueva = v),
+          ),
+          FilledButton.tonalIcon(
+            key: const Key('boton_anadir_instruccion'),
+            onPressed: _anadirInstruccion,
+            icon: const Icon(Icons.add_rounded),
+            label: const Text('Añadir instrucción'),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Las alergias confirmadas se respetarán siempre como restricción estricta.',
+            style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario),
+          ),
+        ]),
+      ];
+
+  void _anadirInstruccion() {
+    final texto = _nuevaInstruccion.text.trim();
+    if (texto.isEmpty) return;
+    final nueva = InstruccionPersonal(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      texto: texto,
+      tipo: _tipoNueva,
+      permanente: _permanenteNueva,
+    );
+    _nuevaInstruccion.clear();
+    _modificar(
+        _perfil.copiar(instrucciones: [..._perfil.instrucciones, nueva]));
+  }
+
+  Future<void> _confirmarEliminar(InstruccionPersonal i) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Eliminar instrucción?'),
+        content: Text('«${i.texto}»'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Eliminar')),
+        ],
+      ),
+    );
+    if (ok == true) {
+      _modificar(_perfil.copiar(instrucciones: [
+        for (final x in _perfil.instrucciones)
+          if (x.id != i.id) x,
+      ]));
+    }
+  }
+
+  // ---------- Utilidades de interfaz ----------
   Widget _tarjeta({required String titulo, required List<Widget> hijos}) {
     return Card(
       color: Colors.white,
@@ -145,52 +484,6 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
         ),
       ),
     );
-  }
-
-  Widget _resultados() {
-    final peso = _num(_peso);
-    final altura = _num(_altura);
-    final edad = int.tryParse(_edad.text.trim());
-    final sexo = _sexo;
-    if (peso == null || altura == null || edad == null || sexo == null) {
-      return _tarjeta(titulo: 'RESULTADOS', hijos: const [
-        Text('Introduce edad, sexo, altura y peso para calcular.',
-            key: Key('aviso_faltan_datos')),
-      ]);
-    }
-    final datos = DatosCorporales(
-      pesoKg: peso,
-      alturaCm: altura,
-      edad: edad,
-      sexo: sexo,
-      masaLibreGrasaKg: _mlg.text.trim().isEmpty ? null : _num(_mlg),
-    );
-    final tmb = _calc.calcularTmb(datos);
-    final valor = tmb.valor;
-    if (!tmb.esValido || valor == null) {
-      return _tarjeta(titulo: 'RESULTADOS', hijos: [
-        for (final e in tmb.errores)
-          Text('• ${e.mensaje}',
-              style: const TextStyle(color: Color(0xFF9E1F4B))),
-      ]);
-    }
-    final imc = _calc.imc(peso, altura);
-    final gastoTotal = _calc.gastoEnergeticoTotal(valor.kcal, _actividad);
-    return _tarjeta(titulo: 'RESULTADOS', hijos: [
-      _fila('IMC', '${imc.toStringAsFixed(1)} · ${_calc.categoriaImc(imc).etiqueta}',
-          const Key('resultado_imc')),
-      _fila('Metabolismo basal', '${valor.kcal.round()} kcal',
-          const Key('resultado_tmb')),
-      _fila('Gasto energético total', '${gastoTotal.round()} kcal',
-          const Key('resultado_get')),
-      const SizedBox(height: 8),
-      Text('Método: ${valor.metodo.nombre}',
-          style: const TextStyle(fontWeight: FontWeight.w600)),
-      for (final s in valor.supuestos)
-        Text('• $s',
-            style: const TextStyle(
-                fontSize: 12, color: ColoresApp.textoSecundario)),
-    ]);
   }
 
   Widget _fila(String etiqueta, String valor, Key clave) {

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/app.dart';
+import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
 import 'package:nutriapp/presentation/pantallas/inicio.dart';
 import 'package:nutriapp/presentation/tema/carpetas.dart';
 
@@ -21,7 +22,8 @@ void main() {
   testWidgets('portada en tableta: tres zonas, mes vigente y 9 accesos',
       (tester) async {
     await _tamano(tester, const Size(1194, 1600));
-    await tester.pumpWidget(const NutriApp(reloj: _noviembre2026));
+    await tester.pumpWidget(
+        NutriApp(repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
     await tester.pumpAndSettle();
 
     expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
@@ -37,7 +39,8 @@ void main() {
 
   testWidgets('portada en móvil sin desbordamientos', (tester) async {
     await _tamano(tester, const Size(390, 844));
-    await tester.pumpWidget(const NutriApp(reloj: _noviembre2026));
+    await tester.pumpWidget(
+        NutriApp(repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
     await tester.pumpAndSettle();
     expect(find.text('NUTRIAPP'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -46,7 +49,8 @@ void main() {
   testWidgets('la barra inferior abre cada carpeta y vuelve a Inicio',
       (tester) async {
     await _tamano(tester, const Size(1194, 1600));
-    await tester.pumpWidget(const NutriApp(reloj: _noviembre2026));
+    await tester.pumpWidget(
+        NutriApp(repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text(Carpeta.compra.etiquetaCorta));
@@ -61,7 +65,8 @@ void main() {
   testWidgets('perfil: calcula IMC, TMB y GET con el motor autónomo',
       (tester) async {
     await _tamano(tester, const Size(1194, 1600));
-    await tester.pumpWidget(const NutriApp(reloj: _noviembre2026));
+    await tester.pumpWidget(
+        NutriApp(repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
@@ -84,7 +89,8 @@ void main() {
   testWidgets('perfil: muestra errores de validación sin calcular',
       (tester) async {
     await _tamano(tester, const Size(1194, 1600));
-    await tester.pumpWidget(const NutriApp(reloj: _noviembre2026));
+    await tester.pumpWidget(
+        NutriApp(repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
     await tester.pumpAndSettle();
     await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
     await tester.pumpAndSettle();
@@ -99,5 +105,60 @@ void main() {
 
     expect(find.byKey(const Key('resultado_tmb')), findsNothing);
     expect(find.textContaining('adultos de 18 a 100 años'), findsOneWidget);
+  });
+
+  testWidgets('perfil: guarda y recupera los datos al volver a abrir',
+      (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    final repo = RepositorioPerfilMemoria();
+    await tester.pumpWidget(
+        NutriApp(repositorioPerfil: repo, reloj: _noviembre2026));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('campo_edad')), '35');
+    await tester.enterText(find.byKey(const Key('campo_peso')), '80');
+    await tester.pump();
+    expect(find.text('Cambios sin guardar'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('boton_guardar')));
+    await tester.pumpAndSettle();
+    expect(find.text('Todo guardado'), findsOneWidget);
+
+    final guardado = await repo.cargar();
+    expect(guardado!.edad, 35);
+    expect(guardado.pesoKg, 80);
+
+    await tester.tap(find.text(Carpeta.inicio.etiquetaCorta));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '35'), findsOneWidget);
+  });
+
+  testWidgets('perfil: añade y elimina instrucciones con confirmación',
+      (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    await tester.pumpWidget(NutriApp(
+        repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preferencias'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sin_instrucciones')), findsOneWidget);
+
+    await tester.enterText(
+        find.byKey(const Key('campo_instruccion')), 'No me gustan las alcachofas');
+    await tester.tap(find.byKey(const Key('boton_anadir_instruccion')));
+    await tester.pumpAndSettle();
+    expect(find.text('No me gustan las alcachofas'), findsOneWidget);
+    expect(find.text('Gusto · Permanente'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Eliminar instrucción'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Eliminar'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sin_instrucciones')), findsOneWidget);
   });
 }

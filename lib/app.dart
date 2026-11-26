@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'application/perfil/repositorio_perfil.dart';
 import 'presentation/pantallas/ajustes.dart';
 import 'presentation/pantallas/carpeta_pendiente.dart';
 import 'presentation/pantallas/inicio.dart';
@@ -9,7 +10,9 @@ import 'presentation/tema/tema.dart';
 import 'presentation/widgets/barra_inferior.dart';
 
 class NutriApp extends StatelessWidget {
-  const NutriApp({super.key, this.reloj});
+  const NutriApp({super.key, required this.repositorioPerfil, this.reloj});
+
+  final RepositorioPerfil repositorioPerfil;
 
   /// Permite fijar la fecha en las pruebas. Por defecto, la fecha local.
   final DateTime Function()? reloj;
@@ -22,16 +25,19 @@ class NutriApp extends StatelessWidget {
       theme: temaClaro(),
       darkTheme: temaOscuro(),
       themeMode: ThemeMode.light,
-      home: Armazon(reloj: reloj ?? DateTime.now),
+      home: Armazon(
+          reloj: reloj ?? DateTime.now, repositorioPerfil: repositorioPerfil),
     );
   }
 }
 
 /// Estructura común: contenido de la carpeta activa + barra inferior.
 class Armazon extends StatefulWidget {
-  const Armazon({super.key, required this.reloj});
+  const Armazon(
+      {super.key, required this.reloj, required this.repositorioPerfil});
 
   final DateTime Function() reloj;
+  final RepositorioPerfil repositorioPerfil;
 
   @override
   State<Armazon> createState() => _ArmazonState();
@@ -57,7 +63,7 @@ class _ArmazonState extends State<Armazon> {
           fecha: widget.reloj(),
         );
       case Carpeta.perfil:
-        return const PantallaPerfil();
+        return PantallaPerfil(repositorio: widget.repositorioPerfil);
       case Carpeta.informes:
         return const PantallaCarpetaPendiente(
             carpeta: Carpeta.informes, fase: 'Fase 2 (IA local y documentos)');
