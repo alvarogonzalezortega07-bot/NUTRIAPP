@@ -50,6 +50,7 @@ class AlimentoCompleto {
     required this.categoria,
     required this.valores,
     this.nombreEs,
+    this.frecuencia,
   });
 
   final int fdcId;
@@ -60,6 +61,10 @@ class AlimentoCompleto {
 
   /// Nombre en español verificado, si existe.
   final String? nombreEs;
+
+  /// Frecuencia culinaria (3 habitual … 1 ocasional) de los alimentos con
+  /// nombre verificado; null en el resto.
+  final int? frecuencia;
 
   /// Valores por 100 g en el orden de [BaseCompleta.nutrientes].
   final List<double?> valores;
@@ -96,6 +101,9 @@ class BaseCompleta {
         .map((k, v) => MapEntry(k! as String, v! as String));
     final nombres = (j['nombres_es']! as Map<Object?, Object?>)
         .map((k, v) => MapEntry(k! as String, v! as String));
+    final frecuencias =
+        ((j['frecuencias'] as Map<Object?, Object?>?) ?? const {})
+            .map((k, v) => MapEntry(k! as String, (v! as num).toInt()));
     final nutrientes = [
       for (final n in j['nutrientes']! as List<Object?>) n! as String
     ];
@@ -112,6 +120,7 @@ class BaseCompleta {
               descripcion: f[1]! as String,
               categoria: cats[f[2]! as String] ?? f[2]! as String,
               nombreEs: nombres['$id'],
+              frecuencia: frecuencias['$id'],
               valores: [
                 for (final v in f[3]! as List<Object?>) (v as num?)?.toDouble()
               ],

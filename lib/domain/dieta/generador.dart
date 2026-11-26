@@ -76,11 +76,12 @@ class PoliticaObjetivos {
       };
 }
 
-/// Hueco de una plantilla de comida: alimentos culinariamente adecuados
-/// para ese momento del día y límites en gramos.
+/// Hueco de una plantilla de comida: rol culinario adecuado para ese
+/// momento del día y límites en gramos (la ración propia del alimento, si
+/// existe, prevalece).
 class _Hueco {
-  const _Hueco(this.alimentos, this.minG, this.maxG, {this.fijoG});
-  final List<String> alimentos;
+  const _Hueco(this.rol, this.minG, this.maxG, {this.fijoG});
+  final RolCulinario rol;
   final double minG;
   final double maxG;
 
@@ -88,57 +89,34 @@ class _Hueco {
   final double? fijoG;
 }
 
-const _frutas = ['platano', 'manzana', 'naranja', 'fresas', 'kiwi', 'arandanos'];
-const _verduras = [
-  'brocoli', 'espinacas', 'calabacin', 'pimiento_rojo', 'zanahoria', //
-  'tomate', 'lechuga_romana',
-];
-const _lacteos = ['yogur_griego_0', 'leche_semidesnatada', 'queso_cottage'];
-const _frutosSecos = ['almendras', 'nueces'];
-const _grasas = ['aceite_oliva', 'aguacate'];
-
 const _plantillas = <TipoComida, List<_Hueco>>{
   TipoComida.desayuno: [
-    // Si se excluyen los lácteos, la proteína procede de huevo o tofu.
-    _Hueco([..._lacteos, 'huevo', 'clara_huevo', 'tofu'], 100, 350),
-    _Hueco(['avena', 'pan_integral'], 0, 120),
-    _Hueco(_frutas, 80, 250),
+    // Lácteo, huevo, tofu, fiambre magro o queso, según exclusiones.
+    _Hueco(RolCulinario.desayunoProteina, 100, 350),
+    _Hueco(RolCulinario.desayunoCereal, 0, 120),
+    _Hueco(RolCulinario.fruta, 80, 250),
   ],
   TipoComida.mediaManana: [
-    _Hueco(_frutas, 80, 250),
-    _Hueco(_frutosSecos, 10, 40),
-    _Hueco(['yogur_griego_0', 'queso_cottage'], 0, 250),
+    _Hueco(RolCulinario.fruta, 80, 250),
+    _Hueco(RolCulinario.frutoSeco, 10, 40),
+    _Hueco(RolCulinario.lacteoTentempie, 0, 250),
   ],
   TipoComida.almuerzo: [
-    _Hueco([
-      'pollo_pechuga', 'pavo_pechuga', 'ternera_picada_magra', 'salmon', //
-      'bacalao', 'atun_natural', 'tofu', 'lentejas_cocidas',
-      'garbanzos_cocidos',
-    ], 60, 300),
-    _Hueco([
-      'arroz_blanco_cocido', 'arroz_integral_cocido', 'pasta_cocida', //
-      'quinoa_cocida', 'patata_cocida', 'boniato_asado',
-    ], 40, 350),
-    _Hueco(_verduras, 150, 150, fijoG: 150),
-    _Hueco(_grasas, 0, 40),
+    _Hueco(RolCulinario.principalComida, 60, 300),
+    _Hueco(RolCulinario.guarnicionComida, 40, 350),
+    _Hueco(RolCulinario.verdura, 150, 150, fijoG: 150),
+    _Hueco(RolCulinario.grasa, 0, 40),
   ],
   TipoComida.merienda: [
-    _Hueco(['yogur_griego_0', 'queso_cottage', 'leche_semidesnatada'], 0,
-        350),
-    _Hueco(_frutas, 80, 250),
-    _Hueco(_frutosSecos, 0, 30),
+    _Hueco(RolCulinario.lacteoTentempie, 0, 350),
+    _Hueco(RolCulinario.fruta, 80, 250),
+    _Hueco(RolCulinario.frutoSeco, 0, 30),
   ],
   TipoComida.cena: [
-    _Hueco([
-      'pollo_pechuga', 'pavo_pechuga', 'salmon', 'bacalao', 'huevo', //
-      'tofu', 'atun_natural', 'ternera_picada_magra',
-    ], 60, 300),
-    _Hueco([
-      'patata_cocida', 'boniato_asado', 'arroz_integral_cocido', //
-      'quinoa_cocida', 'pan_integral',
-    ], 40, 350),
-    _Hueco(_verduras, 150, 150, fijoG: 150),
-    _Hueco(_grasas, 0, 40),
+    _Hueco(RolCulinario.principalCena, 60, 300),
+    _Hueco(RolCulinario.guarnicionCena, 40, 350),
+    _Hueco(RolCulinario.verdura, 150, 150, fijoG: 150),
+    _Hueco(RolCulinario.grasa, 0, 40),
   ],
 };
 
@@ -152,22 +130,16 @@ const _kcalReferencia = <TipoComida, double>{
   TipoComida.cena: 450,
 };
 
-/// Alimentos secos y densos con tope propio (porción realista).
-const _maximoPorAlimento = <String, double>{
-  'avena': 90,
-  'pan_integral': 120,
-  'aceite_oliva': 20,
-  'aguacate': 100,
-  'almendras': 30,
-  'nueces': 30,
-};
-
 class GeneradorDietas {
   const GeneradorDietas(this.base);
 
   final BaseAlimentos base;
 
   static const toleranciaKcalComidaPct = 10.0;
+
+  /// Intentos de combinación por alternativa; se conserva la de menor
+  /// desviación energética (se acepta en cuanto queda dentro de ±5 %).
+  static const intentosPorAlternativa = 8;
 
   /// Calcula los parámetros a partir del perfil con el motor autónomo.
   Resultado<ParametrosDieta> parametrosDesdePerfil(PerfilNutricional p) {
@@ -219,12 +191,18 @@ class GeneradorDietas {
         .valor!;
     final avisos = <String>[];
     final comidas = <ComidaPlan>[];
+    // Regla culinaria: dentro de la misma opción (k) del día no se repite
+    // ningún alimento entre comidas (salvo la grasa culinaria), si hay
+    // alternativas disponibles.
+    final usadosDia = [for (var k = 0; k < par.alternativas; k++) <String>{}];
+    final semilla = (anio * 12 + mes) * 7 + version * 5;
     var i = 0;
     for (final tipo in distribucion.keys) {
       final kcalComida = kcalComidas[i++];
       final alternativas = <Alternativa>[];
       for (var k = 0; k < par.alternativas; k++) {
-        final alt = _alternativa(tipo, kcalComida, par, k);
+        final alt =
+            _alternativa(tipo, kcalComida, par, k, semilla, usadosDia[k]);
         if (alt == null) {
           avisos.add('${tipo.etiqueta}: no hay alimentos compatibles con las '
               'exclusiones para la alternativa ${k + 1}.');
@@ -283,38 +261,84 @@ class GeneradorDietas {
       !par.alimentosExcluidos.contains(a.id) &&
       a.alergenos.intersection(par.alergenosExcluidos).isEmpty;
 
-  Alternativa? _alternativa(
-      TipoComida tipo, int kcalComida, ParametrosDieta par, int k) {
+  /// Candidatos de un rol, ordenados por id y ponderados por frecuencia:
+  /// los habituales aparecen 3 veces en el ciclo de rotación; los
+  /// ocasionales, 1.
+  List<Alimento> _candidatos(RolCulinario rol, ParametrosDieta par) {
+    final base = [
+      for (final a in this.base.alimentos)
+        if (a.roles.contains(rol) && _permitido(a, par)) a,
+    ]..sort((x, y) => x.id.compareTo(y.id));
+    return [
+      for (var ronda = 1; ronda <= 3; ronda++)
+        for (final a in base)
+          if (a.frecuencia >= ronda) a,
+    ];
+  }
+
+  Alternativa? _alternativa(TipoComida tipo, int kcalComida,
+      ParametrosDieta par, int k, int semilla, Set<String> usadosDia) {
     final huecos = _plantillas[tipo]!;
     final escala = math.max(1.0, kcalComida / _kcalReferencia[tipo]!);
-    final elegidos = <Alimento>[];
-    final limites = <(double, double)>[];
-    final usados = <String>{};
-    for (var h = 0; h < huecos.length; h++) {
-      final hueco = huecos[h];
-      final candidatos = [
-        for (final id in hueco.alimentos)
-          if (base.porId(id) case final a?)
-            if (_permitido(a, par) && !usados.contains(a.id)) a,
-      ];
-      if (candidatos.isEmpty) {
-        if (hueco.minG == 0 || hueco.fijoG != null) continue; // opcional
-        return null;
-      }
-      // Rotación determinista: alternativa k y desplazamiento por comida.
-      final a = candidatos[(k * 3 + tipo.index + h) % candidatos.length];
-      usados.add(a.id);
-      elegidos.add(a);
-      final max =
-          math.min(hueco.maxG, _maximoPorAlimento[a.id] ?? hueco.maxG) * escala;
-      limites.add(hueco.fijoG != null
-          ? (hueco.fijoG!, hueco.fijoG!)
-          : (hueco.minG, max));
-    }
-    if (elegidos.isEmpty) return null;
-
     final objetivo = _objetivoMacros(kcalComida, par.reparto);
-    final gramos = _optimizar(elegidos, limites, objetivo);
+    final ciclos = [for (final h in huecos) _candidatos(h.rol, par)];
+    (double, List<Alimento>, List<double>)? mejor;
+    for (var intento = 0; intento < intentosPorAlternativa; intento++) {
+      final elegidos = <Alimento>[];
+      final limites = <(double, double)>[];
+      final usados = <String>{};
+      var viable = true;
+      for (var h = 0; h < huecos.length; h++) {
+        final hueco = huecos[h];
+        final ciclo = [
+          for (final a in ciclos[h])
+            if (!usados.contains(a.id)) a
+        ];
+        if (ciclo.isEmpty) {
+          if (hueco.minG == 0 || hueco.fijoG != null) continue; // opcional
+          viable = false;
+          break;
+        }
+        // Rotación determinista: mes y versión, comida, hueco, opción
+        // (repartida a lo largo del ciclo) e intento.
+        final n = ciclo.length;
+        final paso = math.max(1, n ~/ par.alternativas);
+        final inicio = (semilla + tipo.index * 3 + h + k * paso + intento) % n;
+        Alimento? a;
+        for (var o = 0; o < n; o++) {
+          final c = ciclo[(inicio + o) % n];
+          // La grasa (aceite de oliva, aceitunas) sí puede repetirse.
+          if (hueco.rol == RolCulinario.grasa || !usadosDia.contains(c.id)) {
+            a = c;
+            break;
+          }
+        }
+        a ??= ciclo[inicio];
+        usados.add(a.id);
+        elegidos.add(a);
+        if (hueco.fijoG != null) {
+          limites.add((hueco.fijoG!, hueco.fijoG!));
+          continue;
+        }
+        final min = hueco.minG == 0 ? 0.0 : (a.racionMinG ?? hueco.minG);
+        final max =
+            math.min(hueco.maxG, a.racionMaxG ?? hueco.maxG) * escala;
+        limites.add((min, math.max(min, max)));
+      }
+      if (!viable) break;
+      if (elegidos.isEmpty) continue;
+      final gramos = _optimizar(elegidos, limites, objetivo);
+      var kcal = 0.0;
+      for (var j = 0; j < elegidos.length; j++) {
+        kcal += elegidos[j].por100g.kcal * gramos[j] / 100;
+      }
+      final desv = (kcal - kcalComida).abs() / kcalComida * 100;
+      if (mejor == null || desv < mejor.$1) mejor = (desv, elegidos, gramos);
+      if (desv <= 5) break;
+    }
+    if (mejor == null) return null;
+    final (_, elegidos, gramos) = mejor;
+    usadosDia.addAll(elegidos.map((a) => a.id));
     return Alternativa(raciones: [
       for (var j = 0; j < elegidos.length; j++)
         if (gramos[j] > 0)
@@ -388,7 +412,7 @@ class GeneradorDietas {
     }
     return [
       for (var j = 0; j < n; j++)
-        _redondear(alimentos[j].id == 'aceite_oliva' ? 1 : 5, x[j],
+        _redondear(alimentos[j].id.startsWith('aceite_') ? 1 : 5, x[j],
             limites[j]),
     ];
   }

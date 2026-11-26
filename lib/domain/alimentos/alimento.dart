@@ -49,6 +49,28 @@ enum Alergeno {
       };
 }
 
+/// Papel culinario de un alimento dentro de las plantillas de comida
+/// (reglas culinarias por categoría del generador).
+enum RolCulinario {
+  desayunoProteina('desayuno_proteina'),
+  desayunoCereal('desayuno_cereal'),
+  fruta('fruta'),
+  frutoSeco('fruto_seco'),
+  lacteoTentempie('lacteo_tentempie'),
+  principalComida('principal_comida'),
+  principalCena('principal_cena'),
+  guarnicionComida('guarnicion_comida'),
+  guarnicionCena('guarnicion_cena'),
+  verdura('verdura'),
+  grasa('grasa');
+
+  const RolCulinario(this.clave);
+  final String clave;
+
+  static RolCulinario deClave(String c) =>
+      values.firstWhere((r) => r.clave == c);
+}
+
 class Nutrientes {
   const Nutrientes({
     required this.kcal,
@@ -110,6 +132,10 @@ class Alimento {
     required this.alergenos,
     required this.fdcId,
     required this.por100g,
+    this.roles = const {},
+    this.racionMinG,
+    this.racionMaxG,
+    this.frecuencia = 2,
   });
 
   final String id;
@@ -118,6 +144,18 @@ class Alimento {
   final Set<Alergeno> alergenos;
   final int fdcId;
   final Nutrientes por100g;
+
+  /// Momentos de comida en los que el generador puede usarlo. Vacío = solo
+  /// consulta y análisis.
+  final Set<RolCulinario> roles;
+
+  /// Ración realista (g) cuando difiere de la del hueco de la plantilla.
+  final double? racionMinG;
+  final double? racionMaxG;
+
+  /// 3 = habitual en la dieta mediterránea española, 2 = frecuente,
+  /// 1 = ocasional. Pondera la rotación del generador.
+  final int frecuencia;
 
   Nutrientes paraGramos(double g) => por100g.escalar(g / 100);
 }
@@ -154,8 +192,18 @@ class BaseAlimentos {
             por100g: Nutrientes.deJson(
                 (a['por_100g']! as Map<Object?, Object?>)
                     .cast<String, Object?>()),
+            roles: {
+              for (final r in (a['roles'] as List<Object?>? ?? const []))
+                RolCulinario.deClave(r! as String),
+            },
+            racionMinG: _racion(a['racion_g'], 0),
+            racionMaxG: _racion(a['racion_g'], 1),
+            frecuencia: (a['frecuencia'] as num?)?.toInt() ?? 2,
           ),
       ],
     );
   }
+
+  static double? _racion(Object? r, int i) =>
+      r is List<Object?> ? (r[i]! as num).toDouble() : null;
 }

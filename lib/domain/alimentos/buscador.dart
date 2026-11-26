@@ -158,7 +158,8 @@ class BuscadorAlimentos {
   final List<List<String>> _en;
 
   /// Devuelve hasta [limite] alimentos que contienen todos los términos.
-  /// Primero los nombres en español verificados, luego los crudos y las
+  /// Primero los nombres en español verificados (los habituales de la dieta
+  /// mediterránea antes que los ocasionales), luego los crudos y las
   /// descripciones más cortas.
   List<AlimentoCompleto> buscar(String consulta, {int limite = 60}) {
     final p = palabras(consulta);
@@ -177,8 +178,9 @@ class BuscadorAlimentos {
       if (terminos.every((t) => t.coincide(_es[i], _en[i]))) {
         final a = base.alimentos[i];
         final puntos = (a.nombreEs != null ? 0 : 1000) +
+            (3 - (a.frecuencia ?? 3)) * 300 +
             (_en[i].contains('raw') ? 0 : 200) +
-            _en[i].length * 10;
+            (a.nombreEs != null ? _es[i].length : _en[i].length) * 10;
         resultados.add((puntos, a));
       }
     }
