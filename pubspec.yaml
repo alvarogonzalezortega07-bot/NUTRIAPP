@@ -17,7 +17,7 @@ dependencies:
   printing: ^5.13.0
   mobile_scanner: ^7.5.0
   http: ^1.2.2
-  share_plus: ^13.3.1
+  share_plus: ">=11.0.0 <13.1.0" # 13.1+ exige win32 6, incompatible con flutter_secure_storage 9
   file_picker: ^13.3.0
   cross_file: ^0.3.4
 
