@@ -32,8 +32,9 @@ flutter:
     - assets/alimentos/alimentos_usda.json
     - assets/alimentos/base_completa.json
 
-# Solo afecta a Windows (plataforma no objetivo): el complemento de Windows de
-# flutter_secure_storage 9 exige win32 5 y choca con share_plus/file_picker.
+# Solo afecta a Windows (plataforma no objetivo): win32 se compila
+# exclusivamente para Windows. El complemento Windows de
+# flutter_secure_storage 9 pide win32 5 y share_plus/file_picker piden win32 6.
 # En Android se mantiene flutter_secure_storage 9 sin migrar el almacén.
 dependency_overrides:
-  flutter_secure_storage_windows: ^4.2.2
+  win32: ^6.3.0
