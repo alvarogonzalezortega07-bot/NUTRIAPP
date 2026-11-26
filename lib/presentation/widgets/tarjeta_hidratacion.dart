@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/hidratacion/servicio_hidratacion.dart';
-import '../../domain/hidratacion/hidratacion.dart';
 
 const _agua1 = Color(0xFF4FD6FF);
 const _agua2 = Color(0xFF1F6FE0);
