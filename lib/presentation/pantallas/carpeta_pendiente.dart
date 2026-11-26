@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../tema/carpetas.dart';
 import '../widgets/icono_carpeta.dart';
 
-/// Pantalla provisional de una carpeta aún no desarrollada. Indica la fase
+/// Contenido provisional de una carpeta aún no desarrollada. Indica la fase
 /// del plan en la que se implementará; nunca simula funciones inexistentes.
 class PantallaCarpetaPendiente extends StatelessWidget {
   const PantallaCarpetaPendiente({
@@ -17,73 +17,29 @@ class PantallaCarpetaPendiente extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        CabeceraCarpeta(carpeta: carpeta),
-        Expanded(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconoCarpeta(carpeta: carpeta, tamano: 72),
-                  const SizedBox(height: 16),
-                  Text(
-                    'En desarrollo: $fase',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Cabecera coloreada común a todas las carpetas.
-class CabeceraCarpeta extends StatelessWidget {
-  const CabeceraCarpeta({super.key, required this.carpeta, this.subtitulo});
-
-  final Carpeta carpeta;
-  final String? subtitulo;
-
-  @override
-  Widget build(BuildContext context) {
-    final sub = subtitulo;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
-      decoration: BoxDecoration(
-        gradient: carpeta.degradado,
-        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(26)),
-      ),
-      child: SafeArea(
-        bottom: false,
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Semantics(
-              header: true,
-              child: Text(
-                carpeta.titulo,
-                style: TextStyle(
-                  color: carpeta.textoSobreColor,
-                  fontSize: 20,
+            IconoCarpeta(carpeta: carpeta, tamano: 96),
+            const SizedBox(height: 20),
+            Text(
+              carpeta.titulo,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
-                ),
-              ),
+                  color: carpeta.colorOscuro),
             ),
-            if (sub != null) ...[
-              const SizedBox(height: 4),
-              Text(sub,
-                  style: TextStyle(
-                      color: carpeta.textoSobreColor, fontSize: 12.5)),
-            ],
+            const SizedBox(height: 6),
+            Text(
+              'En desarrollo: $fase',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                  fontSize: 15, color: ColoresApp.textoSecundario),
+            ),
           ],
         ),
       ),

@@ -5,7 +5,6 @@ import '../../domain/motor/calculadora.dart';
 import '../../domain/motor/modelos.dart';
 import '../../domain/perfil/perfil.dart';
 import '../tema/carpetas.dart';
-import 'carpeta_pendiente.dart';
 
 /// Carpeta 1 — PERFIL NUTRICIONAL: datos, objetivos y preferencias, con
 /// guardado explícito y cálculo visible mediante el motor autónomo.
@@ -117,10 +116,6 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     final error = _errorCarga;
     return Column(
       children: [
-        const CabeceraCarpeta(
-          carpeta: Carpeta.perfil,
-          subtitulo: 'Datos, objetivos y preferencias personales',
-        ),
         if (error != null)
           MaterialBanner(
             content: Text(error),

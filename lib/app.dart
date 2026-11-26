@@ -8,6 +8,7 @@ import 'presentation/pantallas/perfil.dart';
 import 'presentation/tema/carpetas.dart';
 import 'presentation/tema/tema.dart';
 import 'presentation/widgets/barra_inferior.dart';
+import 'presentation/widgets/barra_superior.dart';
 
 class NutriApp extends StatelessWidget {
   const NutriApp({super.key, required this.repositorioPerfil, this.reloj});
@@ -31,7 +32,8 @@ class NutriApp extends StatelessWidget {
   }
 }
 
-/// Estructura común: contenido de la carpeta activa + barra inferior.
+/// Estructura común: barra superior (Inicio y Atrás), contenido de la
+/// carpeta activa y barra inferior. Mantiene el historial de navegación.
 class Armazon extends StatefulWidget {
   const Armazon(
       {super.key, required this.reloj, required this.repositorioPerfil});
@@ -44,9 +46,27 @@ class Armazon extends StatefulWidget {
 }
 
 class _ArmazonState extends State<Armazon> {
-  Carpeta _activa = Carpeta.inicio;
+  final List<Carpeta> _historial = [Carpeta.inicio];
 
-  void _abrir(Carpeta c) => setState(() => _activa = c);
+  Carpeta get _activa => _historial.last;
+
+  void _abrir(Carpeta c) {
+    if (c == _activa) return;
+    setState(() {
+      if (c == Carpeta.inicio) {
+        _historial
+          ..clear()
+          ..add(Carpeta.inicio);
+      } else {
+        _historial.remove(c);
+        _historial.add(c);
+      }
+    });
+  }
+
+  void _atras() {
+    if (_historial.length > 1) setState(_historial.removeLast);
+  }
 
   void _abrirAjustes() {
     Navigator.of(context).push(
@@ -57,11 +77,7 @@ class _ArmazonState extends State<Armazon> {
   Widget _contenido() {
     switch (_activa) {
       case Carpeta.inicio:
-        return PantallaInicio(
-          alAbrir: _abrir,
-          alAbrirAjustes: _abrirAjustes,
-          fecha: widget.reloj(),
-        );
+        return PantallaInicio(alAbrir: _abrir, fecha: widget.reloj());
       case Carpeta.perfil:
         return PantallaPerfil(repositorio: widget.repositorioPerfil);
       case Carpeta.informes:
@@ -91,12 +107,28 @@ class _ArmazonState extends State<Armazon> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _activa == Carpeta.inicio,
+      canPop: _historial.length == 1,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _abrir(Carpeta.inicio);
+        if (!didPop) _atras();
       },
       child: Scaffold(
-        body: SafeArea(top: _activa == Carpeta.inicio, child: _contenido()),
+        backgroundColor: ColoresApp.fondo,
+        body: Column(
+          children: [
+            BarraSuperior(
+              carpeta: _activa,
+              alInicio: () => _abrir(Carpeta.inicio),
+              alAtras: _atras,
+              alAjustes: _abrirAjustes,
+            ),
+            Expanded(
+              child: KeyedSubtree(
+                key: ValueKey(_activa),
+                child: _contenido(),
+              ),
+            ),
+          ],
+        ),
         bottomNavigationBar:
             BarraInferior(activa: _activa, alSeleccionar: _abrir),
       ),

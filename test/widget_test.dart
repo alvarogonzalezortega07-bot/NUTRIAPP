@@ -19,7 +19,7 @@ void main() {
     expect(tituloDietaDelMes(DateTime(2027, 1, 31)), 'DIETA - ENERO 2027');
   });
 
-  testWidgets('portada en tableta: tres zonas, mes vigente y 9 accesos',
+  testWidgets('portada en tableta: tres zonas, mes vigente y barra ligera',
       (tester) async {
     await _tamano(tester, const Size(1194, 1600));
     await tester.pumpWidget(
@@ -32,9 +32,11 @@ void main() {
     for (final c in Carpeta.gestion) {
       expect(find.text(c.titulo), findsOneWidget, reason: c.titulo);
     }
-    for (final c in Carpeta.values) {
-      expect(find.text(c.etiquetaCorta), findsOneWidget, reason: c.name);
+    for (final t in ['Perfil', 'Informes', 'Dieta', 'Escáner', 'Más']) {
+      expect(find.text(t), findsOneWidget, reason: t);
     }
+    expect(find.byKey(const Key('boton_inicio')), findsOneWidget);
+    expect(find.byKey(const Key('boton_atras')), findsNothing);
   });
 
   testWidgets('portada en móvil sin desbordamientos', (tester) async {
@@ -46,20 +48,47 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('la barra inferior abre cada carpeta y vuelve a Inicio',
-      (tester) async {
+  testWidgets('menú Más, botón Atrás y botón Inicio', (tester) async {
     await _tamano(tester, const Size(1194, 1600));
-    await tester.pumpWidget(
-        NutriApp(repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
+    await tester.pumpWidget(NutriApp(
+        repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(Carpeta.compra.etiquetaCorta));
+    await tester.tap(find.text('Más'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mas_compra')));
     await tester.pumpAndSettle();
     expect(find.text(Carpeta.compra.titulo), findsWidgets);
+    expect(find.byKey(const Key('boton_atras')), findsOneWidget);
 
-    await tester.tap(find.text(Carpeta.inicio.etiquetaCorta));
+    await tester.tap(find.byKey(const Key('boton_atras')));
     await tester.pumpAndSettle();
     expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
+
+    await tester.tap(find.text('Perfil'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Informes'));
+    await tester.pumpAndSettle();
+    expect(find.text(Carpeta.informes.titulo), findsWidgets);
+    await tester.tap(find.byKey(const Key('boton_atras')));
+    await tester.pumpAndSettle();
+    expect(find.text(Carpeta.perfil.titulo), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('boton_inicio')));
+    await tester.pumpAndSettle();
+    expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
+    expect(find.byKey(const Key('boton_atras')), findsNothing);
+  });
+
+  testWidgets('el botón central abre DIETA ACTUAL', (tester) async {
+    await _tamano(tester, const Size(390, 844));
+    await tester.pumpWidget(NutriApp(
+        repositorioPerfil: RepositorioPerfilMemoria(), reloj: _noviembre2026));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dieta'));
+    await tester.pumpAndSettle();
+    expect(find.text(Carpeta.dietaActual.titulo), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('perfil: calcula IMC, TMB y GET con el motor autónomo',
@@ -129,7 +158,7 @@ void main() {
     expect(guardado!.edad, 35);
     expect(guardado.pesoKg, 80);
 
-    await tester.tap(find.text(Carpeta.inicio.etiquetaCorta));
+    await tester.tap(find.byKey(const Key('boton_inicio')));
     await tester.pumpAndSettle();
     await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
     await tester.pumpAndSettle();

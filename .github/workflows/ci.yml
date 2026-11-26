@@ -97,7 +97,8 @@ jobs:
         with:
           tag_name: v0.1.0-build${{ github.run_number }}
           name: NUTRIAPP 0.1.0 (compilación ${{ github.run_number }})
-          prerelease: true
+          prerelease: false
+          make_latest: true
           files: build/app/outputs/flutter-apk/app-release.apk
           body: |
             Versión de prueba de la Fase 1. Commit ${{ github.sha }}.
