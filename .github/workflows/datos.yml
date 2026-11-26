@@ -1,0 +1,37 @@
+name: Datos de alimentos (USDA)
+
+on:
+  push:
+    branches: [main]
+    paths: ["tool/alimentos/**", ".github/workflows/datos.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generar base de alimentos
+        id: gen
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/datos
+          python tool/alimentos/generar.py tool/alimentos/seleccion.json /tmp/datos/alimentos_usda.json /tmp/datos/informe.txt
+      - name: Publicar en la rama datos-generados
+        if: always()
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RES: ${{ steps.gen.outcome }}
+        run: |
+          cd /tmp/datos
+          echo "commit: $GITHUB_SHA" > ESTADO.txt
+          echo "resultado: $RES" >> ESTADO.txt
+          git init -q && git checkout -q -b datos-generados && git add -A
+          git -c user.name=CI -c user.email=ci@nutriapp.local commit -qm "Datos $GITHUB_SHA"
+          git push -fq "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" datos-generados
