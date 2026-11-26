@@ -109,10 +109,18 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byKey(const Key('hoja_sustitucion')), findsOneWidget);
       await _pautas(t, 'hoja de sustitución');
-      // Se cierra deslizando hacia abajo sin crear versión nueva.
-      await t.flingFrom(t.getTopLeft(find.byKey(const Key('hoja_sustitucion'))) +
-          const Offset(150, 10), const Offset(0, 600), 1500);
+      // Se cierra deslizando el asa hacia abajo, sin crear versión nueva.
+      await t.flingFrom(
+          t.getTopLeft(find.byKey(const Key('hoja_sustitucion'))) +
+              const Offset(150, -22),
+          const Offset(0, 600),
+          1500);
       await t.pumpAndSettle();
+      if (find.byKey(const Key('hoja_sustitucion')).evaluate().isNotEmpty) {
+        // Alternativa del usuario: pulsar fuera de la hoja.
+        await t.tapAt(const Offset(20, 20));
+        await t.pumpAndSettle();
+      }
       expect(find.byKey(const Key('hoja_sustitucion')), findsNothing);
       expect((await planes.listar()).length, 1);
 

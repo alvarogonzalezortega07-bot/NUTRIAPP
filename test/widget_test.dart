@@ -222,7 +222,7 @@ void main() {
 
   testWidgets('GENERAR DIETA crea el plan, lo archiva y versiona',
       (tester) async {
-    await _tamano(tester, const Size(1194, 2400));
+    await _tamano(tester, const Size(1194, 4200));
     final planes = RepositorioPlanesMemoria();
     await tester.pumpWidget(_app(
         perfil: RepositorioPerfilMemoria(_perfilCompleto), planes: planes));
