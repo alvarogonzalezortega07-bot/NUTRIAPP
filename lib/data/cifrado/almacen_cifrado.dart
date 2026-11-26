@@ -252,6 +252,14 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
     if (await archivo.exists()) await archivo.delete();
   }
 
+  /// Borra el documento y todas sus versiones (p. ej. un informe clínico que
+  /// el usuario elimina: no debe quedar en el historial).
+  Future<void> eliminarDefinitivamente(String nombre) async {
+    await borrar(nombre);
+    final h = await _dirHistorial(nombre);
+    if (await h.exists()) await h.delete(recursive: true);
+  }
+
   // ---------------- GestorClave ----------------
 
   CifradorCopias get _cifrador {

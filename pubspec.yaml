@@ -21,6 +21,12 @@ dependencies:
   # complemento Windows de flutter_secure_storage 9 (no se migra el almacén).
   share_plus: ">=11.0.0 <13.1.0"
   file_selector: ^1.0.3
+  # IA local: Gemma 4 E4B/E2B con LiteRT-LM (el modelo se descarga en el
+  # dispositivo; nunca se versiona ni va en la APK).
+  flutter_edge_ai: ^2.7.0
+  flutter_edge_ai_litertlm: ^1.21.1
+  # Lectura de documentos Word/ODT (ya la usa el paquete pdf).
+  archive: any
 
 dev_dependencies:
   flutter_test:

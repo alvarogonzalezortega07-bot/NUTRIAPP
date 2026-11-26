@@ -1,0 +1,178 @@
+/// Instrucciones para Gemma y lectura tolerante de sus respuestas. Todo lo
+/// que devuelve la IA se trata como propuesta: el motor clínico lo valida.
+library;
+
+import 'dart:convert';
+
+import '../../domain/alimentos/alimento.dart';
+import '../../domain/clinico/analitos.dart';
+import '../../domain/clinico/documento_clinico.dart';
+
+const instruccionPagina = '''
+Eres un asistente que transcribe documentos clínicos en español con total exactitud.
+Lee SOLO lo que aparece en esta página (folio {pagina} de {total}). No inventes nada.
+Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional, con esta forma:
+{"tipo":"analitica|informeMedico|prescripcion|alergologia|pruebaImagen|composicionCorporal|otro",
+ "fecha":"AAAA-MM-DD o null",
+ "resumen":"una o dos frases con lo esencial de la página",
+ "resultados":[{"nombre":"analito tal cual","valor":número,"unidad":"unidad tal cual","ref_min":número o null,"ref_max":número o null}],
+ "diagnosticos":["..."],
+ "medicacion":["fármaco y pauta"],
+ "alergias":["..."],
+ "intolerancias":["..."],
+ "recomendaciones":["indicaciones dietéticas o de estilo de vida del profesional"]}
+Usa punto decimal en los números. Si un dato no aparece, usa null o una lista vacía.''';
+
+String instruccionParaPagina(int pagina, int total) => instruccionPagina
+    .replaceAll('{pagina}', '$pagina')
+    .replaceAll('{total}', '$total');
+
+String instruccionTexto(String texto, int pagina, int total) =>
+    '${instruccionParaPagina(pagina, total)}\n\nTEXTO DE LA PÁGINA:\n$texto';
+
+class AnalisisPagina {
+  const AnalisisPagina({
+    required this.tipo,
+    required this.resumen,
+    required this.hallazgos,
+    this.fecha,
+  });
+
+  final TipoDocumento tipo;
+  final DateTime? fecha;
+  final String resumen;
+  final List<Hallazgo> hallazgos;
+}
+
+/// Extrae el primer objeto JSON de la respuesta (admite bloques ```json).
+Map<String, Object?>? _objeto(String r) {
+  final i = r.indexOf('{');
+  final f = r.lastIndexOf('}');
+  if (i < 0 || f <= i) return null;
+  try {
+    final v = jsonDecode(r.substring(i, f + 1));
+    return v is Map ? v.cast<String, Object?>() : null;
+  } on FormatException {
+    return null;
+  }
+}
+
+double? _numero(Object? o) {
+  if (o is num) return o.toDouble();
+  if (o is String) {
+    final m = RegExp(r'-?\d+(?:[.,]\d+)?').firstMatch(o);
+    if (m == null) return null;
+    return double.tryParse(m.group(0)!.replaceAll(',', '.'));
+  }
+  return null;
+}
+
+List<String> _textos(Object? o) => [
+      if (o is List)
+        for (final x in o)
+          if (x is String && x.trim().isNotEmpty && x.trim().toLowerCase() != 'null') x.trim(),
+    ];
+
+/// Alérgenos del Reglamento (UE) 1169/2011 reconocidos en un texto.
+const _palabrasAlergeno = <String, Alergeno>{
+  'gluten': Alergeno.gluten,
+  'trigo': Alergeno.gluten,
+  'celiac': Alergeno.gluten,
+  'crustace': Alergeno.crustaceos,
+  'marisco': Alergeno.crustaceos,
+  'gamba': Alergeno.crustaceos,
+  'huevo': Alergeno.huevo,
+  'pescado': Alergeno.pescado,
+  'anisakis': Alergeno.pescado,
+  'cacahuete': Alergeno.cacahuete,
+  'mani ': Alergeno.cacahuete,
+  'soja': Alergeno.soja,
+  'lactosa': Alergeno.leche,
+  'leche': Alergeno.leche,
+  'proteina de vaca': Alergeno.leche,
+  'frutos secos': Alergeno.frutosDeCascara,
+  'frutos de cascara': Alergeno.frutosDeCascara,
+  'nuez': Alergeno.frutosDeCascara,
+  'almendra': Alergeno.frutosDeCascara,
+  'avellana': Alergeno.frutosDeCascara,
+  'apio': Alergeno.apio,
+  'mostaza': Alergeno.mostaza,
+  'sesamo': Alergeno.sesamo,
+  'sulfito': Alergeno.sulfitos,
+  'altramuz': Alergeno.altramuces,
+  'altramuces': Alergeno.altramuces,
+  'molusco': Alergeno.moluscos,
+};
+
+Set<Alergeno> alergenosEnTexto(String texto) {
+  // Coincidencia al inicio de palabra («sulfito» → «sulfitos»), nunca en
+  // mitad de otra palabra.
+  final n = ' ${normalizarTexto(texto)} ';
+  return {
+    for (final e in _palabrasAlergeno.entries)
+      if (n.contains(' ${e.key}')) e.value,
+  };
+}
+
+/// Interpreta la respuesta de la IA para una página. null si no es JSON.
+AnalisisPagina? interpretarPagina(String respuesta, int pagina) {
+  final j = _objeto(respuesta);
+  if (j == null) return null;
+  final hallazgos = <Hallazgo>[];
+  for (final r in (j['resultados'] as List? ?? const [])) {
+    if (r is! Map) continue;
+    final nombre = (r['nombre'] ?? '').toString().trim();
+    final valor = _numero(r['valor']);
+    if (nombre.isEmpty || valor == null) continue;
+    hallazgos.add(Hallazgo(
+      tipo: TipoHallazgo.resultado,
+      texto: nombre,
+      analito: identificarAnalito(nombre)?.clave,
+      valor: valor,
+      unidad: r['unidad']?.toString().trim(),
+      refMin: _numero(r['ref_min']),
+      refMax: _numero(r['ref_max']),
+      pagina: pagina,
+    ));
+  }
+  for (final d in _textos(j['diagnosticos'])) {
+    hallazgos.add(Hallazgo(tipo: TipoHallazgo.diagnostico, texto: d, pagina: pagina));
+  }
+  for (final m in _textos(j['medicacion'])) {
+    hallazgos.add(Hallazgo(tipo: TipoHallazgo.medicacion, texto: m, pagina: pagina));
+  }
+  for (final (clave, tipo) in [
+    ('alergias', TipoHallazgo.alergia),
+    ('intolerancias', TipoHallazgo.intolerancia),
+  ]) {
+    for (final a in _textos(j[clave])) {
+      final al = alergenosEnTexto(a);
+      if (al.isEmpty) {
+        hallazgos.add(Hallazgo(tipo: tipo, texto: a, pagina: pagina));
+      }
+      for (final x in al) {
+        hallazgos.add(Hallazgo(tipo: tipo, texto: a, pagina: pagina, alergeno: x));
+      }
+    }
+  }
+  for (final r in _textos(j['recomendaciones'])) {
+    hallazgos.add(Hallazgo(tipo: TipoHallazgo.recomendacion, texto: r, pagina: pagina));
+  }
+  final f = j['fecha'];
+  return AnalisisPagina(
+    tipo: TipoDocumento.deClave(j['tipo']?.toString()),
+    fecha: f is String ? DateTime.tryParse(f) : null,
+    resumen: (j['resumen'] ?? '').toString().trim(),
+    hallazgos: hallazgos,
+  );
+}
+
+/// Tipo del documento: el más frecuente entre sus páginas (sin «otro»).
+TipoDocumento tipoDominante(List<TipoDocumento> tipos) {
+  final c = <TipoDocumento, int>{};
+  for (final t in tipos) {
+    if (t != TipoDocumento.otro) c[t] = (c[t] ?? 0) + 1;
+  }
+  if (c.isEmpty) return TipoDocumento.otro;
+  return (c.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key;
+}

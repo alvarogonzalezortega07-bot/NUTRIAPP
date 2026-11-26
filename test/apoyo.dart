@@ -6,6 +6,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/app.dart';
+import 'package:nutriapp/ai/motor_analisis.dart';
+import 'package:nutriapp/application/clinico/servicio_clinico.dart';
 import 'package:nutriapp/application/compra/servicio_compra.dart';
 import 'package:nutriapp/application/copias/gestor_clave.dart';
 import 'package:nutriapp/application/copias/servicio_copias.dart';
@@ -29,6 +31,64 @@ import 'package:nutriapp/domain/motor/modelos.dart';
 import 'package:nutriapp/domain/perfil/perfil.dart';
 
 DateTime noviembre2026() => DateTime(2026, 11, 26);
+
+/// IA local simulada: responde a cada folio con el JSON indicado.
+class MotorIaFalso implements MotorAnalisis {
+  MotorIaFalso({this.lista = true, List<String>? respuestas, this.narrativa = 'Resumen de prueba 🌟'})
+      : respuestas = respuestas ?? [];
+
+  bool lista;
+  final List<String> respuestas;
+  final String narrativa;
+  int lecturas = 0;
+
+  @override
+  Future<InfoIa> info() async =>
+      InfoIa(lista ? EstadoIa.lista : EstadoIa.noInstalada, modelo: 'Gemma 4 E4B', tamanoGb: 3.66);
+
+  @override
+  Stream<int> instalar() async* {
+    yield 50;
+    yield 100;
+    lista = true;
+  }
+
+  @override
+  Future<String> leerImagen(Uint8List imagen, String instruccion) async =>
+      respuestas.isEmpty ? '{}' : respuestas[lecturas++ % respuestas.length];
+
+  @override
+  Future<String> redactar(String instruccion) async =>
+      instruccion.startsWith('Redacta') ? narrativa : await leerImagen(Uint8List(0), instruccion);
+}
+
+/// Cada documento tiene tantas páginas como indique su nombre («x_3.pdf»).
+class ConversorFalso implements ConversorDocumentos {
+  @override
+  Future<List<PaginaDocumento>> paginas(String nombre, Uint8List bytes) async {
+    if (nombre.endsWith('.exe')) throw const FormatoNoCompatible('Formato no compatible.');
+    final n = int.tryParse(RegExp(r'_(\d+)\.').firstMatch(nombre)?.group(1) ?? '1') ?? 1;
+    return [for (var i = 0; i < n; i++) PaginaDocumento.imagen(Uint8List.fromList([i]))];
+  }
+}
+
+class SelectorFalso implements SelectorDocumentos {
+  List<ArchivoAdjunto> siguientes = [];
+  @override
+  Future<List<ArchivoAdjunto>> elegir() async {
+    final r = siguientes;
+    siguientes = [];
+    return r;
+  }
+}
+
+ServicioClinico clinicoPrueba({MotorAnalisis? ia, SelectorDocumentos? selector, RepositorioClinico? repo}) =>
+    ServicioClinico(
+        repositorio: repo ?? RepositorioClinicoMemoria(),
+        conversor: ConversorFalso(),
+        ia: ia ?? MotorIaFalso(),
+        selector: selector ?? SelectorFalso(),
+        reloj: noviembre2026);
 
 final BaseAlimentos basePrueba = BaseAlimentos.deJson(jsonDecode(
         File('assets/alimentos/alimentos_usda.json').readAsStringSync())
@@ -124,9 +184,12 @@ NutriApp appPrueba(
     FuenteProductos? fuente,
     AbrirCamara? abrirCamara,
     ServicioCopias? copias,
-    GestorClave? gestorClave}) {
+    GestorClave? gestorClave,
+    ServicioClinico? clinico}) {
   final perfiles = perfil ?? RepositorioPerfilMemoria();
   final dietas = servicioDietasPrueba(perfiles, planes ?? RepositorioPlanesMemoria());
+  final c = clinico ?? clinicoPrueba();
+  dietas.clinico = c.perfil;
   return NutriApp(
     reloj: noviembre2026,
     abrirCamara: abrirCamara,
@@ -150,6 +213,7 @@ NutriApp appPrueba(
           repositorio: RepositorioHidratacionMemoria(),
           perfiles: perfiles,
           reloj: noviembre2026),
+      clinico: c,
       cargarBaseCompleta: () async => baseCompletaPrueba,
     ),
   );

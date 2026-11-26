@@ -102,9 +102,14 @@ class PlanMensual {
     required this.modo,
     this.alergenosExcluidos = const {},
     this.cambios = const [],
+    this.personalizacion = const [],
   });
 
   static const versionEsquema = 3;
+
+  /// Ajustes aplicados a partir de los informes clínicos analizados (vacío
+  /// si el plan solo usa el perfil).
+  final List<String> personalizacion;
 
   final int anio;
   final int mes;
@@ -145,6 +150,7 @@ class PlanMensual {
         'modo': modo,
         'alergenos_excluidos': [for (final a in alergenosExcluidos) a.name],
         'cambios': cambios,
+        if (personalizacion.isNotEmpty) 'personalizacion': personalizacion,
       };
 
   /// Nueva versión con una ración sustituida. La versión original no se
@@ -194,6 +200,7 @@ class PlanMensual {
         modo: modo,
         alergenosExcluidos: alergenosExcluidos,
         cambios: [...cambios, cambio],
+        personalizacion: personalizacion,
       );
 
   static PlanMensual deJson(Map<String, Object?> j) => PlanMensual(
@@ -215,6 +222,10 @@ class PlanMensual {
         },
         cambios: [
           for (final c in (j['cambios'] as List<Object?>?) ?? const [])
+            c! as String
+        ],
+        personalizacion: [
+          for (final c in (j['personalizacion'] as List<Object?>?) ?? const [])
             c! as String
         ],
       );

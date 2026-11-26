@@ -190,6 +190,10 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
         if (plan == null) ..._sinPlan() else ...[
           BotonesPdf(plan: plan, informes: widget.informes),
           const SizedBox(height: 12),
+          if (plan.personalizacion.isNotEmpty) ...[
+            Aparicion(orden: 2, child: _TarjetaPersonalizacion(plan.personalizacion)),
+            const SizedBox(height: 12),
+          ],
           VistaPlan(
             key: ValueKey(plan.id),
             plan: plan,
@@ -437,4 +441,39 @@ class _HojaSustitucion extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Qué ha cambiado en la dieta a partir de los informes clínicos.
+class _TarjetaPersonalizacion extends StatelessWidget {
+  const _TarjetaPersonalizacion(this.ajustes);
+  final List<String> ajustes;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        key: const Key('personalizacion_clinica'),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFF2F46D6), Color(0xFF7B2FF7)],
+          ),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('🧠 DIETA PERSONALIZADA CON TUS INFORMES CLÍNICOS',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+          const SizedBox(height: 8),
+          for (final a in ajustes)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Text('✔️ $a', style: const TextStyle(color: Colors.white, height: 1.3)),
+            ),
+          const SizedBox(height: 4),
+          const Text('Gemma 4 extrajo los datos; el motor nutricional los validó y '
+              'calculó el plan.',
+              style: TextStyle(color: Colors.white70, fontSize: 11)),
+        ]),
+      );
 }

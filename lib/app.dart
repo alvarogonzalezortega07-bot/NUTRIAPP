@@ -4,11 +4,11 @@ import 'application/suplementacion/servicio_suplementacion.dart';
 import 'composicion.dart';
 import 'presentation/pantallas/ajustes.dart';
 import 'presentation/pantallas/alimentos.dart';
-import 'presentation/pantallas/carpeta_pendiente.dart';
 import 'presentation/pantallas/compra.dart';
 import 'presentation/pantallas/dieta_actual.dart';
 import 'presentation/pantallas/escaner.dart';
 import 'presentation/pantallas/evolucion.dart';
+import 'presentation/pantallas/informes_clinicos.dart';
 import 'presentation/pantallas/inicio.dart';
 import 'presentation/pantallas/mis_dietas.dart';
 import 'presentation/pantallas/perfil.dart';
@@ -137,10 +137,10 @@ class _ArmazonState extends State<Armazon> {
             informes: widget.dependencias.informes,
             planVigente: () =>
                 widget.dependencias.dietas.planDelMes(widget.reloj()),
+            clinico: widget.dependencias.clinico,
             reloj: widget.reloj);
       case Carpeta.informes:
-        return const PantallaCarpetaPendiente(
-            carpeta: Carpeta.informes, fase: 'Fase 2 (IA local y documentos)');
+        return PantallaInformesClinicos(servicio: widget.dependencias.clinico);
       case Carpeta.dietaActual:
         return PantallaDietaActual(
             servicio: widget.dependencias.dietas,

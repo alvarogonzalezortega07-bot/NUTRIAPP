@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
+import 'ai/fabrica_ia.dart';
+import 'application/clinico/servicio_clinico.dart';
 import 'application/compra/servicio_compra.dart';
 import 'application/copias/gestor_clave.dart';
 import 'application/copias/servicio_copias.dart';
@@ -15,6 +17,9 @@ import 'application/hidratacion/servicio_hidratacion.dart';
 import 'application/informes/servicio_informes.dart';
 import 'application/perfil/repositorio_perfil.dart';
 import 'data/cifrado/almacen_cifrado.dart';
+import 'data/clinico/conversor_documentos_sistema.dart';
+import 'data/clinico/repositorio_clinico_cifrado.dart';
+import 'data/clinico/selector_documentos_sistema.dart';
 import 'data/compra/repositorio_marcas_cifrado.dart';
 import 'data/copias/cifrador_copias.dart';
 import 'data/dieta/repositorio_planes_cifrado.dart';
@@ -42,6 +47,7 @@ class Dependencias {
     required this.gestorClave,
     required this.evolucion,
     required this.hidratacion,
+    required this.clinico,
     required Future<BaseCompleta> Function() cargarBaseCompleta,
   }) : _cargarBaseCompleta = cargarBaseCompleta;
 
@@ -54,6 +60,9 @@ class Dependencias {
   final GestorClave gestorClave;
   final ServicioEvolucion evolucion;
   final ServicioHidratacion hidratacion;
+
+  /// INFORMES CLÍNICOS: documentos analizados por Gemma 4 y motor clínico.
+  final ServicioClinico clinico;
   final Future<BaseCompleta> Function() _cargarBaseCompleta;
   Future<BaseCompleta>? _baseCompleta;
 
@@ -86,7 +95,9 @@ Dependencias crearDependencias() {
   final GestorClave gestor;
   final RepositorioMediciones mediciones;
   final RepositorioHidratacion agua;
+  final RepositorioClinico clinicoRepo;
   if (kIsWeb) {
+    clinicoRepo = RepositorioClinicoMemoria();
     agua = RepositorioHidratacionMemoria();
     mediciones = RepositorioMedicionesMemoria();
     documentos = AlmacenDocumentosMemoria();
@@ -105,12 +116,23 @@ Dependencias crearDependencias() {
     gestor = almacen;
     mediciones = RepositorioMedicionesCifrado(almacen);
     agua = RepositorioHidratacionCifrado(almacen);
+    clinicoRepo = RepositorioClinicoCifrado(almacen);
     perfiles = RepositorioPerfilCifrado(almacen);
     planes = RepositorioPlanesCifrado(almacen);
     marcas = RepositorioMarcasCompraCifrado(almacen);
   }
+  final clinico = ServicioClinico(
+    repositorio: clinicoRepo,
+    conversor: const ConversorDocumentosSistema(),
+    ia: crearMotorIa(),
+    selector: const SelectorDocumentosSistema(),
+    reloj: DateTime.now,
+  );
   final dietas = ServicioDietas(
-      perfiles: perfiles, planes: planes, cargarBase: cargarBaseAlimentos);
+      perfiles: perfiles,
+      planes: planes,
+      cargarBase: cargarBaseAlimentos,
+      clinico: clinico.perfil);
   return Dependencias(
     perfiles: perfiles,
     dietas: dietas,
@@ -128,6 +150,7 @@ Dependencias crearDependencias() {
     gestorClave: gestor,
     evolucion: ServicioEvolucion(mediciones: mediciones, perfiles: perfiles),
     hidratacion: ServicioHidratacion(repositorio: agua, perfiles: perfiles),
+    clinico: clinico,
     cargarBaseCompleta: cargarBaseCompleta,
   );
 }

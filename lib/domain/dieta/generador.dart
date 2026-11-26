@@ -18,7 +18,11 @@ class ParametrosDieta {
     this.alergenosExcluidos = const {},
     this.alimentosExcluidos = const {},
     this.alternativas = 4,
+    this.personalizacion = const [],
   });
+
+  /// Ajustes clínicos aplicados (se guardan en el plan).
+  final List<String> personalizacion;
 
   final int kcalDia;
   final RepartoMacros reparto;
@@ -256,8 +260,9 @@ class GeneradorDietas {
       comidas: comidas,
       avisos: avisos,
       fuenteDatos: base.fuente,
-      modo: 'autonomo',
+      modo: par.personalizacion.isEmpty ? 'autonomo' : 'inteligente',
       alergenosExcluidos: par.alergenosExcluidos,
+      personalizacion: par.personalizacion,
     ));
   }
 

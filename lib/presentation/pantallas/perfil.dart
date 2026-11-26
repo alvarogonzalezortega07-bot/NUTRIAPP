@@ -1,14 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../application/clinico/servicio_clinico.dart';
 import '../../application/informes/servicio_informes.dart';
 import '../../application/perfil/repositorio_perfil.dart';
 import '../../domain/alimentos/alimento.dart';
+import '../../domain/clinico/evaluacion_clinica.dart';
 import '../../domain/dieta/plan.dart';
 import '../../domain/motor/calculadora.dart';
 import '../../domain/motor/modelos.dart';
 import '../../domain/perfil/perfil.dart';
 import '../tema/carpetas.dart';
 import '../widgets/cabecera_carpeta.dart';
+import '../widgets/resumen_clinico.dart';
 
 /// Carpeta 1 — PERFIL NUTRICIONAL: datos, objetivos y preferencias, con
 /// guardado explícito y cálculo visible mediante el motor autónomo.
@@ -19,9 +22,13 @@ class PantallaPerfil extends StatefulWidget {
     this.informes,
     this.planVigente,
     this.reloj = DateTime.now,
+    this.clinico,
   });
 
   final RepositorioPerfil repositorio;
+
+  /// Resumen de los informes clínicos analizados por la IA.
+  final ServicioClinico? clinico;
 
   /// Informe nutricional completo (botón inferior de la carpeta).
   final ServicioInformes? informes;
@@ -211,6 +218,10 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                 const SizedBox(height: 14),
               ],
               if (_pestana == 0) ..._pestanaDatos(),
+              if (_pestana == 0 && widget.clinico != null) ...[
+                const SizedBox(height: 18),
+                _resumenClinico(widget.clinico!),
+              ],
               if (_pestana == 1) ..._pestanaObjetivos(),
               if (_pestana == 2) ..._pestanaPreferencias(),
               if (_pestana == 3) ..._pestanaAlergias(),
@@ -281,6 +292,38 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       pie: chips.isEmpty ? null : Wrap(spacing: 8, runSpacing: 8, children: chips),
     );
   }
+
+  static Future<(PerfilClinico, (String, DateTime)?)> _datosClinicos(
+          ServicioClinico s) async =>
+      (await s.perfil(), await s.narrativa());
+
+  Widget _resumenClinico(ServicioClinico s) =>
+      FutureBuilder<(PerfilClinico, (String, DateTime)?)>(
+        future: _datosClinicos(s),
+        builder: (context, snap) {
+          final d = snap.data;
+          if (d == null) return const SizedBox.shrink();
+          final (pc, n) = d;
+          return Column(
+            key: const Key('perfil_resumen_clinico'),
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Padding(
+                padding: EdgeInsets.only(left: 4, bottom: 8),
+                child: Text('🧬 RESUMEN DE TUS INFORMES CLÍNICOS',
+                    style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.0)),
+              ),
+              if (pc.resultados.isEmpty && pc.ajustes.isEmpty && pc.diagnosticos.isEmpty)
+                const ResumenClinicoVacio(
+                    mensaje: 'Adjunta tus analíticas e informes en INFORMES CLÍNICOS: '
+                        'la IA los analizará y verás aquí tu resumen, que también '
+                        'personaliza tu dieta.')
+              else
+                ResumenClinicoVisual(perfil: pc, narrativa: n, compacto: true),
+            ],
+          );
+        },
+      );
 
   Widget _botonInforme() {
     final c = Carpeta.perfil;

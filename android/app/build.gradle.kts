@@ -28,7 +28,8 @@ android {
     defaultConfig {
         applicationId = "es.nutriapp.nutriapp"
         // mobile_scanner 7.1.3+ exige Android 6.0 (API 23).
-        minSdk = maxOf(flutter.minSdkVersion, 23)
+        // LiteRT-LM (Gemma 4 local) exige Android 11 (API 30) o superior.
+        minSdk = maxOf(flutter.minSdkVersion, 30)
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

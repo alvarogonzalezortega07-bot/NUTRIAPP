@@ -303,14 +303,10 @@ PerfilClinico evaluarClinica(List<DocumentoClinico> docs) {
         case TipoHallazgo.resultado:
           final a = identificarAnalito(h.analito ?? h.texto);
           final v = h.valor;
-          if (a == null || v == null) {
+          final conv = (a == null || v == null) ? null : convertir(a, v, h.unidad ?? '');
+          if (a == null || conv == null || conv.isNaN || conv <= 0) {
             sinIdentificar.add(h);
-            continue;
-          }
-          final conv = convertir(a, v, h.unidad ?? '');
-          if (conv == null || conv.isNaN || conv <= 0) {
-            sinIdentificar.add(h);
-            continue;
+            break;
           }
           final f = h.unidad == null ? 1.0 : (convertir(a, 1, h.unidad!) ?? 1.0);
           // Los rangos de referencia se convierten con el mismo factor
@@ -344,8 +340,8 @@ PerfilClinico evaluarClinica(List<DocumentoClinico> docs) {
         case TipoHallazgo.medicacion:
           if (!medicaciones.contains(h.texto)) medicaciones.add(h.texto);
         case TipoHallazgo.alergia || TipoHallazgo.intolerancia:
-          final al = h.alergeno;
-          if (al != null) alergenos.add(al);
+          final detectado = h.alergeno;
+          if (detectado != null) alergenos.add(detectado);
         case TipoHallazgo.recomendacion:
           if (!recomendaciones.contains(h.texto)) recomendaciones.add(h.texto);
       }
@@ -430,5 +426,13 @@ ParametrosDieta aplicarClinica(
     alergenosExcluidos: {...par.alergenosExcluidos, ...pc.alergenos},
     alimentosExcluidos: excluir,
     alternativas: par.alternativas,
+    personalizacion: [
+      for (final a in AjusteDietetico.values)
+        if (aj.contains(a)) '${a.etiqueta}: ${a.detalle}',
+      for (final al in pc.alergenos.difference(par.alergenosExcluidos))
+        'Sin ${al.etiqueta.toLowerCase()}: detectado en tus informes clínicos.',
+      if (reparto.pctProteina != par.reparto.pctProteina)
+        'Proteína ${reparto.pctProteina} % de la energía (antes ${par.reparto.pctProteina} %).',
+    ],
   );
 }

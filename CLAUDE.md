@@ -29,4 +29,7 @@ referencia: lienzo «NUTRIAPP — Diseño smartphone y tablet».
 - HECHO: PDF mensual del plan; lista de la compra desde el plan vigente.
 - HECHO: sustitución inteligente, analizador de salud de alimentos (FSA 2016 + Reg. 1924/2006), escáner con cámara + Open Food Facts, informe nutricional completo (botón en PERFIL), carpetas 3D realistas, interiores animados, recorrido de interacción con pautas de accesibilidad.
 - Calidad CI: bash con pipefail; capturas visuales en ci-status/capturas para revisar el diseño.
-- Siguientes: informes clínicos con Gemma 4 E4B/E2B local, suplementación, evolución (seguimiento básico), hidratación, multiperfil con PIN, sincronización cifrada, ajustes persistentes y modo oscuro.
+- HECHO: suplementación, evolución, hidratación (dentro de DIETA ACTUAL), copia de seguridad 100 % automática (llave_auto.json + reglas clientSideEncryption).
+- HECHO: INFORMES CLÍNICOS con Gemma 4 E4B→E2B (flutter_edge_ai + LiteRT-LM, modelo descargado en el dispositivo): todos los folios, clasificación automática, motor clínico con umbrales verificados, resumen visual en Informes y Perfil, dieta personalizada.
+- Cabecera única por apartado (título + Inicio/Atrás) en la barra superior; pulsadores cuadrados.
+- Siguientes: multiperfil con PIN, sincronización cifrada, ajustes persistentes y modo oscuro, recetario.

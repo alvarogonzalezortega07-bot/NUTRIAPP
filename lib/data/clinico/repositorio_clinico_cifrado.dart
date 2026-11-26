@@ -1,0 +1,74 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import '../../application/clinico/servicio_clinico.dart';
+import '../../domain/clinico/documento_clinico.dart';
+import '../cifrado/almacen_cifrado.dart';
+
+/// Informes clínicos cifrados (AES-256-GCM) en el dispositivo: la ficha de
+/// cada documento con lo extraído y su archivo original.
+class RepositorioClinicoCifrado implements RepositorioClinico {
+  RepositorioClinicoCifrado(this._almacen);
+
+  final AlmacenCifrado _almacen;
+  static const _nombre = 'clinico';
+  static String _original(String id) => 'clinico_original_$id';
+
+  Future<Map<String, Object?>> _leer() async => await _almacen.leer(_nombre) ?? {};
+
+  @override
+  Future<List<DocumentoClinico>> listar() async {
+    final l = (await _leer())['documentos'] as List<Object?>? ?? const [];
+    return [
+      for (final e in l)
+        DocumentoClinico.deJson((e! as Map<Object?, Object?>).cast<String, Object?>())
+    ]..sort((a, b) => b.subido.compareTo(a.subido));
+  }
+
+  Future<void> _escribir(List<DocumentoClinico> docs, Map<String, Object?> previo) =>
+      _almacen.guardar(_nombre, {
+        ...previo,
+        'documentos': [for (final d in docs) d.aJson()],
+      });
+
+  @override
+  Future<void> guardar(DocumentoClinico d) async {
+    final previo = await _leer();
+    final docs = (await listar()).where((x) => x.id != d.id).toList()..add(d);
+    await _escribir(docs, previo);
+  }
+
+  @override
+  Future<void> borrar(String id) async {
+    final previo = await _leer();
+    await _escribir((await listar()).where((x) => x.id != id).toList(), previo);
+    await _almacen.eliminarDefinitivamente(_original(id));
+  }
+
+  @override
+  Future<void> guardarOriginal(String id, String nombre, Uint8List bytes) =>
+      _almacen.guardar(_original(id), {'nombre': nombre, 'datos': base64Encode(bytes)});
+
+  @override
+  Future<Uint8List?> original(String id) async {
+    final d = await _almacen.leer(_original(id));
+    final b = d?['datos'] as String?;
+    return b == null ? null : base64Decode(b);
+  }
+
+  @override
+  Future<(String, DateTime)?> narrativa() async {
+    final n = (await _leer())['narrativa'] as Map<Object?, Object?>?;
+    if (n == null) return null;
+    return (n['texto']! as String, DateTime.parse(n['fecha']! as String));
+  }
+
+  @override
+  Future<void> guardarNarrativa(String texto, DateTime fecha) async {
+    final previo = await _leer();
+    await _almacen.guardar(_nombre, {
+      ...previo,
+      'narrativa': {'texto': texto, 'fecha': fecha.toIso8601String()},
+    });
+  }
+}

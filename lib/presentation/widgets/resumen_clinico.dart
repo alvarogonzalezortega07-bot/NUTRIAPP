@@ -1,0 +1,425 @@
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+
+import '../../domain/clinico/evaluacion_clinica.dart';
+import '../tema/carpetas.dart';
+import 'cabecera_carpeta.dart';
+
+/// Resumen clínico visual y animado: anillo de salud, resumen redactado por
+/// Gemma 4, tarjetas de cada resultado con su barra de rango, ajustes de la
+/// dieta y datos detectados. Se usa en INFORMES CLÍNICOS y en PERFIL.
+class ResumenClinicoVisual extends StatelessWidget {
+  const ResumenClinicoVisual({
+    super.key,
+    required this.perfil,
+    this.narrativa,
+    this.compacto = false,
+  });
+
+  final PerfilClinico perfil;
+  final (String, DateTime)? narrativa;
+
+  /// En PERFIL se muestra una versión más breve (máx. 4 resultados).
+  final bool compacto;
+
+  static Color colorNivel(Nivel n) => switch (n) {
+        Nivel.normal => const Color(0xFF14A05A),
+        Nivel.atencion => const Color(0xFFF08C00),
+        Nivel.alerta => const Color(0xFFE5384F),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final p = perfil;
+    final total = p.resultados.length;
+    final pct = total == 0 ? 0.0 : p.enRango / total;
+    final folios = p.documentos.fold<int>(0, (s, d) => s + d.paginasAnalizadas);
+    final resultados = compacto ? p.resultados.take(4).toList() : p.resultados;
+    var orden = 0;
+    return Column(
+      key: const Key('resumen_clinico'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Aparicion(
+          orden: orden++,
+          child: _Panel(
+            gradiente: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFF2F46D6), Color(0xFF7B2FF7), Color(0xFFE0389E)],
+            ),
+            child: Row(children: [
+              _Anillo(valor: pct, total: total),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('TU SALUD EN UN VISTAZO',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.1,
+                          fontSize: 14)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 6, runSpacing: 6, children: [
+                    _Pastilla('✅ ${p.enRango} en rango'),
+                    _Pastilla('⚠️ ${p.aVigilar} a vigilar'),
+                    _Pastilla('📄 ${p.documentos.length} documentos'),
+                    _Pastilla('🗂️ $folios folios'),
+                  ]),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+        if (narrativa != null) ...[
+          const SizedBox(height: 12),
+          Aparicion(
+            orden: orden++,
+            child: Card(
+              key: const Key('narrativa_clinica'),
+              color: const Color(0xFFF3F0FF),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Row(children: [
+                    Icon(Icons.auto_awesome_rounded, color: Color(0xFF6B2FD1)),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text('Resumen de Gemma 4 (IA local)',
+                          style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF4A1FA8))),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  Text(narrativa!.$1, style: const TextStyle(height: 1.35)),
+                  const SizedBox(height: 6),
+                  const Text('Redactado a partir de datos ya validados por el motor. Es una '
+                      'estimación orientativa, no un diagnóstico.',
+                      style: TextStyle(fontSize: 11, color: ColoresApp.textoSecundario)),
+                ]),
+              ),
+            ),
+          ),
+        ],
+        if (resultados.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          const _Titulo('🧪 RESULTADOS ANALIZADOS'),
+          for (final r in resultados)
+            Aparicion(orden: orden++, child: _TarjetaResultado(r)),
+          if (compacto && p.resultados.length > resultados.length)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('+ ${p.resultados.length - resultados.length} resultados más en INFORMES CLÍNICOS',
+                  style: const TextStyle(fontSize: 12, color: ColoresApp.textoSecundario)),
+            ),
+        ],
+        if (p.ajustes.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          const _Titulo('🥗 ASÍ SE ADAPTA TU DIETA'),
+          Aparicion(
+            orden: orden++,
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final a in p.ajustes.keys)
+                Tooltip(
+                  message: a.detalle,
+                  child: Chip(
+                    key: Key('ajuste_${a.name}'),
+                    avatar: const Icon(Icons.restaurant_menu_rounded, size: 18, color: Color(0xFF0A7FA8)),
+                    label: Text(a.etiqueta, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    backgroundColor: const Color(0xFFE3F7F4),
+                    side: BorderSide.none,
+                  ),
+                ),
+            ]),
+          ),
+        ],
+        if (!compacto && (p.diagnosticos.isNotEmpty || p.medicaciones.isNotEmpty || p.alergenos.isNotEmpty)) ...[
+          const SizedBox(height: 14),
+          const _Titulo('📋 DATOS DETECTADOS EN TUS INFORMES'),
+          Aparicion(
+            orden: orden++,
+            child: Card(
+              color: Colors.white,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (p.diagnosticos.isNotEmpty) _Lista('🩺 Diagnósticos', p.diagnosticos),
+                  if (p.medicaciones.isNotEmpty) _Lista('💊 Medicación', p.medicaciones),
+                  if (p.alergenos.isNotEmpty)
+                    _Lista('🚫 Alergias e intolerancias (se excluyen de la dieta)',
+                        [for (final a in p.alergenos) a.etiqueta]),
+                ]),
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        const Text(
+          'La IA lee los documentos y el motor nutricional valida cada valor '
+          '(unidades y rangos). Las valoraciones son orientativas: revísalas '
+          'siempre con tu médico.',
+          style: TextStyle(fontSize: 11, color: ColoresApp.textoSecundario),
+        ),
+      ],
+    );
+  }
+}
+
+class _Panel extends StatelessWidget {
+  const _Panel({required this.gradiente, required this.child});
+  final Gradient gradiente;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: gradiente,
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: [
+            BoxShadow(
+                color: const Color(0xFF7B2FF7).withValues(alpha: 0.35),
+                blurRadius: 20,
+                offset: const Offset(0, 8)),
+          ],
+        ),
+        child: child,
+      );
+}
+
+class _Pastilla extends StatelessWidget {
+  const _Pastilla(this.texto);
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.2),
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(texto,
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+      );
+}
+
+class _Titulo extends StatelessWidget {
+  const _Titulo(this.texto);
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8, left: 4),
+        child: Text(texto,
+            style: const TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.0, fontSize: 13)),
+      );
+}
+
+class _Lista extends StatelessWidget {
+  const _Lista(this.titulo, this.elementos);
+  final String titulo;
+  final List<String> elementos;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(titulo, style: const TextStyle(fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          for (final e in elementos) Text('• $e'),
+        ]),
+      );
+}
+
+/// Anillo animado con el porcentaje de resultados en rango.
+class _Anillo extends StatelessWidget {
+  const _Anillo({required this.valor, required this.total});
+  final double valor;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: valor),
+        duration: const Duration(milliseconds: 1200),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, _) => SizedBox(
+          width: 96,
+          height: 96,
+          child: CustomPaint(
+            painter: _PintorAnillo(v),
+            child: Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(total == 0 ? '—' : '${(v * 100).round()} %',
+                    key: const Key('porcentaje_salud'),
+                    style: const TextStyle(
+                        color: Colors.white, fontWeight: FontWeight.w900, fontSize: 22)),
+                const Text('en rango', style: TextStyle(color: Colors.white, fontSize: 11)),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+class _PintorAnillo extends CustomPainter {
+  _PintorAnillo(this.v);
+  final double v;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2 - 6;
+    final fondo = Paint()
+      ..color = Colors.white.withValues(alpha: 0.22)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 10;
+    canvas.drawCircle(c, r, fondo);
+    final arco = Paint()
+      ..shader = const SweepGradient(
+        colors: [Color(0xFF7CFFB2), Color(0xFFFFE45E), Color(0xFF7CFFB2)],
+      ).createShader(Rect.fromCircle(center: c, radius: r))
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeWidth = 10;
+    canvas.drawArc(Rect.fromCircle(center: c, radius: r), -math.pi / 2, 2 * math.pi * v, false, arco);
+  }
+
+  @override
+  bool shouldRepaint(_PintorAnillo old) => old.v != v;
+}
+
+class _TarjetaResultado extends StatelessWidget {
+  const _TarjetaResultado(this.r);
+  final ResultadoEvaluado r;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = ResumenClinicoVisual.colorNivel(r.nivel);
+    final pos = r.posicion;
+    return Card(
+      key: Key('resultado_${r.analito.clave}'),
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: color.withValues(alpha: 0.45), width: 1.4)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(
+              width: 12,
+              height: 12,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle, boxShadow: [
+                BoxShadow(color: color.withValues(alpha: 0.6), blurRadius: 8),
+              ]),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(r.analito.nombre, style: const TextStyle(fontWeight: FontWeight.w900)),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+              child: Text(r.nivel.etiqueta,
+                  style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12)),
+            ),
+          ]),
+          const SizedBox(height: 6),
+          Text(r.mensaje),
+          if (pos != null) ...[
+            const SizedBox(height: 8),
+            _BarraRango(posicion: pos, color: color),
+          ],
+          const SizedBox(height: 4),
+          Text(
+            '${r.fuente == null ? 'Rango del laboratorio' : 'Criterio: ${r.fuente}'} · '
+            'Folio ${r.pagina} de «${r.documento}»',
+            style: const TextStyle(fontSize: 11, color: ColoresApp.textoSecundario),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Barra con la zona de referencia en verde y un marcador que se desliza
+/// hasta el valor.
+class _BarraRango extends StatelessWidget {
+  const _BarraRango({required this.posicion, required this.color});
+  final double posicion;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, c) => TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: posicion.clamp(0.0, 1.0)),
+          duration: const Duration(milliseconds: 1000),
+          curve: Curves.easeOutBack,
+          builder: (context, v, _) => SizedBox(
+            height: 18,
+            child: Stack(clipBehavior: Clip.none, children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 6,
+                child: Container(
+                  height: 6,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    gradient: const LinearGradient(colors: [
+                      Color(0xFFF08C00),
+                      Color(0xFF14A05A),
+                      Color(0xFF14A05A),
+                      Color(0xFFF08C00),
+                    ], stops: [
+                      0.0,
+                      0.17,
+                      0.83,
+                      1.0
+                    ]),
+                  ),
+                ),
+              ),
+              Positioned(
+                left: (c.maxWidth - 18) * v,
+                top: 0,
+                child: Container(
+                  width: 18,
+                  height: 18,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: color, width: 4),
+                  ),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Recuadro de entrada cuando aún no hay informes analizados.
+class ResumenClinicoVacio extends StatelessWidget {
+  const ResumenClinicoVacio({super.key, required this.mensaje});
+  final String mensaje;
+
+  @override
+  Widget build(BuildContext context) => Card(
+        key: const Key('resumen_clinico_vacio'),
+        color: Carpeta.informes.fondoInterior,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(children: [
+            const Text('🧬', style: TextStyle(fontSize: 30)),
+            const SizedBox(width: 12),
+            Expanded(child: Text(mensaje)),
+          ]),
+        ),
+      );
+}

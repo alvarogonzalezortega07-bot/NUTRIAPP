@@ -1,4 +1,5 @@
 import '../../domain/alimentos/alimento.dart';
+import '../../domain/clinico/evaluacion_clinica.dart';
 import '../../domain/dieta/generador.dart';
 import '../../domain/dieta/plan.dart';
 import '../../domain/dieta/sustitucion.dart';
@@ -13,7 +14,11 @@ class ServicioDietas {
     required this.perfiles,
     required this.planes,
     required this.cargarBase,
+    this.clinico,
   });
+
+  /// Valoración de los informes clínicos analizados por la IA (si los hay).
+  Future<PerfilClinico?> Function()? clinico;
 
   final RepositorioPerfil perfiles;
   final RepositorioPlanes planes;
@@ -72,8 +77,12 @@ class ServicioDietas {
     final base = await _obtenerBase();
     final gen = GeneradorDietas(base);
     final par = gen.parametrosDesdePerfil(perfil);
-    final parametros = par.valor;
+    var parametros = par.valor;
     if (!par.esValido || parametros == null) return Resultado.error(par.errores);
+    final pc = await clinico?.call();
+    if (pc != null && !pc.vacio) {
+      parametros = aplicarClinica(parametros, pc, base, pesoKg: perfil.pesoKg);
+    }
     final previo = await planDelMes(ahora);
     final r = gen.generar(parametros,
         anio: ahora.year,
