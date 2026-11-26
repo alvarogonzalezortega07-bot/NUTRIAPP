@@ -23,6 +23,7 @@ jobs:
         run: |
           mkdir -p /tmp/datos
           python tool/alimentos/generar.py tool/alimentos/seleccion.json /tmp/datos/alimentos_usda.json /tmp/datos/informe.txt
+          python tool/alimentos/completa.py tool/alimentos/seleccion.json /tmp/datos/base_completa.json /tmp/datos/informe_completa.txt
       - name: Publicar en la rama datos-generados
         if: always()
         env:
