@@ -65,3 +65,12 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+// El lint interno de AGP se bloquea al analizar el Javadoc de algunos
+// complementos (p. ej. file_selector_android). «lintVital» solo analiza; no
+// cambia el APK. La app no tiene código Java/Kotlin propio que revisar.
+rootProject.subprojects {
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach {
+        enabled = false
+    }
+}
