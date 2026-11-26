@@ -55,6 +55,14 @@ class _VistaPlanState extends State<VistaPlan> {
                             style: const TextStyle(
                                 fontSize: 12,
                                 color: ColoresApp.textoSecundario)),
+                        if (p.alergenosExcluidos.isNotEmpty)
+                          Text(
+                              'Sin: ${p.alergenosExcluidos.map((a) => a.etiqueta).join(', ')}',
+                              key: const Key('plan_sin_alergenos'),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Carpeta.escaner.colorOscuro)),
                       ],
                     ),
                   ),

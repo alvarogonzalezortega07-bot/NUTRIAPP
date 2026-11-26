@@ -100,9 +100,10 @@ class PlanMensual {
     required this.avisos,
     required this.fuenteDatos,
     required this.modo,
+    this.alergenosExcluidos = const {},
   });
 
-  static const versionEsquema = 1;
+  static const versionEsquema = 2;
 
   final int anio;
   final int mes;
@@ -118,6 +119,9 @@ class PlanMensual {
 
   /// «autonomo» (motor sin IA) o «inteligente» (perfil enriquecido por IA).
   final String modo;
+
+  /// Alérgenos excluidos al generar (alergias e intolerancias del perfil).
+  final Set<Alergeno> alergenosExcluidos;
 
   String get id => '${anio}_${mes.toString().padLeft(2, '0')}_v$version';
 
@@ -135,6 +139,7 @@ class PlanMensual {
         'avisos': avisos,
         'fuente_datos': fuenteDatos,
         'modo': modo,
+        'alergenos_excluidos': [for (final a in alergenosExcluidos) a.name],
       };
 
   static PlanMensual deJson(Map<String, Object?> j) => PlanMensual(
@@ -150,6 +155,10 @@ class PlanMensual {
         avisos: [for (final a in j['avisos']! as List<Object?>) a! as String],
         fuenteDatos: j['fuente_datos']! as String,
         modo: j['modo']! as String,
+        alergenosExcluidos: {
+          for (final a in (j['alergenos_excluidos'] as List<Object?>?) ?? const [])
+            Alergeno.values.byName(a! as String),
+        },
       );
 }
 

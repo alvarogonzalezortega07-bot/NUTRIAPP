@@ -22,16 +22,23 @@ enum GrupoAlimento {
       };
 }
 
-/// Alérgenos de declaración obligatoria en la UE (selección aplicable).
+/// Los 14 alérgenos de declaración obligatoria en la UE
+/// (Reglamento (UE) n.º 1169/2011, anexo II).
 enum Alergeno {
   gluten('Gluten'),
-  leche('Leche'),
+  crustaceos('Crustáceos'),
   huevo('Huevo'),
   pescado('Pescado'),
-  soja('Soja'),
-  frutosDeCascara('Frutos de cáscara'),
   cacahuete('Cacahuete'),
-  crustaceos('Crustáceos');
+  soja('Soja'),
+  leche('Leche (incl. lactosa)'),
+  frutosDeCascara('Frutos de cáscara'),
+  apio('Apio'),
+  mostaza('Mostaza'),
+  sesamo('Sésamo'),
+  sulfitos('Sulfitos'),
+  altramuces('Altramuces'),
+  moluscos('Moluscos');
 
   const Alergeno(this.etiqueta);
   final String etiqueta;

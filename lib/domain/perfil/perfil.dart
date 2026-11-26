@@ -1,6 +1,7 @@
 /// Perfil nutricional persistente (módulo 02). Dart puro.
 library;
 
+import '../alimentos/alimento.dart';
 import '../motor/modelos.dart';
 
 enum Objetivo {
@@ -68,9 +69,11 @@ class PerfilNutricional {
     this.turnosRotatorios = false,
     this.interesAyuno = false,
     this.instrucciones = const [],
+    this.alergias = const {},
+    this.intolerancias = const {},
   });
 
-  static const versionEsquema = 1;
+  static const versionEsquema = 2;
 
   final int? edad;
   final Sexo? sexo;
@@ -84,6 +87,15 @@ class PerfilNutricional {
   final bool turnosRotatorios;
   final bool interesAyuno;
   final List<InstruccionPersonal> instrucciones;
+
+  /// Alergias confirmadas: restricción estricta, nunca se ignoran.
+  final Set<Alergeno> alergias;
+
+  /// Intolerancias diagnosticadas: también se excluyen del plan.
+  final Set<Alergeno> intolerancias;
+
+  /// Todo lo que el generador debe excluir.
+  Set<Alergeno> get alergenosExcluidos => {...alergias, ...intolerancias};
 
   /// Datos corporales listos para el motor, o null si falta alguno esencial.
   DatosCorporales? get datosCorporales {
@@ -110,6 +122,8 @@ class PerfilNutricional {
     bool? turnosRotatorios,
     bool? interesAyuno,
     List<InstruccionPersonal>? instrucciones,
+    Set<Alergeno>? alergias,
+    Set<Alergeno>? intolerancias,
   }) {
     return PerfilNutricional(
       edad: edad != null ? edad() : this.edad,
@@ -125,6 +139,8 @@ class PerfilNutricional {
       turnosRotatorios: turnosRotatorios ?? this.turnosRotatorios,
       interesAyuno: interesAyuno ?? this.interesAyuno,
       instrucciones: instrucciones ?? this.instrucciones,
+      alergias: alergias ?? this.alergias,
+      intolerancias: intolerancias ?? this.intolerancias,
     );
   }
 
@@ -142,12 +158,18 @@ class PerfilNutricional {
         'turnosRotatorios': turnosRotatorios,
         'interesAyuno': interesAyuno,
         'instrucciones': [for (final i in instrucciones) i.aJson()],
+        'alergias': [for (final a in alergias) a.name],
+        'intolerancias': [for (final a in intolerancias) a.name],
       };
 
   static PerfilNutricional deJson(Map<String, Object?> j) {
     final sexo = j['sexo'] as String?;
     final objetivo = j['objetivo'] as String?;
     final lista = (j['instrucciones'] as List<Object?>?) ?? const [];
+    Set<Alergeno> conjunto(String clave) => {
+          for (final a in (j[clave] as List<Object?>?) ?? const [])
+            Alergeno.values.byName(a! as String),
+        };
     return PerfilNutricional(
       edad: (j['edad'] as num?)?.toInt(),
       sexo: sexo == null ? null : Sexo.values.byName(sexo),
@@ -166,6 +188,8 @@ class PerfilNutricional {
           InstruccionPersonal.deJson(
               (i! as Map<Object?, Object?>).cast<String, Object?>()),
       ],
+      alergias: conjunto('alergias'),
+      intolerancias: conjunto('intolerancias'),
     );
   }
 }

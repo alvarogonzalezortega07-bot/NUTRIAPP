@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nutriapp/domain/alimentos/alimento.dart';
 import 'package:nutriapp/domain/motor/modelos.dart';
 import 'package:nutriapp/domain/perfil/perfil.dart';
 
@@ -29,6 +30,8 @@ void main() {
           tipo: TipoInstruccion.exclusionVoluntaria,
           permanente: false),
     ],
+    alergias: {Alergeno.frutosDeCascara},
+    intolerancias: {Alergeno.leche, Alergeno.gluten},
   );
 
   test('ida y vuelta JSON conserva todos los campos', () {
@@ -58,5 +61,27 @@ void main() {
     expect(p.objetivo, isNull);
     expect(p.pesoKg, isNull);
     expect(p.edad, 35);
+  });
+
+  test('alergias e intolerancias: ida y vuelta y unión de exclusiones', () {
+    final p = PerfilNutricional.deJson(
+        jsonDecode(jsonEncode(completo.aJson())) as Map<String, Object?>);
+    expect(p.alergias, {Alergeno.frutosDeCascara});
+    expect(p.intolerancias, {Alergeno.leche, Alergeno.gluten});
+    expect(p.alergenosExcluidos,
+        {Alergeno.frutosDeCascara, Alergeno.leche, Alergeno.gluten});
+  });
+
+  test('perfiles guardados antes de V2 se leen sin alergias', () {
+    final j = completo.aJson()
+      ..remove('alergias')
+      ..remove('intolerancias');
+    final p = PerfilNutricional.deJson(j);
+    expect(p.alergias, isEmpty);
+    expect(p.intolerancias, isEmpty);
+  });
+
+  test('la UE exige declarar 14 alérgenos', () {
+    expect(Alergeno.values.length, 14);
   });
 }

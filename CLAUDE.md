@@ -22,3 +22,8 @@ referencia: lienzo «NUTRIAPP — Diseño smartphone y tablet».
 ## Plataforma
 - Android primero (dispositivo de referencia: Xiaomi Pad 6S Pro, 8 GB RAM). iOS después.
 - La carpeta `android/` la genera CI con `flutter create`; solo se versionan los archivos que se personalicen.
+
+## Pendientes obligatorios (no olvidar)
+- Ampliar el generador de dietas a un mínimo de 300 alimentos de la dieta mediterránea (petición expresa del usuario), con reglas culinarias por categoría y pruebas.
+- Verificar licencia de BEDCA antes de incorporar alimentos españoles.
+- PDF mensual del plan; lista de la compra desde el plan vigente.

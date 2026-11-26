@@ -325,4 +325,39 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sin_resultados')), findsOneWidget);
   });
+
+  testWidgets('alergia marcada en el perfil se aplica al generar la dieta',
+      (tester) async {
+    await _tamano(tester, const Size(1194, 2400));
+    final perfiles = RepositorioPerfilMemoria(_perfilCompleto);
+    final planes = RepositorioPlanesMemoria();
+    await tester.pumpWidget(_app(perfil: perfiles, planes: planes));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alergias'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('alergia_pescado')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('boton_guardar')));
+    await tester.pumpAndSettle();
+    expect((await perfiles.cargar())!.alergias, {Alergeno.pescado});
+
+    await tester.tap(find.text('Dieta'));
+    await tester.pumpAndSettle();
+    expect(find.text('Se excluirán: Pescado'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('boton_generar')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('plan_sin_alergenos')), findsOneWidget);
+
+    final plan = (await planes.listar()).single;
+    for (final c in plan.comidas) {
+      for (final alt in c.alternativas) {
+        for (final r in alt.raciones) {
+          expect(_base.porId(r.alimentoId)!.alergenos,
+              isNot(contains(Alergeno.pescado)), reason: r.alimentoId);
+        }
+      }
+    }
+  });
 }

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/dieta/servicio_dietas.dart';
+import '../../domain/alimentos/alimento.dart';
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
 import '../widgets/vista_plan.dart';
@@ -23,6 +24,7 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
   bool _generando = false;
   PlanMensual? _plan;
   List<String> _pendientes = const [];
+  Set<Alergeno> _restricciones = const {};
   String? _error;
 
   @override
@@ -35,10 +37,12 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
     try {
       final plan = await widget.servicio.planDelMes(widget.reloj());
       final pendientes = await widget.servicio.datosPendientes();
+      final restricciones = await widget.servicio.restriccionesActivas();
       if (!mounted) return;
       setState(() {
         _plan = plan;
         _pendientes = pendientes;
+        _restricciones = restricciones;
         _cargando = false;
       });
     } on Exception catch (e) {
@@ -156,6 +160,12 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
                   listo ? 'Perfil con datos esenciales' : 'Perfil incompleto',
                   listo,
                   listo ? null : 'Falta: ${_pendientes.join(', ')}'),
+              _Comprobacion(
+                  'Alergias e intolerancias',
+                  true,
+                  _restricciones.isEmpty
+                      ? 'Ninguna registrada'
+                      : 'Se excluirán: ${_restricciones.map((a) => a.etiqueta).join(', ')}'),
               const _Comprobacion('Informes clínicos', false,
                   'Opcional en modo autónomo (IA en la Fase 2)'),
               const _Comprobacion(

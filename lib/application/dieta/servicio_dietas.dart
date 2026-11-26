@@ -39,6 +39,10 @@ class ServicioDietas {
     return lista;
   }
 
+  /// Alérgenos que se excluirán según el perfil guardado.
+  Future<Set<Alergeno>> restriccionesActivas() async =>
+      (await perfiles.cargar())?.alergenosExcluidos ?? const {};
+
   /// Comprueba qué falta antes de generar (estado de preparación).
   Future<List<String>> datosPendientes() async {
     final p = await perfiles.cargar();

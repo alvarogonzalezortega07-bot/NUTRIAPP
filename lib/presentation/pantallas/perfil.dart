@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/perfil/repositorio_perfil.dart';
+import '../../domain/alimentos/alimento.dart';
 import '../../domain/motor/calculadora.dart';
 import '../../domain/motor/modelos.dart';
 import '../../domain/perfil/perfil.dart';
@@ -127,16 +128,20 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: SegmentedButton<int>(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: SegmentedButton<int>(
             key: const Key('pestanas_perfil'),
             segments: const [
               ButtonSegment(value: 0, label: Text('Datos')),
               ButtonSegment(value: 1, label: Text('Objetivos')),
               ButtonSegment(value: 2, label: Text('Preferencias')),
+              ButtonSegment(value: 3, label: Text('Alergias')),
             ],
             selected: {_pestana},
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _pestana = s.first),
+            ),
           ),
         ),
         Expanded(
@@ -146,6 +151,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
               if (_pestana == 0) ..._pestanaDatos(),
               if (_pestana == 1) ..._pestanaObjetivos(),
               if (_pestana == 2) ..._pestanaPreferencias(),
+              if (_pestana == 3) ..._pestanaAlergias(),
             ],
           ),
         ),
@@ -417,6 +423,60 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           ),
         ]),
       ];
+
+  // ---------- Pestaña ALERGIAS ----------
+  List<Widget> _pestanaAlergias() => [
+        _tarjeta(titulo: 'ALERGIAS CONFIRMADAS', hijos: [
+          const Text(
+              'Restricción estricta: estos alérgenos nunca aparecerán en tus planes.',
+              style: TextStyle(fontSize: 12.5, color: ColoresApp.textoSecundario)),
+          const SizedBox(height: 8),
+          _selectorAlergenos(
+            prefijo: 'alergia',
+            seleccion: _perfil.alergias,
+            alCambiar: (s) => _modificar(_perfil.copiar(alergias: s)),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        _tarjeta(titulo: 'INTOLERANCIAS DIAGNOSTICADAS', hijos: [
+          const Text(
+              'También se excluyen del plan. Por ejemplo, la intolerancia a la lactosa se marca en «Leche».',
+              style: TextStyle(fontSize: 12.5, color: ColoresApp.textoSecundario)),
+          const SizedBox(height: 8),
+          _selectorAlergenos(
+            prefijo: 'intolerancia',
+            seleccion: _perfil.intolerancias,
+            alCambiar: (s) => _modificar(_perfil.copiar(intolerancias: s)),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        const Text(
+          'Los 14 alérgenos de declaración obligatoria en la UE. Revisa siempre la etiqueta de cada producto: '
+          'un plan no garantiza la ausencia de trazas.',
+          style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario),
+        ),
+      ];
+
+  Widget _selectorAlergenos({
+    required String prefijo,
+    required Set<Alergeno> seleccion,
+    required ValueChanged<Set<Alergeno>> alCambiar,
+  }) {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final a in Alergeno.values)
+          FilterChip(
+            key: Key('${prefijo}_${a.name}'),
+            label: Text(a.etiqueta),
+            selected: seleccion.contains(a),
+            onSelected: (marcado) => alCambiar(
+                marcado ? {...seleccion, a} : ({...seleccion}..remove(a))),
+          ),
+      ],
+    );
+  }
 
   void _anadirInstruccion() {
     final texto = _nuevaInstruccion.text.trim();

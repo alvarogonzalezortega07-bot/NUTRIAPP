@@ -145,4 +145,44 @@ void main() {
     expect(jsonEncode(copia.aJson()), jsonEncode(plan.aJson()));
     expect(copia.id, '2026_11_v1');
   });
+
+  test('las alergias e intolerancias del perfil se excluyen y se registran',
+      () {
+    const perfil = PerfilNutricional(
+        edad: 40,
+        sexo: Sexo.mujer,
+        alturaCm: 165,
+        pesoKg: 62,
+        numeroComidas: 5,
+        alergias: {Alergeno.pescado},
+        intolerancias: {Alergeno.leche});
+    final par = gen.parametrosDesdePerfil(perfil).valor!;
+    expect(par.alergenosExcluidos, {Alergeno.pescado, Alergeno.leche});
+    final plan = generar(par);
+    expect(plan.alergenosExcluidos, {Alergeno.pescado, Alergeno.leche});
+    for (final c in plan.comidas) {
+      expect(c.alternativas, isNotEmpty);
+      for (final alt in c.alternativas) {
+        for (final r in alt.raciones) {
+          final a = base.porId(r.alimentoId)!;
+          expect(a.alergenos.contains(Alergeno.pescado), isFalse, reason: a.id);
+          expect(a.alergenos.contains(Alergeno.leche), isFalse, reason: a.id);
+        }
+      }
+    }
+    final copia = PlanMensual.deJson(
+        jsonDecode(jsonEncode(plan.aJson())) as Map<String, Object?>);
+    expect(copia.alergenosExcluidos, {Alergeno.pescado, Alergeno.leche});
+  });
+
+  test('planes antiguos sin alérgenos registrados se leen con conjunto vacío',
+      () {
+    final plan = generar(const ParametrosDieta(
+        kcalDia: 1900,
+        numeroComidas: 5,
+        reparto:
+            RepartoMacros(pctProteina: 35, pctGrasa: 30, pctCarbohidratos: 35)));
+    final j = plan.aJson()..remove('alergenos_excluidos');
+    expect(PlanMensual.deJson(j).alergenosExcluidos, isEmpty);
+  });
 }

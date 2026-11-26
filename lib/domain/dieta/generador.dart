@@ -170,8 +170,7 @@ class GeneradorDietas {
   static const toleranciaKcalComidaPct = 10.0;
 
   /// Calcula los parámetros a partir del perfil con el motor autónomo.
-  Resultado<ParametrosDieta> parametrosDesdePerfil(PerfilNutricional p,
-      {Set<Alergeno> alergenosExcluidos = const {}}) {
+  Resultado<ParametrosDieta> parametrosDesdePerfil(PerfilNutricional p) {
     const calc = CalculadoraNutricional();
     final datos = p.datosCorporales;
     if (datos == null) {
@@ -192,7 +191,7 @@ class GeneradorDietas {
       kcalDia: (kcal / 10).round() * 10,
       reparto: PoliticaObjetivos.reparto(p.objetivo),
       numeroComidas: p.numeroComidas,
-      alergenosExcluidos: alergenosExcluidos,
+      alergenosExcluidos: p.alergenosExcluidos,
     ));
   }
 
@@ -247,6 +246,22 @@ class GeneradorDietas {
       comidas.add(ComidaPlan(
           tipo: tipo, kcalObjetivo: kcalComida, alternativas: alternativas));
     }
+    // Verificación independiente: ningún alimento del plan puede contener un
+    // alérgeno excluido. Si ocurriera, el plan no se entrega.
+    for (final c in comidas) {
+      for (final alt in c.alternativas) {
+        for (final r in alt.raciones) {
+          final a = base.porId(r.alimentoId);
+          if (a == null ||
+              a.alergenos.intersection(par.alergenosExcluidos).isNotEmpty) {
+            return Resultado.error([
+              ErrorValidacion('seguridad',
+                  'Validación de alérgenos fallida en ${r.nombre}: plan bloqueado.'),
+            ]);
+          }
+        }
+      }
+    }
     return Resultado.ok(PlanMensual(
       anio: anio,
       mes: mes,
@@ -260,6 +275,7 @@ class GeneradorDietas {
       avisos: avisos,
       fuenteDatos: base.fuente,
       modo: 'autonomo',
+      alergenosExcluidos: par.alergenosExcluidos,
     ));
   }
 
