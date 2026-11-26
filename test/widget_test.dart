@@ -619,7 +619,15 @@ void main() {
   testWidgets('AJUSTES: la copia automática está siempre activa sin acción',
       (tester) async {
     await _tamano(tester, const Size(390, 1400));
-    await tester.pumpWidget(appPrueba(gestorClave: GestorClaveMemoria()));
+    final gestor = GestorClaveMemoria();
+    final almacen = AlmacenDocumentosMemoria();
+    final copias = ServicioCopias(
+        almacen: almacen,
+        cifrador: copiasPrueba(almacen, CanalCopiasFalso()).cifrador,
+        canal: CanalCopiasFalso(),
+        reloj: noviembre2026,
+        gestor: gestor);
+    await tester.pumpWidget(appPrueba(copias: copias, gestorClave: gestor));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('aviso_copia')), findsNothing);
     await tester.tap(find.byKey(const Key('boton_ajustes')));

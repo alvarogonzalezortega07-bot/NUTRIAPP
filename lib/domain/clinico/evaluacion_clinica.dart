@@ -1,0 +1,434 @@
+/// Motor clínico-nutricional: convierte lo que la IA extrajo de los
+/// documentos en una valoración verificable y en ajustes concretos del
+/// generador de dietas. Umbrales con fuente citada; la valoración médica
+/// corresponde siempre al profesional.
+library;
+
+import 'dart:math' as math;
+
+import '../alimentos/alimento.dart';
+import '../dieta/generador.dart';
+import '../motor/modelos.dart';
+import 'analitos.dart';
+import 'documento_clinico.dart';
+
+enum Nivel {
+  normal('En rango'),
+  atencion('A vigilar'),
+  alerta('Fuera de rango');
+
+  const Nivel(this.etiqueta);
+  final String etiqueta;
+}
+
+/// Ajustes que el motor aplica a la dieta a partir de los datos clínicos.
+enum AjusteDietetico {
+  limitarAzucares('Menos azúcares libres',
+      'Se excluyen los alimentos altos en azúcares (> 22,5 g/100 g, criterio FSA).'),
+  reforzarFibra('Más fibra', 'Se prioriza la fibra de legumbres, verduras y cereales integrales.'),
+  limitarGrasaSaturada('Menos grasa saturada',
+      'Se excluyen los alimentos altos en grasa saturada (> 5 g/100 g, criterio FSA); la OMS recomienda < 10 % de la energía.'),
+  limitarSodio('Menos sal',
+      'Se excluyen los alimentos altos en sal (> 1,5 g/100 g, criterio FSA); objetivo < 2 g de sodio al día (OMS).'),
+  limitarPurinas('Menos purinas',
+      'Se excluyen vísceras, marisco, anchoas y sardinas, ricos en purinas (ACR 2020: limitar purinas y alcohol).'),
+  proteinaRenal('Proteína ajustada al riñón',
+      'Proteína limitada a 0,8 g/kg/día y sodio < 2 g/día (KDIGO 2024, ERC G3–G5).'),
+  omega3('Pescado azul', 'Se recomienda pescado azul 2 veces por semana por su omega 3.'),
+  reforzarHierro('Más hierro', 'Se priorizan legumbres, carnes y verduras de hoja con vitamina C.'),
+  reforzarVitaminaD('Más vitamina D', 'Se priorizan pescado azul y huevo; valorar con tu médico.'),
+  reforzarB12('Más vitamina B12', 'Se priorizan alimentos de origen animal; valorar con tu médico.');
+
+  const AjusteDietetico(this.etiqueta, this.detalle);
+  final String etiqueta;
+  final String detalle;
+}
+
+class ResultadoEvaluado {
+  const ResultadoEvaluado({
+    required this.analito,
+    required this.valor,
+    required this.nivel,
+    required this.mensaje,
+    required this.documento,
+    required this.pagina,
+    this.fecha,
+    this.refMin,
+    this.refMax,
+    this.fuente,
+  });
+
+  final Analito analito;
+
+  /// Valor en la unidad del analito (ya convertido por el motor).
+  final double valor;
+  final Nivel nivel;
+  final String mensaje;
+  final String documento;
+  final int pagina;
+  final DateTime? fecha;
+  final double? refMin;
+  final double? refMax;
+  final String? fuente;
+
+  /// Posición 0–1 del valor dentro del rango (para la barra visual).
+  double? get posicion {
+    final a = refMin, b = refMax;
+    if (a == null || b == null || b <= a) return null;
+    return ((valor - a) / (b - a)).clamp(-0.25, 1.25) / 1.5 + 0.25 / 1.5;
+  }
+}
+
+/// Valoración clínica conjunta de todos los documentos.
+class PerfilClinico {
+  const PerfilClinico({
+    required this.documentos,
+    required this.resultados,
+    required this.diagnosticos,
+    required this.medicaciones,
+    required this.alergenos,
+    required this.ajustes,
+    required this.recomendaciones,
+    required this.sinIdentificar,
+  });
+
+  final List<DocumentoClinico> documentos;
+
+  /// Último valor de cada analito.
+  final List<ResultadoEvaluado> resultados;
+  final List<String> diagnosticos;
+  final List<String> medicaciones;
+  final Set<Alergeno> alergenos;
+  final Map<AjusteDietetico, List<String>> ajustes;
+  final List<String> recomendaciones;
+
+  /// Resultados que la IA leyó pero el motor no puede validar (analito o
+  /// unidad no reconocidos): se muestran, no influyen en la dieta.
+  final List<Hallazgo> sinIdentificar;
+
+  bool get vacio => documentos.isEmpty;
+  int get enRango => resultados.where((r) => r.nivel == Nivel.normal).length;
+  int get aVigilar => resultados.where((r) => r.nivel != Nivel.normal).length;
+}
+
+const _ada = 'ADA, Standards of Care in Diabetes 2026';
+const _atp = 'NCEP ATP III (NIH)';
+const _oms = 'OMS 2020, ferritina';
+const _iom = 'IOM 2011, vitamina D';
+const _kdigo = 'KDIGO 2024, enfermedad renal crónica';
+const _urato = 'ACR 2020, gota (saturación del urato 6,8 mg/dL)';
+
+String _n(double v) {
+  final d = v >= 100 ? 0 : (v >= 10 ? 1 : 2);
+  var s = v.toStringAsFixed(d);
+  if (s.contains('.')) s = s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+  return s.replaceAll('.', ',');
+}
+
+/// Nivel por el rango del propio laboratorio.
+Nivel? _porRango(double v, double? min, double? max) {
+  if (min == null && max == null) return null;
+  if (min != null && v < min) return Nivel.atencion;
+  if (max != null && v > max) return Nivel.atencion;
+  return Nivel.normal;
+}
+
+/// Evalúa un valor con umbrales de guías cuando existen; si no, con el
+/// rango de referencia del laboratorio.
+(Nivel, String, String?, Set<AjusteDietetico>) evaluarValor(
+    Analito a, double v, double? min, double? max) {
+  final lab = _porRango(v, min, max);
+  final u = a.unidad;
+  final txt = '${_n(v)} $u';
+  switch (a.clave) {
+    case 'glucosa':
+      if (v >= 126) {
+        return (Nivel.alerta, '$txt: en el rango de diabetes (≥ 126). Requiere confirmación médica.', _ada,
+            {AjusteDietetico.limitarAzucares, AjusteDietetico.reforzarFibra});
+      }
+      if (v >= 100) {
+        return (Nivel.atencion, '$txt: glucosa alterada en ayunas (100–125).', _ada,
+            {AjusteDietetico.limitarAzucares, AjusteDietetico.reforzarFibra});
+      }
+      return (Nivel.normal, '$txt: normal (< 100).', _ada, {});
+    case 'hba1c':
+      if (v >= 6.5) {
+        return (Nivel.alerta, '$txt: en el rango de diabetes (≥ 6,5 %). Requiere confirmación médica.', _ada,
+            {AjusteDietetico.limitarAzucares, AjusteDietetico.reforzarFibra});
+      }
+      if (v >= 5.7) {
+        return (Nivel.atencion, '$txt: rango de prediabetes (5,7–6,4 %).', _ada,
+            {AjusteDietetico.limitarAzucares, AjusteDietetico.reforzarFibra});
+      }
+      return (Nivel.normal, '$txt: normal (< 5,7 %).', _ada, {});
+    case 'trigliceridos':
+      if (v >= 500) {
+        return (Nivel.alerta, '$txt: muy altos (≥ 500).', _atp,
+            {AjusteDietetico.limitarAzucares, AjusteDietetico.omega3});
+      }
+      if (v >= 150) {
+        return (Nivel.atencion, '$txt: elevados (≥ 150).', _atp,
+            {AjusteDietetico.limitarAzucares, AjusteDietetico.omega3});
+      }
+      return (Nivel.normal, '$txt: normales (< 150).', _atp, {});
+    case 'ldl':
+      if (lab != null) {
+        return lab == Nivel.normal
+            ? (Nivel.normal, '$txt: dentro del rango del laboratorio.', null, {})
+            : (Nivel.atencion, '$txt: por encima del rango del laboratorio.', null,
+                {AjusteDietetico.limitarGrasaSaturada, AjusteDietetico.reforzarFibra});
+      }
+      if (v >= 160) {
+        return (Nivel.alerta, '$txt: alto (≥ 160).', _atp,
+            {AjusteDietetico.limitarGrasaSaturada, AjusteDietetico.reforzarFibra});
+      }
+      if (v >= 130) {
+        return (Nivel.atencion, '$txt: límite alto (130–159).', _atp,
+            {AjusteDietetico.limitarGrasaSaturada, AjusteDietetico.reforzarFibra});
+      }
+      return (Nivel.normal, '$txt: < 130.', _atp, {});
+    case 'colesterol_total':
+      if (lab != null) {
+        return lab == Nivel.normal
+            ? (Nivel.normal, '$txt: dentro del rango del laboratorio.', null, {})
+            : (Nivel.atencion, '$txt: por encima del rango del laboratorio.', null,
+                {AjusteDietetico.limitarGrasaSaturada});
+      }
+      if (v >= 240) {
+        return (Nivel.alerta, '$txt: alto (≥ 240).', _atp, {AjusteDietetico.limitarGrasaSaturada});
+      }
+      if (v >= 200) {
+        return (Nivel.atencion, '$txt: límite alto (200–239).', _atp,
+            {AjusteDietetico.limitarGrasaSaturada});
+      }
+      return (Nivel.normal, '$txt: deseable (< 200).', _atp, {});
+    case 'hdl':
+      if (v < 40) return (Nivel.atencion, '$txt: bajo (< 40).', _atp, {AjusteDietetico.omega3});
+      return (Nivel.normal, '$txt: ≥ 40.', _atp, {});
+    case 'ferritina':
+      if (v < 15) {
+        return (Nivel.alerta, '$txt: compatible con ferropenia en adultos (< 15 µg/L).', _oms,
+            {AjusteDietetico.reforzarHierro});
+      }
+      if (lab == Nivel.atencion && min != null && v < min) {
+        return (Nivel.atencion, '$txt: por debajo del rango del laboratorio.', null,
+            {AjusteDietetico.reforzarHierro});
+      }
+      if (lab == Nivel.atencion) {
+        return (Nivel.atencion, '$txt: por encima del rango del laboratorio. Consulta a tu médico.', null, {});
+      }
+      return (Nivel.normal, '$txt: sin déficit de hierro.', _oms, {});
+    case 'vitamina_d':
+      if (v < 12) {
+        return (Nivel.alerta, '$txt: riesgo de deficiencia (< 12 ng/mL).', _iom,
+            {AjusteDietetico.reforzarVitaminaD});
+      }
+      if (v < 20) {
+        return (Nivel.atencion, '$txt: posible insuficiencia (12–20 ng/mL).', _iom,
+            {AjusteDietetico.reforzarVitaminaD});
+      }
+      if (v > 50) {
+        return (Nivel.atencion, '$txt: elevada (> 50 ng/mL): no conviene suplementar sin control.', _iom, {});
+      }
+      return (Nivel.normal, '$txt: suficiente (≥ 20 ng/mL).', _iom, {});
+    case 'vitamina_b12':
+      if (lab == Nivel.atencion && min != null && v < min) {
+        return (Nivel.atencion, '$txt: por debajo del rango del laboratorio.', null,
+            {AjusteDietetico.reforzarB12});
+      }
+      break;
+    case 'acido_urico':
+      if (v > 6.8) {
+        return (Nivel.atencion, '$txt: por encima del límite de saturación del urato (6,8).', _urato,
+            {AjusteDietetico.limitarPurinas});
+      }
+      return (Nivel.normal, '$txt: ≤ 6,8.', _urato, {});
+    case 'filtrado_glomerular':
+      if (v < 60) {
+        return (Nivel.alerta, '${_n(v)} mL/min/1,73 m²: filtrado < 60 (categoría G3 o inferior).', _kdigo,
+            {AjusteDietetico.proteinaRenal, AjusteDietetico.limitarSodio});
+      }
+      return (Nivel.normal, '${_n(v)} mL/min/1,73 m²: ≥ 60.', _kdigo, {});
+  }
+  if (lab == null) return (Nivel.normal, '$txt: sin rango de referencia en el documento.', null, {});
+  return lab == Nivel.normal
+      ? (Nivel.normal, '$txt: dentro del rango del laboratorio.', null, {})
+      : (Nivel.atencion, '$txt: fuera del rango del laboratorio. Coméntalo con tu médico.', null, {});
+}
+
+/// Palabras clave de diagnósticos con repercusión dietética.
+const _diagnosticos = <String, (Set<AjusteDietetico>, Alergeno?)>{
+  'hipertension': ({AjusteDietetico.limitarSodio}, null),
+  'diabetes': ({AjusteDietetico.limitarAzucares, AjusteDietetico.reforzarFibra}, null),
+  'prediabetes': ({AjusteDietetico.limitarAzucares, AjusteDietetico.reforzarFibra}, null),
+  'resistencia a la insulina': ({AjusteDietetico.limitarAzucares, AjusteDietetico.reforzarFibra}, null),
+  'hipercolesterolemia': ({AjusteDietetico.limitarGrasaSaturada, AjusteDietetico.reforzarFibra}, null),
+  'dislipemia': ({AjusteDietetico.limitarGrasaSaturada, AjusteDietetico.reforzarFibra}, null),
+  'dislipidemia': ({AjusteDietetico.limitarGrasaSaturada, AjusteDietetico.reforzarFibra}, null),
+  'hipertrigliceridemia': ({AjusteDietetico.limitarAzucares, AjusteDietetico.omega3}, null),
+  'gota': ({AjusteDietetico.limitarPurinas}, null),
+  'hiperuricemia': ({AjusteDietetico.limitarPurinas}, null),
+  'enfermedad renal': ({AjusteDietetico.proteinaRenal, AjusteDietetico.limitarSodio}, null),
+  'insuficiencia renal': ({AjusteDietetico.proteinaRenal, AjusteDietetico.limitarSodio}, null),
+  'ferropenia': ({AjusteDietetico.reforzarHierro}, null),
+  'anemia ferropenica': ({AjusteDietetico.reforzarHierro}, null),
+  'celiaquia': ({}, Alergeno.gluten),
+  'enfermedad celiaca': ({}, Alergeno.gluten),
+  'intolerancia a la lactosa': ({}, Alergeno.leche),
+};
+
+/// Último resultado de cada analito, valorado por el motor.
+PerfilClinico evaluarClinica(List<DocumentoClinico> docs) {
+  final ordenados = [...docs]
+    ..sort((a, b) => (a.fecha ?? a.subido).compareTo(b.fecha ?? b.subido));
+  final ultimos = <String, ResultadoEvaluado>{};
+  final ajustes = <AjusteDietetico, List<String>>{};
+  final diagnosticos = <String>[];
+  final medicaciones = <String>[];
+  final recomendaciones = <String>[];
+  final alergenos = <Alergeno>{};
+  final sinIdentificar = <Hallazgo>[];
+
+  void anadir(Set<AjusteDietetico> s, String motivo) {
+    for (final a in s) {
+      final l = ajustes.putIfAbsent(a, () => []);
+      if (!l.contains(motivo)) l.add(motivo);
+    }
+  }
+
+  for (final d in ordenados) {
+    if (d.estado != EstadoAnalisis.analizado) continue;
+    for (final h in d.hallazgos) {
+      switch (h.tipo) {
+        case TipoHallazgo.resultado:
+          final a = identificarAnalito(h.analito ?? h.texto);
+          final v = h.valor;
+          if (a == null || v == null) {
+            sinIdentificar.add(h);
+            continue;
+          }
+          final conv = convertir(a, v, h.unidad ?? '');
+          if (conv == null || conv.isNaN || conv <= 0) {
+            sinIdentificar.add(h);
+            continue;
+          }
+          final f = h.unidad == null ? 1.0 : (convertir(a, 1, h.unidad!) ?? 1.0);
+          // Los rangos de referencia se convierten con el mismo factor
+          // (salvo HbA1c en mmol/mol, que no es lineal).
+          double? r(double? x) => x == null
+              ? null
+              : (a.clave == 'hba1c' ? convertir(a, x, h.unidad ?? '') : x * f);
+          final (nivel, msj, fuente, aj) = evaluarValor(a, conv, r(h.refMin), r(h.refMax));
+          ultimos[a.clave] = ResultadoEvaluado(
+              analito: a,
+              valor: conv,
+              nivel: nivel,
+              mensaje: msj,
+              documento: d.nombre,
+              pagina: h.pagina,
+              fecha: d.fecha ?? d.subido,
+              refMin: r(h.refMin),
+              refMax: r(h.refMax),
+              fuente: fuente);
+          anadir(aj, '${a.nombre}: $msj');
+        case TipoHallazgo.diagnostico:
+          if (!diagnosticos.contains(h.texto)) diagnosticos.add(h.texto);
+          final n = normalizarTexto(h.texto);
+          for (final e in _diagnosticos.entries) {
+            if (n.contains(normalizarTexto(e.key))) {
+              anadir(e.value.$1, 'Diagnóstico: ${h.texto}');
+              final al = e.value.$2;
+              if (al != null) alergenos.add(al);
+            }
+          }
+        case TipoHallazgo.medicacion:
+          if (!medicaciones.contains(h.texto)) medicaciones.add(h.texto);
+        case TipoHallazgo.alergia || TipoHallazgo.intolerancia:
+          final al = h.alergeno;
+          if (al != null) alergenos.add(al);
+        case TipoHallazgo.recomendacion:
+          if (!recomendaciones.contains(h.texto)) recomendaciones.add(h.texto);
+      }
+    }
+  }
+  // Los ajustes de evaluación anteriores se sustituyen por el último valor.
+  ajustes.clear();
+  for (final r in ultimos.values) {
+    final (_, msj, _, aj) = evaluarValor(r.analito, r.valor, r.refMin, r.refMax);
+    anadir(aj, '${r.analito.nombre}: $msj');
+  }
+  for (final d in diagnosticos) {
+    final n = normalizarTexto(d);
+    for (final e in _diagnosticos.entries) {
+      if (n.contains(normalizarTexto(e.key))) anadir(e.value.$1, 'Diagnóstico: $d');
+    }
+  }
+  final resultados = ultimos.values.toList()
+    ..sort((a, b) => b.nivel.index.compareTo(a.nivel.index));
+  return PerfilClinico(
+    documentos: docs,
+    resultados: resultados,
+    diagnosticos: diagnosticos,
+    medicaciones: medicaciones,
+    alergenos: alergenos,
+    ajustes: ajustes,
+    recomendaciones: recomendaciones,
+    sinIdentificar: sinIdentificar,
+  );
+}
+
+bool _purinas(Alimento a) {
+  final id = a.id;
+  return id.contains('higado') ||
+      id.contains('anchoa') ||
+      id.contains('sardina') ||
+      a.alergenos.contains(Alergeno.crustaceos) ||
+      a.alergenos.contains(Alergeno.moluscos);
+}
+
+/// Aplica la valoración clínica a los parámetros del generador. Solo hace
+/// la dieta más prudente (excluye alimentos, limita proteína); nunca
+/// relaja una restricción del perfil.
+ParametrosDieta aplicarClinica(
+    ParametrosDieta par, PerfilClinico pc, BaseAlimentos base, {double? pesoKg}) {
+  final aj = pc.ajustes.keys.toSet();
+  final excluir = <String>{...par.alimentosExcluidos};
+  for (final a in base.alimentos) {
+    final azucar = a.micros['azucares_g'];
+    final saturada = a.micros['grasa_saturada_g'];
+    final sodio = a.micros['sodio_mg'];
+    if (aj.contains(AjusteDietetico.limitarAzucares) && azucar != null && azucar > 22.5) {
+      excluir.add(a.id);
+    }
+    if (aj.contains(AjusteDietetico.limitarGrasaSaturada) && saturada != null && saturada > 5) {
+      excluir.add(a.id);
+    }
+    // Sal = sodio × 2,5: 1,5 g de sal ≈ 600 mg de sodio por 100 g.
+    if ((aj.contains(AjusteDietetico.limitarSodio) || aj.contains(AjusteDietetico.proteinaRenal)) &&
+        sodio != null &&
+        sodio > 600) {
+      excluir.add(a.id);
+    }
+    if (aj.contains(AjusteDietetico.limitarPurinas) && _purinas(a)) excluir.add(a.id);
+  }
+  var reparto = par.reparto;
+  if (aj.contains(AjusteDietetico.proteinaRenal) && pesoKg != null && pesoKg > 0) {
+    // 0,8 g/kg/día × 4 kcal/g sobre la energía total, redondeado hacia abajo.
+    final maxPct = (0.8 * pesoKg * 4 / par.kcalDia * 100).floor();
+    if (reparto.pctProteina > maxPct) {
+      final p = math.max(10, maxPct);
+      reparto = RepartoMacros(
+          pctProteina: p,
+          pctGrasa: reparto.pctGrasa,
+          pctCarbohidratos: 100 - p - reparto.pctGrasa);
+    }
+  }
+  return ParametrosDieta(
+    kcalDia: par.kcalDia,
+    reparto: reparto,
+    numeroComidas: par.numeroComidas,
+    alergenosExcluidos: {...par.alergenosExcluidos, ...pc.alergenos},
+    alimentosExcluidos: excluir,
+    alternativas: par.alternativas,
+  );
+}
