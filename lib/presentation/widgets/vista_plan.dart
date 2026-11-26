@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../application/informes/contenido_plan.dart';
 import '../../application/informes/servicio_informes.dart';
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
@@ -69,6 +70,13 @@ class _VistaPlanState extends State<VistaPlan> {
                   ),
                 ],
               ),
+              if (p.alergenosExcluidos.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(ContenidoPlan.avisoEtiquetas,
+                    key: const Key('aviso_etiquetas'),
+                    style: TextStyle(
+                        fontSize: 11.5, color: Carpeta.escaner.colorOscuro)),
+              ],
               const SizedBox(height: 12),
               Text('${p.kcalObjetivo} kcal/día',
                   key: const Key('kcal_plan'),

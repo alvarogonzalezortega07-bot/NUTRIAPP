@@ -24,6 +24,7 @@ referencia: lienzo «NUTRIAPP — Diseño smartphone y tablet».
 - La carpeta `android/` la genera CI con `flutter create`; solo se versionan los archivos que se personalicen.
 
 ## Pendientes obligatorios (no olvidar)
-- Ampliar el generador de dietas a un mínimo de 300 alimentos de la dieta mediterránea (petición expresa del usuario), con reglas culinarias por categoría y pruebas.
-- Verificar licencia de BEDCA antes de incorporar alimentos españoles.
-- PDF mensual del plan; lista de la compra desde el plan vigente.
+- HECHO: generador con 326 alimentos mediterráneos (USDA CC0), roles culinarios, raciones, frecuencia y pruebas.
+- HECHO: licencia BEDCA verificada — exige autorización expresa de AESAN/BEDCA para reproducción electrónica; no se incorpora sin ella.
+- HECHO: PDF mensual del plan; lista de la compra desde el plan vigente.
+- Siguientes: informes clínicos con Gemma 4 E4B/E2B local, suplementación, evolución, escáner, hidratación, multiperfil con PIN, sincronización cifrada, ajustes persistentes y modo oscuro.

@@ -376,6 +376,7 @@ void main() {
     await tester.tap(find.byKey(const Key('boton_generar')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('plan_sin_alergenos')), findsOneWidget);
+    expect(find.byKey(const Key('aviso_etiquetas')), findsOneWidget);
 
     final plan = (await planes.listar()).single;
     for (final c in plan.comidas) {
@@ -452,5 +453,20 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(exportador.compartidos.length, 1);
+  });
+
+  testWidgets('móvil 360 px: DIETA ACTUAL con plan y botones PDF sin desbordes',
+      (tester) async {
+    await _tamano(tester, const Size(360, 780));
+    final perfiles = RepositorioPerfilMemoria(_perfilCompleto);
+    final planes = RepositorioPlanesMemoria();
+    await _servicioDietas(perfiles, planes).generar(_noviembre2026());
+    await tester.pumpWidget(_app(perfil: perfiles, planes: planes));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dieta'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('boton_ver_pdf')), findsOneWidget);
+    expect(find.byKey(const Key('boton_compartir_pdf')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

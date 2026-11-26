@@ -109,7 +109,16 @@ class ContenidoPlan {
         'la compra sigue la misma rotación.';
   }
 
-  List<String> get avisos => plan.avisos;
+  List<String> get avisos => [
+        ...plan.avisos,
+        if (plan.alergenosExcluidos.isNotEmpty) avisoEtiquetas,
+      ];
+
+  /// Seguridad alimentaria: la base describe alimentos genéricos; un
+  /// producto envasado puede llevar ingredientes añadidos o trazas.
+  static const avisoEtiquetas = 'Alergias e intolerancias: comprueba siempre '
+      'la etiqueta de los productos envasados (pan, fiambres, conservas, '
+      'bebidas vegetales); pueden contener ingredientes añadidos o trazas.';
 
   String get pie =>
       'Datos nutricionales: ${plan.fuenteDatos}. Plan orientativo generado por el '

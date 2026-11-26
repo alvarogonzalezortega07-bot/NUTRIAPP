@@ -41,6 +41,7 @@ void main() {
     expect(c.objetivos[1].$2, '35 % · 166 g'); // 1900·0,35/4 = 166,25
     expect(c.objetivos[2].$2, '30 % · 63 g'); // 1900·0,30/9 = 63,3
     expect(c.objetivos.last.$2, 'Pescado');
+    expect(c.avisos, contains(ContenidoPlan.avisoEtiquetas));
     expect(c.comidas.length, plan.comidas.length);
     for (var i = 0; i < plan.comidas.length; i++) {
       final comida = plan.comidas[i];
