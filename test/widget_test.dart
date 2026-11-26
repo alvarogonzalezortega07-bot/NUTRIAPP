@@ -673,4 +673,28 @@ void main() {
     expect((await perfiles.cargar())!.pesoKg, 78.5);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('HIDRATACIÓN: sumar vasos y ajustar el objetivo desde la portada',
+      (tester) async {
+    await _tamano(tester, const Size(390, 1600));
+    await tester.pumpWidget(_app(perfil: RepositorioPerfilMemoria(_perfilCompleto)));
+    await tester.pumpAndSettle();
+    expect(find.text('0 / 2000 ml'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('mas_250')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mas_500')));
+    await tester.pumpAndSettle();
+    expect(find.text('750 / 2000 ml'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('menos_250')));
+    await tester.pumpAndSettle();
+    expect(find.text('500 / 2000 ml'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('ajustes_hidratacion')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('ejercicio_60')));
+    await tester.tap(find.byKey(const Key('interruptor_calor')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('guardar_hidratacion')));
+    await tester.pumpAndSettle();
+    expect(find.text('500 / 3000 ml'), findsOneWidget);
+  });
 }

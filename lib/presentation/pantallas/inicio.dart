@@ -2,10 +2,12 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../application/hidratacion/servicio_hidratacion.dart';
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
 import '../tema/version.dart';
 import '../widgets/icono_carpeta.dart';
+import '../widgets/tarjeta_hidratacion.dart';
 
 const _meses = [
   'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', //
@@ -26,7 +28,11 @@ class PantallaInicio extends StatelessWidget {
     this.planDelMes,
     this.necesitaCopia,
     this.alAbrirAjustes,
+    this.hidratacion,
   });
+
+  /// Registro diario de líquidos (módulo 18).
+  final ServicioHidratacion? hidratacion;
 
   /// Recordatorio de copia de seguridad (hay datos y no hay copia reciente).
   final Future<bool>? necesitaCopia;
@@ -88,7 +94,7 @@ class PantallaInicio extends StatelessWidget {
                     child: _TarjetaGrande(
                       key: const Key('portada_perfil'),
                       carpeta: Carpeta.perfil,
-                      alto: esTableta ? 210 : 178,
+                      alto: esTableta ? 210 : 192,
                       alPulsar: () => alAbrir(Carpeta.perfil),
                     ),
                   ),
@@ -97,7 +103,7 @@ class PantallaInicio extends StatelessWidget {
                     child: _TarjetaGrande(
                       key: const Key('portada_informes'),
                       carpeta: Carpeta.informes,
-                      alto: esTableta ? 210 : 178,
+                      alto: esTableta ? 210 : 192,
                       alPulsar: () => alAbrir(Carpeta.informes),
                     ),
                   ),
@@ -109,6 +115,10 @@ class PantallaInicio extends StatelessWidget {
                 plan: planDelMes,
                 alPulsar: () => alAbrir(Carpeta.dietaActual),
               ),
+              if (hidratacion != null) ...[
+                const SizedBox(height: 14),
+                TarjetaHidratacion(servicio: hidratacion!),
+              ],
               const SizedBox(height: 18),
               const _TituloZona('GESTIÓN Y SEGUIMIENTO'),
               const SizedBox(height: 10),
@@ -275,7 +285,7 @@ class _TarjetaGrande extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconoCarpeta(
-                      carpeta: carpeta, tamano: alto >= 200 ? 92 : 68),
+                      carpeta: carpeta, tamano: alto >= 200 ? 92 : 62),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

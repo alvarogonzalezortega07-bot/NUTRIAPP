@@ -13,6 +13,7 @@ import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/dieta/servicio_dietas.dart';
 import 'package:nutriapp/application/escaner/servicio_escaner.dart';
 import 'package:nutriapp/application/evolucion/servicio_evolucion.dart';
+import 'package:nutriapp/application/hidratacion/servicio_hidratacion.dart';
 import 'package:nutriapp/application/informes/exportador_pdf.dart';
 import 'package:nutriapp/application/informes/servicio_informes.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
@@ -145,6 +146,10 @@ NutriApp appPrueba(
       gestorClave: gestorClave ?? GestorClaveMemoria(),
       evolucion: ServicioEvolucion(
           mediciones: RepositorioMedicionesMemoria(), perfiles: perfiles),
+      hidratacion: ServicioHidratacion(
+          repositorio: RepositorioHidratacionMemoria(),
+          perfiles: perfiles,
+          reloj: noviembre2026),
       cargarBaseCompleta: () async => baseCompletaPrueba,
     ),
   );

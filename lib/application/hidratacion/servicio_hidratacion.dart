@@ -1,0 +1,57 @@
+import '../../domain/hidratacion/hidratacion.dart';
+import '../perfil/repositorio_perfil.dart';
+
+abstract interface class RepositorioHidratacion {
+  Future<Map<String, DiaHidratacion>> cargar();
+  Future<void> guardar(Map<String, DiaHidratacion> dias);
+}
+
+class RepositorioHidratacionMemoria implements RepositorioHidratacion {
+  Map<String, DiaHidratacion> _d = {};
+  @override
+  Future<Map<String, DiaHidratacion>> cargar() async => Map.of(_d);
+  @override
+  Future<void> guardar(Map<String, DiaHidratacion> dias) async => _d = Map.of(dias);
+}
+
+class EstadoHidratacion {
+  const EstadoHidratacion(this.dia, this.objetivoMl);
+  final DiaHidratacion dia;
+  final int objetivoMl;
+  double get progreso => objetivoMl == 0 ? 0 : (dia.ml / objetivoMl).clamp(0, 1).toDouble();
+}
+
+/// Registro diario de líquidos con objetivo personalizado.
+class ServicioHidratacion {
+  ServicioHidratacion({required this.repositorio, required this.perfiles, this.reloj = DateTime.now});
+
+  final RepositorioHidratacion repositorio;
+  final RepositorioPerfil perfiles;
+  final DateTime Function() reloj;
+
+  Future<EstadoHidratacion> hoy() async {
+    final d = (await repositorio.cargar())[claveDia(reloj())] ?? const DiaHidratacion();
+    final sexo = (await perfiles.cargar())?.sexo;
+    return EstadoHidratacion(
+        d, objetivoBebidaMl(sexo: sexo, minutosEjercicio: d.minutosEjercicio, calor: d.calor));
+  }
+
+  Future<EstadoHidratacion> _cambiar(DiaHidratacion Function(DiaHidratacion) f) async {
+    final todos = await repositorio.cargar();
+    final k = claveDia(reloj());
+    todos[k] = f(todos[k] ?? const DiaHidratacion());
+    // Se conservan los últimos 90 días.
+    final claves = todos.keys.toList()..sort();
+    for (final c in claves.take((claves.length - 90).clamp(0, claves.length))) {
+      todos.remove(c);
+    }
+    await repositorio.guardar(todos);
+    return hoy();
+  }
+
+  Future<EstadoHidratacion> sumar(int ml) =>
+      _cambiar((d) => d.copiar(ml: (d.ml + ml).clamp(0, 10000)));
+
+  Future<EstadoHidratacion> ajustar({int? minutosEjercicio, bool? calor}) =>
+      _cambiar((d) => d.copiar(minutosEjercicio: minutosEjercicio, calor: calor));
+}
