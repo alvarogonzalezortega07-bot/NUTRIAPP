@@ -699,4 +699,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('500 / 3000 ml'), findsOneWidget);
   });
+
+  testWidgets('SUPLEMENTACIÓN: evaluación mensual con fichas desplegables',
+      (tester) async {
+    await _tamano(tester, const Size(390, 2400));
+    final perfiles = RepositorioPerfilMemoria(_perfilCompleto);
+    final planes = RepositorioPlanesMemoria();
+    await tester.pumpWidget(_app(perfil: perfiles, planes: planes));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('portada_suplementacion')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('suplementos_sin_plan')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('boton_atras')));
+    await tester.pumpAndSettle();
+    await _servicioDietas(perfiles, planes).generar(_noviembre2026());
+    await tester.tap(find.byKey(const Key('portada_suplementacion')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('suplemento_creatina')), findsOneWidget);
+    await tester.tap(find.text('Omega 3 (EPA + DHA)'));
+    await tester.pumpAndSettle();
+    expect(find.text('DOSIS ESTUDIADA'), findsOneWidget);
+    expect(find.textContaining('250 mg/día'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

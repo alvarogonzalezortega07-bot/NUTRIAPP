@@ -1,0 +1,184 @@
+/// Suplementación (módulo 12). Fichas con información verificada en
+/// fuentes oficiales (Reglamento (UE) 432/2012 y opiniones de la EFSA) y
+/// evaluación mensual vinculada a la dieta vigente. Nunca recomienda un
+/// suplemento automáticamente: como máximo indica «valorar con un
+/// profesional» y el motivo. Dart puro.
+library;
+
+import '../alimentos/alimento.dart';
+import '../dieta/plan.dart';
+import '../micronutrientes/cobertura.dart';
+import '../motor/modelos.dart';
+import '../perfil/perfil.dart';
+
+class FichaSuplemento {
+  const FichaSuplemento({
+    required this.id,
+    required this.nombre,
+    required this.utilidad,
+    required this.dosis,
+    required this.precauciones,
+    required this.fuente,
+  });
+
+  final String id;
+  final String nombre;
+  final String utilidad;
+  final String dosis;
+  final List<String> precauciones;
+  final String fuente;
+}
+
+const fichasSuplementos = <FichaSuplemento>[
+  FichaSuplemento(
+    id: 'creatina',
+    nombre: 'Creatina',
+    utilidad: 'Aumenta el rendimiento físico en series sucesivas de ejercicio '
+        'muy intenso y de corta duración (declaración autorizada en la UE). En '
+        'mayores de 55 años que entrenan fuerza, potencia el efecto del '
+        'entrenamiento sobre la fuerza muscular.',
+    dosis: '3 g al día (dosis de las declaraciones autorizadas); en mayores de '
+        '55 años, junto con entrenamiento de fuerza al menos 3 veces por semana.',
+    precauciones: [
+      'Consulta con tu médico si tienes una enfermedad renal o tomas medicación.',
+    ],
+    fuente: 'Reglamento (UE) 432/2012 y Reglamento de Ejecución (UE) 2017/672.',
+  ),
+  FichaSuplemento(
+    id: 'omega3',
+    nombre: 'Omega 3 (EPA + DHA)',
+    utilidad: 'Contribuye al funcionamiento normal del corazón. Se obtiene '
+        'sobre todo del pescado azul; existen fuentes de algas.',
+    dosis: '250 mg/día de EPA + DHA bastan para la función cardiaca normal; '
+        'para presión arterial y triglicéridos se estudian 2–4 g/día. Hasta '
+        '5 g/día de suplemento no plantean problemas de seguridad en adultos.',
+    precauciones: [
+      'Si tomas anticoagulantes o vas a operarte, consúltalo con tu médico.',
+      'Con alergia al pescado, elige omega 3 de algas.',
+    ],
+    fuente: 'EFSA (2010, 2012): valores de referencia y nivel máximo de EPA/DHA.',
+  ),
+  FichaSuplemento(
+    id: 'vitamina_d',
+    nombre: 'Vitamina D',
+    utilidad: 'Contribuye al mantenimiento de huesos y músculos. Se forma con '
+        'la exposición solar y está en pocos alimentos (pescado azul, huevo).',
+    dosis: 'Ingesta adecuada: 15 µg/día. Nivel máximo tolerable: 100 µg/día.',
+    precauciones: [
+      'Solo suplementar si una analítica (25-OH-vitamina D) lo indica o por '
+          'consejo profesional; el exceso es perjudicial.',
+    ],
+    fuente: 'EFSA (2016, 2023): ingesta adecuada y nivel máximo de vitamina D.',
+  ),
+  FichaSuplemento(
+    id: 'hierro',
+    nombre: 'Hierro',
+    utilidad: 'Contribuye a la formación normal de glóbulos rojos y '
+        'hemoglobina.',
+    dosis: 'Ingesta de referencia: 11 mg/día (hombres y mujeres '
+        'posmenopáusicas) y 16 mg/día (mujeres premenopáusicas). Nivel seguro '
+        'de ingesta: 40 mg/día.',
+    precauciones: [
+      'Nunca sin analítica (ferritina, hemoglobina): el exceso de hierro es '
+          'perjudicial.',
+      'El calcio y el café reducen su absorción; la vitamina C la favorece.',
+    ],
+    fuente: 'EFSA (2015, 2024): valores de referencia y nivel seguro de hierro.',
+  ),
+  FichaSuplemento(
+    id: 'vitamina_b12',
+    nombre: 'Vitamina B12',
+    utilidad: 'Contribuye al funcionamiento normal del sistema nervioso y a la '
+        'formación de glóbulos rojos. Está casi solo en alimentos de origen '
+        'animal.',
+    dosis: 'Ingesta adecuada: 4 µg/día.',
+    precauciones: [
+      'Las dietas sin alimentos de origen animal necesitan B12 de alimentos '
+          'enriquecidos o suplementos: consúltalo con un profesional.',
+    ],
+    fuente: 'EFSA (2015): ingesta adecuada de cobalamina.',
+  ),
+  FichaSuplemento(
+    id: 'proteina',
+    nombre: 'Proteína en polvo',
+    utilidad: 'Las proteínas contribuyen a aumentar y conservar la masa '
+        'muscular. Un suplemento solo es útil si la dieta no alcanza tu '
+        'objetivo diario.',
+    dosis: 'La necesaria para completar el objetivo de proteína de tu plan.',
+    precauciones: [
+      'Revisa los alérgenos (leche, soja, huevo) de cada producto.',
+      'Con enfermedad renal, consulta antes a tu médico.',
+    ],
+    fuente: 'Reglamento (UE) 432/2012 (declaraciones sobre proteínas).',
+  ),
+  FichaSuplemento(
+    id: 'electrolitos',
+    nombre: 'Electrolitos (sodio, potasio)',
+    utilidad: 'Reponer sales en ejercicio prolongado con mucha sudoración. '
+        'Con una dieta equilibrada, la mayoría de personas no los necesita.',
+    dosis: 'Según la duración del ejercicio y el sudor; no de uso diario.',
+    precauciones: [
+      'Con hipertensión o enfermedad renal, consulta antes a tu médico.',
+    ],
+    fuente: 'Valor de sodio de referencia: EFSA (2019), 2,0 g/día.',
+  ),
+];
+
+enum EstadoSuplemento {
+  noIndicado('No indicado'),
+  valorar('Valorar con un profesional');
+
+  const EstadoSuplemento(this.etiqueta);
+  final String etiqueta;
+}
+
+class Evaluacion {
+  const Evaluacion(this.ficha, this.estado, this.motivo);
+  final FichaSuplemento ficha;
+  final EstadoSuplemento estado;
+  final String motivo;
+}
+
+/// Evaluación mensual: cruza el plan vigente (cobertura de micronutrientes y
+/// alimentos), el perfil y las exclusiones. Sin analíticas no se recomienda
+/// ningún suplemento; solo se señalan los que conviene valorar.
+List<Evaluacion> evaluarSuplementos(
+  PerfilNutricional perfil,
+  PlanMensual plan,
+  List<Cobertura> cobertura,
+  BaseAlimentos base,
+) {
+  double pct(String clave) =>
+      cobertura.firstWhere((c) => c.referencia.clave == clave).porcentaje;
+  final hayPescado = plan.comidas.any((c) => c.alternativas.any((a) => a.raciones
+      .any((r) => base.porId(r.alimentoId)?.alergenos.contains(Alergeno.pescado) ?? false)));
+  final fuerza = {Objetivo.ganarMusculo, Objetivo.recomposicion, Objetivo.tonificar}
+      .contains(perfil.objetivo);
+  Evaluacion e(String id, bool valorar, String motivoSi, String motivoNo) => Evaluacion(
+        fichasSuplementos.firstWhere((f) => f.id == id),
+        valorar ? EstadoSuplemento.valorar : EstadoSuplemento.noIndicado,
+        valorar ? motivoSi : motivoNo,
+      );
+  final vitD = pct('vitamina_d_ug');
+  final hierro = pct('hierro_mg');
+  final b12 = pct('vitamina_b12_ug');
+  return [
+    e('creatina', fuerza && perfil.sesionesSemana >= 3,
+        'Entrenas ${perfil.sesionesSemana} días/semana con objetivo de fuerza o composición corporal.',
+        'Útil sobre todo en entrenamiento de fuerza o muy intenso frecuente.'),
+    e('omega3', !hayPescado,
+        'Tu plan de este mes no incluye pescado: valora una fuente de omega 3.',
+        'Tu plan incluye pescado, fuente natural de omega 3.'),
+    e('vitamina_d', vitD < 50,
+        'El plan aporta el ${vitD.round()} % de la referencia: valora una analítica y tu exposición solar.',
+        'El plan aporta el ${vitD.round()} % de la referencia.'),
+    e('hierro', hierro < 80,
+        'El plan aporta el ${hierro.round()} % de la referencia: solo con analítica (ferritina).',
+        'El plan aporta el ${hierro.round()} % de la referencia.'),
+    e('vitamina_b12', b12 < 50,
+        'El plan aporta el ${b12.round()} % de la referencia.',
+        'El plan aporta el ${b12.round()} % de la referencia.'),
+    e('proteina', false, '', 'Tu plan ya cubre el objetivo de proteína (${plan.pctProteina} % de la energía).'),
+    e('electrolitos', false, '', 'No necesarios con tu dieta salvo ejercicio prolongado con mucho sudor.'),
+  ];
+}

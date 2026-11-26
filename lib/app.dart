@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'application/suplementacion/servicio_suplementacion.dart';
 import 'composicion.dart';
 import 'presentation/pantallas/ajustes.dart';
 import 'presentation/pantallas/alimentos.dart';
@@ -12,6 +13,7 @@ import 'presentation/pantallas/inicio.dart';
 import 'presentation/pantallas/mis_dietas.dart';
 import 'presentation/pantallas/perfil.dart';
 import 'presentation/pantallas/recuperar_acceso.dart';
+import 'presentation/pantallas/suplementacion.dart';
 import 'presentation/tema/carpetas.dart';
 import 'presentation/tema/tema.dart';
 import 'presentation/widgets/barra_inferior.dart';
@@ -151,8 +153,9 @@ class _ArmazonState extends State<Armazon> {
             servicio: widget.dependencias.dietas,
             informes: widget.dependencias.informes);
       case Carpeta.suplementacion:
-        return const PantallaCarpetaPendiente(
-            carpeta: Carpeta.suplementacion, fase: 'Fase 4');
+        return PantallaSuplementacion(
+            servicio: ServicioSuplementacion(widget.dependencias.dietas),
+            reloj: widget.reloj);
       case Carpeta.evolucion:
         return PantallaEvolucion(
             servicio: widget.dependencias.evolucion, reloj: widget.reloj);

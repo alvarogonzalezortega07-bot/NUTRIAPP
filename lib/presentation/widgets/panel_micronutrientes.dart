@@ -101,8 +101,8 @@ class _Fila extends StatelessWidget {
               child: Text('${r.nombre}${c.datosCompletos ? '' : ' *'}',
                   style: const TextStyle(fontWeight: FontWeight.w700)),
             ),
-            Text('${_n(c.ingesta)} / ${_n(r.valor)} ${r.unidad} (${r.siglas}) · ${pct.round()} %',
-                style: TextStyle(fontWeight: FontWeight.w800, color: color, fontSize: 12.5)),
+            Text('${pct.round()} %',
+                style: TextStyle(fontWeight: FontWeight.w900, color: color)),
           ]),
           const SizedBox(height: 4),
           ClipRRect(
@@ -119,6 +119,9 @@ class _Fila extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 2),
+          Text('${_n(c.ingesta)} de ${_n(r.valor)} ${r.unidad} (${r.siglas})',
+              style: const TextStyle(fontSize: 11.5, color: ColoresApp.textoSecundario)),
         ],
       ),
     );
