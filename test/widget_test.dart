@@ -9,6 +9,7 @@ import 'package:nutriapp/application/dieta/servicio_dietas.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
 import 'package:nutriapp/composicion.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
+import 'package:nutriapp/domain/alimentos/base_completa.dart';
 import 'package:nutriapp/domain/motor/modelos.dart';
 import 'package:nutriapp/domain/perfil/perfil.dart';
 import 'package:nutriapp/presentation/pantallas/inicio.dart';
@@ -18,6 +19,10 @@ DateTime _noviembre2026() => DateTime(2026, 11, 26);
 
 final BaseAlimentos _base = BaseAlimentos.deJson(jsonDecode(
         File('assets/alimentos/alimentos_usda.json').readAsStringSync())
+    as Map<String, Object?>);
+
+final BaseCompleta _baseCompleta = BaseCompleta.deJson(jsonDecode(
+        File('assets/alimentos/base_completa.json').readAsStringSync())
     as Map<String, Object?>);
 
 NutriApp _app({RepositorioPerfil? perfil, RepositorioPlanes? planes}) {
@@ -31,6 +36,7 @@ NutriApp _app({RepositorioPerfil? perfil, RepositorioPlanes? planes}) {
         planes: planes ?? RepositorioPlanesMemoria(),
         cargarBase: () async => _base,
       ),
+      cargarBaseCompleta: () async => _baseCompleta,
     ),
   );
 }
@@ -284,5 +290,39 @@ void main() {
     await tester.tap(find.byKey(const Key('mas_misDietas')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('archivo_vacio')), findsOneWidget);
+  });
+
+  testWidgets('buscador: encuentra y analiza un alimento para 50 g',
+      (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('boton_buscar_alimentos')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const Key('campo_buscar_alimento')), 'salmón');
+    await tester.pumpAndSettle();
+    expect(find.text('Salmón (crudo)'), findsOneWidget);
+    await tester.tap(find.text('Salmón (crudo)'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('ficha_nombre')), findsOneWidget);
+    expect(find.text('208 kcal'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('campo_gramos')), '50');
+    await tester.pumpAndSettle();
+    expect(find.text('104 kcal'), findsOneWidget);
+  });
+
+  testWidgets('buscador desde el menú Más y sin resultados', (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Más'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('mas_alimentos')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const Key('campo_buscar_alimento')), 'merluza');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sin_resultados')), findsOneWidget);
   });
 }

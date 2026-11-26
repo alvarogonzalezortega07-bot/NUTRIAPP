@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'composicion.dart';
 import 'presentation/pantallas/ajustes.dart';
+import 'presentation/pantallas/alimentos.dart';
 import 'presentation/pantallas/carpeta_pendiente.dart';
 import 'presentation/pantallas/dieta_actual.dart';
 import 'presentation/pantallas/inicio.dart';
@@ -74,10 +75,22 @@ class _ArmazonState extends State<Armazon> {
     );
   }
 
+  void _abrirAlimentos() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            PantallaAlimentos(cargarBase: widget.dependencias.baseCompleta),
+      ),
+    );
+  }
+
   Widget _contenido() {
     switch (_activa) {
       case Carpeta.inicio:
-        return PantallaInicio(alAbrir: _abrir, fecha: widget.reloj());
+        return PantallaInicio(
+            alAbrir: _abrir,
+            fecha: widget.reloj(),
+            alBuscarAlimentos: _abrirAlimentos);
       case Carpeta.perfil:
         return PantallaPerfil(repositorio: widget.dependencias.perfiles);
       case Carpeta.informes:
@@ -129,7 +142,10 @@ class _ArmazonState extends State<Armazon> {
           ],
         ),
         bottomNavigationBar:
-            BarraInferior(activa: _activa, alSeleccionar: _abrir),
+            BarraInferior(
+                activa: _activa,
+                alSeleccionar: _abrir,
+                alAbrirAlimentos: _abrirAlimentos),
       ),
     );
   }

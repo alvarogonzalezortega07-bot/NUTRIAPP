@@ -10,13 +10,15 @@ class BarraInferior extends StatelessWidget {
     super.key,
     required this.activa,
     required this.alSeleccionar,
+    required this.alAbrirAlimentos,
   });
 
   final Carpeta activa;
   final ValueChanged<Carpeta> alSeleccionar;
+  final VoidCallback alAbrirAlimentos;
 
   Future<void> _abrirMas(BuildContext context) async {
-    final elegida = await showModalBottomSheet<Carpeta>(
+    final elegida = await showModalBottomSheet<Object>(
       context: context,
       showDragHandle: true,
       backgroundColor: Colors.white,
@@ -60,12 +62,25 @@ class BarraInferior extends StatelessWidget {
                     ),
                 ],
               ),
+              const SizedBox(height: 8),
+              ListTile(
+                key: const Key('mas_alimentos'),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+                tileColor: ColoresApp.fondo,
+                leading: const Icon(Icons.search_rounded),
+                title: const Text('Buscador de alimentos',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: const Text('Base nutricional completa USDA'),
+                onTap: () => Navigator.pop(ctx, 'alimentos'),
+              ),
             ],
           ),
         ),
       ),
     );
-    if (elegida != null) alSeleccionar(elegida);
+    if (elegida is Carpeta) alSeleccionar(elegida);
+    if (elegida == 'alimentos') alAbrirAlimentos();
   }
 
   @override

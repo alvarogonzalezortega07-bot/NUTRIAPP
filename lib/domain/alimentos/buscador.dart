@@ -1,0 +1,188 @@
+/// Buscador de alimentos en español sobre la base USDA (en inglés).
+/// Traduce los términos más habituales; también busca en inglés.
+library;
+
+import 'base_completa.dart';
+
+/// Equivalencias español → inglés (términos USDA). Revisables y ampliables.
+const _diccionario = <String, List<String>>{
+  // Carnes y aves
+  'pollo': ['chicken'], 'pechuga': ['breast'], 'muslo': ['thigh'],
+  'pavo': ['turkey'], 'ternera': ['beef', 'veal'], 'vaca': ['beef'],
+  'buey': ['beef'], 'cerdo': ['pork'], 'cordero': ['lamb'],
+  'conejo': ['rabbit'], 'jamon': ['ham'], 'bacon': ['bacon'],
+  'beicon': ['bacon'], 'salchicha': ['sausage', 'frankfurter'],
+  'higado': ['liver'], 'carne': ['meat', 'beef'], 'picada': ['ground'],
+  'lomo': ['loin'], 'costilla': ['rib'],
+  // Pescados y mariscos
+  'pescado': ['fish'], 'salmon': ['salmon'], 'atun': ['tuna'],
+  'bacalao': ['cod'], 'merluza': ['hake'], 'sardina': ['sardine'],
+  'caballa': ['mackerel'], 'trucha': ['trout'], 'lubina': ['sea bass', 'bass'],
+  'dorada': ['sea bream', 'porgy'], 'gamba': ['shrimp'],
+  'langostino': ['shrimp'], 'mejillon': ['mussel'], 'calamar': ['squid'],
+  'pulpo': ['octopus'], 'almeja': ['clam'], 'anchoa': ['anchovy'],
+  'boqueron': ['anchovy'],
+  // Huevos y lácteos
+  'huevo': ['egg'], 'clara': ['egg white', 'white'], 'yema': ['yolk'],
+  'leche': ['milk'], 'yogur': ['yogurt'], 'queso': ['cheese'],
+  'mantequilla': ['butter'], 'nata': ['cream'], 'kefir': ['kefir'],
+  'desnatada': ['nonfat', 'skim'], 'semidesnatada': ['reduced fat'],
+  'entera': ['whole'], 'griego': ['greek'],
+  // Cereales, pan y tubérculos
+  'arroz': ['rice'], 'integral': ['whole', 'brown'], 'pasta': ['pasta'],
+  'espagueti': ['spaghetti'], 'macarron': ['macaroni'], 'pan': ['bread'],
+  'avena': ['oat'], 'trigo': ['wheat'], 'maiz': ['corn'], 'harina': ['flour'],
+  'quinoa': ['quinoa'], 'cebada': ['barley'], 'centeno': ['rye'],
+  'cuscus': ['couscous'], 'galleta': ['cookie', 'cracker'],
+  'cereales': ['cereal'], 'patata': ['potato'], 'papa': ['potato'],
+  'boniato': ['sweet potato'], 'batata': ['sweet potato'],
+  // Legumbres
+  'lenteja': ['lentil'], 'garbanzo': ['chickpea'], 'alubia': ['bean'],
+  'judia': ['bean'], 'frijol': ['bean'], 'soja': ['soy'], 'tofu': ['tofu'],
+  'guisante': ['pea'], 'haba': ['broad bean', 'fava'],
+  'cacahuete': ['peanut'], 'mani': ['peanut'],
+  // Verduras y hortalizas
+  'verdura': ['vegetable'], 'brocoli': ['broccoli'], 'espinaca': ['spinach'],
+  'lechuga': ['lettuce'], 'tomate': ['tomato'], 'zanahoria': ['carrot'],
+  'cebolla': ['onion'], 'ajo': ['garlic'], 'pimiento': ['pepper'],
+  'calabacin': ['zucchini'], 'calabaza': ['pumpkin', 'squash'],
+  'berenjena': ['eggplant'], 'pepino': ['cucumber'], 'coliflor': ['cauliflower'],
+  'col': ['cabbage'], 'repollo': ['cabbage'], 'apio': ['celery'],
+  'alcachofa': ['artichoke'], 'esparrago': ['asparagus'], 'puerro': ['leek'],
+  'champinon': ['mushroom'], 'seta': ['mushroom'], 'remolacha': ['beet'],
+  'judia verde': ['snap'], 'aceituna': ['olive'],
+  'rucula': ['arugula'], 'kale': ['kale'],
+  // Frutas
+  'fruta': ['fruit'], 'manzana': ['apple'], 'platano': ['banana'],
+  'naranja': ['orange'], 'mandarina': ['tangerine', 'mandarin'],
+  'limon': ['lemon'], 'pera': ['pear'], 'uva': ['grape'],
+  'fresa': ['strawberr'], 'frambuesa': ['raspberr'], 'arandano': ['blueberr'],
+  'mora': ['blackberr'], 'cereza': ['cherr'], 'melocoton': ['peach'],
+  'albaricoque': ['apricot'], 'ciruela': ['plum'], 'kiwi': ['kiwi'],
+  'pina': ['pineapple'], 'mango': ['mango'], 'papaya': ['papaya'],
+  'melon': ['melon', 'cantaloupe'], 'sandia': ['watermelon'],
+  'higo': ['fig'], 'datil': ['date'], 'aguacate': ['avocado'],
+  'coco': ['coconut'], 'pasa': ['raisin'], 'zumo': ['juice'],
+  // Frutos secos y semillas
+  'almendra': ['almond'], 'nuez': ['walnut'], 'nueces': ['walnut'],
+  'avellana': ['hazelnut', 'filbert'], 'pistacho': ['pistachio'],
+  'anacardo': ['cashew'], 'semilla': ['seed'], 'chia': ['chia'],
+  'lino': ['flaxseed'], 'sesamo': ['sesame'], 'girasol': ['sunflower'],
+  'pipa': ['sunflower seed', 'pumpkin seed'],
+  // Grasas, dulces y bebidas
+  'aceite': ['oil'], 'oliva': ['olive'], 'margarina': ['margarine'],
+  'azucar': ['sugar'], 'miel': ['honey'], 'chocolate': ['chocolate'],
+  'cacao': ['cocoa'], 'mermelada': ['jam', 'preserves'], 'cafe': ['coffee'],
+  'infusion': ['tea'], 'agua': ['water'], 'vino': ['wine'], 'cerveza': ['beer'],
+  'refresco': ['carbonated beverage', 'soda'],
+  // Estados y preparaciones
+  'crudo': ['raw'], 'cruda': ['raw'], 'cocido': ['cooked', 'boiled'],
+  'cocida': ['cooked', 'boiled'], 'hervido': ['boiled'], 'asado': ['roasted'],
+  'asada': ['roasted'], 'frito': ['fried'], 'frita': ['fried'],
+  'plancha': ['grilled', 'broiled'], 'horno': ['baked', 'roasted'],
+  'enlatado': ['canned'], 'congelado': ['frozen'], 'seco': ['dried', 'dry'],
+};
+
+String normalizar(String t) {
+  const con = 'áàäâéèëêíìïîóòöôúùüûñç';
+  const sin = 'aaaaeeeeiiiioooouuuunc';
+  final b = StringBuffer();
+  for (final c in t.toLowerCase().split('')) {
+    final i = con.indexOf(c);
+    b.write(i >= 0 ? sin[i] : c);
+  }
+  return b.toString();
+}
+
+/// Palabras de un texto normalizado (solo letras y números).
+List<String> palabras(String t) =>
+    normalizar(t).split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).toList();
+
+const _sufijos = ['', 's', 'es', 'y', 'ies'];
+
+/// Una palabra coincide con un término si es el término o su plural.
+bool _coincidePalabra(String palabra, String termino) =>
+    _sufijos.any((s) => palabra == '$termino$s');
+
+/// ¿Aparece la expresión (una o varias palabras consecutivas)?
+bool contieneExpresion(List<String> texto, String expresion) {
+  final e = palabras(expresion);
+  if (e.isEmpty) return false;
+  for (var i = 0; i + e.length <= texto.length; i++) {
+    var ok = true;
+    for (var j = 0; j < e.length; j++) {
+      if (!_coincidePalabra(texto[i + j], e[j])) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return true;
+  }
+  return false;
+}
+
+/// Término de búsqueda: forma española (busca en el nombre en español) y
+/// equivalencias en inglés (buscan en la descripción USDA). Un término sin
+/// traducción se busca tal cual en ambos (permite buscar en inglés).
+class _Termino {
+  _Termino(String t)
+      : espanol = t,
+        ingles = _traducir(t);
+
+  final String espanol;
+  final List<String> ingles;
+
+  static List<String> _traducir(String t) {
+    final directo = _diccionario[t];
+    if (directo != null) return directo;
+    String? singular;
+    if (t.endsWith('es') && t.length > 4) singular = t.substring(0, t.length - 2);
+    if (singular == null || !_diccionario.containsKey(singular)) {
+      if (t.endsWith('s') && t.length > 3) singular = t.substring(0, t.length - 1);
+    }
+    return _diccionario[singular] ?? [t];
+  }
+
+  bool coincide(List<String> nombreEs, List<String> descripcion) =>
+      contieneExpresion(nombreEs, espanol) ||
+      ingles.any((e) => contieneExpresion(descripcion, e));
+}
+
+class BuscadorAlimentos {
+  BuscadorAlimentos(this.base)
+      : _es = [for (final a in base.alimentos) palabras(a.nombreEs ?? '')],
+        _en = [for (final a in base.alimentos) palabras(a.descripcion)];
+
+  final BaseCompleta base;
+  final List<List<String>> _es;
+  final List<List<String>> _en;
+
+  /// Devuelve hasta [limite] alimentos que contienen todos los términos.
+  /// Primero los nombres en español verificados, luego los crudos y las
+  /// descripciones más cortas.
+  List<AlimentoCompleto> buscar(String consulta, {int limite = 60}) {
+    final p = palabras(consulta);
+    if (p.isEmpty || p.join().length < 2) return const [];
+    final terminos = <_Termino>[];
+    for (var i = 0; i < p.length; i++) {
+      if (i + 1 < p.length && _diccionario.containsKey('${p[i]} ${p[i + 1]}')) {
+        terminos.add(_Termino('${p[i]} ${p[i + 1]}'));
+        i++;
+      } else {
+        terminos.add(_Termino(p[i]));
+      }
+    }
+    final resultados = <(int, AlimentoCompleto)>[];
+    for (var i = 0; i < base.alimentos.length; i++) {
+      if (terminos.every((t) => t.coincide(_es[i], _en[i]))) {
+        final a = base.alimentos[i];
+        final puntos = (a.nombreEs != null ? 0 : 1000) +
+            (_en[i].contains('raw') ? 0 : 200) +
+            _en[i].length * 10;
+        resultados.add((puntos, a));
+      }
+    }
+    resultados.sort((x, y) => x.$1.compareTo(y.$1));
+    return [for (final r in resultados.take(limite)) r.$2];
+  }
+}

@@ -16,10 +16,16 @@ String tituloDietaDelMes(DateTime fecha) =>
 
 /// Portada en tres zonas: información personal, dieta actual y gestión.
 class PantallaInicio extends StatelessWidget {
-  const PantallaInicio({super.key, required this.alAbrir, required this.fecha});
+  const PantallaInicio({
+    super.key,
+    required this.alAbrir,
+    required this.fecha,
+    required this.alBuscarAlimentos,
+  });
 
   final ValueChanged<Carpeta> alAbrir;
   final DateTime fecha;
+  final VoidCallback alBuscarAlimentos;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +40,8 @@ class PantallaInicio extends StatelessWidget {
           ListView(
             padding: EdgeInsets.fromLTRB(relleno, 8, relleno, 24),
             children: [
+              _BuscadorRapido(alPulsar: alBuscarAlimentos),
+              const SizedBox(height: 16),
               const _TituloZona('MI INFORMACIÓN PERSONAL'),
               const SizedBox(height: 10),
               Row(
@@ -121,6 +129,40 @@ class _FondoNutricional extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _BuscadorRapido extends StatelessWidget {
+  const _BuscadorRapido({required this.alPulsar});
+
+  final VoidCallback alPulsar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      elevation: 1,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        key: const Key('boton_buscar_alimentos'),
+        borderRadius: BorderRadius.circular(18),
+        onTap: alPulsar,
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          child: Row(
+            children: [
+              Icon(Icons.search_rounded, color: ColoresApp.textoSecundario),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text('Buscar y analizar cualquier alimento',
+                    style: TextStyle(color: ColoresApp.textoSecundario)),
+              ),
+              Icon(Icons.eco_rounded, color: Color(0xFF178A4C)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _TituloZona extends StatelessWidget {
