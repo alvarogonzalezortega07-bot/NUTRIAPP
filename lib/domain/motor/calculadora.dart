@@ -1,0 +1,199 @@
+/// Motor de cálculo nutricional autónomo (sin IA).
+///
+/// Todas las funciones son puras y deterministas para poder probarlas.
+/// La IA nunca sustituye a este motor: solo propone, y el motor valida.
+library;
+
+import 'modelos.dart';
+
+/// Rangos válidos de entrada. Fuera de ellos no se calcula.
+class LimitesEntrada {
+  static const double pesoMinKg = 30;
+  static const double pesoMaxKg = 300;
+  static const double alturaMinCm = 120;
+  static const double alturaMaxCm = 230;
+  static const int edadMin = 18;
+  static const int edadMax = 100;
+
+  /// Política de seguridad: ajuste energético permitido sobre el GET.
+  static const double ajusteMinPct = -25;
+  static const double ajusteMaxPct = 20;
+}
+
+class CalculadoraNutricional {
+  const CalculadoraNutricional();
+
+  static const double kcalPorGramoProteina = 4;
+  static const double kcalPorGramoCarbohidrato = 4;
+  static const double kcalPorGramoGrasa = 9;
+
+  /// Valida los datos corporales. Lista vacía = datos válidos.
+  List<ErrorValidacion> validar(DatosCorporales d) {
+    final errores = <ErrorValidacion>[];
+    if (d.pesoKg < LimitesEntrada.pesoMinKg ||
+        d.pesoKg > LimitesEntrada.pesoMaxKg) {
+      errores.add(const ErrorValidacion(
+          'peso', 'Debe estar entre 30 y 300 kg.'));
+    }
+    if (d.alturaCm < LimitesEntrada.alturaMinCm ||
+        d.alturaCm > LimitesEntrada.alturaMaxCm) {
+      errores.add(const ErrorValidacion(
+          'altura', 'Debe estar entre 120 y 230 cm.'));
+    }
+    if (d.edad < LimitesEntrada.edadMin || d.edad > LimitesEntrada.edadMax) {
+      errores.add(const ErrorValidacion('edad',
+          'La aplicación está destinada a adultos de 18 a 100 años.'));
+    }
+    final mlg = d.masaLibreGrasaKg;
+    if (mlg != null && (mlg <= 0 || mlg >= d.pesoKg)) {
+      errores.add(const ErrorValidacion('masaLibreGrasa',
+          'Debe ser mayor que 0 y menor que el peso corporal.'));
+    }
+    return errores;
+  }
+
+  /// Índice de masa corporal (kg/m²).
+  double imc(double pesoKg, double alturaCm) {
+    final m = alturaCm / 100;
+    return pesoKg / (m * m);
+  }
+
+  /// Categorías de la OMS para adultos.
+  CategoriaImc categoriaImc(double valor) {
+    if (valor < 18.5) return CategoriaImc.bajoPeso;
+    if (valor < 25) return CategoriaImc.normopeso;
+    if (valor < 30) return CategoriaImc.sobrepeso;
+    return CategoriaImc.obesidad;
+  }
+
+  double tmbMifflinStJeor(DatosCorporales d) {
+    final base = 10 * d.pesoKg + 6.25 * d.alturaCm - 5 * d.edad;
+    return d.sexo == Sexo.hombre ? base + 5 : base - 161;
+  }
+
+  double tmbHarrisBenedictRevisada(DatosCorporales d) {
+    if (d.sexo == Sexo.hombre) {
+      return 88.362 + 13.397 * d.pesoKg + 4.799 * d.alturaCm - 5.677 * d.edad;
+    }
+    return 447.593 + 9.247 * d.pesoKg + 3.098 * d.alturaCm - 4.330 * d.edad;
+  }
+
+  double tmbCunningham(double masaLibreGrasaKg) => 500 + 22 * masaLibreGrasaKg;
+
+  /// Calcula la TMB. Si no se indica método: Cunningham cuando hay masa
+  /// libre de grasa; si no, Mifflin-St Jeor.
+  Resultado<ResultadoTmb> calcularTmb(DatosCorporales d, {MetodoTmb? metodo}) {
+    final errores = validar(d);
+    if (errores.isNotEmpty) return Resultado.error(errores);
+
+    final elegido = metodo ??
+        (d.masaLibreGrasaKg != null
+            ? MetodoTmb.cunningham
+            : MetodoTmb.mifflinStJeor);
+
+    switch (elegido) {
+      case MetodoTmb.mifflinStJeor:
+        return Resultado.ok(ResultadoTmb(
+          kcal: tmbMifflinStJeor(d),
+          metodo: elegido,
+          supuestos: const [
+            'Estimación para adultos sin datos de composición corporal.',
+            'Puede desviarse en personas muy musculadas o con obesidad.',
+          ],
+        ));
+      case MetodoTmb.harrisBenedictRevisada:
+        return Resultado.ok(ResultadoTmb(
+          kcal: tmbHarrisBenedictRevisada(d),
+          metodo: elegido,
+          supuestos: const [
+            'Ecuación revisada de 1984; tiende a sobrestimar ligeramente.',
+          ],
+        ));
+      case MetodoTmb.cunningham:
+        final mlg = d.masaLibreGrasaKg;
+        if (mlg == null) {
+          return const Resultado.error([
+            ErrorValidacion('masaLibreGrasa',
+                'Cunningham requiere la masa libre de grasa.'),
+          ]);
+        }
+        return Resultado.ok(ResultadoTmb(
+          kcal: tmbCunningham(mlg),
+          metodo: elegido,
+          supuestos: const [
+            'Indicada para personas activas o deportistas.',
+            'Su precisión depende de la medición de masa libre de grasa.',
+          ],
+        ));
+    }
+  }
+
+  /// Gasto energético total = TMB × factor de actividad.
+  double gastoEnergeticoTotal(double tmbKcal, NivelActividad actividad) =>
+      tmbKcal * actividad.factor;
+
+  /// Objetivo calórico con ajuste porcentual (déficit negativo, superávit
+  /// positivo) limitado por la política de seguridad.
+  Resultado<double> objetivoCalorico(double getKcal, double ajustePct) {
+    if (ajustePct < LimitesEntrada.ajusteMinPct ||
+        ajustePct > LimitesEntrada.ajusteMaxPct) {
+      return const Resultado.error([
+        ErrorValidacion('ajuste',
+            'El ajuste debe estar entre -25 % y +20 % para evitar restricciones extremas.'),
+      ]);
+    }
+    return Resultado.ok(getKcal * (1 + ajustePct / 100));
+  }
+
+  /// Convierte kcal y porcentajes en gramos de cada macronutriente.
+  Resultado<MacrosGramos> macros(double kcal, RepartoMacros r) {
+    if (kcal <= 0) {
+      return const Resultado.error(
+          [ErrorValidacion('kcal', 'Las calorías deben ser positivas.')]);
+    }
+    if (r.pctProteina < 0 || r.pctGrasa < 0 || r.pctCarbohidratos < 0) {
+      return const Resultado.error([
+        ErrorValidacion('reparto', 'Los porcentajes no pueden ser negativos.'),
+      ]);
+    }
+    if (r.suma != 100) {
+      return Resultado.error([
+        ErrorValidacion(
+            'reparto', 'Los porcentajes deben sumar 100 (ahora ${r.suma}).'),
+      ]);
+    }
+    return Resultado.ok(MacrosGramos(
+      proteinaG: kcal * r.pctProteina / 100 / kcalPorGramoProteina,
+      grasaG: kcal * r.pctGrasa / 100 / kcalPorGramoGrasa,
+      carbohidratosG:
+          kcal * r.pctCarbohidratos / 100 / kcalPorGramoCarbohidrato,
+    ));
+  }
+
+  /// Reparte las kcal diarias entre comidas según pesos relativos.
+  /// Redondea a kcal enteras conservando el total exacto (resto mayor).
+  Resultado<List<int>> repartoComidas(int kcalDia, List<double> pesos) {
+    if (kcalDia <= 0) {
+      return const Resultado.error(
+          [ErrorValidacion('kcal', 'Las calorías deben ser positivas.')]);
+    }
+    if (pesos.isEmpty || pesos.any((p) => p <= 0)) {
+      return const Resultado.error([
+        ErrorValidacion('comidas', 'Cada comida necesita un peso positivo.'),
+      ]);
+    }
+    final total = pesos.fold<double>(0, (a, b) => a + b);
+    final exactos = [for (final p in pesos) kcalDia * p / total];
+    final enteros = [for (final e in exactos) e.floor()];
+    var resto = kcalDia - enteros.fold<int>(0, (a, b) => a + b);
+    final orden = List<int>.generate(pesos.length, (i) => i)
+      ..sort((a, b) => (exactos[b] - enteros[b])
+          .compareTo(exactos[a] - enteros[a]));
+    for (final i in orden) {
+      if (resto == 0) break;
+      enteros[i]++;
+      resto--;
+    }
+    return Resultado.ok(enteros);
+  }
+}

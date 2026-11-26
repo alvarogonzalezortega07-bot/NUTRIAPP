@@ -1,0 +1,22 @@
+# Flutter / Dart
+.dart_tool/
+.packages
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+pubspec.lock.bak
+*.iml
+.idea/
+.vscode/
+ci-logs/
+
+# Android generado localmente
+android/.gradle/
+android/local.properties
+android/key.properties
+*.jks
+*.keystore
+
+# Nunca subir datos sanitarios ni modelos
+*.litertlm
+datos_usuario/

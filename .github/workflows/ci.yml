@@ -1,0 +1,97 @@
+name: CI NUTRIAPP
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calidad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Preparar registros
+        run: mkdir -p ci-logs && flutter --version 2>&1 | tee ci-logs/00-version.log
+
+      - name: Completar plataformas (no sobrescribe archivos existentes)
+        id: create
+        run: flutter create --platforms=android --org es.nutriapp --project-name nutriapp . 2>&1 | tee ci-logs/01-create.log
+
+      - name: Dependencias
+        id: deps
+        run: flutter pub get 2>&1 | tee ci-logs/02-deps.log
+
+      - name: Análisis estático
+        id: analyze
+        run: flutter analyze --no-fatal-infos 2>&1 | tee ci-logs/03-analyze.log
+
+      - name: Formato (informativo)
+        id: format
+        continue-on-error: true
+        run: dart format --output=none --set-exit-if-changed lib test 2>&1 | tee ci-logs/04-format.log
+
+      - name: Pruebas
+        id: test
+        run: flutter test --reporter expanded 2>&1 | tee ci-logs/05-test.log
+
+      - name: Compilar APK
+        id: build
+        if: contains(github.event.head_commit.message, '[apk]') || github.event_name == 'workflow_dispatch'
+        run: flutter build apk --release 2>&1 | tail -n 200 | tee ci-logs/06-build.log
+
+      - name: Subir APK
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nutriapp-apk-${{ github.run_number }}
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 30
+
+      - name: Publicar estado en la rama ci-status
+        if: always()
+        env:
+          RES_CREATE: ${{ steps.create.outcome }}
+          RES_DEPS: ${{ steps.deps.outcome }}
+          RES_ANALYZE: ${{ steps.analyze.outcome }}
+          RES_FORMAT: ${{ steps.format.outcome }}
+          RES_TEST: ${{ steps.test.outcome }}
+          RES_BUILD: ${{ steps.build.outcome }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p /tmp/estado && cd /tmp/estado
+          cp "$GITHUB_WORKSPACE"/ci-logs/*.log . 2>/dev/null || true
+          {
+            echo "# Estado CI"
+            echo "commit: $GITHUB_SHA"
+            echo "ejecucion: $GITHUB_RUN_NUMBER"
+            echo "create: $RES_CREATE"
+            echo "deps: $RES_DEPS"
+            echo "analyze: $RES_ANALYZE"
+            echo "format: $RES_FORMAT"
+            echo "test: $RES_TEST"
+            echo "build: $RES_BUILD"
+          } > STATUS.md
+          git init -q
+          git checkout -q -b ci-status
+          git add -A
+          git -c user.name="CI" -c user.email="ci@nutriapp.local" commit -qm "CI $GITHUB_RUN_NUMBER $GITHUB_SHA"
+          git push -fq "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-status

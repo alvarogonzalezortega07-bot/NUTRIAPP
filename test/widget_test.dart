@@ -1,0 +1,103 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nutriapp/app.dart';
+import 'package:nutriapp/presentation/pantallas/inicio.dart';
+import 'package:nutriapp/presentation/tema/carpetas.dart';
+
+DateTime _noviembre2026() => DateTime(2026, 11, 26);
+
+Future<void> _tamano(WidgetTester tester, Size logico) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = logico;
+  addTearDown(tester.view.reset);
+}
+
+void main() {
+  test('título de la dieta según el mes local', () {
+    expect(tituloDietaDelMes(DateTime(2026, 11, 1)), 'DIETA - NOVIEMBRE 2026');
+    expect(tituloDietaDelMes(DateTime(2027, 1, 31)), 'DIETA - ENERO 2027');
+  });
+
+  testWidgets('portada en tableta: tres zonas, mes vigente y 9 accesos',
+      (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    await tester.pumpWidget(NutriApp(reloj: _noviembre2026));
+    await tester.pumpAndSettle();
+
+    expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
+    expect(find.text('GESTIÓN Y SEGUIMIENTO'), findsOneWidget);
+    expect(find.text('DIETA - NOVIEMBRE 2026'), findsOneWidget);
+    for (final c in Carpeta.gestion) {
+      expect(find.text(c.titulo), findsOneWidget, reason: c.titulo);
+    }
+    for (final c in Carpeta.values) {
+      expect(find.text(c.etiquetaCorta), findsOneWidget, reason: c.name);
+    }
+  });
+
+  testWidgets('portada en móvil sin desbordamientos', (tester) async {
+    await _tamano(tester, const Size(390, 844));
+    await tester.pumpWidget(NutriApp(reloj: _noviembre2026));
+    await tester.pumpAndSettle();
+    expect(find.text('NUTRIAPP'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('la barra inferior abre cada carpeta y vuelve a Inicio',
+      (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    await tester.pumpWidget(NutriApp(reloj: _noviembre2026));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(Carpeta.compra.etiquetaCorta));
+    await tester.pumpAndSettle();
+    expect(find.text(Carpeta.compra.titulo), findsWidgets);
+
+    await tester.tap(find.text(Carpeta.inicio.etiquetaCorta));
+    await tester.pumpAndSettle();
+    expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
+  });
+
+  testWidgets('perfil: calcula IMC, TMB y GET con el motor autónomo',
+      (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    await tester.pumpWidget(NutriApp(reloj: _noviembre2026));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('aviso_faltan_datos')), findsOneWidget);
+
+    await tester.enterText(find.byKey(const Key('campo_edad')), '35');
+    await tester.enterText(find.byKey(const Key('campo_altura')), '180');
+    await tester.enterText(find.byKey(const Key('campo_peso')), '80');
+    await tester.tap(find.byKey(const Key('campo_sexo')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hombre').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('24.7 · Normopeso'), findsOneWidget);
+    expect(find.text('1755 kcal'), findsOneWidget);
+    expect(find.text('2720 kcal'), findsOneWidget);
+  });
+
+  testWidgets('perfil: muestra errores de validación sin calcular',
+      (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    await tester.pumpWidget(NutriApp(reloj: _noviembre2026));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byKey(const Key('campo_edad')), '15');
+    await tester.enterText(find.byKey(const Key('campo_altura')), '180');
+    await tester.enterText(find.byKey(const Key('campo_peso')), '80');
+    await tester.tap(find.byKey(const Key('campo_sexo')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mujer').last);
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('resultado_tmb')), findsNothing);
+    expect(find.textContaining('adultos de 18 a 100 años'), findsOneWidget);
+  });
+}
