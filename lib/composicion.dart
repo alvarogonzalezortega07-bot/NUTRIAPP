@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
 import 'application/compra/servicio_compra.dart';
+import 'application/copias/gestor_clave.dart';
 import 'application/copias/servicio_copias.dart';
 import 'application/dieta/repositorio_planes.dart';
 import 'application/dieta/servicio_dietas.dart';
@@ -34,6 +35,7 @@ class Dependencias {
     required this.informes,
     required this.escaner,
     required this.copias,
+    required this.gestorClave,
     required Future<BaseCompleta> Function() cargarBaseCompleta,
   }) : _cargarBaseCompleta = cargarBaseCompleta;
 
@@ -43,6 +45,7 @@ class Dependencias {
   final ServicioInformes informes;
   final ServicioEscaner escaner;
   final ServicioCopias copias;
+  final GestorClave gestorClave;
   final Future<BaseCompleta> Function() _cargarBaseCompleta;
   Future<BaseCompleta>? _baseCompleta;
 
@@ -72,8 +75,10 @@ Dependencias crearDependencias() {
   final RepositorioPlanes planes;
   final RepositorioMarcasCompra marcas;
   final AlmacenDocumentos documentos;
+  final GestorClave gestor;
   if (kIsWeb) {
     documentos = AlmacenDocumentosMemoria();
+    gestor = GestorClaveMemoria();
     perfiles = RepositorioPerfilMemoria();
     planes = RepositorioPlanesMemoria();
     marcas = RepositorioMarcasCompraMemoria();
@@ -81,8 +86,10 @@ Dependencias crearDependencias() {
     final almacen = AlmacenCifrado(
       clave: AlmacenClaveSeguro(),
       directorio: getApplicationSupportDirectory,
+      cifradorRespaldo: const CifradorCopiasArgon2(),
     );
     documentos = almacen;
+    gestor = almacen;
     perfiles = RepositorioPerfilCifrado(almacen);
     planes = RepositorioPlanesCifrado(almacen);
     marcas = RepositorioMarcasCompraCifrado(almacen);
@@ -101,7 +108,9 @@ Dependencias crearDependencias() {
     copias: ServicioCopias(
         almacen: documentos,
         cifrador: const CifradorCopiasArgon2(),
-        canal: const CanalCopiasSistema()),
+        canal: const CanalCopiasSistema(),
+        gestor: gestor),
+    gestorClave: gestor,
     cargarBaseCompleta: cargarBaseCompleta,
   );
 }

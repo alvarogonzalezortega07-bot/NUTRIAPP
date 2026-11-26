@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../application/copias/servicio_copias.dart';
 import '../tema/carpetas.dart';
+import '../tema/version.dart';
 
 /// Ajustes. Incluye las copias de seguridad cifradas (crear, verificar y
 /// restaurar). Devuelve `true` al cerrarse si se han restaurado datos.
@@ -17,6 +18,7 @@ class PantallaAjustes extends StatefulWidget {
 
 class _PantallaAjustesState extends State<PantallaAjustes> {
   DateTime? _ultima;
+  bool? _automatica;
   bool _ocupado = false;
   bool _restaurado = false;
 
@@ -28,7 +30,13 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
 
   Future<void> _cargar() async {
     final u = await widget.copias.ultimaCopia();
-    if (mounted) setState(() => _ultima = u);
+    final a = await widget.copias.gestor?.protegida();
+    if (mounted) {
+      setState(() {
+        _ultima = u;
+        _automatica = a;
+      });
+    }
   }
 
   String _fecha(DateTime f) {
@@ -114,6 +122,26 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       await _cargar();
     } on Exception catch (e) {
       m.showSnackBar(SnackBar(content: Text('No se pudo crear la copia: $e')));
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  Future<void> _activarAutomatica() async {
+    final g = widget.copias.gestor;
+    if (g == null) return;
+    final pw = await _pedirContrasena(nueva: true);
+    if (pw == null || !mounted) return;
+    final m = ScaffoldMessenger.of(context);
+    setState(() => _ocupado = true);
+    try {
+      await g.proteger(pw);
+      m.showSnackBar(const SnackBar(
+          content: Text('Copia automática activada. Usa esta misma contraseña '
+              'si algún día recuperas tus datos en otro dispositivo.')));
+      await _cargar();
+    } on Exception catch (e) {
+      m.showSnackBar(SnackBar(content: Text('No se pudo activar: $e')));
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -208,6 +236,53 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                     ),
                   ]),
                   const SizedBox(height: 8),
+                  if (_automatica != null) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            _automatica!
+                                ? '☁️ Copia automática: ACTIVA'
+                                : '☁️ Copia automática: INACTIVA',
+                            key: const Key('estado_copia_auto'),
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 15),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Cada cambio guarda al instante una versión de tus '
+                            'datos en el dispositivo. Además, Android sube la '
+                            'carpeta cifrada a tu Google Drive automáticamente '
+                            '(normalmente una vez al día, con Wi-Fi y cargando). '
+                            'En una tablet nueva, la app te pedirá esta contraseña.',
+                            style: TextStyle(color: Colors.white, fontSize: 12.5),
+                          ),
+                          if (!_automatica! && !kIsWeb) ...[
+                            const SizedBox(height: 10),
+                            FilledButton.icon(
+                              key: const Key('boton_activar_auto'),
+                              onPressed: _ocupado ? null : _activarAutomatica,
+                              icon: const Icon(Icons.cloud_upload_rounded),
+                              label: const Text('ACTIVAR COPIA AUTOMÁTICA'),
+                              style: FilledButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: c.colorOscuro,
+                                  minimumSize: const Size.fromHeight(50)),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   Text(
                     _ultima == null
                         ? 'Aún no has hecho ninguna copia.'
@@ -259,6 +334,12 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               ),
             ),
             const SizedBox(height: 14),
+            const ListTile(
+              key: Key('version_instalada'),
+              leading: Icon(Icons.info_rounded),
+              title: Text('Versión instalada'),
+              subtitle: Text('NUTRIAPP $versionApp · iconos 3D: Fluent Emoji (Microsoft, licencia MIT)'),
+            ),
             for (final (titulo, sub, icono) in otras)
               ListTile(
                 leading: Icon(icono),

@@ -4,35 +4,35 @@ import 'package:material_ui/material_ui.dart';
 /// Portada, barra inferior y cabeceras usan siempre esta misma fuente.
 enum Carpeta {
   inicio('INICIO', 'Inicio', 'Tu resumen nutricional', Icons.home_rounded,
-      Color(0xFF6FBF73), Color(0xFF2E7D4F)),
+      Color(0xFF6FD08C), Color(0xFF2E7D4F)),
   // Verde hoja: identidad y salud personal.
   perfil('PERFIL NUTRICIONAL', 'Perfil', 'Datos, objetivos y preferencias',
-      Icons.person_rounded, Color(0xFF5ED38A), Color(0xFF178A4C)),
+      Icons.person_rounded, Color(0xFF2BD47D), Color(0xFF0A8F5A)),
   // Azul clínico: analíticas e informes.
   informes('INFORMES CLÍNICOS PERSONALES', 'Informes',
       'Analíticas, estudios y documentos', Icons.biotech_rounded,
-      Color(0xFF6AA8FF), Color(0xFF1F55C4)),
+      Color(0xFF4FA3FF), Color(0xFF2F46D6)),
   // Naranja mandarina: el plato del mes.
   dietaActual('DIETA ACTUAL', 'Dieta', 'Tu plan del mes en curso',
-      Icons.restaurant_menu_rounded, Color(0xFFFFB45C), Color(0xFFE2580B)),
+      Icons.restaurant_menu_rounded, Color(0xFFFF9A3C), Color(0xFFF2462E)),
   // Ámbar trigo: archivo de planes mensuales.
   misDietas('MIS DIETAS', 'Mis dietas', 'Archivo mensual de planes',
-      Icons.menu_book_rounded, Color(0xFFF2C46B), Color(0xFFB97412)),
+      Icons.menu_book_rounded, Color(0xFFF7B733), Color(0xFFD9661F)),
   // Violeta arándano: cápsulas y suplementos.
   suplementacion('SUPLEMENTACIÓN', 'Suplementos',
       'Evaluación mensual con evidencia', Icons.medication_rounded,
-      Color(0xFFB792FF), Color(0xFF6A3FC8)),
+      Color(0xFFB56CFF), Color(0xFF6B2FD1)),
   // Turquesa agua: progreso y composición corporal.
   evolucion('EVOLUCIÓN Y PROGRESO', 'Evolución',
       'Mediciones, tendencias y proyecciones', Icons.monitor_heart_rounded,
-      Color(0xFF4FD8D0), Color(0xFF0B8582)),
+      Color(0xFF1FD1C1), Color(0xFF0A7FA8)),
   // Frambuesa: escáner de etiquetas.
   escaner('ESCÁNER DE ALIMENTOS', 'Escáner',
       'Etiquetas, ingredientes y aditivos', Icons.document_scanner_rounded,
-      Color(0xFFFF7FA8), Color(0xFFC2185B)),
+      Color(0xFFFF6FA3), Color(0xFFD61F69)),
   // Limón: cesta de la compra.
   compra('LISTA DE LA COMPRA', 'Compra', 'Cantidades del plan vigente',
-      Icons.shopping_basket_rounded, Color(0xFFFFE066), Color(0xFFD99A00));
+      Icons.shopping_basket_rounded, Color(0xFFFFD43B), Color(0xFFF08C00));
 
   const Carpeta(this.titulo, this.etiquetaCorta, this.descripcion, this.icono,
       this.colorClaro, this.colorOscuro);
@@ -69,7 +69,22 @@ enum Carpeta {
   static const List<Carpeta> barraDerecha = [misDietas];
 
   /// Fondo suave del interior de cada apartado, acorde con su tema.
-  Color get fondoInterior => Color.lerp(const Color(0xFFFAFAF7), colorClaro, 0.14)!;
+  Color get fondoInterior => Color.lerp(const Color(0xFFFBFAF7), colorClaro, 0.16)!;
+
+  /// Ilustración 3D realista del apartado (Fluent Emoji 3D, licencia MIT).
+  String get imagen => 'assets/iconos/$name.png';
+
+  /// Degradado de tres tonos para los recuadros (más vivo y con brillo).
+  LinearGradient get degradadoVivo => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color.lerp(colorClaro, Colors.white, 0.18)!,
+          colorClaro,
+          colorOscuro,
+        ],
+        stops: const [0.0, 0.35, 1.0],
+      );
 }
 
 class ColoresApp {

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../domain/motor/modelos.dart';
+import 'gestor_clave.dart';
 
 /// Conjunto de documentos guardados por la aplicación (perfil, planes,
 /// marcas de compra… y cualquier dato futuro). La copia de seguridad recorre
@@ -67,7 +68,11 @@ class ServicioCopias {
     required this.cifrador,
     required this.canal,
     this.reloj = DateTime.now,
+    this.gestor,
   });
+
+  /// Copia automática en la nube (clave respaldada con contraseña).
+  final GestorClave? gestor;
 
   final AlmacenDocumentos almacen;
   final CifradorCopias cifrador;
@@ -88,9 +93,12 @@ class ServicioCopias {
   Future<List<String>> _datos() async =>
       (await almacen.nombres()).where((n) => n != _meta).toList();
 
-  /// Hay datos del usuario y no hay copia reciente.
+  /// Hay datos del usuario sin protección: copia automática inactiva o, sin
+  /// ella, ninguna copia manual en los últimos 30 días.
   Future<bool> necesitaCopia() async {
     if ((await _datos()).isEmpty) return false;
+    final g = gestor;
+    if (g != null && await g.protegida()) return false;
     final u = await ultimaCopia();
     return u == null || reloj().difference(u).inDays >= diasRecordatorio;
   }

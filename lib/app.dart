@@ -10,6 +10,7 @@ import 'presentation/pantallas/escaner.dart';
 import 'presentation/pantallas/inicio.dart';
 import 'presentation/pantallas/mis_dietas.dart';
 import 'presentation/pantallas/perfil.dart';
+import 'presentation/pantallas/recuperar_acceso.dart';
 import 'presentation/tema/carpetas.dart';
 import 'presentation/tema/tema.dart';
 import 'presentation/widgets/barra_inferior.dart';
@@ -35,10 +36,13 @@ class NutriApp extends StatelessWidget {
       theme: temaClaro(),
       darkTheme: temaOscuro(),
       themeMode: ThemeMode.light,
-      home: Armazon(
-          reloj: reloj ?? DateTime.now,
-          dependencias: dependencias,
-          abrirCamara: abrirCamara),
+      home: Arranque(
+        gestor: dependencias.gestorClave,
+        app: Armazon(
+            reloj: reloj ?? DateTime.now,
+            dependencias: dependencias,
+            abrirCamara: abrirCamara),
+      ),
     );
   }
 }
@@ -92,13 +96,17 @@ class _ArmazonState extends State<Armazon> {
       MaterialPageRoute(
           builder: (_) => PantallaAjustes(copias: widget.dependencias.copias)),
     );
-    if (restaurado == true && mounted) {
+    if (!mounted) return;
+    if (restaurado == true) {
       setState(() {
         _historial
           ..clear()
           ..add(Carpeta.inicio);
         _generacion++;
       });
+    } else if (_activa == Carpeta.inicio) {
+      // Refresca avisos de la portada (p. ej. copia automática activada).
+      setState(() => _generacion++);
     }
   }
 

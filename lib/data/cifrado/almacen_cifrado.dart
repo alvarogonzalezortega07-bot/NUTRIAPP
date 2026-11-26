@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 
+import '../../application/copias/gestor_clave.dart';
 import '../../application/copias/servicio_copias.dart';
 
 /// Guarda la clave de cifrado. En Android: Keystore (flutter_secure_storage).
@@ -32,22 +33,54 @@ class ErrorDescifrado implements Exception {
   String toString() => 'ErrorDescifrado: $mensaje';
 }
 
+/// La clave no está en este dispositivo pero hay datos cifrados: nunca se
+/// genera una clave nueva (sobrescribiría los datos); hay que recuperarla.
+class ClaveNoDisponible implements Exception {
+  const ClaveNoDisponible();
+  @override
+  String toString() => 'ClaveNoDisponible: introduce la contraseña de copias.';
+}
+
 /// Cifrado AES-256-GCM de documentos JSON en archivos locales.
 /// Formato del archivo: JSON {v, nonce, mac, datos} en base64.
-class AlmacenCifrado implements AlmacenDocumentos {
-  AlmacenCifrado({required this.clave, required this.directorio});
+///
+/// Protección frente a pérdidas:
+/// * escritura atómica (temporal + renombrado);
+/// * historial automático: antes de cada cambio se conserva la versión
+///   anterior (las [versionesHistorial] más recientes por documento) y, si
+///   un archivo se daña, se lee la última versión válida;
+/// * respaldo de la clave cifrado con la contraseña del usuario
+///   (`llave_respaldo.json`), que viaja con la copia automática de Android.
+class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
+  AlmacenCifrado({
+    required this.clave,
+    required this.directorio,
+    this.cifradorRespaldo,
+  });
 
   final AlmacenClave clave;
   final Future<Directory> Function() directorio;
 
+  /// Cifra la clave de datos con la contraseña (Argon2id + AES-256-GCM).
+  final CifradorCopias? cifradorRespaldo;
+
   static final _algoritmo = AesGcm.with256bits();
   static const _version = 1;
+  static const versionesHistorial = 10;
+  static const _ext = '.cifrado';
+  static const _respaldo = 'llave_respaldo.json';
+
+  Future<bool> _hayDatos() async => (await nombres()).isNotEmpty;
+
+  Future<File> _archivoRespaldo() async =>
+      File('${(await directorio()).path}${Platform.pathSeparator}$_respaldo');
 
   Future<SecretKey> _obtenerClave() async {
     final existente = await clave.leer();
     if (existente != null && existente.length == 32) {
       return SecretKey(existente);
     }
+    if (await _hayDatos()) throw const ClaveNoDisponible();
     final aleatorio = Random.secure();
     final nueva = List<int>.generate(32, (_) => aleatorio.nextInt(256));
     await clave.escribir(nueva);
@@ -64,7 +97,7 @@ class AlmacenCifrado implements AlmacenDocumentos {
   Future<List<String>> nombres() async {
     final dir = await directorio();
     if (!await dir.exists()) return const [];
-    const ext = '.cifrado';
+    const ext = _ext;
     return [
       await for (final e in dir.list())
         if (e is File && e.path.endsWith(ext))
@@ -87,16 +120,43 @@ class AlmacenCifrado implements AlmacenDocumentos {
       'datos': base64Encode(caja.cipherText),
     });
     final archivo = await _archivo(nombre);
+    if (await archivo.exists()) await _archivarVersion(nombre, archivo);
     // Escritura atómica: archivo temporal y renombrado.
     final temporal = File('${archivo.path}.tmp');
     await temporal.writeAsString(contenido, flush: true);
     await temporal.rename(archivo.path);
   }
 
-  @override
-  Future<Map<String, Object?>?> leer(String nombre) async {
-    final archivo = await _archivo(nombre);
-    if (!await archivo.exists()) return null;
+  Future<Directory> _dirHistorial(String nombre) async {
+    final d = await directorio();
+    final s = Platform.pathSeparator;
+    return Directory('${d.path}${s}historial$s$nombre');
+  }
+
+  /// Versiones anteriores de un documento, de la más reciente a la más
+  /// antigua.
+  Future<List<File>> versiones(String nombre) async {
+    final h = await _dirHistorial(nombre);
+    if (!await h.exists()) return const [];
+    final lista = [
+      await for (final e in h.list())
+        if (e is File && e.path.endsWith(_ext)) e,
+    ]..sort((a, b) => b.path.compareTo(a.path));
+    return lista;
+  }
+
+  Future<void> _archivarVersion(String nombre, File actual) async {
+    final h = await _dirHistorial(nombre);
+    await h.create(recursive: true);
+    final marca = DateTime.now().microsecondsSinceEpoch.toString().padLeft(20, '0');
+    await actual.copy('${h.path}${Platform.pathSeparator}$marca$_ext');
+    final todas = await versiones(nombre);
+    for (final f in todas.skip(versionesHistorial)) {
+      await f.delete();
+    }
+  }
+
+  Future<Map<String, Object?>> _descifrarArchivo(File archivo) async {
     try {
       final envoltorio =
           jsonDecode(await archivo.readAsString()) as Map<String, Object?>;
@@ -116,8 +176,93 @@ class AlmacenCifrado implements AlmacenDocumentos {
     }
   }
 
+  /// Lee un documento; si el archivo está dañado, recupera
+  /// automáticamente la versión válida más reciente del historial.
+  @override
+  Future<Map<String, Object?>?> leer(String nombre) async {
+    final archivo = await _archivo(nombre);
+    if (!await archivo.exists()) return null;
+    try {
+      return await _descifrarArchivo(archivo);
+    } on ErrorDescifrado {
+      for (final v in await versiones(nombre)) {
+        try {
+          final datos = await _descifrarArchivo(v);
+          await v.copy(archivo.path); // repara el archivo principal
+          return datos;
+        } on ErrorDescifrado {
+          continue;
+        }
+      }
+      rethrow;
+    }
+  }
+
   Future<void> borrar(String nombre) async {
     final archivo = await _archivo(nombre);
     if (await archivo.exists()) await archivo.delete();
+  }
+
+  // ---------------- GestorClave ----------------
+
+  CifradorCopias get _cifrador {
+    final c = cifradorRespaldo;
+    if (c == null) throw StateError('Falta el cifrador del respaldo de clave.');
+    return c;
+  }
+
+  @override
+  Future<EstadoClave> estado() async {
+    final k = await clave.leer();
+    if (k != null && k.length == 32) return EstadoClave.lista;
+    if (!await _hayDatos()) return EstadoClave.sinDatos;
+    return await (await _archivoRespaldo()).exists()
+        ? EstadoClave.requiereContrasena
+        : EstadoClave.irrecuperable;
+  }
+
+  @override
+  Future<bool> protegida() async => (await _archivoRespaldo()).exists();
+
+  @override
+  Future<void> proteger(String contrasena) async {
+    final k = await (await _obtenerClave()).extractBytes();
+    final sobre = await _cifrador.cifrar(k, contrasena);
+    final f = await _archivoRespaldo();
+    final tmp = File('${f.path}.tmp');
+    await tmp.writeAsBytes(sobre, flush: true);
+    await tmp.rename(f.path);
+  }
+
+  @override
+  Future<bool> recuperar(String contrasena) async {
+    final f = await _archivoRespaldo();
+    if (!await f.exists()) return false;
+    try {
+      final k = await _cifrador.descifrar(await f.readAsBytes(), contrasena);
+      if (k.length != 32) return false;
+      await clave.escribir(k);
+      return true;
+    } on ContrasenaIncorrecta {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> empezarDeCero() async {
+    final d = await directorio();
+    final s = Platform.pathSeparator;
+    final destino = Directory(
+        '${d.path}${s}apartado_${DateTime.now().millisecondsSinceEpoch}');
+    await destino.create(recursive: true);
+    await for (final e in d.list()) {
+      final nombre = e.uri.pathSegments.where((x) => x.isNotEmpty).last;
+      if (nombre.startsWith('apartado_')) continue;
+      if (e is File && (nombre.endsWith(_ext) || nombre == _respaldo)) {
+        await e.rename('${destino.path}$s$nombre');
+      } else if (e is Directory && nombre == 'historial') {
+        await e.rename('${destino.path}$s$nombre');
+      }
+    }
   }
 }

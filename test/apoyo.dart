@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/app.dart';
 import 'package:nutriapp/application/compra/servicio_compra.dart';
+import 'package:nutriapp/application/copias/gestor_clave.dart';
 import 'package:nutriapp/application/copias/servicio_copias.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/dieta/servicio_dietas.dart';
@@ -120,7 +121,8 @@ NutriApp appPrueba(
     ExportadorPdf? exportador,
     FuenteProductos? fuente,
     AbrirCamara? abrirCamara,
-    ServicioCopias? copias}) {
+    ServicioCopias? copias,
+    GestorClave? gestorClave}) {
   final perfiles = perfil ?? RepositorioPerfilMemoria();
   final dietas = servicioDietasPrueba(perfiles, planes ?? RepositorioPlanesMemoria());
   return NutriApp(
@@ -139,6 +141,7 @@ NutriApp appPrueba(
           fuente: fuente ?? FuenteProductosFalsa(), perfiles: perfiles),
       copias: copias ??
           copiasPrueba(AlmacenDocumentosMemoria(), CanalCopiasFalso()),
+      gestorClave: gestorClave ?? GestorClaveMemoria(),
       cargarBaseCompleta: () async => baseCompletaPrueba,
     ),
   );

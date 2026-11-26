@@ -4,12 +4,13 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- Consulta del producto escaneado en Open Food Facts (solo el código). -->
     <uses-permission android:name="android.permission.INTERNET"/>
-    <!-- Copia automática de Android desactivada: la clave del Keystore no se
-         copia y los datos restaurados serían ilegibles. Las copias se hacen
-         desde Ajustes (archivo cifrado con contraseña, portátil). -->
+    <!-- Copia automática de Android (Google Drive): solo la carpeta de datos
+         cifrados, con la clave respaldada mediante la contraseña del usuario
+         (nunca el Keystore). Ver res/xml/*_rules.xml. -->
     <application
-        android:allowBackup="false"
-        android:fullBackupContent="false"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="NUTRIAPP"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

@@ -32,3 +32,4 @@ flutter:
   assets:
     - assets/alimentos/alimentos_usda.json
     - assets/alimentos/base_completa.json
+    - assets/iconos/

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
+import '../tema/version.dart';
 import '../widgets/icono_carpeta.dart';
 
 const _meses = [
@@ -66,10 +67,10 @@ class PantallaInicio extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(16)),
                             leading: const Icon(Icons.shield_rounded,
                                 color: Color(0xFFB45F00)),
-                            title: const Text('Haz una copia de seguridad',
+                            title: const Text('Protege tus datos',
                                 style: TextStyle(fontWeight: FontWeight.w800)),
                             subtitle: const Text(
-                                'Guarda tus datos cifrados para no perderlos si '
+                                'Activa la copia automática para no perderlos si '
                                 'cambias o pierdes el dispositivo.'),
                             trailing: const Icon(Icons.chevron_right_rounded),
                             onTap: alAbrirAjustes,
@@ -125,6 +126,13 @@ class PantallaInicio extends StatelessWidget {
                         carpeta: c,
                         alPulsar: () => alAbrir(c)),
                 ],
+              ),
+              const SizedBox(height: 18),
+              const Center(
+                child: Text('NUTRIAPP · versión $versionApp',
+                    key: Key('version_portada'),
+                    style: TextStyle(
+                        fontSize: 11.5, color: ColoresApp.textoSecundario)),
               ),
             ],
           ),
@@ -258,7 +266,7 @@ class _TarjetaGrande extends StatelessWidget {
             height: alto,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(26),
-              gradient: carpeta.degradado,
+              gradient: carpeta.degradadoVivo,
             ),
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -280,6 +288,7 @@ class _TarjetaGrande extends StatelessWidget {
                           fontWeight: FontWeight.w900,
                           fontSize: alto >= 200 ? 17 : 14,
                           height: 1.12,
+                          shadows: _sombraTexto(carpeta),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -321,11 +330,11 @@ class _TarjetaDietaActual extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [ColoresApp.dietaFondo1, ColoresApp.dietaFondo2],
+          colors: [Color(0xFF1B5E45), Color(0xFF0E3B2C), Color(0xFF082A1F)],
         ),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x330F2C22), blurRadius: 20, offset: Offset(0, 8)),
+              color: Color(0x440E3B2C), blurRadius: 20, offset: Offset(0, 8)),
         ],
       ),
       child: Column(
@@ -463,7 +472,7 @@ class _TarjetaGestion extends StatelessWidget {
           child: Ink(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
-              gradient: carpeta.degradado,
+              gradient: carpeta.degradadoVivo,
             ),
             child: Padding(
             padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
@@ -482,6 +491,7 @@ class _TarjetaGestion extends StatelessWidget {
                     height: 1.2,
                     fontWeight: FontWeight.w900,
                     color: carpeta.textoSobreColor,
+                    shadows: _sombraTexto(carpeta),
                   ),
                 ),
               ],
@@ -493,3 +503,8 @@ class _TarjetaGestion extends StatelessWidget {
     );
   }
 }
+
+/// Sombra suave bajo el texto de los recuadros de color (legibilidad).
+List<Shadow> _sombraTexto(Carpeta c) => c.textoSobreColor == Colors.white
+    ? [Shadow(color: Colors.black.withValues(alpha: 0.30), blurRadius: 6, offset: const Offset(0, 1.5))]
+    : const [];

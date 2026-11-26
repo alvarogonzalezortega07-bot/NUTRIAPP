@@ -27,10 +27,10 @@ void main() {
     expect(await almacen(AlmacenClaveMemoria()).leer('nada'), isNull);
   });
 
-  test('con otra clave lanza ErrorDescifrado y no devuelve datos', () async {
+  test('sin la clave original no devuelve datos ni crea otra clave', () async {
     await almacen(AlmacenClaveMemoria()).guardar('x', {'a': 1});
     expect(() => almacen(AlmacenClaveMemoria()).leer('x'),
-        throwsA(isA<ErrorDescifrado>()));
+        throwsA(isA<ClaveNoDisponible>()));
   });
 
   test('archivo manipulado lanza ErrorDescifrado', () async {

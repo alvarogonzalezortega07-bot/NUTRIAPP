@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nutriapp/app.dart';
+import 'package:nutriapp/application/copias/gestor_clave.dart';
 import 'package:nutriapp/application/copias/servicio_copias.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/dieta/servicio_dietas.dart';
@@ -591,5 +592,58 @@ void main() {
     await tester.tap(find.byKey(const Key('confirmar_restaurar')));
     await tester.pumpAndSettle();
     expect(almacen.documentos['perfil'], perfilCompletoPrueba.aJson());
+  });
+
+  testWidgets('ARRANQUE: datos restaurados piden la contraseña de copias',
+      (tester) async {
+    await _tamano(tester, const Size(390, 844));
+    final gestor = GestorClaveMemoria(
+        estadoInicial: EstadoClave.requiereContrasena, contrasena: 'contraseña-segura');
+    await tester.pumpWidget(appPrueba(gestorClave: gestor));
+    await tester.pumpAndSettle();
+    expect(find.text('Recupera tus datos'), findsOneWidget);
+    expect(find.text('MI INFORMACIÓN PERSONAL'), findsNothing);
+    await tester.enterText(find.byKey(const Key('contrasena_recuperar')), 'mala');
+    await tester.tap(find.byKey(const Key('boton_recuperar')));
+    await tester.pumpAndSettle();
+    expect(find.text('Contraseña incorrecta.'), findsOneWidget);
+    await tester.enterText(
+        find.byKey(const Key('contrasena_recuperar')), 'contraseña-segura');
+    await tester.tap(find.byKey(const Key('boton_recuperar')));
+    await tester.pumpAndSettle();
+    expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
+  });
+
+  testWidgets('AJUSTES: activar la copia automática con contraseña',
+      (tester) async {
+    await _tamano(tester, const Size(390, 1400));
+    final gestor = GestorClaveMemoria();
+    final almacen = AlmacenDocumentosMemoria();
+    await almacen.guardar('perfil', perfilCompletoPrueba.aJson());
+    final copias = ServicioCopias(
+        almacen: almacen,
+        cifrador: copiasPrueba(almacen, CanalCopiasFalso()).cifrador,
+        canal: CanalCopiasFalso(),
+        reloj: noviembre2026,
+        gestor: gestor);
+    await tester.pumpWidget(appPrueba(copias: copias, gestorClave: gestor));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('aviso_copia')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('boton_ajustes')));
+    await tester.pumpAndSettle();
+    expect(find.text('☁️ Copia automática: INACTIVA'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('boton_activar_auto')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('contrasena_copia')), 'contraseña-segura');
+    await tester.enterText(find.byKey(const Key('contrasena_copia_2')), 'contraseña-segura');
+    await tester.tap(find.byKey(const Key('confirmar_contrasena')));
+    await tester.pumpAndSettle();
+    expect(gestor.contrasena, 'contraseña-segura');
+    expect(find.text('☁️ Copia automática: ACTIVA'), findsOneWidget);
+    expect(find.byKey(const Key('version_instalada')), findsOneWidget);
+    // Con la copia automática activa, la portada ya no lo recuerda.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('aviso_copia')), findsNothing);
   });
 }

@@ -67,7 +67,7 @@ jobs:
       - name: Compilar vista previa web
         id: web
         run: |
-          flutter build web --release --no-web-resources-cdn --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} 2>&1 | tail -n 60 | tee ci-logs/07-web.log
+          flutter build web --release --no-web-resources-cdn --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=NUTRIAPP_VERSION=0.1.${{ github.run_number }} 2>&1 | tail -n 60 | tee ci-logs/07-web.log
           rm -f build/web/flutter_service_worker.js
 
       - name: Preparar firma fija
@@ -87,7 +87,7 @@ jobs:
       - name: Compilar APK
         id: build
         if: contains(github.event.head_commit.message, '[apk]') || github.event_name == 'workflow_dispatch'
-        run: flutter build apk --release --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} 2>&1 | tail -n 200 | tee ci-logs/06-build.log
+        run: flutter build apk --release --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=NUTRIAPP_VERSION=0.1.${{ github.run_number }} 2>&1 | tail -n 200 | tee ci-logs/06-build.log
 
       - name: Huella del certificado de firma
         if: steps.build.outcome == 'success'

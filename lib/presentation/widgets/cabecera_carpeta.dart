@@ -91,7 +91,7 @@ class CabeceraCarpeta extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(28),
-            gradient: carpeta.degradado,
+            gradient: carpeta.degradadoVivo,
             boxShadow: [
               BoxShadow(
                   color: carpeta.colorOscuro.withValues(alpha: 0.35),

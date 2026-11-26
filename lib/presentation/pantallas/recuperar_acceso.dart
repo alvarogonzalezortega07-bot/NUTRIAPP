@@ -1,0 +1,146 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../application/copias/gestor_clave.dart';
+import '../tema/carpetas.dart';
+
+/// Arranque: si los datos vienen de la copia automática (dispositivo nuevo
+/// o reinstalación), pide la contraseña de copias para recuperarlos.
+class Arranque extends StatefulWidget {
+  const Arranque({super.key, required this.gestor, required this.app});
+
+  final GestorClave gestor;
+  final Widget app;
+
+  @override
+  State<Arranque> createState() => _ArranqueState();
+}
+
+class _ArranqueState extends State<Arranque> {
+  late Future<EstadoClave> _estado = widget.gestor.estado();
+  final _pw = TextEditingController();
+  String? _error;
+  bool _ocupado = false;
+
+  @override
+  void dispose() {
+    _pw.dispose();
+    super.dispose();
+  }
+
+  Future<void> _recuperar() async {
+    setState(() {
+      _ocupado = true;
+      _error = null;
+    });
+    final ok = await widget.gestor.recuperar(_pw.text);
+    if (!mounted) return;
+    setState(() {
+      _ocupado = false;
+      if (ok) {
+        _estado = widget.gestor.estado();
+      } else {
+        _error = 'Contraseña incorrecta.';
+      }
+    });
+  }
+
+  Future<void> _empezarDeCero() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Empezar sin estos datos?'),
+        content: const Text('Los datos no se borran: se apartan en una carpeta '
+            'interna por si recuperas la contraseña más adelante.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              key: const Key('confirmar_empezar_cero'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Empezar')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await widget.gestor.empezarDeCero();
+    if (mounted) setState(() => _estado = widget.gestor.estado());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<EstadoClave>(
+      future: _estado,
+      builder: (context, s) {
+        final e = s.data;
+        if (e == null) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (e == EstadoClave.lista || e == EstadoClave.sinDatos) return widget.app;
+        final c = Carpeta.perfil;
+        final requiere = e == EstadoClave.requiereContrasena;
+        return Scaffold(
+          backgroundColor: c.fondoInterior,
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(24),
+              children: [
+                const SizedBox(height: 24),
+                Icon(requiere ? Icons.cloud_done_rounded : Icons.lock_rounded,
+                    size: 72, color: c.colorOscuro),
+                const SizedBox(height: 16),
+                Text(requiere ? 'Recupera tus datos' : 'Datos protegidos',
+                    key: const Key('titulo_recuperar'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 10),
+                Text(
+                  requiere
+                      ? 'Se han restaurado tus datos desde la copia automática. '
+                          'Escribe la contraseña de tus copias de seguridad para abrirlos.'
+                      : 'Hay datos cifrados de una instalación anterior, pero no se '
+                          'activó la copia automática con contraseña, así que no se pueden '
+                          'abrir en este dispositivo. Si tienes una copia .nutriapp, '
+                          'restáurala desde Ajustes tras empezar.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                if (requiere) ...[
+                  TextField(
+                    key: const Key('contrasena_recuperar'),
+                    controller: _pw,
+                    obscureText: true,
+                    decoration: InputDecoration(
+                        labelText: 'Contraseña de copias', errorText: _error),
+                    onSubmitted: (_) => _recuperar(),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('boton_recuperar'),
+                    onPressed: _ocupado ? null : _recuperar,
+                    style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(52),
+                        backgroundColor: c.colorOscuro),
+                    child: _ocupado
+                        ? const SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                                strokeWidth: 2.5, color: Colors.white))
+                        : const Text('RECUPERAR MIS DATOS'),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                TextButton(
+                  key: const Key('boton_empezar_cero'),
+                  onPressed: _ocupado ? null : _empezarDeCero,
+                  child: const Text('Empezar sin estos datos'),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
