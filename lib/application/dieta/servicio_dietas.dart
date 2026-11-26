@@ -1,6 +1,7 @@
 import '../../domain/alimentos/alimento.dart';
 import '../../domain/dieta/generador.dart';
 import '../../domain/dieta/plan.dart';
+import '../../domain/dieta/sustitucion.dart';
 import '../../domain/motor/modelos.dart';
 import '../perfil/repositorio_perfil.dart';
 import 'repositorio_planes.dart';
@@ -81,5 +82,50 @@ class ServicioDietas {
     final plan = r.valor;
     if (r.esValido && plan != null) await planes.guardar(plan);
     return r;
+  }
+
+  Future<SustitucionInteligente> _sustitucion(PlanMensual plan) async =>
+      SustitucionInteligente(await _obtenerBase(), alergenosExcluidos: {
+        ...plan.alergenosExcluidos,
+        ...await restriccionesActivas(),
+      });
+
+  /// Equivalencias para una ración del plan (módulo 05).
+  Future<List<PropuestaSustitucion>> sustitutos(
+      PlanMensual plan, int comida, int alternativa, int indice) async {
+    final c = plan.comidas[comida];
+    return (await _sustitucion(plan))
+        .proponer(c.alternativas[alternativa].raciones[indice], c.tipo);
+  }
+
+  /// Guarda una nueva versión del plan con la sustitución. El motor vuelve
+  /// a validar los alérgenos (los del plan y los del perfil actual).
+  Future<Resultado<PlanMensual>> sustituir(PlanMensual plan, int comida,
+      int alternativa, int indice, PropuestaSustitucion propuesta,
+      DateTime ahora) async {
+    final s = await _sustitucion(plan);
+    final a = s.base.porId(propuesta.alimento.id);
+    if (a == null || !s.permitido(a)) {
+      return const Resultado.error([
+        ErrorValidacion('seguridad',
+            'La sustitución contiene un alérgeno excluido: no se guarda.'),
+      ]);
+    }
+    final ultimo = await planDelMes(DateTime(plan.anio, plan.mes));
+    final c = plan.comidas[comida];
+    final antes = c.alternativas[alternativa].raciones[indice];
+    final nuevo = plan.conRacion(
+      comida: comida,
+      alternativa: alternativa,
+      indice: indice,
+      racion: propuesta.comoRacion(),
+      version: (ultimo?.version ?? plan.version) + 1,
+      ahora: ahora,
+      cambio: '${c.tipo.etiqueta}, opción ${alternativa + 1}: '
+          '${antes.nombre} ${antes.gramos.toStringAsFixed(0)} g sustituido por '
+          '${propuesta.alimento.nombre} ${propuesta.gramos.toStringAsFixed(0)} g',
+    );
+    await planes.guardar(nuevo);
+    return Resultado.ok(nuevo);
   }
 }

@@ -101,9 +101,10 @@ class PlanMensual {
     required this.fuenteDatos,
     required this.modo,
     this.alergenosExcluidos = const {},
+    this.cambios = const [],
   });
 
-  static const versionEsquema = 2;
+  static const versionEsquema = 3;
 
   final int anio;
   final int mes;
@@ -123,6 +124,9 @@ class PlanMensual {
   /// Alérgenos excluidos al generar (alergias e intolerancias del perfil).
   final Set<Alergeno> alergenosExcluidos;
 
+  /// Historial de ediciones (sustituciones) respecto a la versión anterior.
+  final List<String> cambios;
+
   String get id => '${anio}_${mes.toString().padLeft(2, '0')}_v$version';
 
   Map<String, Object?> aJson() => {
@@ -140,7 +144,57 @@ class PlanMensual {
         'fuente_datos': fuenteDatos,
         'modo': modo,
         'alergenos_excluidos': [for (final a in alergenosExcluidos) a.name],
+        'cambios': cambios,
       };
+
+  /// Nueva versión con una ración sustituida. La versión original no se
+  /// modifica (se archiva intacta).
+  PlanMensual conRacion({
+    required int comida,
+    required int alternativa,
+    required int indice,
+    required Racion racion,
+    required int version,
+    required DateTime ahora,
+    required String cambio,
+  }) =>
+      PlanMensual(
+        anio: anio,
+        mes: mes,
+        version: version,
+        creado: ahora,
+        kcalObjetivo: kcalObjetivo,
+        pctProteina: pctProteina,
+        pctGrasa: pctGrasa,
+        pctCarbohidratos: pctCarbohidratos,
+        comidas: [
+          for (var c = 0; c < comidas.length; c++)
+            c != comida
+                ? comidas[c]
+                : ComidaPlan(
+                    tipo: comidas[c].tipo,
+                    kcalObjetivo: comidas[c].kcalObjetivo,
+                    alternativas: [
+                      for (var a = 0; a < comidas[c].alternativas.length; a++)
+                        a != alternativa
+                            ? comidas[c].alternativas[a]
+                            : Alternativa(raciones: [
+                                for (var r = 0;
+                                    r < comidas[c].alternativas[a].raciones.length;
+                                    r++)
+                                  r == indice
+                                      ? racion
+                                      : comidas[c].alternativas[a].raciones[r],
+                              ]),
+                    ],
+                  ),
+        ],
+        avisos: avisos,
+        fuenteDatos: fuenteDatos,
+        modo: modo,
+        alergenosExcluidos: alergenosExcluidos,
+        cambios: [...cambios, cambio],
+      );
 
   static PlanMensual deJson(Map<String, Object?> j) => PlanMensual(
         anio: (j['anio']! as num).toInt(),
@@ -159,6 +213,10 @@ class PlanMensual {
           for (final a in (j['alergenos_excluidos'] as List<Object?>?) ?? const [])
             Alergeno.values.byName(a! as String),
         },
+        cambios: [
+          for (final c in (j['cambios'] as List<Object?>?) ?? const [])
+            c! as String
+        ],
       );
 }
 

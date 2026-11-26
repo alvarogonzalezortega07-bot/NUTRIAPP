@@ -86,6 +86,12 @@ Future<Uint8List> generarPdfPlan(ContenidoPlan c) async {
           for (final a in c.avisos)
             pw.Bullet(text: a, style: const pw.TextStyle(fontSize: 9.5)),
         ],
+        if (c.cambios.isNotEmpty) ...[
+          pw.SizedBox(height: 8),
+          _titulo('SUSTITUCIONES DE ESTA VERSIÓN'),
+          for (final a in c.cambios)
+            pw.Bullet(text: a, style: const pw.TextStyle(fontSize: 9.5)),
+        ],
         pw.SizedBox(height: 12),
         for (final comida in c.comidas) ...[
           pw.Container(

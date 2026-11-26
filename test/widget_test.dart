@@ -14,6 +14,7 @@ import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
 import 'package:nutriapp/data/informes/pdf_plan.dart';
 import 'package:nutriapp/composicion.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
+import 'package:nutriapp/domain/dieta/plan.dart';
 import 'package:nutriapp/domain/alimentos/base_completa.dart';
 import 'package:nutriapp/domain/motor/modelos.dart';
 import 'package:nutriapp/domain/perfil/perfil.dart';
@@ -468,5 +469,49 @@ void main() {
     expect(find.byKey(const Key('boton_ver_pdf')), findsOneWidget);
     expect(find.byKey(const Key('boton_compartir_pdf')), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('SUSTITUCIÓN: elige una equivalencia y archiva la versión 2',
+      (tester) async {
+    await _tamano(tester, const Size(1194, 3000));
+    final perfiles = RepositorioPerfilMemoria(_perfilCompleto);
+    final planes = RepositorioPlanesMemoria();
+    await _servicioDietas(perfiles, planes).generar(_noviembre2026());
+    await tester.pumpWidget(_app(perfil: perfiles, planes: planes));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Dieta'));
+    await tester.pumpAndSettle();
+    final v1 = (await planes.listar()).single;
+    final original = v1.comidas
+        .firstWhere((c) => c.tipo == TipoComida.almuerzo)
+        .alternativas[0]
+        .raciones[0];
+    await tester.tap(find.byKey(const Key('sustituir_almuerzo_0')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('hoja_sustitucion')), findsOneWidget);
+    expect(find.text('Sustituir ${original.nombre}'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('sustituto_0')));
+    await tester.pumpAndSettle();
+    final lista = await planes.listar();
+    expect(lista.length, 2);
+    final v2 = lista.firstWhere((p) => p.version == 2);
+    final nueva = v2.comidas
+        .firstWhere((c) => c.tipo == TipoComida.almuerzo)
+        .alternativas[0]
+        .raciones[0];
+    expect(nueva.alimentoId, isNot(original.alimentoId));
+    expect(v2.cambios.single, contains('sustituido por'));
+    expect(find.byKey(const Key('plan_cambios')), findsOneWidget);
+    expect(find.text('Versión 2 · modo autónomo'), findsOneWidget);
+    // La versión 1 sigue intacta en el archivo.
+    expect(
+        lista
+            .firstWhere((p) => p.version == 1)
+            .comidas
+            .firstWhere((c) => c.tipo == TipoComida.almuerzo)
+            .alternativas[0]
+            .raciones[0]
+            .alimentoId,
+        original.alimentoId);
   });
 }

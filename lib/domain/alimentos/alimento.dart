@@ -71,6 +71,33 @@ enum RolCulinario {
       values.firstWhere((r) => r.clave == c);
 }
 
+/// Estado en que se pesa el alimento (módulo 05): distingue peso crudo,
+/// cocinado, escurrido y congelado a partir del nombre verificado.
+enum EstadoPeso {
+  crudo('crudo'),
+  cocinado('cocinado'),
+  escurrido('escurrido'),
+  congelado('congelado'),
+  tal('');
+
+  const EstadoPeso(this.etiqueta);
+  final String etiqueta;
+
+  static EstadoPeso deNombre(String nombre) {
+    final n = nombre.toLowerCase();
+    if (n.contains('congelad')) return EstadoPeso.congelado;
+    if (n.contains('escurrid')) return EstadoPeso.escurrido;
+    if (n.contains('cocid') ||
+        n.contains('asad') ||
+        n.contains('tostad') ||
+        n.contains('cocinad')) {
+      return EstadoPeso.cocinado;
+    }
+    if (n.contains('crud')) return EstadoPeso.crudo;
+    return EstadoPeso.tal;
+  }
+}
+
 class Nutrientes {
   const Nutrientes({
     required this.kcal,

@@ -1,3 +1,4 @@
+import '../../domain/alimentos/alimento.dart';
 import '../../domain/dieta/plan.dart';
 
 const _meses = [
@@ -95,12 +96,7 @@ class ContenidoPlan {
           ),
       ];
 
-  static String _estado(String nombre) {
-    final n = nombre.toLowerCase();
-    if (n.contains('crud')) return 'crudo';
-    if (n.contains('cocid') || n.contains('asad')) return 'cocinado';
-    return '';
-  }
+  static String _estado(String nombre) => EstadoPeso.deNombre(nombre).etiqueta;
 
   String get rotacion {
     final n = plan.comidas.isEmpty ? 1 : plan.comidas.first.alternativas.length;
@@ -113,6 +109,9 @@ class ContenidoPlan {
         ...plan.avisos,
         if (plan.alergenosExcluidos.isNotEmpty) avisoEtiquetas,
       ];
+
+  /// Sustituciones aplicadas en esta versión (historial).
+  List<String> get cambios => plan.cambios;
 
   /// Seguridad alimentaria: la base describe alimentos genéricos; un
   /// producto envasado puede llevar ingredientes añadidos o trazas.

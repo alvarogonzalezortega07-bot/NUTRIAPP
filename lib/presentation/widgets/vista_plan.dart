@@ -17,9 +17,13 @@ String _g(double v) => v.toStringAsFixed(0);
 
 /// Muestra un plan: objetivo diario, macros y comidas con 4 alternativas.
 class VistaPlan extends StatefulWidget {
-  const VistaPlan({super.key, required this.plan});
+  const VistaPlan({super.key, required this.plan, this.onSustituir});
 
   final PlanMensual plan;
+
+  /// Si existe, cada alimento muestra el botón de sustitución
+  /// (índices de comida, opción y ración).
+  final void Function(int comida, int alternativa, int racion)? onSustituir;
 
   @override
   State<VistaPlan> createState() => _VistaPlanState();
@@ -109,6 +113,22 @@ class _VistaPlanState extends State<VistaPlan> {
           ),
         ],
         const SizedBox(height: 10),
+        if (p.cambios.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _Tarjeta(
+            key: const Key('plan_cambios'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Sustituciones de esta versión',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+                for (final a in p.cambios)
+                  Text('• $a', style: const TextStyle(fontSize: 12.5)),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 10),
         for (final c in p.comidas) ...[
           _comida(c),
           const SizedBox(height: 10),
@@ -165,14 +185,24 @@ class _VistaPlanState extends State<VistaPlan> {
             ],
           ),
           const SizedBox(height: 6),
-          for (final r in alt.raciones)
+          for (var ri = 0; ri < alt.raciones.length; ri++)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 3),
               child: Row(
                 children: [
-                  Expanded(child: Text(r.nombre)),
-                  Text('${_g(r.gramos)} g',
+                  Expanded(child: Text(alt.raciones[ri].nombre)),
+                  Text('${_g(alt.raciones[ri].gramos)} g',
                       style: const TextStyle(fontWeight: FontWeight.w800)),
+                  if (widget.onSustituir case final cb?)
+                    IconButton(
+                      key: Key('sustituir_${c.tipo.name}_$ri'),
+                      tooltip: 'Sustituir',
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(Icons.swap_horiz_rounded,
+                          color: Carpeta.dietaActual.colorOscuro),
+                      onPressed: () =>
+                          cb(widget.plan.comidas.indexOf(c), sel, ri),
+                    ),
                 ],
               ),
             ),
@@ -227,7 +257,7 @@ class _BarraMacro extends StatelessWidget {
 }
 
 class _Tarjeta extends StatelessWidget {
-  const _Tarjeta({required this.child, this.color = Colors.white});
+  const _Tarjeta({super.key, required this.child, this.color = Colors.white});
 
   final Widget child;
   final Color color;

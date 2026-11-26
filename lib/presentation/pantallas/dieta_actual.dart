@@ -4,6 +4,7 @@ import '../../application/dieta/servicio_dietas.dart';
 import '../../application/informes/servicio_informes.dart';
 import '../../domain/alimentos/alimento.dart';
 import '../../domain/dieta/plan.dart';
+import '../../domain/dieta/sustitucion.dart';
 import '../tema/carpetas.dart';
 import '../widgets/vista_plan.dart';
 
@@ -104,6 +105,34 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
     }
   }
 
+  /// Sustitución inteligente: equivalencias con gramos recalculados. Al
+  /// elegir una, se archiva una nueva versión (la anterior no se altera).
+  Future<void> _sustituir(PlanMensual plan, int c, int a, int r) async {
+    final original = plan.comidas[c].alternativas[a].raciones[r];
+    final elegida = await showModalBottomSheet<PropuestaSustitucion>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => _HojaSustitucion(
+        original: original,
+        propuestas: widget.servicio.sustitutos(plan, c, a, r),
+      ),
+    );
+    if (elegida == null || !mounted) return;
+    final mensajero = ScaffoldMessenger.of(context);
+    final res = await widget.servicio
+        .sustituir(plan, c, a, r, elegida, widget.reloj());
+    if (!mounted) return;
+    if (res.esValido) {
+      setState(() => _plan = res.valor);
+      mensajero.showSnackBar(SnackBar(
+          content: Text('Guardada la versión ${res.valor!.version}; '
+              'la anterior se conserva en MIS DIETAS.')));
+    } else {
+      setState(() => _error = res.errores.map((e) => e.mensaje).join('\n'));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_cargando) return const Center(child: CircularProgressIndicator());
@@ -124,7 +153,11 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
         if (plan == null) ..._sinPlan() else ...[
           BotonesPdf(plan: plan, informes: widget.informes),
           const SizedBox(height: 12),
-          VistaPlan(plan: plan),
+          VistaPlan(
+            key: ValueKey(plan.id),
+            plan: plan,
+            onSustituir: (c, a, r) => _sustituir(plan, c, a, r),
+          ),
           const SizedBox(height: 14),
           OutlinedButton.icon(
             key: const Key('boton_regenerar'),
@@ -277,6 +310,84 @@ class _BotonGenerar extends StatelessWidget {
             style: const TextStyle(
                 fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 2),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HojaSustitucion extends StatelessWidget {
+  const _HojaSustitucion({required this.original, required this.propuestas});
+
+  final Racion original;
+  final Future<List<PropuestaSustitucion>> propuestas;
+
+  static String _g(double v) => v.toStringAsFixed(0);
+
+  @override
+  Widget build(BuildContext context) {
+    final o = original.nutrientes;
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+        child: FutureBuilder<List<PropuestaSustitucion>>(
+          future: propuestas,
+          builder: (context, snap) {
+            final lista = snap.data;
+            return ListView(
+              key: const Key('hoja_sustitucion'),
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              children: [
+                Text('Sustituir ${original.nombre}',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w900, fontSize: 17)),
+                const SizedBox(height: 4),
+                Text(
+                    '${_g(original.gramos)} g · ${_g(o.kcal)} kcal · '
+                    'P ${_g(o.proteinaG)} · HC ${_g(o.carbohidratosG)} · '
+                    'G ${_g(o.grasaG)}',
+                    style: const TextStyle(color: ColoresApp.textoSecundario)),
+                const SizedBox(height: 4),
+                const Text(
+                    'Equivalencias por energía y macronutrientes, con los '
+                    'gramos recalculados. Nunca se proponen alimentos con tus '
+                    'alérgenos excluidos.',
+                    style: TextStyle(
+                        fontSize: 12, color: ColoresApp.textoSecundario)),
+                const SizedBox(height: 10),
+                if (lista == null)
+                  const Center(
+                      child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: CircularProgressIndicator()))
+                else if (lista.isEmpty)
+                  const Text('No hay equivalencias compatibles.',
+                      key: Key('sin_sustitutos'))
+                else
+                  for (var i = 0; i < lista.length; i++)
+                    Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        key: Key('sustituto_$i'),
+                        title: Text(lista[i].alimento.nombre,
+                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                        subtitle: Text(
+                            '${lista[i].estado.etiqueta.isEmpty ? '' : 'Peso ${lista[i].estado.etiqueta} · '}'
+                            '${_g(lista[i].nutrientes.kcal)} kcal · '
+                            'P ${_g(lista[i].nutrientes.proteinaG)} · '
+                            'HC ${_g(lista[i].nutrientes.carbohidratosG)} · '
+                            'G ${_g(lista[i].nutrientes.grasaG)}'),
+                        trailing: Text('${_g(lista[i].gramos)} g',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w900, fontSize: 16)),
+                        onTap: () => Navigator.pop(context, lista[i]),
+                      ),
+                    ),
+              ],
+            );
+          },
         ),
       ),
     );

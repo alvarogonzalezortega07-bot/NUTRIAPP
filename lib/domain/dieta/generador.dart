@@ -137,6 +137,10 @@ class GeneradorDietas {
 
   static const toleranciaKcalComidaPct = 10.0;
 
+  /// Roles culinarios admitidos en cada momento del día.
+  static Set<RolCulinario> rolesDe(TipoComida t) =>
+      {for (final h in _plantillas[t]!) h.rol};
+
   /// Intentos de combinación por alternativa; se conserva la de menor
   /// desviación energética (se acepta en cuanto queda dentro de ±5 %).
   static const intentosPorAlternativa = 8;
