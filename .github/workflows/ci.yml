@@ -59,6 +59,20 @@ jobs:
           flutter build web --release --no-web-resources-cdn 2>&1 | tail -n 60 | tee ci-logs/07-web.log
           rm -f build/web/flutter_service_worker.js
 
+      - name: Preparar firma fija
+        id: firma
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS" ] && [ -n "$PW" ]; then
+            echo "$KS" | base64 -d > android/app/nutriapp.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=nutriapp\nstoreFile=nutriapp.jks\n' "$PW" "$PW" > android/key.properties
+            echo "fija" > ci-logs/08-firma.log
+          else
+            echo "depuracion (faltan secretos)" > ci-logs/08-firma.log
+          fi
+
       - name: Compilar APK
         id: build
         if: contains(github.event.head_commit.message, '[apk]') || github.event_name == 'workflow_dispatch'
@@ -116,6 +130,7 @@ jobs:
             echo "build: $RES_BUILD"
             echo "release: $RES_RELEASE"
             echo "web: $RES_WEB"
+            echo "firma: $(cat "$GITHUB_WORKSPACE/ci-logs/08-firma.log" 2>/dev/null)"
           } > STATUS.md
           git init -q
           git checkout -q -b ci-status
