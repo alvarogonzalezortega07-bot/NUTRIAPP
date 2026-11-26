@@ -1,0 +1,43 @@
+name: Recursos (iconos Fluent Emoji 3D, MIT)
+
+on:
+  push:
+    branches: [main]
+    paths: ["tool/recursos/**", ".github/workflows/recursos.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  iconos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar iconos 3D seleccionados
+        run: |
+          set -euo pipefail
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/microsoft/fluentui-emoji.git /tmp/fe
+          cd /tmp/fe
+          mapfile -t nombres < "$GITHUB_WORKSPACE/tool/recursos/iconos.txt"
+          rutas=()
+          for n in "${nombres[@]}"; do rutas+=("assets/$n"); done
+          git sparse-checkout set --no-cone "${rutas[@]/%//*}" LICENSE
+          mkdir -p /tmp/salida/iconos
+          cp LICENSE /tmp/salida/LICENSE_fluentui_emoji.txt
+          for n in "${nombres[@]}"; do
+            f=$(find "assets/$n" -path "*3D*" -name "*.png" | grep -iE "default|/3D/[^/]+\.png$" | head -n 1 || true)
+            clave=$(echo "$n" | tr 'A-Z ' 'a-z_')
+            if [ -n "$f" ]; then cp "$f" "/tmp/salida/iconos/$clave.png"; echo "$n -> $f" >> /tmp/salida/informe.txt
+            else echo "FALTA $n" >> /tmp/salida/informe.txt; fi
+          done
+          cat /tmp/salida/informe.txt
+      - name: Publicar en la rama recursos-generados
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd /tmp/salida
+          echo "commit: $GITHUB_SHA" > ESTADO.txt
+          git init -q && git checkout -q -b recursos-generados && git add -A
+          git -c user.name=CI -c user.email=ci@nutriapp.local commit -qm "Recursos $GITHUB_SHA"
+          git push -fq "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" recursos-generados
