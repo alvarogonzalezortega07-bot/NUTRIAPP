@@ -19,7 +19,8 @@ enum EstadoClave {
 abstract interface class GestorClave {
   Future<EstadoClave> estado();
 
-  /// La clave está respaldada con contraseña (copia automática activa).
+  /// La clave está respaldada (copia automática activa). En el dispositivo
+  /// se respalda sola, sin ninguna acción del usuario.
   Future<bool> protegida();
 
   /// Respalda la clave cifrada con [contrasena] (Argon2id + AES-256-GCM).
@@ -34,16 +35,18 @@ abstract interface class GestorClave {
 }
 
 class GestorClaveMemoria implements GestorClave {
-  GestorClaveMemoria({this.estadoInicial = EstadoClave.lista, this.contrasena});
+  GestorClaveMemoria(
+      {this.estadoInicial = EstadoClave.lista, this.contrasena, this.automatica = true});
 
   EstadoClave estadoInicial;
   String? contrasena;
+  bool automatica;
 
   @override
   Future<EstadoClave> estado() async => estadoInicial;
 
   @override
-  Future<bool> protegida() async => contrasena != null;
+  Future<bool> protegida() async => automatica || contrasena != null;
 
   @override
   Future<void> proteger(String c) async => contrasena = c;

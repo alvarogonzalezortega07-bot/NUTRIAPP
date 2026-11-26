@@ -2,9 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
 
-/// Pulsador 3D de cada apartado: bisel exterior con el color del tema,
-/// cúpula en blanco perla con brillo y sombra interior, ilustración 3D
-/// realista (Fluent Emoji 3D, MIT) y efecto de hundirse al pulsar.
+/// Pulsador cuadrado futurista de cada apartado: base de cristal oscuro con
+/// aro de neón en el color del tema, panel interior en blanco perla con
+/// reflejo, marcas de visor en las esquinas, ilustración 3D realista
+/// (Fluent Emoji 3D, MIT) y efecto de hundirse al pulsar.
 class IconoCarpeta extends StatefulWidget {
   const IconoCarpeta({super.key, required this.carpeta, this.tamano = 48});
 
@@ -47,9 +48,14 @@ class _IconoCarpetaState extends State<IconoCarpeta> {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 110),
                 decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: Color.lerp(c.colorOscuro, Colors.black, 0.35),
+                  borderRadius: BorderRadius.circular(t * 0.28),
+                  color: Color.lerp(c.colorOscuro, Colors.black, 0.45),
                   boxShadow: [
+                    BoxShadow(
+                      color: c.colorClaro.withValues(alpha: _pulsado ? 0.30 : 0.55),
+                      blurRadius: t * 0.22,
+                      spreadRadius: -t * 0.04,
+                    ),
                     BoxShadow(
                       color: c.colorOscuro.withValues(alpha: _pulsado ? 0.25 : 0.50),
                       blurRadius: t * (_pulsado ? 0.10 : 0.26),
@@ -83,64 +89,90 @@ class _Cupula extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tamano;
+    final radio = t * 0.28;
     return Stack(
       alignment: Alignment.center,
       children: [
-        // Bisel exterior con el color del apartado.
-        DecoratedBox(
+        // Aro de neón: degradado vivo del apartado sobre cristal oscuro.
+        Container(
+          width: t,
+          height: t,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
+            borderRadius: BorderRadius.circular(radio),
+            gradient: SweepGradient(
+              colors: [
+                Color.lerp(carpeta.colorClaro, Colors.white, 0.55)!,
+                carpeta.colorClaro,
+                carpeta.colorOscuro,
+                carpeta.colorClaro,
+                Color.lerp(carpeta.colorClaro, Colors.white, 0.55)!,
+              ],
+            ),
+          ),
+        ),
+        // Cristal oscuro entre el aro y el panel perla.
+        Container(
+          width: t * 0.92,
+          height: t * 0.92,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radio * 0.88),
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
               colors: [
-                Color.lerp(carpeta.colorClaro, Colors.white, 0.45)!,
-                carpeta.colorClaro,
-                carpeta.colorOscuro,
+                Color.lerp(carpeta.colorOscuro, const Color(0xFF0B1020), 0.55)!,
+                const Color(0xFF0B1020),
               ],
             ),
           ),
-          child: SizedBox(width: t, height: t),
         ),
-        // Cúpula en blanco perla (degradado radial con reflejo).
+        // Panel interior en blanco perla con un toque del color del tema.
         Container(
-          width: t * 0.84,
-          height: t * 0.84,
+          width: t * 0.82,
+          height: t * 0.82,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const RadialGradient(
-              center: Alignment(-0.35, -0.45),
-              radius: 1.05,
+            borderRadius: BorderRadius.circular(radio * 0.74),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
               colors: [
-                Color(0xFFFFFFFF),
-                Color(0xFFF7F5F0),
-                Color(0xFFE6E2DA),
+                const Color(0xFFFFFFFF),
+                const Color(0xFFF6F4EF),
+                Color.lerp(const Color(0xFFE9E5DD), carpeta.colorClaro, 0.18)!,
               ],
-              stops: [0.0, 0.55, 1.0],
+              stops: const [0.0, 0.55, 1.0],
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.22),
-                blurRadius: t * 0.05,
-                offset: Offset(0, t * 0.02),
+                color: carpeta.colorClaro.withValues(alpha: 0.45),
+                blurRadius: t * 0.06,
               ),
             ],
           ),
         ),
-        // Brillo especular superior de la cúpula.
+        // Marcas de visor en las esquinas (toque futurista).
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: _PintorVisor(color: carpeta.colorOscuro, t: t),
+            ),
+          ),
+        ),
+        // Reflejo diagonal de cristal.
         Positioned(
-          top: t * 0.11,
+          top: t * 0.10,
+          left: t * 0.10,
           child: IgnorePointer(
             child: Container(
-              width: t * 0.50,
-              height: t * 0.22,
+              width: t * 0.46,
+              height: t * 0.20,
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.all(Radius.elliptical(t * 0.25, t * 0.11)),
+                borderRadius: BorderRadius.circular(t * 0.12),
                 gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
                   colors: [
-                    Colors.white.withValues(alpha: 0.85),
+                    Colors.white.withValues(alpha: 0.9),
                     Colors.white.withValues(alpha: 0.0),
                   ],
                 ),
@@ -151,8 +183,8 @@ class _Cupula extends StatelessWidget {
         // Ilustración 3D realista.
         Image.asset(
           carpeta.imagen,
-          width: t * 0.62,
-          height: t * 0.62,
+          width: t * 0.60,
+          height: t * 0.60,
           filterQuality: FilterQuality.high,
           semanticLabel: carpeta.etiquetaCorta,
           errorBuilder: (context, error, pila) => Icon(carpeta.icono,
@@ -161,4 +193,37 @@ class _Cupula extends StatelessWidget {
       ],
     );
   }
+}
+
+class _PintorVisor extends CustomPainter {
+  _PintorVisor({required this.color, required this.t});
+
+  final Color color;
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t < 40) return; // En la barra inferior el visor sería ruido.
+    final p = Paint()
+      ..color = color.withValues(alpha: 0.55)
+      ..strokeWidth = t * 0.022
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final m = size.width * 0.17;
+    final l = size.width * 0.10;
+    final w = size.width;
+    final h = size.height;
+    for (final (x, y, dx, dy) in [
+      (m, m, 1.0, 1.0),
+      (w - m, m, -1.0, 1.0),
+      (m, h - m, 1.0, -1.0),
+      (w - m, h - m, -1.0, -1.0),
+    ]) {
+      canvas.drawLine(Offset(x, y), Offset(x + l * dx, y), p);
+      canvas.drawLine(Offset(x, y), Offset(x, y + l * dy), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PintorVisor old) => old.color != color || old.t != t;
 }

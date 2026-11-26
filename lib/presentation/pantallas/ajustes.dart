@@ -127,26 +127,6 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     }
   }
 
-  Future<void> _activarAutomatica() async {
-    final g = widget.copias.gestor;
-    if (g == null) return;
-    final pw = await _pedirContrasena(nueva: true);
-    if (pw == null || !mounted) return;
-    final m = ScaffoldMessenger.of(context);
-    setState(() => _ocupado = true);
-    try {
-      await g.proteger(pw);
-      m.showSnackBar(const SnackBar(
-          content: Text('Copia automática activada. Usa esta misma contraseña '
-              'si algún día recuperas tus datos en otro dispositivo.')));
-      await _cargar();
-    } on Exception catch (e) {
-      m.showSnackBar(SnackBar(content: Text('No se pudo activar: $e')));
-    } finally {
-      if (mounted) setState(() => _ocupado = false);
-    }
-  }
-
   Future<void> _restaurar() async {
     final m = ScaffoldMessenger.of(context);
     final bytes = await widget.copias.canal.importar();
@@ -258,26 +238,15 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                           ),
                           const SizedBox(height: 4),
                           const Text(
-                            'Cada cambio guarda al instante una versión de tus '
-                            'datos en el dispositivo. Además, Android sube la '
-                            'carpeta cifrada a tu Google Drive automáticamente '
-                            '(normalmente una vez al día, con Wi-Fi y cargando). '
-                            'En una tablet nueva, la app te pedirá esta contraseña.',
+                            'No tienes que hacer nada: cada cambio guarda al '
+                            'instante una versión cifrada de tus datos en el '
+                            'dispositivo (se conservan las 10 últimas de cada '
+                            'apartado). Además, Android sube la carpeta cifrada '
+                            'a tu cuenta de Google automáticamente (con Wi-Fi y '
+                            'cargando) y, al instalar la app en una tablet nueva '
+                            'con la misma cuenta, tus datos vuelven solos.',
                             style: TextStyle(color: Colors.white, fontSize: 12.5),
                           ),
-                          if (!_automatica! && !kIsWeb) ...[
-                            const SizedBox(height: 10),
-                            FilledButton.icon(
-                              key: const Key('boton_activar_auto'),
-                              onPressed: _ocupado ? null : _activarAutomatica,
-                              icon: const Icon(Icons.cloud_upload_rounded),
-                              label: const Text('ACTIVAR COPIA AUTOMÁTICA'),
-                              style: FilledButton.styleFrom(
-                                  backgroundColor: Colors.white,
-                                  foregroundColor: c.colorOscuro,
-                                  minimumSize: const Size.fromHeight(50)),
-                            ),
-                          ],
                         ],
                       ),
                     ),

@@ -50,13 +50,22 @@ class ClaveNoDisponible implements Exception {
 ///   anterior (las [versionesHistorial] más recientes por documento) y, si
 ///   un archivo se daña, se lee la última versión válida;
 /// * respaldo de la clave cifrado con la contraseña del usuario
-///   (`llave_respaldo.json`), que viaja con la copia automática de Android.
+///   (`llave_respaldo.json`) y respaldo automático de la clave
+///   (`llave_auto.json`): viaja con la copia de Android solo si la copia en
+///   la nube está cifrada de extremo a extremo con el bloqueo de pantalla
+///   (reglas `clientSideEncryption`), y en un dispositivo nuevo se recupera
+///   sola, sin contraseña ni ninguna acción del usuario.
 class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
   AlmacenCifrado({
     required this.clave,
     required this.directorio,
     this.cifradorRespaldo,
+    this.respaldoAutomatico = false,
   });
+
+  /// Mantiene `llave_auto.json` para que la copia de Android sea
+  /// recuperable sin intervención del usuario.
+  final bool respaldoAutomatico;
 
   final AlmacenClave clave;
   final Future<Directory> Function() directorio;
@@ -69,21 +78,61 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
   static const versionesHistorial = 10;
   static const _ext = '.cifrado';
   static const _respaldo = 'llave_respaldo.json';
+  static const _auto = 'llave_auto.json';
 
   Future<bool> _hayDatos() async => (await nombres()).isNotEmpty;
 
   Future<File> _archivoRespaldo() async =>
       File('${(await directorio()).path}${Platform.pathSeparator}$_respaldo');
 
+  Future<File> _archivoAuto() async =>
+      File('${(await directorio()).path}${Platform.pathSeparator}$_auto');
+
+  bool _autoComprobado = false;
+
+  Future<void> _asegurarAuto(List<int> k) async {
+    if (!respaldoAutomatico || _autoComprobado) return;
+    final f = await _archivoAuto();
+    if (!await f.exists()) {
+      await f.parent.create(recursive: true);
+      final tmp = File('${f.path}.tmp');
+      await tmp.writeAsString(jsonEncode({'v': 1, 'clave': base64Encode(k)}), flush: true);
+      await tmp.rename(f.path);
+    }
+    _autoComprobado = true;
+  }
+
+  /// Recupera la clave del respaldo automático (dispositivo restaurado).
+  Future<List<int>?> _leerAuto() async {
+    if (!respaldoAutomatico) return null;
+    final f = await _archivoAuto();
+    if (!await f.exists()) return null;
+    try {
+      final j = jsonDecode(await f.readAsString()) as Map<String, Object?>;
+      final k = base64Decode(j['clave']! as String);
+      return k.length == 32 ? k : null;
+    } on Object {
+      return null;
+    }
+  }
+
   Future<SecretKey> _obtenerClave() async {
     final existente = await clave.leer();
     if (existente != null && existente.length == 32) {
+      await _asegurarAuto(existente);
       return SecretKey(existente);
+    }
+    final auto = await _leerAuto();
+    if (auto != null) {
+      await clave.escribir(auto);
+      _autoComprobado = true;
+      return SecretKey(auto);
     }
     if (await _hayDatos()) throw const ClaveNoDisponible();
     final aleatorio = Random.secure();
     final nueva = List<int>.generate(32, (_) => aleatorio.nextInt(256));
     await clave.escribir(nueva);
+    await _asegurarAuto(nueva);
     return SecretKey(nueva);
   }
 
@@ -214,7 +263,16 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
   @override
   Future<EstadoClave> estado() async {
     final k = await clave.leer();
-    if (k != null && k.length == 32) return EstadoClave.lista;
+    if (k != null && k.length == 32) {
+      await _asegurarAuto(k);
+      return EstadoClave.lista;
+    }
+    final auto = await _leerAuto();
+    if (auto != null) {
+      await clave.escribir(auto); // dispositivo restaurado: recuperación sola
+      _autoComprobado = true;
+      return EstadoClave.lista;
+    }
     if (!await _hayDatos()) return EstadoClave.sinDatos;
     return await (await _archivoRespaldo()).exists()
         ? EstadoClave.requiereContrasena
@@ -222,7 +280,9 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
   }
 
   @override
-  Future<bool> protegida() async => (await _archivoRespaldo()).exists();
+  Future<bool> protegida() async =>
+      (respaldoAutomatico && await (await _archivoAuto()).exists()) ||
+      await (await _archivoRespaldo()).exists();
 
   @override
   Future<void> proteger(String contrasena) async {
@@ -255,10 +315,12 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
     final destino = Directory(
         '${d.path}${s}apartado_${DateTime.now().millisecondsSinceEpoch}');
     await destino.create(recursive: true);
+    _autoComprobado = false;
     await for (final e in d.list()) {
       final nombre = e.uri.pathSegments.where((x) => x.isNotEmpty).last;
       if (nombre.startsWith('apartado_')) continue;
-      if (e is File && (nombre.endsWith(_ext) || nombre == _respaldo)) {
+      if (e is File &&
+          (nombre.endsWith(_ext) || nombre == _respaldo || nombre == _auto)) {
         await e.rename('${destino.path}$s$nombre');
       } else if (e is Directory && nombre == 'historial') {
         await e.rename('${destino.path}$s$nombre');

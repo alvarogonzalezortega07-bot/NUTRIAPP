@@ -130,9 +130,7 @@ class _ArmazonState extends State<Armazon> {
             fecha: widget.reloj(),
             alBuscarAlimentos: _abrirAlimentos,
             planDelMes: widget.dependencias.dietas.planDelMes(widget.reloj()),
-            necesitaCopia: widget.dependencias.copias.necesitaCopia(),
-            hidratacion: widget.dependencias.hidratacion,
-            alAbrirAjustes: _abrirAjustes);
+          );
       case Carpeta.perfil:
         return PantallaPerfil(
             repositorio: widget.dependencias.perfiles,
@@ -147,6 +145,7 @@ class _ArmazonState extends State<Armazon> {
         return PantallaDietaActual(
             servicio: widget.dependencias.dietas,
             informes: widget.dependencias.informes,
+            hidratacion: widget.dependencias.hidratacion,
             reloj: widget.reloj);
       case Carpeta.misDietas:
         return PantallaMisDietas(

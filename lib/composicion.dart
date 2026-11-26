@@ -99,6 +99,7 @@ Dependencias crearDependencias() {
       clave: AlmacenClaveSeguro(),
       directorio: getApplicationSupportDirectory,
       cifradorRespaldo: const CifradorCopiasArgon2(),
+      respaldoAutomatico: true,
     );
     documentos = almacen;
     gestor = almacen;

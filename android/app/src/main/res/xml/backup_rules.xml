@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 6–11: solo la carpeta de datos cifrados de NUTRIAPP (documentos,
-     historial y respaldo de la clave protegido con contraseña). Las
-     preferencias del almacén seguro (Keystore) no se copian nunca. -->
+<!-- Android 9–11: copia automática de la carpeta de datos cifrados de
+     NUTRIAPP (documentos, historial y respaldo de la clave). Solo se sube a la
+     nube si la copia de Google está cifrada de extremo a extremo con el
+     bloqueo de pantalla (clientSideEncryption). El Keystore no se copia. -->
 <full-backup-content>
-    <include domain="file" path="." />
+    <include domain="file" path="." requireFlags="clientSideEncryption" />
 </full-backup-content>

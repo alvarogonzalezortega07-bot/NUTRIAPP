@@ -113,4 +113,24 @@ void main() {
     expect(apartados.single.listSync().any((f) => f.path.endsWith('perfil.cifrado')),
         isTrue);
   });
+
+  test('copia 100 % automática: tablet nueva recupera los datos sin contraseña',
+      () async {
+    final origen = AlmacenCifrado(
+        clave: AlmacenClaveMemoria(),
+        directorio: () async => a,
+        respaldoAutomatico: true);
+    await RepositorioPerfilCifrado(origen).guardar(perfilCompletoPrueba);
+    expect(await origen.protegida(), isTrue);
+    expect(File('${a.path}/llave_auto.json').existsSync(), isTrue);
+    _copiarCarpeta(a, b); // lo que hace Android con la copia en la nube
+    // Dispositivo nuevo: el Keystore está vacío.
+    final nueva = AlmacenClaveMemoria();
+    final destino =
+        AlmacenCifrado(clave: nueva, directorio: () async => b, respaldoAutomatico: true);
+    expect(await destino.estado(), EstadoClave.lista);
+    expect(await nueva.leer(), isNotNull);
+    expect((await RepositorioPerfilCifrado(destino).cargar())!.aJson(),
+        perfilCompletoPrueba.aJson());
+  });
 }

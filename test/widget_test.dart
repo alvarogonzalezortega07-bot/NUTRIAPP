@@ -559,9 +559,9 @@ void main() {
     final copias = copiasPrueba(almacen, canal);
     await tester.pumpWidget(appPrueba(copias: copias));
     await tester.pumpAndSettle();
-    // Hay datos y no hay copia: la portada lo recuerda.
-    expect(find.byKey(const Key('aviso_copia')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('aviso_copia')));
+    // La copia es automática: la portada ya no pide ninguna acción.
+    expect(find.byKey(const Key('aviso_copia')), findsNothing);
+    await tester.tap(find.byKey(const Key('boton_ajustes')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('seccion_copias')), findsOneWidget);
     expect(find.text('Aún no has hecho ninguna copia.'), findsOneWidget);
@@ -616,37 +616,17 @@ void main() {
     expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
   });
 
-  testWidgets('AJUSTES: activar la copia automática con contraseña',
+  testWidgets('AJUSTES: la copia automática está siempre activa sin acción',
       (tester) async {
     await _tamano(tester, const Size(390, 1400));
-    final gestor = GestorClaveMemoria();
-    final almacen = AlmacenDocumentosMemoria();
-    await almacen.guardar('perfil', perfilCompletoPrueba.aJson());
-    final copias = ServicioCopias(
-        almacen: almacen,
-        cifrador: copiasPrueba(almacen, CanalCopiasFalso()).cifrador,
-        canal: CanalCopiasFalso(),
-        reloj: noviembre2026,
-        gestor: gestor);
-    await tester.pumpWidget(appPrueba(copias: copias, gestorClave: gestor));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('aviso_copia')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('boton_ajustes')));
-    await tester.pumpAndSettle();
-    expect(find.text('☁️ Copia automática: INACTIVA'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('boton_activar_auto')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('contrasena_copia')), 'contraseña-segura');
-    await tester.enterText(find.byKey(const Key('contrasena_copia_2')), 'contraseña-segura');
-    await tester.tap(find.byKey(const Key('confirmar_contrasena')));
-    await tester.pumpAndSettle();
-    expect(gestor.contrasena, 'contraseña-segura');
-    expect(find.text('☁️ Copia automática: ACTIVA'), findsOneWidget);
-    expect(find.byKey(const Key('version_instalada')), findsOneWidget);
-    // Con la copia automática activa, la portada ya no lo recuerda.
-    await tester.pageBack();
+    await tester.pumpWidget(appPrueba(gestorClave: GestorClaveMemoria()));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('aviso_copia')), findsNothing);
+    await tester.tap(find.byKey(const Key('boton_ajustes')));
+    await tester.pumpAndSettle();
+    expect(find.text('☁️ Copia automática: ACTIVA'), findsOneWidget);
+    expect(find.byKey(const Key('boton_activar_auto')), findsNothing);
+    expect(find.byKey(const Key('version_instalada')), findsOneWidget);
   });
 
   testWidgets('EVOLUCIÓN: añadir medición, gráfica e indicadores', (tester) async {
@@ -676,10 +656,13 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('HIDRATACIÓN: sumar vasos y ajustar el objetivo desde la portada',
+  testWidgets('HIDRATACIÓN: dentro de DIETA ACTUAL (ya no en la portada)',
       (tester) async {
     await _tamano(tester, const Size(390, 1600));
     await tester.pumpWidget(_app(perfil: RepositorioPerfilMemoria(_perfilCompleto)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tarjeta_hidratacion')), findsNothing);
+    await tester.tap(find.byKey(const Key('portada_dietaActual')));
     await tester.pumpAndSettle();
     expect(find.text('0 / 2000 ml'), findsOneWidget);
     await tester.tap(find.byKey(const Key('mas_250')));

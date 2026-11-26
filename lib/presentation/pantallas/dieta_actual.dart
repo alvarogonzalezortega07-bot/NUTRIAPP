@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/dieta/servicio_dietas.dart';
+import '../../application/hidratacion/servicio_hidratacion.dart';
 import '../../application/informes/servicio_informes.dart';
 import '../../domain/alimentos/alimento.dart';
 import '../../domain/dieta/plan.dart';
@@ -8,6 +9,7 @@ import '../../domain/dieta/sustitucion.dart';
 import '../tema/carpetas.dart';
 import '../widgets/cabecera_carpeta.dart';
 import '../widgets/panel_micronutrientes.dart';
+import '../widgets/tarjeta_hidratacion.dart';
 import '../widgets/vista_plan.dart';
 
 /// Carpeta central — DIETA ACTUAL: plan del mes local vigente. Al cambiar de
@@ -18,8 +20,11 @@ class PantallaDietaActual extends StatefulWidget {
     required this.servicio,
     required this.informes,
     required this.reloj,
+    this.hidratacion,
   });
 
+  /// Registro diario de líquidos (módulo 18), dentro de la dieta del día.
+  final ServicioHidratacion? hidratacion;
   final ServicioDietas servicio;
   final ServicioInformes informes;
   final DateTime Function() reloj;
@@ -168,6 +173,10 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
           ),
         ),
         const SizedBox(height: 14),
+        if (widget.hidratacion != null) ...[
+          Aparicion(orden: 1, child: TarjetaHidratacion(servicio: widget.hidratacion!)),
+          const SizedBox(height: 14),
+        ],
         if (_error != null) ...[
           Card(
             color: const Color(0xFFFDE7EE),
