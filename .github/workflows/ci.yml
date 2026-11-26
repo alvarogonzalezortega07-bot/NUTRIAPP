@@ -16,6 +16,10 @@ jobs:
   calidad:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # bash con pipefail: un fallo antes de «| tee» marca el paso como fallido.
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
 

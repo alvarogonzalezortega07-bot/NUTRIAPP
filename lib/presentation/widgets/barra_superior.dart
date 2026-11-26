@@ -133,8 +133,8 @@ class _BotonRedondo extends StatelessWidget {
           customBorder: const CircleBorder(),
           onTap: alPulsar,
           child: SizedBox(
-            width: 46,
-            height: 46,
+            width: 48,
+            height: 48,
             child: Icon(icono, color: color, semanticLabel: etiqueta),
           ),
         ),

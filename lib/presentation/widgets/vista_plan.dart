@@ -197,7 +197,6 @@ class _VistaPlanState extends State<VistaPlan> {
                     IconButton(
                       key: Key('sustituir_${c.tipo.name}_$ri'),
                       tooltip: 'Sustituir',
-                      visualDensity: VisualDensity.compact,
                       icon: Icon(Icons.swap_horiz_rounded,
                           color: Carpeta.dietaActual.colorOscuro),
                       onPressed: () =>
