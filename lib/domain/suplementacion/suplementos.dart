@@ -8,7 +8,6 @@ library;
 import '../alimentos/alimento.dart';
 import '../dieta/plan.dart';
 import '../micronutrientes/cobertura.dart';
-import '../motor/modelos.dart';
 import '../perfil/perfil.dart';
 
 class FichaSuplemento {
