@@ -21,6 +21,7 @@ Future<void> _irA(WidgetTester t, Carpeta c) async {
   await t.tap(find.byKey(const Key('boton_inicio')));
   await t.pumpAndSettle();
   final k = find.byKey(Key('portada_${c.name}'));
+  await t.dragUntilVisible(k, find.byType(ListView).first, const Offset(0, -250));
   await t.ensureVisible(k);
   await t.pumpAndSettle();
   await t.tap(k);

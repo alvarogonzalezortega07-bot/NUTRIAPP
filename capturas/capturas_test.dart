@@ -95,7 +95,8 @@ void main() {
             warnIfMissed: false);
         await t.pumpAndSettle();
         final k = find.byKey(Key('portada_${c.name}'));
-        await t.ensureVisible(k);
+        await t.dragUntilVisible(k, find.byType(ListView).first, const Offset(0, -250));
+  await t.ensureVisible(k);
         await t.pumpAndSettle();
         await t.tap(k);
         await _captura(t, '${nombre}_${c.index + 1}_${c.name}');

@@ -196,9 +196,14 @@ class _Indicadores extends StatelessWidget {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Row(children: [
-          Expanded(child: Text(n)),
-          Text(riesgo == null ? v : '$v · ${riesgo.etiqueta}',
-              style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+          Expanded(flex: 2, child: Text(n)),
+          const SizedBox(width: 8),
+          Expanded(
+            flex: 3,
+            child: Text(riesgo == null ? v : '$v · ${riesgo.etiqueta}',
+                textAlign: TextAlign.end,
+                style: TextStyle(fontWeight: FontWeight.w800, color: color)),
+          ),
         ]),
       );
     }

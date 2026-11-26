@@ -2,6 +2,7 @@ import '../../domain/alimentos/alimento.dart';
 import '../../domain/dieta/generador.dart';
 import '../../domain/dieta/plan.dart';
 import '../../domain/dieta/sustitucion.dart';
+import '../../domain/micronutrientes/cobertura.dart';
 import '../../domain/motor/modelos.dart';
 import '../perfil/repositorio_perfil.dart';
 import 'repositorio_planes.dart';
@@ -127,5 +128,11 @@ class ServicioDietas {
     );
     await planes.guardar(nuevo);
     return Resultado.ok(nuevo);
+  }
+
+  /// Vitaminas y minerales del plan frente a las referencias EFSA.
+  Future<List<Cobertura>> coberturaMicros(PlanMensual plan) async {
+    final p = await perfiles.cargar();
+    return coberturaPlan(plan, await _obtenerBase(), sexo: p?.sexo, edad: p?.edad);
   }
 }

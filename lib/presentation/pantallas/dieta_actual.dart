@@ -7,6 +7,7 @@ import '../../domain/dieta/plan.dart';
 import '../../domain/dieta/sustitucion.dart';
 import '../tema/carpetas.dart';
 import '../widgets/cabecera_carpeta.dart';
+import '../widgets/panel_micronutrientes.dart';
 import '../widgets/vista_plan.dart';
 
 /// Carpeta central — DIETA ACTUAL: plan del mes local vigente. Al cambiar de
@@ -184,6 +185,14 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
             key: ValueKey(plan.id),
             plan: plan,
             onSustituir: (c, a, r) => _sustituir(plan, c, a, r),
+          ),
+          const SizedBox(height: 12),
+          FutureBuilder(
+            key: ValueKey('micros_${plan.id}'),
+            future: widget.servicio.coberturaMicros(plan),
+            builder: (context, s) => s.hasData
+                ? PanelMicronutrientes(coberturas: s.data!)
+                : const SizedBox.shrink(),
           ),
           const SizedBox(height: 14),
           OutlinedButton.icon(

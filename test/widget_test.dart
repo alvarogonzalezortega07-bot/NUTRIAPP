@@ -427,6 +427,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Dieta'));
     await tester.pumpAndSettle();
+    expect(find.byKey(const Key('panel_micronutrientes')), findsOneWidget);
+    expect(find.byKey(const Key('cobertura_vitamina_c_mg')), findsOneWidget);
     final v1 = (await planes.listar()).single;
     final original = v1.comidas
         .firstWhere((c) => c.tipo == TipoComida.almuerzo)

@@ -163,6 +163,7 @@ class Alimento {
     this.racionMinG,
     this.racionMaxG,
     this.frecuencia = 2,
+    this.micros = const {},
   });
 
   final String id;
@@ -183,6 +184,10 @@ class Alimento {
   /// 3 = habitual en la dieta mediterránea española, 2 = frecuente,
   /// 1 = ocasional. Pondera la rotación del generador.
   final int frecuencia;
+
+  /// Resto de nutrientes por 100 g (vitaminas, minerales, sodio…), con su
+  /// clave USDA en español (p. ej. «calcio_mg»). null = sin dato.
+  final Map<String, double?> micros;
 
   Nutrientes paraGramos(double g) => por100g.escalar(g / 100);
 }
@@ -226,10 +231,17 @@ class BaseAlimentos {
             racionMinG: _racion(a['racion_g'], 0),
             racionMaxG: _racion(a['racion_g'], 1),
             frecuencia: (a['frecuencia'] as num?)?.toInt() ?? 2,
+            micros: {
+              for (final e in (a['por_100g']! as Map<Object?, Object?>).entries)
+                if (!_macros.contains(e.key))
+                  e.key! as String: (e.value as num?)?.toDouble(),
+            },
           ),
       ],
     );
   }
+
+  static const _macros = {'kcal', 'proteina_g', 'grasa_g', 'carbohidratos_g'};
 
   static double? _racion(Object? r, int i) =>
       r is List<Object?> ? (r[i]! as num).toDouble() : null;
