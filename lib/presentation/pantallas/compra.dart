@@ -134,8 +134,8 @@ class _PantallaCompraState extends State<PantallaCompra> {
                 const SizedBox(height: 4),
                 Text(
                   '$pendientes pendientes de ${l.articulos.length} · '
-                  'Cada día se come una opción por comida (día 1 → opción 1, '
-                  'día 2 → opción 2…); la lista suma solo esas cantidades.',
+                  'Cada día se come una opción por comida (día 1: opción 1, '
+                  'día 2: opción 2…); la lista suma solo esas cantidades.',
                   key: const Key('resumen_compra'),
                   style: const TextStyle(
                       fontSize: 12, color: ColoresApp.textoSecundario),

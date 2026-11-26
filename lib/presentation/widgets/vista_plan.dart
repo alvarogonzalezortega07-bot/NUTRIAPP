@@ -135,7 +135,7 @@ class _VistaPlanState extends State<VistaPlan> {
         ],
         const Text(
           'Cómo usar las opciones: cada día se come una opción de cada comida, '
-          'rotando (día 1 → opción 1, día 2 → opción 2…). La lista de la compra '
+          'rotando (día 1: opción 1, día 2: opción 2…). La lista de la compra '
           'sigue esta misma rotación.',
           style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario),
         ),
