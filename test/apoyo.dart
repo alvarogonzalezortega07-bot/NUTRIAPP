@@ -12,6 +12,7 @@ import 'package:nutriapp/application/copias/servicio_copias.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/dieta/servicio_dietas.dart';
 import 'package:nutriapp/application/escaner/servicio_escaner.dart';
+import 'package:nutriapp/application/evolucion/servicio_evolucion.dart';
 import 'package:nutriapp/application/informes/exportador_pdf.dart';
 import 'package:nutriapp/application/informes/servicio_informes.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
@@ -142,6 +143,8 @@ NutriApp appPrueba(
       copias: copias ??
           copiasPrueba(AlmacenDocumentosMemoria(), CanalCopiasFalso()),
       gestorClave: gestorClave ?? GestorClaveMemoria(),
+      evolucion: ServicioEvolucion(
+          mediciones: RepositorioMedicionesMemoria(), perfiles: perfiles),
       cargarBaseCompleta: () async => baseCompletaPrueba,
     ),
   );

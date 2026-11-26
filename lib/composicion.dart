@@ -10,6 +10,7 @@ import 'application/copias/servicio_copias.dart';
 import 'application/dieta/repositorio_planes.dart';
 import 'application/dieta/servicio_dietas.dart';
 import 'application/escaner/servicio_escaner.dart';
+import 'application/evolucion/servicio_evolucion.dart';
 import 'application/informes/servicio_informes.dart';
 import 'application/perfil/repositorio_perfil.dart';
 import 'data/cifrado/almacen_cifrado.dart';
@@ -17,6 +18,7 @@ import 'data/compra/repositorio_marcas_cifrado.dart';
 import 'data/copias/cifrador_copias.dart';
 import 'data/dieta/repositorio_planes_cifrado.dart';
 import 'data/escaner/fuente_open_food_facts.dart';
+import 'data/evolucion/repositorio_mediciones_cifrado.dart';
 import 'data/informes/pdf_informe.dart';
 import 'data/informes/pdf_plan.dart';
 import 'data/perfil/repositorio_perfil_cifrado.dart';
@@ -36,6 +38,7 @@ class Dependencias {
     required this.escaner,
     required this.copias,
     required this.gestorClave,
+    required this.evolucion,
     required Future<BaseCompleta> Function() cargarBaseCompleta,
   }) : _cargarBaseCompleta = cargarBaseCompleta;
 
@@ -46,6 +49,7 @@ class Dependencias {
   final ServicioEscaner escaner;
   final ServicioCopias copias;
   final GestorClave gestorClave;
+  final ServicioEvolucion evolucion;
   final Future<BaseCompleta> Function() _cargarBaseCompleta;
   Future<BaseCompleta>? _baseCompleta;
 
@@ -76,7 +80,9 @@ Dependencias crearDependencias() {
   final RepositorioMarcasCompra marcas;
   final AlmacenDocumentos documentos;
   final GestorClave gestor;
+  final RepositorioMediciones mediciones;
   if (kIsWeb) {
+    mediciones = RepositorioMedicionesMemoria();
     documentos = AlmacenDocumentosMemoria();
     gestor = GestorClaveMemoria();
     perfiles = RepositorioPerfilMemoria();
@@ -90,6 +96,7 @@ Dependencias crearDependencias() {
     );
     documentos = almacen;
     gestor = almacen;
+    mediciones = RepositorioMedicionesCifrado(almacen);
     perfiles = RepositorioPerfilCifrado(almacen);
     planes = RepositorioPlanesCifrado(almacen);
     marcas = RepositorioMarcasCompraCifrado(almacen);
@@ -111,6 +118,7 @@ Dependencias crearDependencias() {
         canal: const CanalCopiasSistema(),
         gestor: gestor),
     gestorClave: gestor,
+    evolucion: ServicioEvolucion(mediciones: mediciones, perfiles: perfiles),
     cargarBaseCompleta: cargarBaseCompleta,
   );
 }

@@ -275,7 +275,7 @@ class _TarjetaGrande extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   IconoCarpeta(
-                      carpeta: carpeta, tamano: alto >= 200 ? 84 : 56),
+                      carpeta: carpeta, tamano: alto >= 200 ? 92 : 68),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -342,7 +342,7 @@ class _TarjetaDietaActual extends StatelessWidget {
         children: [
           Row(
             children: [
-              const IconoCarpeta(carpeta: Carpeta.dietaActual, tamano: 58),
+              const IconoCarpeta(carpeta: Carpeta.dietaActual, tamano: 64),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -479,7 +479,7 @@ class _TarjetaGestion extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                IconoCarpeta(carpeta: carpeta, tamano: 50),
+                IconoCarpeta(carpeta: carpeta, tamano: 60),
                 const SizedBox(height: 10),
                 Text(
                   carpeta.titulo,

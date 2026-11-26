@@ -151,8 +151,8 @@ class _Cupula extends StatelessWidget {
         // Ilustración 3D realista.
         Image.asset(
           carpeta.imagen,
-          width: t * 0.56,
-          height: t * 0.56,
+          width: t * 0.62,
+          height: t * 0.62,
           filterQuality: FilterQuality.high,
           semanticLabel: carpeta.etiquetaCorta,
           errorBuilder: (context, error, pila) => Icon(carpeta.icono,

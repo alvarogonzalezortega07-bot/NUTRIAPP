@@ -61,6 +61,12 @@ void main() {
         ),
       ),
     ));
+    // Espera a que se decodifiquen las ilustraciones antes de capturar.
+    await t.runAsync(() async {
+      for (final c in Carpeta.values) {
+        await precacheImage(AssetImage(c.imagen), t.element(find.byType(Scaffold)));
+      }
+    });
     await _captura(t, '00_iconos');
   });
 

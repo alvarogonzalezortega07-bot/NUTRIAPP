@@ -646,4 +646,31 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('aviso_copia')), findsNothing);
   });
+
+  testWidgets('EVOLUCIÓN: añadir medición, gráfica e indicadores', (tester) async {
+    await _tamano(tester, const Size(390, 1800));
+    final perfiles = RepositorioPerfilMemoria(_perfilCompleto);
+    await tester.pumpWidget(_app(perfil: perfiles));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('portada_evolucion')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('evolucion_vacia')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('boton_anadir_medicion')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('campo_peso_medicion')), '800');
+    await tester.tap(find.byKey(const Key('guardar_medicion')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('error_medicion_0')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('campo_peso_medicion')), '78,5');
+    await tester.enterText(find.byKey(const Key('campo_cintura')), '90');
+    await tester.enterText(find.byKey(const Key('campo_cadera')), '100');
+    await tester.tap(find.byKey(const Key('guardar_medicion')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('grafica_peso')), findsOneWidget);
+    expect(find.byKey(const Key('indicadores_evolucion')), findsOneWidget);
+    expect(find.text('0,50 · Riesgo aumentado'), findsOneWidget); // 90/180
+    expect(find.text('0,90 · Riesgo alto'), findsOneWidget); // 90/100, hombre
+    expect((await perfiles.cargar())!.pesoKg, 78.5);
+    expect(tester.takeException(), isNull);
+  });
 }
