@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Las 8 carpetas principales + Inicio, con los colores e iconos del diseño
 /// aprobado. Portada y barra inferior usan siempre esta misma fuente.

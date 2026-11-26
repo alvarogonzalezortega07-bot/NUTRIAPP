@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/app.dart';
 import 'package:nutriapp/presentation/pantallas/inicio.dart';
@@ -21,7 +21,7 @@ void main() {
   testWidgets('portada en tableta: tres zonas, mes vigente y 9 accesos',
       (tester) async {
     await _tamano(tester, const Size(1194, 1600));
-    await tester.pumpWidget(NutriApp(reloj: _noviembre2026));
+    await tester.pumpWidget(const NutriApp(reloj: _noviembre2026));
     await tester.pumpAndSettle();
 
     expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
@@ -37,7 +37,7 @@ void main() {
 
   testWidgets('portada en móvil sin desbordamientos', (tester) async {
     await _tamano(tester, const Size(390, 844));
-    await tester.pumpWidget(NutriApp(reloj: _noviembre2026));
+    await tester.pumpWidget(const NutriApp(reloj: _noviembre2026));
     await tester.pumpAndSettle();
     expect(find.text('NUTRIAPP'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -46,7 +46,7 @@ void main() {
   testWidgets('la barra inferior abre cada carpeta y vuelve a Inicio',
       (tester) async {
     await _tamano(tester, const Size(1194, 1600));
-    await tester.pumpWidget(NutriApp(reloj: _noviembre2026));
+    await tester.pumpWidget(const NutriApp(reloj: _noviembre2026));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text(Carpeta.compra.etiquetaCorta));
@@ -61,7 +61,7 @@ void main() {
   testWidgets('perfil: calcula IMC, TMB y GET con el motor autónomo',
       (tester) async {
     await _tamano(tester, const Size(1194, 1600));
-    await tester.pumpWidget(NutriApp(reloj: _noviembre2026));
+    await tester.pumpWidget(const NutriApp(reloj: _noviembre2026));
     await tester.pumpAndSettle();
 
     await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
@@ -84,7 +84,7 @@ void main() {
   testWidgets('perfil: muestra errores de validación sin calcular',
       (tester) async {
     await _tamano(tester, const Size(1194, 1600));
-    await tester.pumpWidget(NutriApp(reloj: _noviembre2026));
+    await tester.pumpWidget(const NutriApp(reloj: _noviembre2026));
     await tester.pumpAndSettle();
     await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
     await tester.pumpAndSettle();

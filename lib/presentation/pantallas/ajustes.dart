@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Ajustes (Fase 1: estructura). La persistencia por usuario se añade junto
 /// con la base de datos local cifrada.
