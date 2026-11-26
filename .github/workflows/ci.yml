@@ -67,6 +67,7 @@ jobs:
           retention-days: 30
 
       - name: Publicar APK en Releases
+        id: release
         if: steps.build.outcome == 'success'
         uses: softprops/action-gh-release@v2
         with:
@@ -87,6 +88,7 @@ jobs:
           RES_FORMAT: ${{ steps.format.outcome }}
           RES_TEST: ${{ steps.test.outcome }}
           RES_BUILD: ${{ steps.build.outcome }}
+          RES_RELEASE: ${{ steps.release.outcome }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p /tmp/estado && cd /tmp/estado
@@ -101,6 +103,7 @@ jobs:
             echo "format: $RES_FORMAT"
             echo "test: $RES_TEST"
             echo "build: $RES_BUILD"
+            echo "release: $RES_RELEASE"
           } > STATUS.md
           git init -q
           git checkout -q -b ci-status
