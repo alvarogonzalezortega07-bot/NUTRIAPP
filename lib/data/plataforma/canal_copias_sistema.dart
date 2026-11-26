@@ -1,7 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:cross_file/cross_file.dart';
-import 'package:file_picker/file_picker.dart';
+import 'package:file_selector/file_selector.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../application/copias/servicio_copias.dart';
@@ -22,7 +21,8 @@ class CanalCopiasSistema implements CanalCopias {
 
   @override
   Future<Uint8List?> importar() async {
-    final f = await FilePicker.pickFile();
+    // Sin filtro de tipo: Android no conoce la extensión .nutriapp.
+    final f = await openFile();
     return f == null ? null : await f.readAsBytes();
   }
 }
