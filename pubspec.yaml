@@ -17,7 +17,7 @@ dependencies:
   printing: ^5.13.0
   mobile_scanner: ^7.5.0
   http: ^1.2.2
-  share_plus: ">=11.0.0 <13.1.0" # 13.1+ exige win32 6, incompatible con flutter_secure_storage 9
+  share_plus: ^13.3.1
   file_picker: ^13.3.0
   cross_file: ^0.3.4
 
@@ -31,3 +31,9 @@ flutter:
   assets:
     - assets/alimentos/alimentos_usda.json
     - assets/alimentos/base_completa.json
+
+# Solo afecta a Windows (plataforma no objetivo): el complemento de Windows de
+# flutter_secure_storage 9 exige win32 5 y choca con share_plus/file_picker.
+# En Android se mantiene flutter_secure_storage 9 sin migrar el almacén.
+dependency_overrides:
+  flutter_secure_storage_windows: ^4.2.2
