@@ -1,10 +1,14 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
+import 'cabecera_carpeta.dart';
+import 'icono_carpeta.dart';
 
-/// Barra superior. En Inicio: marca y Ajustes. En cualquier carpeta:
-/// botón Inicio (arriba a la izquierda), botón Atrás y título con el color
-/// propio de la carpeta.
+/// Barra superior. En Inicio: marca y Ajustes. En cualquier carpeta: la
+/// cabecera animada del apartado (único título, con su color e icono 3D) con
+/// los botones Inicio y Atrás integrados, fija en la parte superior.
 class BarraSuperior extends StatelessWidget {
   const BarraSuperior({
     super.key,
@@ -22,6 +26,13 @@ class BarraSuperior extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enInicio = carpeta == Carpeta.inicio;
+    if (!enInicio) {
+      return _CabeceraFija(
+          key: ValueKey('cabecera_fija_${carpeta.name}'),
+          carpeta: carpeta,
+          alInicio: alInicio,
+          alAtras: alAtras);
+    }
     final colorTexto = enInicio ? ColoresApp.texto : carpeta.textoSobreColor;
     return Container(
       decoration: BoxDecoration(
@@ -136,6 +147,188 @@ class _BotonRedondo extends StatelessWidget {
             width: 48,
             height: 48,
             child: Icon(icono, color: color, semanticLabel: etiqueta),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Cabecera fija de cada apartado: degradado vivo del tema, pictogramas que
+/// entran deslizándose, icono 3D con rebote, título destacado y los botones
+/// Inicio y Atrás integrados en el propio recuadro.
+class _CabeceraFija extends StatelessWidget {
+  const _CabeceraFija({
+    super.key,
+    required this.carpeta,
+    required this.alInicio,
+    required this.alAtras,
+  });
+
+  final Carpeta carpeta;
+  final VoidCallback alInicio;
+  final VoidCallback alAtras;
+
+  @override
+  Widget build(BuildContext context) {
+    final texto = carpeta.textoSobreColor;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) => Container(
+        key: Key('cabecera_${carpeta.name}'),
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          gradient: carpeta.degradadoVivo,
+          borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
+          boxShadow: [
+            BoxShadow(
+                color: carpeta.colorOscuro.withValues(alpha: 0.38),
+                blurRadius: 20,
+                offset: const Offset(0, 8)),
+          ],
+        ),
+        child: Stack(
+          children: [
+            for (var i = 0; i < carpeta.decoracion.length; i++)
+              Positioned(
+                right: 10.0 + (i % 2) * 58 + (1 - t) * 34,
+                bottom: -10.0 + (i ~/ 2) * 50 + (i.isOdd ? 14 : 0),
+                child: IgnorePointer(
+                  child: Transform.rotate(
+                    angle: (i.isEven ? -1 : 1) * math.pi / 12,
+                    child: Icon(carpeta.decoracion[i],
+                        size: 50, color: texto.withValues(alpha: 0.14 * t)),
+                  ),
+                ),
+              ),
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 12, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(children: [
+                      _BotonCabecera(
+                          key: const Key('boton_inicio'),
+                          icono: Icons.home_rounded,
+                          etiqueta: 'Inicio',
+                          carpeta: carpeta,
+                          alPulsar: alInicio),
+                      const SizedBox(width: 8),
+                      _BotonCabecera(
+                          key: const Key('boton_atras'),
+                          icono: Icons.arrow_back_rounded,
+                          etiqueta: 'Atrás',
+                          carpeta: carpeta,
+                          alPulsar: alAtras),
+                    ]),
+                    const SizedBox(height: 10),
+                    Row(children: [
+                      Transform.scale(
+                        scale: Curves.elasticOut.transform(t.clamp(0, 1)) * 0.35 + 0.65,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: IconoCarpeta(carpeta: carpeta, tamano: 56),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Opacity(
+                          opacity: t,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Text(carpeta.titulo,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        color: texto,
+                                        fontSize: 21,
+                                        height: 1.1,
+                                        letterSpacing: 0.3,
+                                        fontWeight: FontWeight.w900,
+                                        shadows: [
+                                          Shadow(
+                                              color: Colors.black.withValues(alpha: 0.22),
+                                              blurRadius: 6,
+                                              offset: const Offset(0, 2)),
+                                        ])),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(carpeta.descripcion,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: texto.withValues(alpha: 0.9),
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ]),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Botón de cristal con icono y texto, integrado en la cabecera (48 dp).
+class _BotonCabecera extends StatelessWidget {
+  const _BotonCabecera({
+    super.key,
+    required this.icono,
+    required this.etiqueta,
+    required this.carpeta,
+    required this.alPulsar,
+  });
+
+  final IconData icono;
+  final String etiqueta;
+  final Carpeta carpeta;
+  final VoidCallback alPulsar;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: etiqueta,
+      child: Material(
+        color: Colors.white.withValues(alpha: 0.92),
+        elevation: 3,
+        shadowColor: carpeta.colorOscuro.withValues(alpha: 0.5),
+        shape: const StadiumBorder(),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: alPulsar,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(icono, color: carpeta.colorOscuro, size: 22, semanticLabel: etiqueta),
+                const SizedBox(width: 6),
+                Text(etiqueta,
+                    style: TextStyle(
+                        color: carpeta.colorOscuro,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14)),
+              ]),
+            ),
           ),
         ),
       ),

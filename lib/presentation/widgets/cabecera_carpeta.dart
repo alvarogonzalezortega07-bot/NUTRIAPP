@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
-import 'icono_carpeta.dart';
 
 /// Pictogramas decorativos acordes con el tema de cada carpeta.
 extension DecoracionCarpeta on Carpeta {
@@ -60,8 +59,10 @@ extension DecoracionCarpeta on Carpeta {
       };
 }
 
-/// Cabecera animada del interior de cada carpeta: degradado del tema,
-/// icono 3D grande que entra con rebote, pictogramas temáticos y texto.
+/// Panel de estado del interior de cada apartado. El título y el icono 3D
+/// están en la cabecera fija superior (con Inicio y Atrás), así que aquí no
+/// se repiten: solo el estado actual del apartado y sus chips, con el
+/// degradado del tema y pictogramas animados.
 class CabeceraCarpeta extends StatelessWidget {
   const CabeceraCarpeta({
     super.key,
@@ -72,6 +73,8 @@ class CabeceraCarpeta extends StatelessWidget {
   });
 
   final Carpeta carpeta;
+
+  /// Titular opcional del estado (no el nombre del apartado).
   final String? titulo;
   final String? subtitulo;
 
@@ -81,86 +84,72 @@ class CabeceraCarpeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final texto = carpeta.textoSobreColor;
+    final linea = titulo ?? subtitulo;
+    if (linea == null && pie == null) return const SizedBox.shrink();
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 700),
       curve: Curves.easeOutCubic,
       builder: (context, t, _) {
         return Container(
-          key: Key('cabecera_${carpeta.name}'),
+          key: Key('estado_${carpeta.name}'),
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(24),
             gradient: carpeta.degradadoVivo,
             boxShadow: [
               BoxShadow(
-                  color: carpeta.colorOscuro.withValues(alpha: 0.35),
-                  blurRadius: 22,
-                  offset: const Offset(0, 10)),
+                  color: carpeta.colorOscuro.withValues(alpha: 0.30),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8)),
             ],
           ),
           child: Stack(
             children: [
-              // Pictogramas temáticos que se deslizan al entrar.
-              for (var i = 0; i < carpeta.decoracion.length; i++)
+              for (var i = 0; i < 2 && i < carpeta.decoracion.length; i++)
                 Positioned(
-                  right: 8.0 + (i % 2) * 62 + (1 - t) * 30,
-                  top: -6.0 + (i ~/ 2) * 58 + (i.isOdd ? 22 : 0),
+                  right: 6.0 + i * 54 + (1 - t) * 30,
+                  top: -8.0 + i * 18,
                   child: Transform.rotate(
                     angle: (i.isEven ? -1 : 1) * math.pi / 12,
-                    child: Icon(carpeta.decoracion[i],
-                        size: 52,
-                        color: texto.withValues(alpha: 0.13 * t)),
+                    child: Icon(carpeta.decoracion[i + 2 < carpeta.decoracion.length ? i + 2 : i],
+                        size: 46, color: texto.withValues(alpha: 0.13 * t)),
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Transform.scale(
-                          scale: Curves.elasticOut.transform(t.clamp(0, 1)) * 0.35 + 0.65,
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.18),
-                              borderRadius: BorderRadius.circular(22),
-                            ),
-                            child: IconoCarpeta(carpeta: carpeta, tamano: 64),
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Opacity(
+                  opacity: t,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (linea != null)
+                        Row(children: [
+                          Icon(Icons.auto_awesome_rounded, color: texto, size: 20),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(linea,
+                                style: TextStyle(
+                                    color: texto,
+                                    fontSize: 15,
+                                    height: 1.2,
+                                    fontWeight: FontWeight.w800)),
                           ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Opacity(
-                            opacity: t,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(titulo ?? carpeta.titulo,
-                                    style: TextStyle(
-                                        color: texto,
-                                        fontSize: 19,
-                                        height: 1.15,
-                                        fontWeight: FontWeight.w900)),
-                                const SizedBox(height: 4),
-                                Text(subtitulo ?? carpeta.descripcion,
-                                    style: TextStyle(
-                                        color: texto.withValues(alpha: 0.88),
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600)),
-                              ],
-                            ),
-                          ),
-                        ),
+                        ]),
+                      if (titulo != null && subtitulo != null) ...[
+                        const SizedBox(height: 4),
+                        Text(subtitulo!,
+                            style: TextStyle(
+                                color: texto.withValues(alpha: 0.88),
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600)),
                       ],
-                    ),
-                    if (pie != null) ...[
-                      const SizedBox(height: 14),
-                      Opacity(opacity: t, child: pie),
+                      if (pie != null) ...[
+                        SizedBox(height: linea == null ? 0 : 12),
+                        pie!,
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ],
