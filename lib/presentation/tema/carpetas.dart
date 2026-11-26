@@ -64,16 +64,12 @@ enum Carpeta {
   ];
 
   /// Accesos de la barra inferior a izquierda y derecha del botón central.
+  /// Compra y Escáner no van en la barra: se abren desde la portada.
   static const List<Carpeta> barraIzquierda = [perfil, informes];
-  static const List<Carpeta> barraDerecha = [escaner];
+  static const List<Carpeta> barraDerecha = [misDietas];
 
-  /// Carpetas del menú «Más».
-  static const List<Carpeta> mas = [
-    misDietas,
-    suplementacion,
-    evolucion,
-    compra,
-  ];
+  /// Carpetas del menú «Más» de la barra inferior.
+  static const List<Carpeta> mas = [suplementacion, evolucion];
 }
 
 class ColoresApp {

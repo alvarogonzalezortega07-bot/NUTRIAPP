@@ -20,3 +20,6 @@ android/key.properties
 # Nunca subir datos sanitarios ni modelos
 *.litertlm
 datos_usuario/
+
+# Capturas visuales generadas en CI
+capturas/salida/

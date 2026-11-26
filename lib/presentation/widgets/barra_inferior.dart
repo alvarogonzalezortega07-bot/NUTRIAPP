@@ -3,8 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../tema/carpetas.dart';
 import 'icono_carpeta.dart';
 
-/// Barra inferior ligera: Perfil, Informes, DIETA ACTUAL (central y
-/// destacada), Escáner y «Más» con el resto de carpetas.
+/// Barra inferior ligera con los mismos iconos 3D de la portada: Perfil,
+/// Informes, DIETA ACTUAL (central y destacada), Mis dietas y «Más»
+/// (Suplementos, Evolución y buscador). Compra y Escáner no van aquí.
 class BarraInferior extends StatelessWidget {
   const BarraInferior({
     super.key,
@@ -36,7 +37,7 @@ class BarraInferior extends StatelessWidget {
                         TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               ),
               GridView.count(
-                crossAxisCount: 4,
+                crossAxisCount: 3,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 childAspectRatio: 0.78,
@@ -99,8 +100,9 @@ class BarraInferior extends StatelessWidget {
               for (final c in Carpeta.barraIzquierda)
                 Expanded(
                   child: _Elemento(
+                    key: Key('barra_${c.name}'),
                     etiqueta: c.etiquetaCorta,
-                    icono: c.icono,
+                    carpeta: c,
                     color: c.colorOscuro,
                     activa: c == activa,
                     alPulsar: () => alSeleccionar(c),
@@ -115,8 +117,9 @@ class BarraInferior extends StatelessWidget {
               for (final c in Carpeta.barraDerecha)
                 Expanded(
                   child: _Elemento(
+                    key: Key('barra_${c.name}'),
                     etiqueta: c.etiquetaCorta,
-                    icono: c.icono,
+                    carpeta: c,
                     color: c.colorOscuro,
                     activa: c == activa,
                     alPulsar: () => alSeleccionar(c),
@@ -124,8 +127,8 @@ class BarraInferior extends StatelessWidget {
                 ),
               Expanded(
                 child: _Elemento(
+                  key: const Key('barra_mas'),
                   etiqueta: 'Más',
-                  icono: Icons.grid_view_rounded,
                   color: ColoresApp.texto,
                   activa: masActiva,
                   alPulsar: () => _abrirMas(context),
@@ -141,21 +144,25 @@ class BarraInferior extends StatelessWidget {
 
 class _Elemento extends StatelessWidget {
   const _Elemento({
+    super.key,
     required this.etiqueta,
-    required this.icono,
+    this.carpeta,
     required this.color,
     required this.activa,
     required this.alPulsar,
   });
 
   final String etiqueta;
-  final IconData icono;
+
+  /// Carpeta cuyo icono 3D se muestra; null = botón «Más».
+  final Carpeta? carpeta;
   final Color color;
   final bool activa;
   final VoidCallback alPulsar;
 
   @override
   Widget build(BuildContext context) {
+    final c = carpeta;
     return Semantics(
       button: true,
       selected: activa,
@@ -167,15 +174,21 @@ class _Elemento extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutBack,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
               decoration: BoxDecoration(
                 color: activa ? color.withValues(alpha: 0.14) : null,
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: Icon(icono,
-                  size: 26,
-                  color: activa ? color : ColoresApp.textoSecundario),
+              child: AnimatedScale(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutBack,
+                scale: activa ? 1.12 : 1.0,
+                child: c != null
+                    ? IconoCarpeta(carpeta: c, tamano: 30)
+                    : const _IconoMas(),
+              ),
             ),
             const SizedBox(height: 3),
             Text(
@@ -230,6 +243,49 @@ class _BotonCentral extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Botón «Más»: cuatro pastillas 3D con los colores de sus carpetas.
+class _IconoMas extends StatelessWidget {
+  const _IconoMas();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget pastilla(Carpeta c) => Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            gradient: c.degradado,
+            borderRadius: BorderRadius.circular(4),
+            boxShadow: [
+              BoxShadow(
+                  color: c.colorOscuro.withValues(alpha: 0.45),
+                  blurRadius: 3,
+                  offset: const Offset(0, 1.5)),
+            ],
+          ),
+        );
+    return SizedBox(
+      width: 30,
+      height: 32,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            pastilla(Carpeta.suplementacion),
+            const SizedBox(width: 3),
+            pastilla(Carpeta.evolucion),
+          ]),
+          const SizedBox(height: 3),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            pastilla(Carpeta.perfil),
+            const SizedBox(width: 3),
+            pastilla(Carpeta.dietaActual),
+          ]),
+        ],
       ),
     );
   }

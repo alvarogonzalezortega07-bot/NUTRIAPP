@@ -53,6 +53,13 @@ jobs:
         id: test
         run: flutter test --reporter expanded 2>&1 | tee ci-logs/05-test.log
 
+      - name: Capturas visuales (revisión de diseño)
+        id: capturas
+        continue-on-error: true
+        run: |
+          export FLUTTER_ROOT="$(dirname "$(dirname "$(readlink -f "$(which flutter)")")")"
+          flutter test capturas --update-goldens 2>&1 | tail -n 80 | tee ci-logs/05b-capturas.log
+
       - name: Compilar vista previa web
         id: web
         run: |
@@ -123,6 +130,7 @@ jobs:
           cp "$GITHUB_WORKSPACE"/ci-logs/*.log . 2>/dev/null || true
           if [ -d "$GITHUB_WORKSPACE/build/web" ]; then cp -r "$GITHUB_WORKSPACE/build/web" ./web; fi
           mkdir -p gen
+          if [ -d "$GITHUB_WORKSPACE/capturas/salida" ]; then cp -r "$GITHUB_WORKSPACE/capturas/salida" ./capturas; fi
           cp "$GITHUB_WORKSPACE"/android/app/build.gradle* gen/ 2>/dev/null || true
           cp "$GITHUB_WORKSPACE"/android/app/src/main/AndroidManifest.xml gen/ 2>/dev/null || true
           {

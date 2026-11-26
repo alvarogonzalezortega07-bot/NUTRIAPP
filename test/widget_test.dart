@@ -1,87 +1,31 @@
-import 'package:material_ui/material_ui.dart';
-import 'dart:convert';
-import 'dart:io';
-import 'dart:typed_data';
-
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:nutriapp/app.dart';
-import 'package:nutriapp/application/compra/servicio_compra.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/dieta/servicio_dietas.dart';
 import 'package:nutriapp/application/informes/exportador_pdf.dart';
-import 'package:nutriapp/application/informes/servicio_informes.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
-import 'package:nutriapp/data/informes/pdf_plan.dart';
-import 'package:nutriapp/composicion.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
 import 'package:nutriapp/domain/dieta/plan.dart';
-import 'package:nutriapp/domain/alimentos/base_completa.dart';
-import 'package:nutriapp/domain/motor/modelos.dart';
-import 'package:nutriapp/domain/perfil/perfil.dart';
 import 'package:nutriapp/presentation/pantallas/inicio.dart';
 import 'package:nutriapp/presentation/tema/carpetas.dart';
 
-DateTime _noviembre2026() => DateTime(2026, 11, 26);
+import 'apoyo.dart';
 
-final BaseAlimentos _base = BaseAlimentos.deJson(jsonDecode(
-        File('assets/alimentos/alimentos_usda.json').readAsStringSync())
-    as Map<String, Object?>);
-
-final BaseCompleta _baseCompleta = BaseCompleta.deJson(jsonDecode(
-        File('assets/alimentos/base_completa.json').readAsStringSync())
-    as Map<String, Object?>);
-
-class _ExportadorFalso implements ExportadorPdf {
-  final List<(String, List<int>)> vistos = [];
-  final List<(String, List<int>)> compartidos = [];
-
-  @override
-  Future<void> ver(Uint8List bytes, String nombre) async =>
-      vistos.add((nombre, bytes));
-
-  @override
-  Future<void> compartir(Uint8List bytes, String nombre) async =>
-      compartidos.add((nombre, bytes));
-}
-
-ServicioDietas _servicioDietas(RepositorioPerfil perfiles, RepositorioPlanes planes) =>
-    ServicioDietas(
-        perfiles: perfiles, planes: planes, cargarBase: () async => _base);
-
+DateTime _noviembre2026() => noviembre2026();
+final BaseAlimentos _base = basePrueba;
+typedef _ExportadorFalso = ExportadorFalso;
+ServicioDietas _servicioDietas(
+        RepositorioPerfil perfiles, RepositorioPlanes planes) =>
+    servicioDietasPrueba(perfiles, planes);
 NutriApp _app(
-    {RepositorioPerfil? perfil,
-    RepositorioPlanes? planes,
-    ExportadorPdf? exportador}) {
-  final perfiles = perfil ?? RepositorioPerfilMemoria();
-  final dietas = _servicioDietas(perfiles, planes ?? RepositorioPlanesMemoria());
-  return NutriApp(
-    reloj: _noviembre2026,
-    dependencias: Dependencias(
-      perfiles: perfiles,
-      dietas: dietas,
-      compra: ServicioCompra(
-          dietas: dietas, marcas: RepositorioMarcasCompraMemoria()),
-      informes: ServicioInformes(
-          renderizar: generarPdfPlan,
-          exportador: exportador ?? _ExportadorFalso()),
-      cargarBaseCompleta: () async => _baseCompleta,
-    ),
-  );
-}
-
-const _perfilCompleto = PerfilNutricional(
-    edad: 35,
-    sexo: Sexo.hombre,
-    alturaCm: 180,
-    pesoKg: 80,
-    objetivo: Objetivo.recomposicion,
-    numeroComidas: 5);
-
-Future<void> _tamano(WidgetTester tester, Size logico) async {
-  tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = logico;
-  addTearDown(tester.view.reset);
-}
+        {RepositorioPerfil? perfil,
+        RepositorioPlanes? planes,
+        ExportadorPdf? exportador}) =>
+    appPrueba(perfil: perfil, planes: planes, exportador: exportador);
+const _perfilCompleto = perfilCompletoPrueba;
+Future<void> _tamano(WidgetTester tester, Size logico) =>
+    tamanoPrueba(tester, logico);
 
 void main() {
   test('título de la dieta según el mes local', () {
@@ -102,9 +46,14 @@ void main() {
     for (final c in Carpeta.gestion) {
       expect(find.text(c.titulo), findsOneWidget, reason: c.titulo);
     }
-    for (final t in ['Perfil', 'Informes', 'Dieta', 'Escáner', 'Más']) {
+    for (final t in ['Perfil', 'Informes', 'Dieta', 'Mis dietas', 'Más']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
+    // Compra y Escáner no están en la barra inferior (solo en la portada).
+    expect(find.byKey(const Key('barra_compra')), findsNothing);
+    expect(find.byKey(const Key('barra_escaner')), findsNothing);
+    expect(find.byKey(const Key('portada_compra')), findsOneWidget);
+    expect(find.byKey(const Key('portada_escaner')), findsOneWidget);
     expect(find.byKey(const Key('boton_inicio')), findsOneWidget);
     expect(find.byKey(const Key('boton_atras')), findsNothing);
   });
@@ -123,9 +72,7 @@ void main() {
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Más'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('mas_compra')));
+    await tester.tap(find.byKey(const Key('portada_compra')));
     await tester.pumpAndSettle();
     expect(find.text(Carpeta.compra.titulo), findsWidgets);
     expect(find.byKey(const Key('boton_atras')), findsOneWidget);
@@ -301,9 +248,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Versión 2 · modo autónomo'), findsOneWidget);
 
-    await tester.tap(find.text('Más'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('mas_misDietas')));
+    await tester.tap(find.byKey(const Key('barra_misDietas')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('archivo_2026_11_v1')), findsOneWidget);
     expect(find.byKey(const Key('archivo_2026_11_v2')), findsOneWidget);
@@ -313,9 +258,7 @@ void main() {
     await _tamano(tester, const Size(1194, 1600));
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Más'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('mas_misDietas')));
+    await tester.tap(find.byKey(const Key('barra_misDietas')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('archivo_vacio')), findsOneWidget);
   });
@@ -394,9 +337,7 @@ void main() {
     await _tamano(tester, const Size(1194, 1600));
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Más'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('mas_compra')));
+    await tester.tap(find.byKey(const Key('portada_compra')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('compra_vacia')), findsOneWidget);
   });
@@ -410,9 +351,7 @@ void main() {
     expect(r.esValido, isTrue);
     await tester.pumpWidget(_app(perfil: perfiles, planes: planes));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Más'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('mas_compra')));
+    await tester.tap(find.byKey(const Key('portada_compra')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('resumen_compra')), findsOneWidget);
     final casilla = find.byType(CheckboxListTile).first;

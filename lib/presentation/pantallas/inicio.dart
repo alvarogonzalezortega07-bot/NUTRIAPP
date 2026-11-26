@@ -48,6 +48,7 @@ class PantallaInicio extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _TarjetaGrande(
+                      key: const Key('portada_perfil'),
                       carpeta: Carpeta.perfil,
                       alto: esTableta ? 210 : 168,
                       alPulsar: () => alAbrir(Carpeta.perfil),
@@ -56,6 +57,7 @@ class PantallaInicio extends StatelessWidget {
                   SizedBox(width: esTableta ? 20 : 12),
                   Expanded(
                     child: _TarjetaGrande(
+                      key: const Key('portada_informes'),
                       carpeta: Carpeta.informes,
                       alto: esTableta ? 210 : 168,
                       alPulsar: () => alAbrir(Carpeta.informes),
@@ -80,11 +82,12 @@ class PantallaInicio extends StatelessWidget {
                 childAspectRatio: esTableta ? 0.92 : 0.86,
                 children: [
                   for (final c in Carpeta.gestion)
-                    _TarjetaGestion(carpeta: c, alPulsar: () => alAbrir(c)),
+                    _TarjetaGestion(
+                        key: Key('portada_${c.name}'),
+                        carpeta: c,
+                        alPulsar: () => alAbrir(c)),
                 ],
               ),
-              const SizedBox(height: 18),
-              const _BotonInforme(),
             ],
           ),
         ],
@@ -189,6 +192,7 @@ class _TituloZona extends StatelessWidget {
 
 class _TarjetaGrande extends StatelessWidget {
   const _TarjetaGrande({
+    super.key,
     required this.carpeta,
     required this.alto,
     required this.alPulsar,
@@ -358,6 +362,7 @@ class _TarjetaDietaActual extends StatelessWidget {
               ],
             ),
             child: TextButton(
+              key: const Key('portada_dietaActual'),
               onPressed: alPulsar,
               style: TextButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
@@ -381,7 +386,8 @@ class _TarjetaDietaActual extends StatelessWidget {
 }
 
 class _TarjetaGestion extends StatelessWidget {
-  const _TarjetaGestion({required this.carpeta, required this.alPulsar});
+  const _TarjetaGestion(
+      {super.key, required this.carpeta, required this.alPulsar});
 
   final Carpeta carpeta;
   final VoidCallback alPulsar;
@@ -423,32 +429,6 @@ class _TarjetaGestion extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _BotonInforme extends StatelessWidget {
-  const _BotonInforme();
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('El informe completo estará disponible en la Fase 2.'),
-        ),
-      ),
-      icon: const Icon(Icons.download_rounded),
-      label: const Text('DESCARGAR INFORME NUTRICIONAL COMPLETO'),
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(52),
-        side: BorderSide(color: Carpeta.perfil.colorOscuro, width: 2),
-        foregroundColor: ColoresApp.texto,
-        backgroundColor: Colors.white,
-        textStyle: const TextStyle(fontWeight: FontWeight.w800),
-        shape:
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       ),
     );
   }

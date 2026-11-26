@@ -1,0 +1,101 @@
+// Capturas visuales de las pantallas para revisión de diseño. Se ejecuta en
+// CI con `flutter test capturas --update-goldens`; las imágenes se publican
+// en la rama ci-status (carpeta capturas/). No forma parte de las pruebas.
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nutriapp/application/dieta/repositorio_planes.dart';
+import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
+import 'package:nutriapp/presentation/tema/carpetas.dart';
+import 'package:nutriapp/presentation/widgets/icono_carpeta.dart';
+
+import '../test/apoyo.dart';
+
+Future<void> _fuentes() async {
+  final raiz = Platform.environment['FLUTTER_ROOT'];
+  if (raiz == null) return;
+  final dir = Directory('$raiz/bin/cache/artifacts/material_fonts');
+  if (!dir.existsSync()) return;
+  final roboto = FontLoader('Roboto');
+  for (final f in dir.listSync().whereType<File>()) {
+    final n = f.path.split('/').last;
+    if (n.startsWith('Roboto-') && n.endsWith('.ttf')) {
+      roboto.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
+    }
+  }
+  await roboto.load();
+  final iconos = File('${dir.path}/MaterialIcons-Regular.otf');
+  if (iconos.existsSync()) {
+    await (FontLoader('MaterialIcons')
+          ..addFont(
+              Future.value(ByteData.sublistView(iconos.readAsBytesSync()))))
+        .load();
+  }
+}
+
+Future<void> _captura(WidgetTester t, String nombre) async {
+  await t.pumpAndSettle();
+  await expectLater(
+      find.byType(MaterialApp).first, matchesGoldenFile('salida/$nombre.png'));
+}
+
+void main() {
+  setUpAll(_fuentes);
+
+  testWidgets('iconos de carpeta', (t) async {
+    await tamanoPrueba(t, const Size(760, 300));
+    await t.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        backgroundColor: ColoresApp.fondo,
+        body: Center(
+          child: Wrap(spacing: 28, runSpacing: 24, children: [
+            for (final c in Carpeta.values)
+              Column(mainAxisSize: MainAxisSize.min, children: [
+                IconoCarpeta(carpeta: c, tamano: 110),
+                Text(c.etiquetaCorta),
+              ]),
+          ]),
+        ),
+      ),
+    ));
+    await _captura(t, '00_iconos');
+  });
+
+  for (final (nombre, tam) in [
+    ('movil', const Size(390, 844)),
+    ('tableta', const Size(1194, 834)),
+  ]) {
+    testWidgets('pantallas $nombre', (t) async {
+      await tamanoPrueba(t, tam);
+      final perfiles = RepositorioPerfilMemoria(perfilCompletoPrueba);
+      final planes = RepositorioPlanesMemoria();
+      await servicioDietasPrueba(perfiles, planes).generar(noviembre2026());
+      await t.pumpWidget(appPrueba(perfil: perfiles, planes: planes));
+      await _captura(t, '${nombre}_01_inicio');
+      for (final c in [
+        Carpeta.perfil,
+        Carpeta.informes,
+        Carpeta.dietaActual,
+        Carpeta.misDietas,
+        Carpeta.suplementacion,
+        Carpeta.evolucion,
+        Carpeta.escaner,
+        Carpeta.compra,
+      ]) {
+        await t.tap(find.byKey(const Key('boton_inicio')).hitTestable().first,
+            warnIfMissed: false);
+        await t.pumpAndSettle();
+        final k = find.byKey(Key('portada_${c.name}'));
+        await t.scrollUntilVisible(k, 200,
+            scrollable: find.byType(Scrollable).first);
+        await t.tap(k);
+        await _captura(t, '${nombre}_${c.index + 1}_${c.name}');
+      }
+      await t.tap(find.byKey(const Key('barra_mas')));
+      await _captura(t, '${nombre}_20_mas');
+    });
+  }
+}
