@@ -1,41 +1,303 @@
 [
- {"id":"pollo_pechuga","nombre":"Pechuga de pollo (cruda)","grupo":"proteina","alergenos":[],"usda":"Chicken, broilers or fryers, breast, meat only, raw"},
- {"id":"pavo_pechuga","nombre":"Pechuga de pavo (cruda)","grupo":"proteina","alergenos":[],"usda":"Turkey, all classes, breast, meat only, raw"},
- {"id":"ternera_picada_magra","nombre":"Ternera picada magra 95/5 (cruda)","grupo":"proteina","alergenos":[],"usda":"Beef, ground, 95% lean meat / 5% fat, raw"},
- {"id":"salmon","nombre":"Salmón (crudo)","grupo":"proteina","alergenos":["pescado"],"usda":"Fish, salmon, Atlantic, farmed, raw"},
- {"id":"bacalao","nombre":"Bacalao fresco (crudo)","grupo":"proteina","alergenos":["pescado"],"usda":"Fish, cod, Atlantic, raw"},
- {"id":"atun_natural","nombre":"Atún al natural (escurrido)","grupo":"proteina","alergenos":["pescado"],"usda":"Fish, tuna, light, canned in water, drained solids"},
- {"id":"huevo","nombre":"Huevo entero (crudo)","grupo":"proteina","alergenos":["huevo"],"usda":"Egg, whole, raw, fresh"},
- {"id":"clara_huevo","nombre":"Clara de huevo (cruda)","grupo":"proteina","alergenos":["huevo"],"usda":"Egg, white, raw, fresh"},
- {"id":"tofu","nombre":"Tofu firme","grupo":"proteina","alergenos":["soja"],"usda":"Tofu, raw, firm, prepared with calcium sulfate"},
- {"id":"lentejas_cocidas","nombre":"Lentejas cocidas","grupo":"legumbre","alergenos":[],"usda":"Lentils, mature seeds, cooked, boiled, without salt"},
- {"id":"garbanzos_cocidos","nombre":"Garbanzos cocidos","grupo":"legumbre","alergenos":[],"usda":"Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt"},
- {"id":"yogur_griego_0","nombre":"Yogur griego natural 0 %","grupo":"lacteo","alergenos":["leche"],"usda":"Yogurt, Greek, plain, nonfat"},
- {"id":"leche_semidesnatada","nombre":"Leche semidesnatada (2 %)","grupo":"lacteo","alergenos":["leche"],"usda":"Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D"},
- {"id":"queso_cottage","nombre":"Queso cottage bajo en grasa","grupo":"lacteo","alergenos":["leche"],"usda":"Cheese, cottage, lowfat, 2% milkfat"},
- {"id":"avena","nombre":"Copos de avena (secos)","grupo":"cereal","alergenos":["gluten"],"usda":"Cereals, oats, regular and quick, not fortified, dry"},
- {"id":"arroz_blanco_cocido","nombre":"Arroz blanco cocido","grupo":"cereal","alergenos":[],"usda":"Rice, white, long-grain, regular, enriched, cooked"},
- {"id":"arroz_integral_cocido","nombre":"Arroz integral cocido","grupo":"cereal","alergenos":[],"usda":"Rice, brown, long-grain, cooked"},
- {"id":"pasta_cocida","nombre":"Pasta cocida (sin sal)","grupo":"cereal","alergenos":["gluten"],"usda":"Pasta, cooked, enriched, without added salt"},
- {"id":"pan_integral","nombre":"Pan integral","grupo":"cereal","alergenos":["gluten"],"usda":"Bread, whole-wheat, commercially prepared"},
- {"id":"quinoa_cocida","nombre":"Quinoa cocida","grupo":"cereal","alergenos":[],"usda":"Quinoa, cooked"},
- {"id":"patata_cocida","nombre":"Patata cocida sin piel","grupo":"tuberculo","alergenos":[],"usda":"Potatoes, boiled, cooked without skin, flesh, without salt"},
- {"id":"boniato_asado","nombre":"Boniato asado","grupo":"tuberculo","alergenos":[],"usda":"Sweet potato, cooked, baked in skin, flesh, without salt"},
- {"id":"platano","nombre":"Plátano","grupo":"fruta","alergenos":[],"usda":"Bananas, raw"},
- {"id":"manzana","nombre":"Manzana con piel","grupo":"fruta","alergenos":[],"usda":"Apples, raw, with skin"},
- {"id":"naranja","nombre":"Naranja","grupo":"fruta","alergenos":[],"usda":"Oranges, raw, all commercial varieties"},
- {"id":"fresas","nombre":"Fresas","grupo":"fruta","alergenos":[],"usda":"Strawberries, raw"},
- {"id":"kiwi","nombre":"Kiwi verde","grupo":"fruta","alergenos":[],"usda":"Kiwifruit, green, raw"},
- {"id":"arandanos","nombre":"Arándanos","grupo":"fruta","alergenos":[],"usda":"Blueberries, raw"},
- {"id":"brocoli","nombre":"Brócoli (crudo)","grupo":"verdura","alergenos":[],"usda":"Broccoli, raw"},
- {"id":"espinacas","nombre":"Espinacas (crudas)","grupo":"verdura","alergenos":[],"usda":"Spinach, raw"},
- {"id":"tomate","nombre":"Tomate","grupo":"verdura","alergenos":[],"usda":"Tomatoes, red, ripe, raw, year round average"},
- {"id":"lechuga_romana","nombre":"Lechuga romana","grupo":"verdura","alergenos":[],"usda":"Lettuce, cos or romaine, raw"},
- {"id":"zanahoria","nombre":"Zanahoria","grupo":"verdura","alergenos":[],"usda":"Carrots, raw"},
- {"id":"calabacin","nombre":"Calabacín con piel","grupo":"verdura","alergenos":[],"usda":"Squash, summer, zucchini, includes skin, raw"},
- {"id":"pimiento_rojo","nombre":"Pimiento rojo","grupo":"verdura","alergenos":[],"usda":"Peppers, sweet, red, raw"},
- {"id":"aceite_oliva","nombre":"Aceite de oliva","grupo":"grasa","alergenos":[],"usda":"Oil, olive, salad or cooking"},
- {"id":"aguacate","nombre":"Aguacate","grupo":"grasa","alergenos":[],"usda":"Avocados, raw, all commercial varieties"},
- {"id":"almendras","nombre":"Almendras","grupo":"frutos_secos","alergenos":["frutos_de_cascara"],"usda":"Nuts, almonds"},
- {"id":"nueces","nombre":"Nueces","grupo":"frutos_secos","alergenos":["frutos_de_cascara"],"usda":"Nuts, walnuts, english"}
+ {
+  "id": "pollo_pechuga",
+  "nombre": "Pechuga de pollo (cruda)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Chicken, broiler or fryers, breast, skinless, boneless, meat only, raw"
+ },
+ {
+  "id": "pavo_pechuga",
+  "nombre": "Pechuga de pavo (cruda)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Turkey, all classes, breast, meat only, raw"
+ },
+ {
+  "id": "ternera_picada_magra",
+  "nombre": "Ternera picada magra 95/5 (cruda)",
+  "grupo": "proteina",
+  "alergenos": [],
+  "usda": "Beef, ground, 95% lean meat / 5% fat, raw"
+ },
+ {
+  "id": "salmon",
+  "nombre": "Salmón (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, salmon, Atlantic, farmed, raw"
+ },
+ {
+  "id": "bacalao",
+  "nombre": "Bacalao fresco (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, cod, Atlantic, raw"
+ },
+ {
+  "id": "atun_natural",
+  "nombre": "Atún al natural (escurrido)",
+  "grupo": "proteina",
+  "alergenos": [
+   "pescado"
+  ],
+  "usda": "Fish, tuna, light, canned in water, without salt, drained solids"
+ },
+ {
+  "id": "huevo",
+  "nombre": "Huevo entero (crudo)",
+  "grupo": "proteina",
+  "alergenos": [
+   "huevo"
+  ],
+  "usda": "Egg, whole, raw, fresh"
+ },
+ {
+  "id": "clara_huevo",
+  "nombre": "Clara de huevo (cruda)",
+  "grupo": "proteina",
+  "alergenos": [
+   "huevo"
+  ],
+  "usda": "Egg, white, raw, fresh"
+ },
+ {
+  "id": "tofu",
+  "nombre": "Tofu firme",
+  "grupo": "proteina",
+  "alergenos": [
+   "soja"
+  ],
+  "usda": "Tofu, raw, firm, prepared with calcium sulfate"
+ },
+ {
+  "id": "lentejas_cocidas",
+  "nombre": "Lentejas cocidas",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Lentils, mature seeds, cooked, boiled, without salt"
+ },
+ {
+  "id": "garbanzos_cocidos",
+  "nombre": "Garbanzos cocidos",
+  "grupo": "legumbre",
+  "alergenos": [],
+  "usda": "Chickpeas (garbanzo beans, bengal gram), mature seeds, cooked, boiled, without salt"
+ },
+ {
+  "id": "yogur_griego_0",
+  "nombre": "Yogur griego natural 0 %",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Yogurt, Greek, plain, nonfat"
+ },
+ {
+  "id": "leche_semidesnatada",
+  "nombre": "Leche semidesnatada (2 %)",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Milk, reduced fat, fluid, 2% milkfat, with added vitamin A and vitamin D"
+ },
+ {
+  "id": "queso_cottage",
+  "nombre": "Queso cottage bajo en grasa",
+  "grupo": "lacteo",
+  "alergenos": [
+   "leche"
+  ],
+  "usda": "Cheese, cottage, lowfat, 2% milkfat"
+ },
+ {
+  "id": "avena",
+  "nombre": "Copos de avena (secos)",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Cereals, oats, regular and quick, not fortified, dry"
+ },
+ {
+  "id": "arroz_blanco_cocido",
+  "nombre": "Arroz blanco cocido",
+  "grupo": "cereal",
+  "alergenos": [],
+  "usda": "Rice, white, long-grain, regular, enriched, cooked"
+ },
+ {
+  "id": "arroz_integral_cocido",
+  "nombre": "Arroz integral cocido",
+  "grupo": "cereal",
+  "alergenos": [],
+  "usda": "Rice, brown, long-grain, cooked (Includes foods for USDA's Food Distribution Program)"
+ },
+ {
+  "id": "pasta_cocida",
+  "nombre": "Pasta cocida (sin sal)",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Pasta, cooked, enriched, without added salt"
+ },
+ {
+  "id": "pan_integral",
+  "nombre": "Pan integral",
+  "grupo": "cereal",
+  "alergenos": [
+   "gluten"
+  ],
+  "usda": "Bread, whole-wheat, commercially prepared"
+ },
+ {
+  "id": "quinoa_cocida",
+  "nombre": "Quinoa cocida",
+  "grupo": "cereal",
+  "alergenos": [],
+  "usda": "Quinoa, cooked"
+ },
+ {
+  "id": "patata_cocida",
+  "nombre": "Patata cocida sin piel",
+  "grupo": "tuberculo",
+  "alergenos": [],
+  "usda": "Potatoes, boiled, cooked without skin, flesh, without salt"
+ },
+ {
+  "id": "boniato_asado",
+  "nombre": "Boniato asado",
+  "grupo": "tuberculo",
+  "alergenos": [],
+  "usda": "Sweet potato, cooked, baked in skin, flesh, without salt"
+ },
+ {
+  "id": "platano",
+  "nombre": "Plátano",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Bananas, raw"
+ },
+ {
+  "id": "manzana",
+  "nombre": "Manzana con piel",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Apples, raw, with skin (Includes foods for USDA's Food Distribution Program)"
+ },
+ {
+  "id": "naranja",
+  "nombre": "Naranja",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Oranges, raw, all commercial varieties"
+ },
+ {
+  "id": "fresas",
+  "nombre": "Fresas",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Strawberries, raw"
+ },
+ {
+  "id": "kiwi",
+  "nombre": "Kiwi verde",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Kiwifruit, green, raw"
+ },
+ {
+  "id": "arandanos",
+  "nombre": "Arándanos",
+  "grupo": "fruta",
+  "alergenos": [],
+  "usda": "Blueberries, raw"
+ },
+ {
+  "id": "brocoli",
+  "nombre": "Brócoli (crudo)",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Broccoli, raw"
+ },
+ {
+  "id": "espinacas",
+  "nombre": "Espinacas (crudas)",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Spinach, raw"
+ },
+ {
+  "id": "tomate",
+  "nombre": "Tomate",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Tomatoes, red, ripe, raw, year round average"
+ },
+ {
+  "id": "lechuga_romana",
+  "nombre": "Lechuga romana",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Lettuce, cos or romaine, raw"
+ },
+ {
+  "id": "zanahoria",
+  "nombre": "Zanahoria",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Carrots, raw"
+ },
+ {
+  "id": "calabacin",
+  "nombre": "Calabacín con piel",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Squash, summer, zucchini, includes skin, raw"
+ },
+ {
+  "id": "pimiento_rojo",
+  "nombre": "Pimiento rojo",
+  "grupo": "verdura",
+  "alergenos": [],
+  "usda": "Peppers, sweet, red, raw"
+ },
+ {
+  "id": "aceite_oliva",
+  "nombre": "Aceite de oliva",
+  "grupo": "grasa",
+  "alergenos": [],
+  "usda": "Oil, olive, salad or cooking"
+ },
+ {
+  "id": "aguacate",
+  "nombre": "Aguacate",
+  "grupo": "grasa",
+  "alergenos": [],
+  "usda": "Avocados, raw, all commercial varieties"
+ },
+ {
+  "id": "almendras",
+  "nombre": "Almendras",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "frutos_de_cascara"
+  ],
+  "usda": "Nuts, almonds"
+ },
+ {
+  "id": "nueces",
+  "nombre": "Nueces",
+  "grupo": "frutos_secos",
+  "alergenos": [
+   "frutos_de_cascara"
+  ],
+  "usda": "Nuts, walnuts, english"
+ }
 ]

@@ -42,10 +42,11 @@ def main(seleccion, salida, informe):
     for a in sel:
         fdc = por_desc.get(a["usda"])
         if fdc is None:
-            clave = a["usda"].split(",")[0].lower()
-            cand = sorted(d for d in por_desc if d.lower().startswith(clave))[:12]
+            fichas = [t for t in a["usda"].lower().replace(",", " ").split() if len(t) > 3]
+            puntos = sorted(((sum(t in d.lower() for t in fichas), d) for d in por_desc), key=lambda x: (-x[0], len(x[1])))
+            cand = [d for _, d in puntos[:10]]
             faltan.append(a["id"])
-            lineas.append(f"NO ENCONTRADO {a['id']}: {a['usda']}\n  candidatos: " + " | ".join(cand))
+            lineas.append(f"NO ENCONTRADO {a['id']}: {a['usda']}\n  candidatos: " + "\n    ".join(cand))
         else:
             fdc_buscados[fdc] = a
     valores = {fdc: {} for fdc in fdc_buscados}
