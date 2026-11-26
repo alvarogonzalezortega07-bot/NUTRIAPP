@@ -27,4 +27,6 @@ referencia: lienzo «NUTRIAPP — Diseño smartphone y tablet».
 - HECHO: generador con 326 alimentos mediterráneos (USDA CC0), roles culinarios, raciones, frecuencia y pruebas.
 - HECHO: licencia BEDCA verificada — exige autorización expresa de AESAN/BEDCA para reproducción electrónica; no se incorpora sin ella.
 - HECHO: PDF mensual del plan; lista de la compra desde el plan vigente.
-- Siguientes: informes clínicos con Gemma 4 E4B/E2B local, suplementación, evolución, escáner, hidratación, multiperfil con PIN, sincronización cifrada, ajustes persistentes y modo oscuro.
+- HECHO: sustitución inteligente, analizador de salud de alimentos (FSA 2016 + Reg. 1924/2006), escáner con cámara + Open Food Facts, informe nutricional completo (botón en PERFIL), carpetas 3D realistas, interiores animados, recorrido de interacción con pautas de accesibilidad.
+- Calidad CI: bash con pipefail; capturas visuales en ci-status/capturas para revisar el diseño.
+- Siguientes: informes clínicos con Gemma 4 E4B/E2B local, suplementación, evolución (seguimiento básico), hidratación, multiperfil con PIN, sincronización cifrada, ajustes persistentes y modo oscuro.
