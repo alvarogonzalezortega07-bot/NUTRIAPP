@@ -13,6 +13,7 @@ import 'package:nutriapp/application/escaner/servicio_escaner.dart';
 import 'package:nutriapp/application/informes/exportador_pdf.dart';
 import 'package:nutriapp/application/informes/servicio_informes.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
+import 'package:nutriapp/data/informes/pdf_informe.dart';
 import 'package:nutriapp/data/informes/pdf_plan.dart';
 import 'package:nutriapp/composicion.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
@@ -108,6 +109,7 @@ NutriApp appPrueba(
           dietas: dietas, marcas: RepositorioMarcasCompraMemoria()),
       informes: ServicioInformes(
           renderizar: generarPdfPlan,
+          renderizarInforme: generarPdfInforme,
           exportador: exportador ?? ExportadorFalso()),
       escaner: ServicioEscaner(
           fuente: fuente ?? FuenteProductosFalsa(), perfiles: perfiles),

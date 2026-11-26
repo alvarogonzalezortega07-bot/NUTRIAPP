@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../application/compra/servicio_compra.dart';
 import '../../domain/compra/lista_compra.dart';
 import '../tema/carpetas.dart';
+import '../widgets/cabecera_carpeta.dart';
 import '../widgets/vista_plan.dart';
 
 /// Carpeta 7 — LISTA DE LA COMPRA: generada solo desde la DIETA ACTUAL del
@@ -85,6 +86,24 @@ class _PantallaCompraState extends State<PantallaCompra> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Aparicion(
+          orden: 0,
+          child: CabeceraCarpeta(
+            carpeta: Carpeta.compra,
+            subtitulo: 'Desde ${tituloPlan(l.plan)}',
+            pie: Wrap(spacing: 8, runSpacing: 8, children: [
+              ChipCabecera(
+                  icono: Icons.shopping_cart_rounded,
+                  texto: '$pendientes por comprar',
+                  carpeta: Carpeta.compra),
+              ChipCabecera(
+                  icono: Icons.check_circle_rounded,
+                  texto: '${l.articulos.length - pendientes} en la cesta',
+                  carpeta: Carpeta.compra),
+            ]),
+          ),
+        ),
+        const SizedBox(height: 14),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: SegmentedButton<String>(

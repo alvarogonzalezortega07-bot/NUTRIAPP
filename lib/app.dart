@@ -107,7 +107,12 @@ class _ArmazonState extends State<Armazon> {
             alBuscarAlimentos: _abrirAlimentos,
             planDelMes: widget.dependencias.dietas.planDelMes(widget.reloj()));
       case Carpeta.perfil:
-        return PantallaPerfil(repositorio: widget.dependencias.perfiles);
+        return PantallaPerfil(
+            repositorio: widget.dependencias.perfiles,
+            informes: widget.dependencias.informes,
+            planVigente: () =>
+                widget.dependencias.dietas.planDelMes(widget.reloj()),
+            reloj: widget.reloj);
       case Carpeta.informes:
         return const PantallaCarpetaPendiente(
             carpeta: Carpeta.informes, fase: 'Fase 2 (IA local y documentos)');

@@ -1,18 +1,32 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../application/informes/servicio_informes.dart';
 import '../../application/perfil/repositorio_perfil.dart';
 import '../../domain/alimentos/alimento.dart';
+import '../../domain/dieta/plan.dart';
 import '../../domain/motor/calculadora.dart';
 import '../../domain/motor/modelos.dart';
 import '../../domain/perfil/perfil.dart';
 import '../tema/carpetas.dart';
+import '../widgets/cabecera_carpeta.dart';
 
 /// Carpeta 1 — PERFIL NUTRICIONAL: datos, objetivos y preferencias, con
 /// guardado explícito y cálculo visible mediante el motor autónomo.
 class PantallaPerfil extends StatefulWidget {
-  const PantallaPerfil({super.key, required this.repositorio});
+  const PantallaPerfil({
+    super.key,
+    required this.repositorio,
+    this.informes,
+    this.planVigente,
+    this.reloj = DateTime.now,
+  });
 
   final RepositorioPerfil repositorio;
+
+  /// Informe nutricional completo (botón inferior de la carpeta).
+  final ServicioInformes? informes;
+  final Future<PlanMensual?> Function()? planVigente;
+  final DateTime Function() reloj;
 
   @override
   State<PantallaPerfil> createState() => _PantallaPerfilState();
@@ -109,6 +123,34 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     }
   }
 
+  bool _generandoInforme = false;
+
+  Future<void> _descargarInforme() async {
+    final informes = widget.informes;
+    if (informes == null) return;
+    _sincronizarCampos();
+    final mensajero = ScaffoldMessenger.of(context);
+    setState(() => _generandoInforme = true);
+    try {
+      final plan = await widget.planVigente?.call();
+      await informes.compartirInformeCompleto(_perfil, plan, widget.reloj());
+      mensajero.showSnackBar(const SnackBar(
+          content: Text('Informe nutricional completo preparado.')));
+    } on Exception catch (e) {
+      mensajero.showSnackBar(
+          SnackBar(content: Text('No se pudo preparar el informe: $e')));
+    } finally {
+      if (mounted) setState(() => _generandoInforme = false);
+    }
+  }
+
+  /// Deslizar a izquierda/derecha cambia de pestaña.
+  void _deslizar(DragEndDetails d) {
+    final v = d.primaryVelocity ?? 0;
+    if (v.abs() < 300) return;
+    setState(() => _pestana = (_pestana + (v < 0 ? 1 : -1)).clamp(0, 3));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_cargando) {
@@ -145,17 +187,40 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           ),
         ),
         Expanded(
-          child: ListView(
+          child: GestureDetector(
+            key: const Key('deslizar_perfil'),
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragEnd: _deslizar,
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 260),
+              transitionBuilder: (child, a) => FadeTransition(
+                opacity: a,
+                child: SlideTransition(
+                  position: Tween(
+                          begin: const Offset(0.06, 0), end: Offset.zero)
+                      .animate(a),
+                  child: child,
+                ),
+              ),
+              child: ListView(
+            key: ValueKey(_pestana),
             padding: const EdgeInsets.all(16),
             children: [
+              if (_pestana == 0) ...[
+                Aparicion(orden: 0, child: _cabeceraPerfil()),
+                const SizedBox(height: 14),
+              ],
               if (_pestana == 0) ..._pestanaDatos(),
               if (_pestana == 1) ..._pestanaObjetivos(),
               if (_pestana == 2) ..._pestanaPreferencias(),
               if (_pestana == 3) ..._pestanaAlergias(),
             ],
           ),
+            ),
+          ),
         ),
         _barraGuardar(),
+        if (widget.informes != null) _botonInforme(),
       ],
     );
   }
@@ -185,6 +250,77 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
             label: const Text('Guardar'),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _cabeceraPerfil() {
+    final d = _perfil.datosCorporales;
+    final chips = <Widget>[
+      if (d != null)
+        ChipCabecera(
+            icono: Icons.monitor_weight_rounded,
+            texto: 'IMC ${_calc.imc(d.pesoKg, d.alturaCm).toStringAsFixed(1).replaceAll('.', ',')}',
+            carpeta: Carpeta.perfil),
+      if (_perfil.objetivo != null)
+        ChipCabecera(
+            icono: Icons.flag_rounded,
+            texto: _perfil.objetivo!.etiqueta,
+            carpeta: Carpeta.perfil),
+      if (_perfil.alergenosExcluidos.isNotEmpty)
+        ChipCabecera(
+            icono: Icons.health_and_safety_rounded,
+            texto: '${_perfil.alergenosExcluidos.length} exclusiones',
+            carpeta: Carpeta.perfil),
+    ];
+    return CabeceraCarpeta(
+      carpeta: Carpeta.perfil,
+      subtitulo: d == null
+          ? 'Completa tus datos para calcular tu energía y tu dieta'
+          : 'Desliza a los lados para cambiar de pestaña',
+      pie: chips.isEmpty ? null : Wrap(spacing: 8, runSpacing: 8, children: chips),
+    );
+  }
+
+  Widget _botonInforme() {
+    final c = Carpeta.perfil;
+    return Container(
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          gradient: c.degradado,
+          boxShadow: [
+            BoxShadow(
+                color: c.colorOscuro.withValues(alpha: 0.35),
+                blurRadius: 12,
+                offset: const Offset(0, 5)),
+          ],
+        ),
+        child: TextButton.icon(
+          key: const Key('boton_informe_completo'),
+          onPressed: _generandoInforme ? null : _descargarInforme,
+          icon: _generandoInforme
+              ? const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2.5, color: Colors.white))
+              : const Icon(Icons.picture_as_pdf_rounded, color: Colors.white),
+          label: const Text('DESCARGAR INFORME NUTRICIONAL COMPLETO',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13,
+                  letterSpacing: 0.4)),
+          style: TextButton.styleFrom(
+            minimumSize: const Size.fromHeight(52),
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18)),
+          ),
+        ),
       ),
     );
   }

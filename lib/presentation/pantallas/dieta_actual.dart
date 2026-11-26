@@ -6,6 +6,7 @@ import '../../domain/alimentos/alimento.dart';
 import '../../domain/dieta/plan.dart';
 import '../../domain/dieta/sustitucion.dart';
 import '../tema/carpetas.dart';
+import '../widgets/cabecera_carpeta.dart';
 import '../widgets/vista_plan.dart';
 
 /// Carpeta central — DIETA ACTUAL: plan del mes local vigente. Al cambiar de
@@ -140,6 +141,32 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        Aparicion(
+          orden: 0,
+          child: CabeceraCarpeta(
+            carpeta: Carpeta.dietaActual,
+            subtitulo: plan == null
+                ? 'Tu plan del mes en curso'
+                : 'Plan validado del mes en curso',
+            pie: plan == null
+                ? null
+                : Wrap(spacing: 8, runSpacing: 8, children: [
+                    ChipCabecera(
+                        icono: Icons.local_fire_department_rounded,
+                        texto: '${plan.kcalObjetivo} kcal/día',
+                        carpeta: Carpeta.dietaActual),
+                    ChipCabecera(
+                        icono: Icons.restaurant_rounded,
+                        texto: '${plan.comidas.length} comidas',
+                        carpeta: Carpeta.dietaActual),
+                    ChipCabecera(
+                        icono: Icons.layers_rounded,
+                        texto: 'Versión ${plan.version}',
+                        carpeta: Carpeta.dietaActual),
+                  ]),
+          ),
+        ),
+        const SizedBox(height: 14),
         if (_error != null) ...[
           Card(
             color: const Color(0xFFFDE7EE),

@@ -14,6 +14,7 @@ import 'data/cifrado/almacen_cifrado.dart';
 import 'data/compra/repositorio_marcas_cifrado.dart';
 import 'data/dieta/repositorio_planes_cifrado.dart';
 import 'data/escaner/fuente_open_food_facts.dart';
+import 'data/informes/pdf_informe.dart';
 import 'data/informes/pdf_plan.dart';
 import 'data/perfil/repositorio_perfil_cifrado.dart';
 import 'data/plataforma/almacen_clave_seguro.dart';
@@ -85,7 +86,9 @@ Dependencias crearDependencias() {
     dietas: dietas,
     compra: ServicioCompra(dietas: dietas, marcas: marcas),
     informes: ServicioInformes(
-        renderizar: generarPdfPlan, exportador: const ExportadorPdfSistema()),
+        renderizar: generarPdfPlan,
+        renderizarInforme: generarPdfInforme,
+        exportador: const ExportadorPdfSistema()),
     escaner: ServicioEscaner(fuente: FuenteOpenFoodFacts(), perfiles: perfiles),
     cargarBaseCompleta: cargarBaseCompleta,
   );

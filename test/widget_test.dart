@@ -501,4 +501,48 @@ void main() {
     expect(find.byKey(const Key('error_escaner')), findsOneWidget);
     expect(find.textContaining('no válido'), findsOneWidget);
   });
+
+  testWidgets('PERFIL: botón inferior DESCARGAR INFORME NUTRICIONAL COMPLETO',
+      (tester) async {
+    await _tamano(tester, const Size(390, 844));
+    final exportador = ExportadorFalso();
+    await tester.pumpWidget(appPrueba(
+        perfil: RepositorioPerfilMemoria(_perfilCompleto), exportador: exportador));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('barra_perfil')));
+    await tester.pumpAndSettle();
+    final boton = find.byKey(const Key('boton_informe_completo'));
+    expect(boton, findsOneWidget);
+    // Está en la parte inferior de la carpeta, bajo el botón Guardar.
+    expect(tester.getCenter(boton).dy,
+        greaterThan(tester.getCenter(find.byKey(const Key('boton_guardar'))).dy));
+    await tester.runAsync(() async {
+      await tester.tap(boton);
+      await Future<void>.delayed(const Duration(seconds: 2));
+    });
+    await tester.pumpAndSettle();
+    expect(exportador.compartidos.single.$1,
+        'NUTRIAPP_INFORME_COMPLETO_2026-11-26.pdf');
+    // Ya no está en la portada.
+    await tester.tap(find.byKey(const Key('boton_inicio')));
+    await tester.pumpAndSettle();
+    expect(find.text('DESCARGAR INFORME NUTRICIONAL COMPLETO'), findsNothing);
+  });
+
+  testWidgets('PERFIL: deslizar cambia de pestaña', (tester) async {
+    await _tamano(tester, const Size(390, 844));
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('barra_perfil')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('campo_edad')), findsOneWidget);
+    // Se desliza desde el margen lateral (fuera de los campos de texto).
+    final y = tester.getCenter(find.byKey(const Key('deslizar_perfil'))).dy;
+    await tester.flingFrom(Offset(384, y), const Offset(-300, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('campo_edad')), findsNothing);
+    await tester.flingFrom(Offset(6, y), const Offset(300, 0), 1200);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('campo_edad')), findsOneWidget);
+  });
 }
