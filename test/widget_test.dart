@@ -7,6 +7,7 @@ import 'package:nutriapp/application/informes/exportador_pdf.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
 import 'package:nutriapp/domain/dieta/plan.dart';
+import 'package:nutriapp/domain/perfil/perfil.dart';
 import 'package:nutriapp/presentation/pantallas/inicio.dart';
 import 'package:nutriapp/presentation/tema/carpetas.dart';
 
@@ -277,6 +278,9 @@ void main() {
     await tester.tap(find.text('Salmón (crudo)'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('ficha_nombre')), findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('tarjeta_valoracion')), findsOneWidget);
+    expect(find.textContaining('Recomendable'), findsWidgets);
     expect(find.text('208 kcal'), findsOneWidget);
     await tester.enterText(find.byKey(const Key('campo_gramos')), '50');
     await tester.pumpAndSettle();
@@ -452,5 +456,49 @@ void main() {
             .raciones[0]
             .alimentoId,
         original.alimentoId);
+  });
+
+  testWidgets('ESCÁNER: cámara → ficha, valoración y alerta de alérgenos',
+      (tester) async {
+    await _tamano(tester, const Size(390, 2400));
+    final perfiles = RepositorioPerfilMemoria(
+        const PerfilNutricional(alergias: {Alergeno.leche}));
+    var camaraAbierta = 0;
+    await tester.pumpWidget(appPrueba(
+      perfil: perfiles,
+      abrirCamara: (_) async {
+        camaraAbierta++;
+        return '8410000810004';
+      },
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('portada_escaner')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('cabecera_escaner')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('boton_escanear')));
+    await tester.pumpAndSettle();
+    expect(camaraAbierta, 1);
+    expect(find.byKey(const Key('producto_escaneado')), findsOneWidget);
+    expect(find.text('Galletas con chocolate'), findsOneWidget);
+    expect(find.byKey(const Key('alerta_alergenos')), findsOneWidget);
+    expect(find.textContaining('LECHE'), findsOneWidget);
+    expect(find.byKey(const Key('tarjeta_valoracion')), findsOneWidget);
+    expect(find.textContaining('Consumo ocasional'), findsOneWidget);
+    expect(find.textContaining('Contiene 2 aditivos'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('ESCÁNER: código tecleado inválido muestra el motivo',
+      (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    await tester.pumpWidget(_app());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('portada_escaner')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('campo_codigo')), '12345');
+    await tester.tap(find.byKey(const Key('boton_consultar_codigo')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('error_escaner')), findsOneWidget);
+    expect(find.textContaining('no válido'), findsOneWidget);
   });
 }

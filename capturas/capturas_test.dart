@@ -89,8 +89,8 @@ void main() {
             warnIfMissed: false);
         await t.pumpAndSettle();
         final k = find.byKey(Key('portada_${c.name}'));
-        await t.scrollUntilVisible(k, 200,
-            scrollable: find.byType(Scrollable).first);
+        await t.ensureVisible(k);
+        await t.pumpAndSettle();
         await t.tap(k);
         await _captura(t, '${nombre}_${c.index + 1}_${c.name}');
       }

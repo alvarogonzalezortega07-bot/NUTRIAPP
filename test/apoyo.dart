@@ -9,6 +9,7 @@ import 'package:nutriapp/app.dart';
 import 'package:nutriapp/application/compra/servicio_compra.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/dieta/servicio_dietas.dart';
+import 'package:nutriapp/application/escaner/servicio_escaner.dart';
 import 'package:nutriapp/application/informes/exportador_pdf.dart';
 import 'package:nutriapp/application/informes/servicio_informes.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
@@ -16,6 +17,8 @@ import 'package:nutriapp/data/informes/pdf_plan.dart';
 import 'package:nutriapp/composicion.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
 import 'package:nutriapp/domain/alimentos/base_completa.dart';
+import 'package:nutriapp/domain/escaner/producto.dart';
+import 'package:nutriapp/presentation/pantallas/escaner.dart';
 import 'package:nutriapp/domain/motor/modelos.dart';
 import 'package:nutriapp/domain/perfil/perfil.dart';
 
@@ -46,14 +49,58 @@ ServicioDietas servicioDietasPrueba(RepositorioPerfil perfiles, RepositorioPlane
     ServicioDietas(
         perfiles: perfiles, planes: planes, cargarBase: () async => basePrueba);
 
+/// Fuente de productos sin red: devuelve fichas de Open Food Facts fijas.
+class FuenteProductosFalsa implements FuenteProductos {
+  FuenteProductosFalsa([Map<String, Map<String, Object?>>? fichas])
+      : fichas = fichas ?? {'8410000810004': fichaGalletas};
+
+  final Map<String, Map<String, Object?>> fichas;
+  final List<String> consultas = [];
+
+  @override
+  Future<ProductoEscaneado?> buscar(String codigo) async {
+    consultas.add(codigo);
+    final j = fichas[codigo];
+    return j == null ? null : productoDeOpenFoodFacts(codigo, j);
+  }
+}
+
+/// Ficha de ejemplo con el formato de la API v2 de Open Food Facts.
+const fichaGalletas = <String, Object?>{
+  'status': 1,
+  'product': {
+    'product_name': 'Galletas con chocolate',
+    'brands': 'Marca Ejemplo',
+    'quantity': '200 g',
+    'nutriments': {
+      'energy-kcal_100g': 480,
+      'fat_100g': 22,
+      'saturated-fat_100g': 11,
+      'sugars_100g': 32,
+      'salt_100g': 0.6,
+      'fiber_100g': 3,
+      'proteins_100g': 6,
+    },
+    'additives_tags': ['en:e322', 'en:e500ii'],
+    'nova_group': 4,
+    'nutriscore_grade': 'e',
+    'allergens_tags': ['en:gluten', 'en:milk'],
+    'traces_tags': ['en:nuts'],
+    'ingredients_text_es': 'Harina de trigo, azúcar, chocolate, leche…',
+  },
+};
+
 NutriApp appPrueba(
     {RepositorioPerfil? perfil,
     RepositorioPlanes? planes,
-    ExportadorPdf? exportador}) {
+    ExportadorPdf? exportador,
+    FuenteProductos? fuente,
+    AbrirCamara? abrirCamara}) {
   final perfiles = perfil ?? RepositorioPerfilMemoria();
   final dietas = servicioDietasPrueba(perfiles, planes ?? RepositorioPlanesMemoria());
   return NutriApp(
     reloj: noviembre2026,
+    abrirCamara: abrirCamara,
     dependencias: Dependencias(
       perfiles: perfiles,
       dietas: dietas,
@@ -62,6 +109,8 @@ NutriApp appPrueba(
       informes: ServicioInformes(
           renderizar: generarPdfPlan,
           exportador: exportador ?? ExportadorFalso()),
+      escaner: ServicioEscaner(
+          fuente: fuente ?? FuenteProductosFalsa(), perfiles: perfiles),
       cargarBaseCompleta: () async => baseCompletaPrueba,
     ),
   );

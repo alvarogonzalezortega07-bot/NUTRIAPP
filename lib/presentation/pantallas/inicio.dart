@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
 import '../widgets/icono_carpeta.dart';
 
@@ -21,11 +22,15 @@ class PantallaInicio extends StatelessWidget {
     required this.alAbrir,
     required this.fecha,
     required this.alBuscarAlimentos,
+    this.planDelMes,
   });
 
   final ValueChanged<Carpeta> alAbrir;
   final DateTime fecha;
   final VoidCallback alBuscarAlimentos;
+
+  /// Plan vigente del mes (para mostrar su estado real en la tarjeta).
+  final Future<PlanMensual?>? planDelMes;
 
   @override
   Widget build(BuildContext context) {
@@ -50,7 +55,7 @@ class PantallaInicio extends StatelessWidget {
                     child: _TarjetaGrande(
                       key: const Key('portada_perfil'),
                       carpeta: Carpeta.perfil,
-                      alto: esTableta ? 210 : 168,
+                      alto: esTableta ? 210 : 178,
                       alPulsar: () => alAbrir(Carpeta.perfil),
                     ),
                   ),
@@ -59,7 +64,7 @@ class PantallaInicio extends StatelessWidget {
                     child: _TarjetaGrande(
                       key: const Key('portada_informes'),
                       carpeta: Carpeta.informes,
-                      alto: esTableta ? 210 : 168,
+                      alto: esTableta ? 210 : 178,
                       alPulsar: () => alAbrir(Carpeta.informes),
                     ),
                   ),
@@ -68,6 +73,7 @@ class PantallaInicio extends StatelessWidget {
               const SizedBox(height: 18),
               _TarjetaDietaActual(
                 titulo: tituloDietaDelMes(fecha),
+                plan: planDelMes,
                 alPulsar: () => alAbrir(Carpeta.dietaActual),
               ),
               const SizedBox(height: 18),
@@ -238,19 +244,20 @@ class _TarjetaGrande extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  IconoCarpeta(carpeta: carpeta, tamano: 56),
+                  IconoCarpeta(
+                      carpeta: carpeta, tamano: alto >= 200 ? 84 : 56),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         carpeta.titulo,
-                        maxLines: 2,
+                        maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: carpeta.colorOscuro,
                           fontWeight: FontWeight.w900,
-                          fontSize: 15,
-                          height: 1.15,
+                          fontSize: alto >= 200 ? 17 : 14,
+                          height: 1.12,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -274,10 +281,12 @@ class _TarjetaGrande extends StatelessWidget {
 }
 
 class _TarjetaDietaActual extends StatelessWidget {
-  const _TarjetaDietaActual({required this.titulo, required this.alPulsar});
+  const _TarjetaDietaActual(
+      {required this.titulo, required this.alPulsar, this.plan});
 
   final String titulo;
   final VoidCallback alPulsar;
+  final Future<PlanMensual?>? plan;
 
   @override
   Widget build(BuildContext context) {
@@ -292,7 +301,7 @@ class _TarjetaDietaActual extends StatelessWidget {
         ),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x550F2C22), blurRadius: 26, offset: Offset(0, 14)),
+              color: Color(0x330F2C22), blurRadius: 20, offset: Offset(0, 8)),
         ],
       ),
       child: Column(
@@ -328,24 +337,45 @@ class _TarjetaDietaActual extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.schedule_rounded, color: Color(0xFFFFD36B), size: 18),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'Pendiente de generar. Completa el perfil para preparar el plan.',
-                    style: TextStyle(color: Color(0xFFE2F2E8), fontSize: 12.5),
-                  ),
+          FutureBuilder<PlanMensual?>(
+            future: plan,
+            builder: (context, snap) {
+              final p = snap.data;
+              final (icono, color, texto) = p == null
+                  ? (
+                      Icons.schedule_rounded,
+                      const Color(0xFFFFD36B),
+                      'Pendiente de generar. Completa el perfil y pulsa '
+                          'GENERAR DIETA dentro de la carpeta.'
+                    )
+                  : (
+                      Icons.check_circle_rounded,
+                      const Color(0xFF7FE0A6),
+                      'Plan vigente · versión ${p.version} · '
+                          '${p.kcalObjetivo} kcal/día · '
+                          '${p.comidas.length} comidas'
+                    );
+              return Container(
+                key: Key(p == null ? 'estado_dieta_pendiente' : 'estado_dieta_vigente'),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-              ],
-            ),
+                child: Row(
+                  children: [
+                    Icon(icono, color: color, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(texto,
+                          style: const TextStyle(
+                              color: Color(0xFFE2F2E8), fontSize: 12.5)),
+                    ),
+                  ],
+                ),
+              );
+            },
           ),
           const SizedBox(height: 14),
           DecoratedBox(

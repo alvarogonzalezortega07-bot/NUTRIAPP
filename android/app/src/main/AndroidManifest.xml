@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Escáner: cámara para códigos de barras (se pide permiso al usarla). -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <!-- Consulta del producto escaneado en Open Food Facts (solo el código). -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="NUTRIAPP"
         android:name="${applicationName}"

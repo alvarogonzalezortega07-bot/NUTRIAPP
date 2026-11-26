@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/alimentos/base_completa.dart';
 import '../../domain/alimentos/buscador.dart';
+import '../../domain/alimentos/valoracion.dart';
 import '../tema/carpetas.dart';
+import '../widgets/tarjeta_valoracion.dart';
 
 /// Buscador de la base nutricional completa (módulo 10) con análisis de
 /// cualquier alimento para la cantidad indicada.
@@ -49,7 +51,7 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
     return Scaffold(
       backgroundColor: ColoresApp.fondo,
       appBar: AppBar(
-        title: const Text('ALIMENTOS'),
+        title: const Text('ANALIZAR ALIMENTOS'),
         actions: [
           IconButton(
             tooltip: 'Inicio',
@@ -104,11 +106,16 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
                           itemBuilder: (context, i) {
                             final a = _resultados[i];
                             final kcal = b.base.valor(a, 'kcal');
+                            final veredicto =
+                                valorar(datosDeBaseCompleta(b.base, a)).veredicto;
                             return Card(
                               color: Colors.white,
                               margin: EdgeInsets.zero,
                               child: ListTile(
                                 key: Key('alimento_${a.fdcId}'),
+                                leading: Icon(veredicto.icono,
+                                    color: veredicto.color,
+                                    semanticLabel: veredicto.etiqueta),
                                 title: Text(a.nombreMostrado,
                                     style: const TextStyle(
                                         fontWeight: FontWeight.w700)),
@@ -146,8 +153,9 @@ class _Ayuda extends StatelessWidget {
     return const Padding(
       padding: EdgeInsets.all(24),
       child: Text(
-        'Escribe al menos dos letras. Puedes buscar en español (pollo, '
-        'arroz integral, judía verde) o en inglés. Los datos proceden de '
+        'Escribe al menos dos letras para analizar cualquier alimento: verás '
+        'si es recomendable para la salud y por qué. Puedes buscar en español '
+        '(pollo, arroz integral, judía verde) o en inglés. Los datos proceden de '
         'USDA FoodData Central (SR Legacy, dominio público CC0).',
         textAlign: TextAlign.center,
         style: TextStyle(color: ColoresApp.textoSecundario),
@@ -212,6 +220,8 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
               style: const TextStyle(
                   fontSize: 12, color: ColoresApp.textoSecundario)),
           const SizedBox(height: 12),
+          TarjetaValoracion(valoracion: valorar(datosDeBaseCompleta(base, a))),
+          const SizedBox(height: 14),
           TextField(
             key: const Key('campo_gramos'),
             controller: _gramos,

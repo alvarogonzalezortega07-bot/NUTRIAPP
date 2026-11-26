@@ -6,6 +6,7 @@ import 'presentation/pantallas/alimentos.dart';
 import 'presentation/pantallas/carpeta_pendiente.dart';
 import 'presentation/pantallas/compra.dart';
 import 'presentation/pantallas/dieta_actual.dart';
+import 'presentation/pantallas/escaner.dart';
 import 'presentation/pantallas/inicio.dart';
 import 'presentation/pantallas/mis_dietas.dart';
 import 'presentation/pantallas/perfil.dart';
@@ -15,9 +16,13 @@ import 'presentation/widgets/barra_inferior.dart';
 import 'presentation/widgets/barra_superior.dart';
 
 class NutriApp extends StatelessWidget {
-  const NutriApp({super.key, required this.dependencias, this.reloj});
+  const NutriApp(
+      {super.key, required this.dependencias, this.reloj, this.abrirCamara});
 
   final Dependencias dependencias;
+
+  /// Sustituye la cámara en las pruebas.
+  final AbrirCamara? abrirCamara;
 
   /// Permite fijar la fecha en las pruebas. Por defecto, la fecha local.
   final DateTime Function()? reloj;
@@ -30,7 +35,10 @@ class NutriApp extends StatelessWidget {
       theme: temaClaro(),
       darkTheme: temaOscuro(),
       themeMode: ThemeMode.light,
-      home: Armazon(reloj: reloj ?? DateTime.now, dependencias: dependencias),
+      home: Armazon(
+          reloj: reloj ?? DateTime.now,
+          dependencias: dependencias,
+          abrirCamara: abrirCamara),
     );
   }
 }
@@ -38,10 +46,15 @@ class NutriApp extends StatelessWidget {
 /// Estructura común: barra superior (Inicio y Atrás), contenido de la
 /// carpeta activa y barra inferior. Mantiene el historial de navegación.
 class Armazon extends StatefulWidget {
-  const Armazon({super.key, required this.reloj, required this.dependencias});
+  const Armazon(
+      {super.key,
+      required this.reloj,
+      required this.dependencias,
+      this.abrirCamara});
 
   final DateTime Function() reloj;
   final Dependencias dependencias;
+  final AbrirCamara? abrirCamara;
 
   @override
   State<Armazon> createState() => _ArmazonState();
@@ -91,7 +104,8 @@ class _ArmazonState extends State<Armazon> {
         return PantallaInicio(
             alAbrir: _abrir,
             fecha: widget.reloj(),
-            alBuscarAlimentos: _abrirAlimentos);
+            alBuscarAlimentos: _abrirAlimentos,
+            planDelMes: widget.dependencias.dietas.planDelMes(widget.reloj()));
       case Carpeta.perfil:
         return PantallaPerfil(repositorio: widget.dependencias.perfiles);
       case Carpeta.informes:
@@ -113,8 +127,9 @@ class _ArmazonState extends State<Armazon> {
         return const PantallaCarpetaPendiente(
             carpeta: Carpeta.evolucion, fase: 'Fase 1 (seguimiento básico)');
       case Carpeta.escaner:
-        return const PantallaCarpetaPendiente(
-            carpeta: Carpeta.escaner, fase: 'Fase 3');
+        return PantallaEscaner(
+            servicio: widget.dependencias.escaner,
+            abrirCamara: widget.abrirCamara ?? abrirCamaraEscaner);
       case Carpeta.compra:
         return PantallaCompra(
             servicio: widget.dependencias.compra, reloj: widget.reloj);
