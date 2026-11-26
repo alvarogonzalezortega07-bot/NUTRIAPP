@@ -34,7 +34,7 @@ jobs:
 
       - name: Completar plataformas (no sobrescribe archivos existentes)
         id: create
-        run: flutter create --platforms=android --org es.nutriapp --project-name nutriapp . 2>&1 | tee ci-logs/01-create.log
+        run: flutter create --platforms=android,web --org es.nutriapp --project-name nutriapp . 2>&1 | tee ci-logs/01-create.log
 
       - name: Dependencias
         id: deps
@@ -52,6 +52,12 @@ jobs:
       - name: Pruebas
         id: test
         run: flutter test --reporter expanded 2>&1 | tee ci-logs/05-test.log
+
+      - name: Compilar vista previa web
+        id: web
+        run: |
+          flutter build web --release --no-web-resources-cdn 2>&1 | tail -n 60 | tee ci-logs/07-web.log
+          rm -f build/web/flutter_service_worker.js
 
       - name: Compilar APK
         id: build
@@ -89,10 +95,12 @@ jobs:
           RES_TEST: ${{ steps.test.outcome }}
           RES_BUILD: ${{ steps.build.outcome }}
           RES_RELEASE: ${{ steps.release.outcome }}
+          RES_WEB: ${{ steps.web.outcome }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p /tmp/estado && cd /tmp/estado
           cp "$GITHUB_WORKSPACE"/ci-logs/*.log . 2>/dev/null || true
+          if [ -d "$GITHUB_WORKSPACE/build/web" ]; then cp -r "$GITHUB_WORKSPACE/build/web" ./web; fi
           {
             echo "# Estado CI"
             echo "commit: $GITHUB_SHA"
@@ -104,6 +112,7 @@ jobs:
             echo "test: $RES_TEST"
             echo "build: $RES_BUILD"
             echo "release: $RES_RELEASE"
+            echo "web: $RES_WEB"
           } > STATUS.md
           git init -q
           git checkout -q -b ci-status
