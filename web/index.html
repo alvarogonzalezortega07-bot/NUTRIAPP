@@ -14,7 +14,14 @@
     This is a placeholder for base href that will be replaced by the value of
     the `--base-href` argument provided to `flutter build`.
   -->
-  <base href="/">
+  <script>
+    // Base relativa a la carpeta real donde se sirve la página.
+    (function () {
+      var b = document.createElement('base');
+      b.href = location.pathname.replace(/[^/]*$/, '');
+      document.head.appendChild(b);
+    })();
+  </script>
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
@@ -53,6 +60,44 @@
     For more details:
     * https://docs.flutter.dev/platform-integration/web/initialization
   -->
+  <div id="diagnostico" style="font:14px/1.5 system-ui,sans-serif;padding:16px;color:#14231B;background:#F3F7F1">
+    <b>NUTRIAPP · cargando vista previa…</b>
+    <pre id="diag-log" style="white-space:pre-wrap;font-size:12px"></pre>
+  </div>
+  <script>
+    (function () {
+      var log = document.getElementById('diag-log');
+      function linea(t) { log.textContent += t + '\n'; }
+      linea('URL: ' + location.href);
+      linea('Base: ' + document.baseURI);
+      linea('WebAssembly: ' + (typeof WebAssembly));
+      linea('crossOriginIsolated: ' + (self.crossOriginIsolated === true));
+      try {
+        WebAssembly.compile(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]))
+          .then(function () { linea('Compilar WASM: OK'); })
+          .catch(function (e) { linea('Compilar WASM: ERROR ' + e); });
+      } catch (e) { linea('Compilar WASM: ERROR ' + e); }
+      fetch('main.dart.js', { method: 'GET' })
+        .then(function (r) { linea('main.dart.js: HTTP ' + r.status); })
+        .catch(function (e) { linea('main.dart.js: ERROR ' + e); });
+      fetch('canvaskit/canvaskit.wasm')
+        .then(function (r) { linea('canvaskit.wasm: HTTP ' + r.status); })
+        .catch(function (e) { linea('canvaskit.wasm: ERROR ' + e); });
+      window.addEventListener('error', function (e) {
+        linea('Error: ' + (e.message || e) + ' ' + (e.filename || '') + ':' + (e.lineno || ''));
+      });
+      window.addEventListener('unhandledrejection', function (e) {
+        linea('Promesa rechazada: ' + (e.reason && (e.reason.stack || e.reason)));
+      });
+      document.addEventListener('securitypolicyviolation', function (e) {
+        linea('Bloqueado por CSP: ' + e.violatedDirective + ' → ' + e.blockedURI);
+      });
+      window.addEventListener('flutter-first-frame', function () {
+        var d = document.getElementById('diagnostico');
+        if (d) d.remove();
+      });
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
