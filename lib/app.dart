@@ -149,7 +149,8 @@ class _ArmazonState extends State<Armazon> {
         if (!didPop) _atras();
       },
       child: Scaffold(
-        backgroundColor: ColoresApp.fondo,
+        backgroundColor:
+            _activa == Carpeta.inicio ? ColoresApp.fondo : _activa.fondoInterior,
         body: Column(
           children: [
             BarraSuperior(
@@ -167,10 +168,7 @@ class _ArmazonState extends State<Armazon> {
           ],
         ),
         bottomNavigationBar:
-            BarraInferior(
-                activa: _activa,
-                alSeleccionar: _abrir,
-                alAbrirAlimentos: _abrirAlimentos),
+            BarraInferior(activa: _activa, alSeleccionar: _abrir),
       ),
     );
   }

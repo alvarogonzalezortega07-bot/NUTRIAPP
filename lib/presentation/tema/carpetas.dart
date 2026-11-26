@@ -68,8 +68,8 @@ enum Carpeta {
   static const List<Carpeta> barraIzquierda = [perfil, informes];
   static const List<Carpeta> barraDerecha = [misDietas];
 
-  /// Carpetas del menú «Más» de la barra inferior.
-  static const List<Carpeta> mas = [suplementacion, evolucion];
+  /// Fondo suave del interior de cada apartado, acorde con su tema.
+  Color get fondoInterior => Color.lerp(const Color(0xFFFAFAF7), colorClaro, 0.14)!;
 }
 
 class ColoresApp {

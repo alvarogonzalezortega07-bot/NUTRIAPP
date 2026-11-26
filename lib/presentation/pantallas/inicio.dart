@@ -226,17 +226,7 @@ class _TarjetaGrande extends StatelessWidget {
             height: alto,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(26),
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  carpeta.colorClaro.withValues(alpha: 0.22),
-                  Colors.white,
-                ],
-              ),
-              border: Border.all(
-                  color: carpeta.colorClaro.withValues(alpha: 0.55),
-                  width: 1.5),
+              gradient: carpeta.degradado,
             ),
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -254,7 +244,7 @@ class _TarjetaGrande extends StatelessWidget {
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: carpeta.colorOscuro,
+                          color: carpeta.textoSobreColor,
                           fontWeight: FontWeight.w900,
                           fontSize: alto >= 200 ? 17 : 14,
                           height: 1.12,
@@ -265,8 +255,10 @@ class _TarjetaGrande extends StatelessWidget {
                         carpeta.descripcion,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            color: ColoresApp.textoSecundario, fontSize: 12),
+                        style: TextStyle(
+                            color: carpeta.textoSobreColor.withValues(alpha: 0.9),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
@@ -429,14 +421,19 @@ class _TarjetaGestion extends StatelessWidget {
       label: carpeta.titulo,
       excludeSemantics: true,
       child: Material(
-        color: Colors.white,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(22),
-        elevation: 2,
-        shadowColor: carpeta.colorOscuro.withValues(alpha: 0.25),
+        elevation: 3,
+        shadowColor: carpeta.colorOscuro.withValues(alpha: 0.40),
         child: InkWell(
           borderRadius: BorderRadius.circular(22),
           onTap: alPulsar,
-          child: Padding(
+          child: Ink(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(22),
+              gradient: carpeta.degradado,
+            ),
+            child: Padding(
             padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -451,12 +448,13 @@ class _TarjetaGestion extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10.5,
                     height: 1.2,
-                    fontWeight: FontWeight.w800,
-                    color: Color.lerp(carpeta.colorOscuro, Colors.black, 0.2),
+                    fontWeight: FontWeight.w900,
+                    color: carpeta.textoSobreColor,
                   ),
                 ),
               ],
             ),
+          ),
           ),
         ),
       ),

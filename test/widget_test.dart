@@ -47,9 +47,12 @@ void main() {
     for (final c in Carpeta.gestion) {
       expect(find.text(c.titulo), findsOneWidget, reason: c.titulo);
     }
-    for (final t in ['Perfil', 'Informes', 'Dieta', 'Mis dietas', 'Más']) {
+    for (final t in ['Perfil', 'Informes', 'Dieta', 'Mis dietas']) {
       expect(find.text(t), findsOneWidget, reason: t);
     }
+    // Sin botón «Más» en la barra inferior.
+    expect(find.text('Más'), findsNothing);
+    expect(find.byKey(const Key('barra_mas')), findsNothing);
     // Compra y Escáner no están en la barra inferior (solo en la portada).
     expect(find.byKey(const Key('barra_compra')), findsNothing);
     expect(find.byKey(const Key('barra_escaner')), findsNothing);
@@ -287,13 +290,11 @@ void main() {
     expect(find.text('104 kcal'), findsOneWidget);
   });
 
-  testWidgets('buscador desde el menú Más y sin resultados', (tester) async {
+  testWidgets('buscador de la portada sin resultados', (tester) async {
     await _tamano(tester, const Size(1194, 1600));
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Más'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('mas_alimentos')));
+    await tester.tap(find.byKey(const Key('boton_buscar_alimentos')));
     await tester.pumpAndSettle();
     await tester.enterText(
         find.byKey(const Key('campo_buscar_alimento')), 'merluza');

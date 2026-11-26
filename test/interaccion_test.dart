@@ -75,17 +75,9 @@ void main() {
       await t.tap(find.text('Dieta').last);
       await t.pumpAndSettle();
       expect(find.byKey(const Key('cabecera_dietaActual')), findsOneWidget);
-      await t.tap(find.byKey(const Key('barra_mas')));
-      await t.pumpAndSettle();
-      await _pautas(t, 'menú Más');
-      for (final k in ['mas_suplementacion', 'mas_evolucion']) {
-        expect(find.byKey(Key(k)), findsOneWidget);
-      }
-      expect(find.byKey(const Key('mas_compra')), findsNothing);
-      expect(find.byKey(const Key('mas_escaner')), findsNothing);
-      await t.tap(find.byKey(const Key('mas_evolucion')));
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('cabecera_evolucion')), findsOneWidget);
+      // La barra inferior solo tiene 4 accesos y ningún botón «Más».
+      expect(find.byKey(const Key('barra_mas')), findsNothing);
+      expect(find.text('Más'), findsNothing);
 
       // DIETA ACTUAL: cada opción de cada comida y la hoja de sustitución.
       await _irA(t, Carpeta.dietaActual);

@@ -94,8 +94,6 @@ void main() {
         await t.tap(k);
         await _captura(t, '${nombre}_${c.index + 1}_${c.name}');
       }
-      await t.tap(find.byKey(const Key('barra_mas')));
-      await _captura(t, '${nombre}_20_mas');
     });
   }
 }
