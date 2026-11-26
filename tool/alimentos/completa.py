@@ -72,11 +72,12 @@ def main(seleccion, salida, informe):
     # Nombres en español verificados para los alimentos seleccionados.
     sel = json.load(open(seleccion, encoding="utf-8"))
     por_desc = {a[1]: a for a in alimentos.values()}
-    nombres_es = {}
+    nombres_es, frecuencias = {}, {}
     for s in sel:
         a = por_desc.get(s["usda"])
         if a:
             nombres_es[str(a[0])] = s["nombre"]
+            frecuencias[str(a[0])] = s.get("frecuencia", 2)
     validos = [a for a in alimentos.values()
                if a[2] not in excluidas
                and None not in (a[3][0], a[3][1], a[3][2], a[3][3])]
@@ -90,6 +91,7 @@ def main(seleccion, salida, informe):
         "nutrientes": [k for _, k, _ in NUT],
         "categorias": {c: cats.get(c, c) for c in usadas},
         "nombres_es": nombres_es,
+        "frecuencias": frecuencias,
         "alimentos": validos,
     }
     texto = json.dumps(resultado, ensure_ascii=False, separators=(",", ":"))
