@@ -11,7 +11,7 @@
   "nombre": "Pechuga de pavo (cruda)",
   "grupo": "proteina",
   "alergenos": [],
-  "usda": "Turkey, all classes, breast, meat only, raw"
+  "usda": "Turkey, whole, breast, meat only, raw"
  },
  {
   "id": "ternera_picada_magra",
@@ -95,7 +95,7 @@
   "alergenos": [
    "leche"
   ],
-  "usda": "Yogurt, Greek, plain, nonfat"
+  "usda": "Yogurt, Greek, plain, nonfat (Includes foods for USDA's Food Distribution Program)"
  },
  {
   "id": "leche_semidesnatada",
