@@ -30,7 +30,10 @@ CATEGORIAS_ES = {
     "Fast Foods": "Comida rápida", "Meals, Entrees, and Side Dishes": "Platos preparados",
     "Snacks": "Aperitivos", "American Indian/Alaska Native Foods": "Alimentos nativos de América",
     "Restaurant Foods": "Comida de restaurante",
+    "Alcoholic Beverages": "Bebidas alcohólicas",
+    "Branded Food Products Database": "Productos de marca",
 }
+EXCLUIR_CATEGORIAS = {"Quality Control Materials"}  # muestras de laboratorio
 
 def leer(z, archivo):
     nombre = next(n for n in z.namelist() if n.split("/")[-1] == archivo)
@@ -48,8 +51,11 @@ def main(seleccion, salida, informe):
             continue
         if nbr in pos:
             nut_id[f["id"]] = pos[nbr]
-    cats, sin_traducir = {}, set()
+    cats, sin_traducir, excluidas = {}, set(), set()
     for f in leer(z, "food_category.csv"):
+        if f["description"] in EXCLUIR_CATEGORIAS:
+            excluidas.add(f["id"])
+            continue
         es = CATEGORIAS_ES.get(f["description"])
         if es is None:
             sin_traducir.add(f["description"])
@@ -72,7 +78,8 @@ def main(seleccion, salida, informe):
         if a:
             nombres_es[str(a[0])] = s["nombre"]
     validos = [a for a in alimentos.values()
-               if None not in (a[3][0], a[3][1], a[3][2], a[3][3])]
+               if a[2] not in excluidas
+               and None not in (a[3][0], a[3][1], a[3][2], a[3][3])]
     validos.sort(key=lambda a: a[1])
     usadas = sorted({a[2] for a in validos})
     resultado = {
