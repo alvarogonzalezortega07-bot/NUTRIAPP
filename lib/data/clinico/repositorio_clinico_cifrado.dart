@@ -42,18 +42,24 @@ class RepositorioClinicoCifrado implements RepositorioClinico {
   Future<void> borrar(String id) async {
     final previo = await _leer();
     await _escribir((await listar()).where((x) => x.id != id).toList(), previo);
-    await _almacen.eliminarDefinitivamente(_original(id));
+    await _almacen.borrarBinario(_original(id));
+    await _almacen.eliminarDefinitivamente(_original(id)); // formato anterior
   }
 
+  /// El original se guarda como binario cifrado (sin base64 ni JSON), en un
+  /// aislado: rápido y sin bloquear la interfaz aunque el PDF sea grande.
   @override
   Future<void> guardarOriginal(String id, String nombre, Uint8List bytes) =>
-      _almacen.guardar(_original(id), {'nombre': nombre, 'datos': base64Encode(bytes)});
+      _almacen.guardarBinario(_original(id), bytes);
 
   @override
   Future<Uint8List?> original(String id) async {
+    final b = await _almacen.leerBinario(_original(id));
+    if (b != null) return b;
+    // Documentos subidos con la versión 0.1.60 (JSON con base64).
     final d = await _almacen.leer(_original(id));
-    final b = d?['datos'] as String?;
-    return b == null ? null : base64Decode(b);
+    final t = d?['datos'] as String?;
+    return t == null ? null : base64Decode(t);
   }
 
   @override

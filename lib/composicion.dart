@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show compute, kIsWeb;
@@ -128,6 +129,9 @@ Dependencias crearDependencias() {
     selector: const SelectorDocumentosSistema(),
     reloj: DateTime.now,
   );
+  // La IA local se prepara sola al abrir la app (sin botones) y analiza lo
+  // que quedase pendiente.
+  unawaited(clinico.iniciar());
   final dietas = ServicioDietas(
       perfiles: perfiles,
       planes: planes,

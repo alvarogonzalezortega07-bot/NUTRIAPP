@@ -65,10 +65,11 @@ class MotorIaFalso implements MotorAnalisis {
 /// Cada documento tiene tantas páginas como indique su nombre («x_3.pdf»).
 class ConversorFalso implements ConversorDocumentos {
   @override
-  Future<List<PaginaDocumento>> paginas(String nombre, Uint8List bytes) async {
+  Future<DocumentoAbierto> abrir(String nombre, Uint8List bytes) async {
     if (nombre.endsWith('.exe')) throw const FormatoNoCompatible('Formato no compatible.');
     final n = int.tryParse(RegExp(r'_(\d+)\.').firstMatch(nombre)?.group(1) ?? '1') ?? 1;
-    return [for (var i = 0; i < n; i++) PaginaDocumento.imagen(Uint8List.fromList([i]))];
+    return DocumentoEnMemoria(
+        [for (var i = 0; i < n; i++) PaginaDocumento.imagen(Uint8List.fromList([i]))]);
   }
 }
 

@@ -1,46 +1,56 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
+import 'package:path_provider/path_provider.dart';
 
 import '../motor_analisis.dart';
+import 'descarga_modelo.dart';
 
 MotorAnalisis crearMotorIa() => MotorGemma();
 
-/// Gemma 4 en el dispositivo (LiteRT-LM). Usa E4B (3,66 GB) y, si no cabe
-/// en memoria, pasa a E2B (2,59 GB). El modelo se descarga una sola vez del
-/// repositorio oficial litert-community (Apache 2.0, sin token) y nunca se
-/// incluye en el código ni en la APK.
+/// Gemma 4 en el dispositivo (LiteRT-LM). Se prepara sola al abrir la app,
+/// sin botones: descarga única y reanudable de E4B (3,66 GB) desde el
+/// repositorio oficial litert-community (Apache 2.0, sin cuenta), verificada
+/// con SHA-256. Si E4B no cabe en memoria, pasa sola a E2B (2,59 GB).
 class MotorGemma implements MotorAnalisis {
   static final _e4b = LiteRtLmModels.gemma4E4bIt.generic;
   static final _e2b = LiteRtLmModels.gemma4E2bIt.generic;
 
   bool _iniciado = false;
   bool _usarE2b = false;
+  bool _registrado = false;
   int? _progreso;
   String? _error;
   InferenceModel? _modelo;
   Future<void> _cola = Future.value();
+  Stream<int>? _preparacion;
 
   LiteRtLmVariant get _variante => _usarE2b ? _e2b : _e4b;
   String get _nombre => _usarE2b ? 'Gemma 4 E2B' : 'Gemma 4 E4B';
-  double get _gb {
-    final int? b = _variante.file.sizeBytes;
-    return (b ?? 0) / 1e9;
+
+  Future<DescargaModelo> _descarga(LiteRtLmVariant v) async {
+    final dir = await getApplicationSupportDirectory();
+    final a = v.file;
+    return DescargaModelo(
+      url: a.url,
+      destino: File('${dir.path}${Platform.pathSeparator}modelos'
+          '${Platform.pathSeparator}${a.installFilename}'),
+      tamano: a.sizeBytes,
+      sha256: a.sha256,
+    );
   }
 
   Future<void> _iniciar() async {
     if (_iniciado) return;
     await FlutterEdgeAi.initialize(inferenceEngines: const [LiteRtLmEngine()]);
     _iniciado = true;
-    // Si E4B no está pero E2B sí (retroceso anterior), se usa E2B.
-    if (!await _instalado(_e4b) && await _instalado(_e2b)) _usarE2b = true;
-  }
-
-  Future<bool> _instalado(LiteRtLmVariant v) async {
-    final String? f = v.file.installFilename;
-    return f != null && await FlutterEdgeAi.isModelInstalled(f);
+    // Si ya se pasó a E2B en otra ocasión, se sigue usando E2B.
+    if (!await (await _descarga(_e4b)).listo() && await (await _descarga(_e2b)).listo()) {
+      _usarE2b = true;
+    }
   }
 
   @override
@@ -50,32 +60,48 @@ class MotorGemma implements MotorAnalisis {
     } on Object catch (e) {
       return InfoIa(EstadoIa.error, detalle: 'No se pudo iniciar la IA local: $e');
     }
+    final gb = _variante.file.sizeBytes / 1e9;
     if (_progreso != null) {
-      return InfoIa(EstadoIa.descargando, modelo: _nombre, progreso: _progreso, tamanoGb: _gb);
+      return InfoIa(EstadoIa.descargando, modelo: _nombre, progreso: _progreso, tamanoGb: gb);
     }
-    if (await _instalado(_variante)) {
-      return InfoIa(EstadoIa.lista, modelo: _nombre, tamanoGb: _gb);
+    if (await (await _descarga(_variante)).listo()) {
+      return InfoIa(EstadoIa.lista, modelo: _nombre, tamanoGb: gb);
     }
-    return InfoIa(EstadoIa.noInstalada, modelo: _nombre, tamanoGb: _gb, detalle: _error);
+    return InfoIa(_error == null ? EstadoIa.noInstalada : EstadoIa.error,
+        modelo: _nombre, tamanoGb: gb, detalle: _error);
   }
 
+  /// Preparación automática (descarga reanudable + verificación). Si ya hay
+  /// una en curso, devuelve la misma.
   @override
-  Stream<int> instalar() {
+  Stream<int> instalar() => _preparacion ??= _preparar().asBroadcastStream();
+
+  Stream<int> _preparar() {
     final c = StreamController<int>();
     () async {
       try {
         await _iniciar();
-        _progreso = 0;
-        await FlutterEdgeAi.installModelFromCatalog(_variante).withProgress((p) {
-          _progreso = p;
-          if (!c.isClosed) c.add(p);
-        }).install();
+        final d = await _descarga(_variante);
+        if (!await d.listo()) {
+          _progreso = (await d.descargado()) * 100 ~/ _variante.file.sizeBytes;
+          c.add(_progreso!);
+          await d.ejecutar((p) {
+            _progreso = p;
+            if (!c.isClosed) c.add(p);
+          });
+        }
         _error = null;
+        if (!c.isClosed) c.add(100);
+      } on FileSystemException {
+        _error = 'No hay espacio suficiente: Gemma necesita '
+            '${(_variante.file.sizeBytes / 1e9).toStringAsFixed(1)} GB libres.';
+        if (!c.isClosed) c.addError(StateError(_error!));
       } on Object catch (e) {
-        _error = 'La descarga no se completó ($e). Vuelve a intentarlo con Wi-Fi.';
+        _error = 'La preparación de la IA se reanudará sola ($e).';
         if (!c.isClosed) c.addError(e);
       } finally {
         _progreso = null;
+        _preparacion = null;
         await c.close();
       }
     }();
@@ -86,20 +112,30 @@ class MotorGemma implements MotorAnalisis {
     final m = _modelo;
     if (m != null && !m.isClosed) return m;
     await _iniciar();
+    final d = await _descarga(_variante);
+    if (!await d.listo()) throw StateError('La IA local aún se está preparando.');
     try {
-      // Activa el modelo ya descargado (no vuelve a descargarlo).
-      await FlutterEdgeAi.installModelFromCatalog(_variante).install();
+      if (!_registrado) {
+        // Registra el archivo ya verificado (no copia ni vuelve a descargar).
+        await FlutterEdgeAi.installModel(
+          modelType: ModelType.gemma4,
+          fileType: ModelFileType.litertlm,
+        ).fromFile(d.destino.path).install();
+        _registrado = true;
+      }
       return _modelo = await FlutterEdgeAi.getActiveModel(
         defaults: _variante.runtimeDefaults,
-        maxTokens: 4096,
+        maxTokens: 6144,
         supportImage: true,
         maxNumImages: 1,
       );
     } on Object {
       if (_usarE2b) rethrow;
-      // Retroceso: E4B no carga (memoria) → E2B.
+      // Retroceso automático: E4B no carga (memoria) → E2B.
       _usarE2b = true;
-      _error = 'Gemma 4 E4B no cabe en la memoria disponible; se usará Gemma 4 E2B.';
+      _registrado = false;
+      _error = 'Gemma 4 E4B no cabe en la memoria disponible; se prepara Gemma 4 E2B.';
+      unawaited(instalar().drain<void>().catchError((_) {}));
       throw StateError(_error!);
     }
   }
@@ -114,7 +150,7 @@ class MotorGemma implements MotorAnalisis {
   @override
   Future<String> leerImagen(Uint8List imagen, String instruccion) => _enCola(() async {
         final s = await (await _obtenerModelo()).openSession(
-            enableVisionModality: true, maxOutputTokens: 1536, temperature: 0.2);
+            enableVisionModality: true, maxOutputTokens: 2048, temperature: 0.1);
         try {
           await s.addQueryChunk(
               Message.withImage(text: instruccion, imageBytes: imagen, isUser: true));
@@ -127,7 +163,7 @@ class MotorGemma implements MotorAnalisis {
   @override
   Future<String> redactar(String instruccion) => _enCola(() async {
         final s = await (await _obtenerModelo())
-            .openSession(maxOutputTokens: 1536, temperature: 0.2);
+            .openSession(maxOutputTokens: 2048, temperature: 0.1);
         try {
           await s.addQueryChunk(Message.text(text: instruccion, isUser: true));
           return await s.getResponse();

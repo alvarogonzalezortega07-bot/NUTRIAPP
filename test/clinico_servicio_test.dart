@@ -44,11 +44,11 @@ void main() {
   test('analiza TODOS los folios, clasifica solo y valida con el motor', () async {
     final ia = MotorIaFalso(respuestas: [_folio1, _folio2, _folio2]);
     final s = clinicoPrueba(ia: ia);
-    final progreso = await s
-        .adjuntar(ArchivoAdjunto('analitica_3.pdf', Uint8List.fromList([1, 2, 3])))
-        .toList();
+    final errores =
+        await s.adjuntar([ArchivoAdjunto('analitica_3.pdf', Uint8List.fromList([1, 2, 3]))]);
+    expect(errores, isEmpty);
+    await s.esperar();
     expect(ia.lecturas, 3);
-    expect(progreso.where((p) => !p.fin).map((p) => p.pagina), [1, 2, 3]);
     final docs = await s.documentos();
     expect(docs.single.completo, isTrue);
     expect(docs.single.tipo, TipoDocumento.analitica);
@@ -60,24 +60,37 @@ void main() {
     expect(p.alergenos, contains(Alergeno.leche));
     expect(p.ajustes.keys, contains(AjusteDietetico.limitarSodio)); // hipertensión
     expect(p.medicaciones, contains('Enalapril 10 mg/24 h'));
-    await Future<void>.delayed(Duration.zero);
     expect((await s.narrativa())?.$1, 'Resumen de prueba 🌟');
   });
 
-  test('sin IA: se guarda cifrado y se analiza al activarla', () async {
+  test('varios documentos a la vez: cola en orden y respuesta no JSON reintentada', () async {
+    final ia = MotorIaFalso(respuestas: ['no es json', _folio2, _folio1]);
+    final s = clinicoPrueba(ia: ia);
+    await s.adjuntar([
+      ArchivoAdjunto('a_1.pdf', Uint8List(1)),
+      ArchivoAdjunto('b_1.jpg', Uint8List(1)),
+    ]);
+    await s.esperar();
+    final docs = await s.documentos();
+    expect(docs.every((d) => d.estado == EstadoAnalisis.analizado), isTrue);
+    expect(ia.lecturas, 3); // 1 reintento + 2 folios
+  });
+
+  test('sin IA lista: se guarda cifrado y se analiza solo al prepararse', () async {
     final ia = MotorIaFalso(lista: false, respuestas: [_folio2]);
     final s = clinicoPrueba(ia: ia);
-    await s.adjuntar(ArchivoAdjunto('informe_1.pdf', Uint8List(4))).toList();
+    await s.adjuntar([ArchivoAdjunto('informe_1.pdf', Uint8List(4))]);
+    await s.esperar();
     expect((await s.documentos()).single.estado, EstadoAnalisis.sinIa);
-    await s.instalarIa().toList();
-    await s.analizarPendientes().toList();
+    await s.iniciar(); // arranque de la app: prepara la IA sin botones
+    await s.esperar();
     expect((await s.documentos()).single.estado, EstadoAnalisis.analizado);
   });
 
-  test('formato no compatible: no se guarda nada', () async {
+  test('formato no compatible: se informa y no se guarda nada', () async {
     final s = clinicoPrueba();
-    final p = await s.adjuntar(ArchivoAdjunto('virus.exe', Uint8List(1))).toList();
-    expect(p.single.error, isNotNull);
+    final e = await s.adjuntar([ArchivoAdjunto('virus.exe', Uint8List(1))]);
+    expect(e.single, contains('virus.exe'));
     expect(await s.documentos(), isEmpty);
   });
 
@@ -86,7 +99,8 @@ void main() {
     final dietas = servicioDietasPrueba(perfiles, RepositorioPlanesMemoria());
     final s = clinicoPrueba(ia: MotorIaFalso(respuestas: [_folio1, _folio2]));
     dietas.clinico = s.perfil;
-    await s.adjuntar(ArchivoAdjunto('analitica_2.pdf', Uint8List(2))).toList();
+    await s.adjuntar([ArchivoAdjunto('analitica_2.pdf', Uint8List(2))]);
+    await s.esperar();
     final plan = (await dietas.generar(noviembre2026())).valor!;
     expect(plan.modo, 'inteligente');
     expect(plan.alergenosExcluidos, contains(Alergeno.leche));
@@ -119,8 +133,13 @@ void main() {
     expect(find.byKey(const Key('boton_inicio')), findsOneWidget);
     expect(find.byKey(const Key('boton_atras')), findsOneWidget);
     expect(find.byKey(const Key('resumen_clinico_vacio')), findsOneWidget);
+    expect(find.byKey(const Key('boton_instalar_ia')), findsNothing); // sin botón de descarga
     selector.siguientes = [ArchivoAdjunto('analitica_2.pdf', Uint8List(2))];
     await tester.tap(find.byKey(const Key('boton_adjuntar')));
+    await tester.pumpAndSettle();
+    for (var i = 0; i < 40 && clinico.procesando; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('resumen_clinico')), findsOneWidget);
     expect(find.byKey(const Key('resultado_glucosa')), findsOneWidget);

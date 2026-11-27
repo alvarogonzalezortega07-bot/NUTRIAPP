@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
 import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
@@ -252,6 +254,52 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
     if (await archivo.exists()) await archivo.delete();
   }
 
+  Future<File> _archivoBinario(String nombre) async {
+    final d = await directorio();
+    final s = Platform.pathSeparator;
+    return File('${d.path}${s}originales$s$nombre.bin');
+  }
+
+  /// Guarda un archivo grande (p. ej. el PDF original de un informe) cifrado
+  /// con AES-256-GCM en un aislado, para no bloquear la interfaz. Formato:
+  /// nonce (12 B) + mac (16 B) + datos cifrados.
+  Future<void> guardarBinario(String nombre, Uint8List datos) async {
+    final clave = await (await _obtenerClave()).extractBytes();
+    final caja = await Isolate.run(() =>
+        AesGcm.with256bits().encrypt(datos, secretKey: SecretKeyData(clave)));
+    final f = await _archivoBinario(nombre);
+    await f.parent.create(recursive: true);
+    final b = BytesBuilder(copy: false)
+      ..add(caja.nonce)
+      ..add(caja.mac.bytes)
+      ..add(caja.cipherText);
+    final tmp = File('${f.path}.tmp');
+    await tmp.writeAsBytes(b.takeBytes(), flush: true);
+    await tmp.rename(f.path);
+  }
+
+  Future<Uint8List?> leerBinario(String nombre) async {
+    final f = await _archivoBinario(nombre);
+    if (!await f.exists()) return null;
+    final todo = await f.readAsBytes();
+    if (todo.length < 28) throw const ErrorDescifrado('El archivo está dañado.');
+    final clave = await (await _obtenerClave()).extractBytes();
+    try {
+      final claro = await Isolate.run(() => AesGcm.with256bits().decrypt(
+          SecretBox(todo.sublist(28),
+              nonce: todo.sublist(0, 12), mac: Mac(todo.sublist(12, 28))),
+          secretKey: SecretKeyData(clave)));
+      return Uint8List.fromList(claro);
+    } on SecretBoxAuthenticationError {
+      throw const ErrorDescifrado('El archivo está dañado o se cifró con otra clave.');
+    }
+  }
+
+  Future<void> borrarBinario(String nombre) async {
+    final f = await _archivoBinario(nombre);
+    if (await f.exists()) await f.delete();
+  }
+
   /// Borra el documento y todas sus versiones (p. ej. un informe clínico que
   /// el usuario elimina: no debe quedar en el historial).
   Future<void> eliminarDefinitivamente(String nombre) async {
@@ -330,7 +378,7 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
       if (e is File &&
           (nombre.endsWith(_ext) || nombre == _respaldo || nombre == _auto)) {
         await e.rename('${destino.path}$s$nombre');
-      } else if (e is Directory && nombre == 'historial') {
+      } else if (e is Directory && (nombre == 'historial' || nombre == 'originales')) {
         await e.rename('${destino.path}$s$nombre');
       }
     }

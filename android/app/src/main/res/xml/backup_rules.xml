@@ -1,8 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 9–11: copia automática de la carpeta de datos cifrados de
-     NUTRIAPP (documentos, historial y respaldo de la clave). Solo se sube a la
-     nube si la copia de Google está cifrada de extremo a extremo con el
-     bloqueo de pantalla (clientSideEncryption). El Keystore no se copia. -->
+<!-- Android 9–11: copia automática de los datos cifrados de NUTRIAPP. Solo se
+     sube a la nube si la copia de Google está cifrada de extremo a extremo
+     con el bloqueo de pantalla (clientSideEncryption). Se excluyen el modelo
+     de IA (se vuelve a preparar solo), el historial local de versiones y los
+     archivos originales, para no superar el límite de 25 MB de la copia
+     automática de Android (si se supera, Android no copia nada). Los datos
+     extraídos de cada informe sí viajan. El Keystore no se copia. -->
 <full-backup-content>
     <include domain="file" path="." requireFlags="clientSideEncryption" />
+    <exclude domain="file" path="modelos/" />
+    <exclude domain="file" path="historial/" />
+    <exclude domain="file" path="originales/" />
 </full-backup-content>

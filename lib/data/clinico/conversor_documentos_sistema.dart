@@ -13,26 +13,23 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
   const ConversorDocumentosSistema();
 
   static const _maxLado = 1600;
-  static const _bloque = 6000;
+  // ~1.400 tokens por bloque: cabe con holgura en el contexto de Gemma.
+  static const _bloque = 4000;
 
   @override
-  Future<List<PaginaDocumento>> paginas(String nombre, Uint8List bytes) async {
+  Future<DocumentoAbierto> abrir(String nombre, Uint8List bytes) async {
     final ext = nombre.contains('.') ? nombre.split('.').last.toLowerCase() : '';
     switch (ext) {
       case 'pdf':
-        final paginas = <PaginaDocumento>[];
-        await for (final p in Printing.raster(bytes, dpi: 144)) {
-          paginas.add(PaginaDocumento.imagen(await p.toPng()));
-        }
-        return paginas;
+        return _Pdf.abrir(bytes);
       case 'jpg' || 'jpeg' || 'png' || 'webp' || 'bmp' || 'gif' || 'heic' || 'heif':
-        return [PaginaDocumento.imagen(await _png(bytes))];
+        return DocumentoEnMemoria([PaginaDocumento.imagen(await _png(bytes))]);
       case 'txt' || 'csv' || 'md' || 'rtf':
-        return _texto(utf8.decode(bytes, allowMalformed: true));
+        return DocumentoEnMemoria(_texto(utf8.decode(bytes, allowMalformed: true)));
       case 'docx':
-        return _texto(_xmlATexto(_entrada(bytes, 'word/document.xml'), 'w:p'));
+        return DocumentoEnMemoria(_texto(_xmlATexto(_entrada(bytes, 'word/document.xml'), 'w:p')));
       case 'odt':
-        return _texto(_xmlATexto(_entrada(bytes, 'content.xml'), 'text:p'));
+        return DocumentoEnMemoria(_texto(_xmlATexto(_entrada(bytes, 'content.xml'), 'text:p')));
       default:
         throw FormatoNoCompatible('El formato .$ext no es compatible. Adjunta PDF, '
             'fotos o imágenes, Word (.docx), ODT o texto.');
@@ -91,5 +88,33 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
         PaginaDocumento.texto(
             limpio.substring(i, i + _bloque > limpio.length ? limpio.length : i + _bloque)),
     ];
+  }
+}
+
+/// PDF: cuenta sus folios y rasteriza cada uno solo cuando la IA lo lee.
+class _Pdf implements DocumentoAbierto {
+  _Pdf(this._bytes, this.total);
+
+  final Uint8List _bytes;
+  @override
+  final int total;
+
+  static Future<_Pdf> abrir(Uint8List bytes) async {
+    var n = 0;
+    try {
+      await for (final _ in Printing.raster(bytes, dpi: 2)) {
+        n++;
+      }
+    } on Object {
+      throw const FormatoNoCompatible('No se pudo abrir el PDF (¿está protegido con '
+          'contraseña o dañado?).');
+    }
+    return _Pdf(bytes, n);
+  }
+
+  @override
+  Future<PaginaDocumento> pagina(int indice) async {
+    final r = await Printing.raster(_bytes, pages: [indice], dpi: 144).first;
+    return PaginaDocumento.imagen(await r.toPng());
   }
 }

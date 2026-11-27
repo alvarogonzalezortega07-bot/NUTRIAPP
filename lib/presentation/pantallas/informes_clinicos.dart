@@ -26,9 +26,8 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
   PerfilClinico? _perfil;
   (String, DateTime)? _narrativa;
   InfoIa? _ia;
-  ProgresoAnalisis? _progreso;
-  int? _descarga;
-  String? _aviso;
+  bool _guardando = false;
+  List<String> _errores = const [];
   StreamSubscription<void>? _sub;
 
   ServicioClinico get _s => widget.servicio;
@@ -58,44 +57,24 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
     });
   }
 
-  Future<void> _seguir(Stream<ProgresoAnalisis> s) async {
-    await for (final p in s) {
-      if (!mounted) return;
-      setState(() => _progreso = p.fin ? null : p);
-      if (p.fin && p.error != null) setState(() => _aviso = '«${p.documento}»: ${p.error}');
-    }
-    await _cargar();
-  }
-
+  /// Adjuntar es inmediato: se cifra y guarda cada archivo y el análisis
+  /// sigue en segundo plano aunque cambies de pantalla.
   Future<void> _adjuntar() async {
     final sel = _s.selector;
     if (sel == null) return;
     final archivos = await sel.elegir();
     if (archivos.isEmpty || !mounted) return;
-    setState(() => _aviso = null);
-    for (final a in archivos) {
-      await _seguir(_s.adjuntar(a));
-    }
+    setState(() {
+      _guardando = true;
+      _errores = const [];
+    });
+    final errores = await _s.adjuntar(archivos);
     if (!mounted) return;
-    if ((_ia?.estado ?? EstadoIa.noDisponible) != EstadoIa.lista) {
-      setState(() => _aviso = 'Documentos guardados y cifrados. Se analizarán en cuanto '
-          'la IA local esté activa.');
-    }
-  }
-
-  Future<void> _instalarIa() async {
-    setState(() => _descarga = 0);
-    try {
-      await for (final p in _s.instalarIa()) {
-        if (mounted) setState(() => _descarga = p);
-      }
-    } on Object catch (e) {
-      if (mounted) setState(() => _aviso = 'La descarga no se completó: $e');
-    }
-    if (!mounted) return;
-    setState(() => _descarga = null);
+    setState(() {
+      _guardando = false;
+      _errores = errores;
+    });
     await _cargar();
-    if (_ia?.estado == EstadoIa.lista) await _seguir(_s.analizarPendientes());
   }
 
   @override
@@ -104,8 +83,11 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
     final p = _perfil;
     if (p == null) return const Center(child: CircularProgressIndicator());
     final ia = _ia;
+    final preparando = _s.preparacionIa;
+    final progreso = _s.progreso;
     final pendientes =
         p.documentos.where((d) => d.estado != EstadoAnalisis.analizado).length;
+    final avisos = [..._errores, ..._s.avisos];
     var orden = 0;
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -120,34 +102,37 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
             pie: Wrap(spacing: 8, runSpacing: 8, children: [
               ChipCabecera(
                   icono: Icons.memory_rounded,
-                  texto: switch (ia?.estado) {
-                    EstadoIa.lista => '${ia!.modelo} activa',
-                    EstadoIa.descargando => 'Descargando ${ia!.modelo}',
-                    EstadoIa.noInstalada => '${ia!.modelo} sin activar',
-                    EstadoIa.error => 'IA con incidencia',
-                    _ => 'IA local en la app Android',
-                  },
+                  texto: preparando != null
+                      ? 'Preparando ${ia?.modelo ?? 'Gemma 4'} · $preparando %'
+                      : switch (ia?.estado) {
+                          EstadoIa.lista => '${ia!.modelo} activa',
+                          EstadoIa.descargando || EstadoIa.noInstalada =>
+                            'Preparando ${ia!.modelo}',
+                          EstadoIa.error => 'IA: reintentando',
+                          _ => 'IA local en la app Android',
+                        },
                   carpeta: c),
               const ChipCabecera(icono: Icons.lock_rounded, texto: 'Cifrado AES-256', carpeta: c),
             ]),
           ),
         ),
         const SizedBox(height: 14),
-        Aparicion(orden: orden++, child: _BotonAdjuntar(alPulsar: _progreso == null ? _adjuntar : null)),
-        if (_progreso != null) ...[
+        Aparicion(
+            orden: orden++,
+            child: _BotonAdjuntar(alPulsar: _guardando ? null : _adjuntar, guardando: _guardando)),
+        if (progreso != null) ...[
           const SizedBox(height: 12),
-          _TarjetaProgreso(p: _progreso!),
-        ],
-        if (ia != null && (ia.estado == EstadoIa.noInstalada || ia.estado == EstadoIa.descargando || _descarga != null)) ...[
+          _TarjetaProgreso(p: progreso),
+        ] else if (preparando != null && pendientes > 0) ...[
           const SizedBox(height: 12),
-          _TarjetaIa(ia: ia, descarga: _descarga ?? ia.progreso, alInstalar: _descarga == null ? _instalarIa : null),
+          _TarjetaPreparando(porcentaje: preparando, pendientes: pendientes),
         ],
-        if (_aviso != null) ...[
+        for (final a in avisos) ...[
           const SizedBox(height: 12),
           Card(
             key: const Key('aviso_informes'),
             color: const Color(0xFFFFF4E0),
-            child: Padding(padding: const EdgeInsets.all(12), child: Text(_aviso!)),
+            child: Padding(padding: const EdgeInsets.all(12), child: Text(a)),
           ),
         ],
         const SizedBox(height: 16),
@@ -158,7 +143,8 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
                       'tratamientos o pruebas en PDF, foto, Word o texto: Gemma 4 '
                       'leerá todos los folios y aquí verás tu resumen visual.'
                   : pendientes > 0
-                      ? 'Tienes $pendientes documentos esperando el análisis de la IA.'
+                      ? 'Gemma 4 está analizando tus documentos ($pendientes en cola). '
+                          'Puedes seguir usando la app: el resumen aparecerá aquí.'
                       : 'Los documentos analizados no contienen datos con repercusión '
                           'nutricional.')
         else
@@ -167,6 +153,7 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
           const SizedBox(height: 16),
           _Documentos(
             documentos: p.documentos,
+            enCurso: progreso?.documento,
             alBorrar: (d) async {
               final ok = await showDialog<bool>(
                 context: context,
@@ -184,7 +171,7 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
               );
               if (ok == true) await _s.borrar(d.id);
             },
-            alReanalizar: (d) => _seguir(_s.reanalizar(d.id)),
+            alReanalizar: (d) => _s.reanalizar(d.id),
             iaLista: ia?.estado == EstadoIa.lista,
           ),
         ],
@@ -194,8 +181,9 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
 }
 
 class _BotonAdjuntar extends StatelessWidget {
-  const _BotonAdjuntar({required this.alPulsar});
+  const _BotonAdjuntar({required this.alPulsar, this.guardando = false});
   final VoidCallback? alPulsar;
+  final bool guardando;
 
   @override
   Widget build(BuildContext context) {
@@ -214,22 +202,28 @@ class _BotonAdjuntar extends StatelessWidget {
         child: InkWell(
           key: const Key('boton_adjuntar'),
           onTap: alPulsar,
-          child: const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 20),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 20),
             child: Row(children: [
-              Icon(Icons.upload_file_rounded, color: Colors.white, size: 38),
-              SizedBox(width: 14),
+              if (guardando)
+                const SizedBox(
+                    width: 38,
+                    height: 38,
+                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3))
+              else
+                const Icon(Icons.upload_file_rounded, color: Colors.white, size: 38),
+              const SizedBox(width: 14),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('ADJUNTAR DOCUMENTOS',
-                      style: TextStyle(
+                  Text(guardando ? 'GUARDANDO Y CIFRANDO…' : 'ADJUNTAR DOCUMENTOS',
+                      style: const TextStyle(
                           color: Colors.white, fontWeight: FontWeight.w900, fontSize: 17, letterSpacing: 0.6)),
-                  SizedBox(height: 3),
-                  Text('PDF, fotos, Word o texto · varios a la vez',
+                  const SizedBox(height: 3),
+                  const Text('PDF, fotos, Word o texto · varios a la vez',
                       style: TextStyle(color: Colors.white, fontSize: 12.5)),
                 ]),
               ),
-              Icon(Icons.add_circle_rounded, color: Colors.white, size: 30),
+              const Icon(Icons.add_circle_rounded, color: Colors.white, size: 30),
             ]),
           ),
         ),
@@ -264,62 +258,46 @@ class _TarjetaProgreso extends StatelessWidget {
       );
 }
 
-class _TarjetaIa extends StatelessWidget {
-  const _TarjetaIa({required this.ia, required this.descarga, required this.alInstalar});
-  final InfoIa ia;
-  final int? descarga;
-  final VoidCallback? alInstalar;
+/// Informativa (sin botones): la IA se prepara sola la primera vez.
+class _TarjetaPreparando extends StatelessWidget {
+  const _TarjetaPreparando({required this.porcentaje, required this.pendientes});
+  final int porcentaje;
+  final int pendientes;
 
   @override
-  Widget build(BuildContext context) {
-    final gb = ia.tamanoGb == null ? '' : ' (${ia.tamanoGb!.toStringAsFixed(1).replaceAll('.', ',')} GB)';
-    return Card(
-      key: const Key('tarjeta_ia'),
-      color: const Color(0xFFF3F0FF),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text('🧠 Activa la IA local ${ia.modelo}',
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-          const SizedBox(height: 6),
-          Text('Descarga única$gb desde el repositorio oficial de Google (licencia '
-              'Apache 2.0). Funciona sin internet y tus informes nunca salen del '
-              'dispositivo. Usa Wi-Fi y deja la tablet cargando.'),
-          if (ia.detalle != null) ...[
+  Widget build(BuildContext context) => Card(
+        key: const Key('tarjeta_preparando_ia'),
+        color: const Color(0xFFF3F0FF),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('🧠 Gemma 4 se está preparando',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
             const SizedBox(height: 6),
-            Text(ia.detalle!, style: const TextStyle(color: Color(0xFFB45F00))),
-          ],
-          const SizedBox(height: 10),
-          if (descarga != null)
-            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Descargando… $descarga %', key: const Key('progreso_ia')),
-              const SizedBox(height: 6),
-              LinearProgressIndicator(value: descarga! / 100, minHeight: 8, borderRadius: BorderRadius.circular(8)),
-            ])
-          else
-            FilledButton.icon(
-              key: const Key('boton_instalar_ia'),
-              onPressed: alInstalar,
-              icon: const Icon(Icons.download_rounded),
-              label: const Text('DESCARGAR Y ACTIVAR'),
-              style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-            ),
-        ]),
-      ),
-    );
-  }
+            Text('Solo ocurre la primera vez. Tus $pendientes documentos ya están '
+                'guardados y cifrados y se analizarán solos en cuanto termine.'),
+            const SizedBox(height: 10),
+            LinearProgressIndicator(
+                value: porcentaje / 100, minHeight: 8, borderRadius: BorderRadius.circular(8)),
+            const SizedBox(height: 4),
+            Text('$porcentaje %', textAlign: TextAlign.end),
+          ]),
+        ),
+      );
 }
 
 class _Documentos extends StatelessWidget {
   const _Documentos({
     required this.documentos,
+    required this.enCurso,
     required this.alBorrar,
     required this.alReanalizar,
     required this.iaLista,
   });
 
   final List<DocumentoClinico> documentos;
+  final String? enCurso;
   final void Function(DocumentoClinico) alBorrar;
   final void Function(DocumentoClinico) alReanalizar;
   final bool iaLista;
@@ -345,13 +323,13 @@ class _Documentos extends StatelessWidget {
                   '${d.paginasAnalizadas}/${d.paginas} folios',
                   switch (d.estado) {
                     EstadoAnalisis.analizado => 'analizado${d.motor == null ? '' : ' con ${d.motor}'}',
-                    EstadoAnalisis.pendiente => 'en análisis',
-                    EstadoAnalisis.sinIa => 'esperando a la IA',
-                    EstadoAnalisis.error => 'análisis incompleto',
+                    EstadoAnalisis.pendiente => d.nombre == enCurso ? 'analizando ahora' : 'en cola',
+                    EstadoAnalisis.sinIa => 'en cola (preparando la IA)',
+                    EstadoAnalisis.error => 'análisis detenido: pulsa ↻',
                   },
                 ].join(' · ')),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (d.estado != EstadoAnalisis.analizado && iaLista)
+                  if (d.estado == EstadoAnalisis.error && iaLista)
                     IconButton(
                       tooltip: 'Analizar de nuevo',
                       icon: const Icon(Icons.refresh_rounded),

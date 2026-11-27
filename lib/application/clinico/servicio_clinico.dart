@@ -22,9 +22,25 @@ class FormatoNoCompatible implements Exception {
   String toString() => mensaje;
 }
 
-/// Convierte cualquier documento admitido en páginas (todas sus hojas).
+/// Documento abierto: sabe cuántas páginas tiene y prepara cada una solo
+/// cuando la IA la va a leer (no carga todos los folios en memoria).
+abstract interface class DocumentoAbierto {
+  int get total;
+  Future<PaginaDocumento> pagina(int indice);
+}
+
+class DocumentoEnMemoria implements DocumentoAbierto {
+  const DocumentoEnMemoria(this.paginas);
+  final List<PaginaDocumento> paginas;
+  @override
+  int get total => paginas.length;
+  @override
+  Future<PaginaDocumento> pagina(int indice) async => paginas[indice];
+}
+
+/// Abre cualquier documento admitido (todas sus hojas).
 abstract interface class ConversorDocumentos {
-  Future<List<PaginaDocumento>> paginas(String nombre, Uint8List bytes);
+  Future<DocumentoAbierto> abrir(String nombre, Uint8List bytes);
 }
 
 /// Archivo elegido por el usuario.
@@ -82,19 +98,18 @@ class RepositorioClinicoMemoria implements RepositorioClinico {
       _narrativa = (texto, fecha);
 }
 
-/// Progreso del análisis de un documento.
+/// Progreso del análisis del documento en curso.
 class ProgresoAnalisis {
-  const ProgresoAnalisis(this.documento, this.pagina, this.total, {this.fin = false, this.error});
+  const ProgresoAnalisis(this.documento, this.pagina, this.total);
   final String documento;
   final int pagina;
   final int total;
-  final bool fin;
-  final String? error;
 }
 
-/// INFORMES CLÍNICOS: el usuario solo adjunta. La IA lee TODAS las páginas
-/// de cada documento, lo clasifica y extrae los datos; el motor clínico los
-/// valida y alimenta el resumen, el perfil y la dieta.
+/// INFORMES CLÍNICOS: el usuario solo adjunta. La IA se prepara sola y lee
+/// TODAS las páginas de cada documento en segundo plano (aunque el usuario
+/// cambie de pantalla), lo clasifica y extrae los datos; el motor clínico
+/// los valida y alimenta el resumen, el perfil y la dieta.
 class ServicioClinico {
   ServicioClinico({
     required this.repositorio,
@@ -102,6 +117,7 @@ class ServicioClinico {
     required this.ia,
     required this.reloj,
     this.selector,
+    this.esperaReintento = const Duration(seconds: 45),
   });
 
   final RepositorioClinico repositorio;
@@ -109,11 +125,32 @@ class ServicioClinico {
   final MotorAnalisis ia;
   final SelectorDocumentos? selector;
   final DateTime Function() reloj;
+  final Duration esperaReintento;
 
   final _cambios = StreamController<void>.broadcast();
 
-  /// Avisa cuando cambian los documentos o el resumen.
+  /// Avisa cuando cambian los documentos, el progreso o el estado de la IA.
   Stream<void> get cambios => _cambios.stream;
+
+  ProgresoAnalisis? _progreso;
+  int? _preparacionIa;
+  bool _procesando = false;
+  bool _iniciado = false;
+  int _secuencia = 0;
+  final List<String> _avisos = [];
+
+  /// Documento que se está analizando ahora mismo (null si ninguno).
+  ProgresoAnalisis? get progreso => _progreso;
+
+  /// Porcentaje de preparación de la IA (null si no se está preparando).
+  int? get preparacionIa => _preparacionIa;
+
+  /// Incidencias recientes para mostrar al usuario.
+  List<String> get avisos => List.unmodifiable(_avisos);
+
+  bool get procesando => _procesando;
+
+  void _avisar() => _cambios.add(null);
 
   Future<List<DocumentoClinico>> documentos() => repositorio.listar();
 
@@ -121,103 +158,190 @@ class ServicioClinico {
 
   Future<InfoIa> infoIa() => ia.info();
 
-  Stream<int> instalarIa() => ia.instalar();
-
-  int _secuencia = 0;
-
-  /// Guarda el original cifrado y analiza todas sus páginas.
-  Stream<ProgresoAnalisis> adjuntar(ArchivoAdjunto a) async* {
-    final ahora = reloj();
-    final id = '${ahora.microsecondsSinceEpoch}_${_secuencia++}';
-    List<PaginaDocumento> paginas;
-    try {
-      paginas = await conversor.paginas(a.nombre, a.bytes);
-    } on FormatoNoCompatible catch (e) {
-      yield ProgresoAnalisis(a.nombre, 0, 0, fin: true, error: e.mensaje);
-      return;
-    }
-    if (paginas.isEmpty) {
-      yield ProgresoAnalisis(a.nombre, 0, 0, fin: true, error: 'El documento no tiene páginas legibles.');
-      return;
-    }
-    await repositorio.guardarOriginal(id, a.nombre, a.bytes);
-    var doc = DocumentoClinico(
-        id: id,
-        nombre: a.nombre,
-        subido: ahora,
-        paginas: paginas.length,
-        estado: EstadoAnalisis.pendiente);
-    await repositorio.guardar(doc);
-    _cambios.add(null);
-    yield* _analizar(doc, paginas);
-  }
-
-  /// Vuelve a analizar un documento (p. ej. guardado sin IA o con error).
-  Stream<ProgresoAnalisis> reanalizar(String id) async* {
-    final doc = (await repositorio.listar()).where((d) => d.id == id).firstOrNull;
-    final bytes = await repositorio.original(id);
-    if (doc == null || bytes == null) return;
-    yield* _analizar(doc, await conversor.paginas(doc.nombre, bytes));
-  }
-
-  /// Analiza los pendientes cuando la IA ya está lista.
-  Stream<ProgresoAnalisis> analizarPendientes() async* {
+  /// Arranque automático (al abrir la app): prepara la IA sin que el
+  /// usuario tenga que hacer nada y analiza lo que quedase pendiente.
+  Future<void> iniciar() async {
+    if (_iniciado) return;
+    _iniciado = true;
+    // Los análisis interrumpidos se reanudan solos desde el folio en que iban.
     for (final d in await repositorio.listar()) {
-      if (d.estado != EstadoAnalisis.analizado) yield* reanalizar(d.id);
+      if (d.estado == EstadoAnalisis.error) {
+        await repositorio.guardar(d.copiar(estado: EstadoAnalisis.pendiente));
+      }
+    }
+    await _prepararIa();
+  }
+
+  Future<void> _prepararIa() async {
+    final info = await ia.info();
+    if (info.estado == EstadoIa.noDisponible) return;
+    if (info.estado != EstadoIa.lista) {
+      try {
+        await for (final p in ia.instalar()) {
+          _preparacionIa = p;
+          _avisar();
+        }
+      } on Object {
+        _preparacionIa = null;
+        _avisar();
+        // Reintento automático: la descarga se reanuda donde se quedó.
+        Timer(esperaReintento, () => unawaited(_prepararIa()));
+        return;
+      }
+      _preparacionIa = null;
+      _avisar();
+    }
+    await _procesar();
+  }
+
+  /// Guarda cada archivo cifrado y pone su análisis en cola. Devuelve los
+  /// errores (formato no compatible, documento vacío…) por archivo.
+  Future<List<String>> adjuntar(List<ArchivoAdjunto> archivos) async {
+    final errores = <String>[];
+    for (final a in archivos) {
+      try {
+        final abierto = await conversor.abrir(a.nombre, a.bytes);
+        if (abierto.total == 0) {
+          errores.add('«${a.nombre}»: no tiene páginas legibles.');
+          continue;
+        }
+        final ahora = reloj();
+        final id = '${ahora.microsecondsSinceEpoch}_${_secuencia++}';
+        await repositorio.guardarOriginal(id, a.nombre, a.bytes);
+        await repositorio.guardar(DocumentoClinico(
+            id: id,
+            nombre: a.nombre,
+            subido: ahora,
+            paginas: abierto.total,
+            estado: EstadoAnalisis.pendiente));
+      } on FormatoNoCompatible catch (e) {
+        errores.add('«${a.nombre}»: ${e.mensaje}');
+      } on Object catch (e) {
+        errores.add('«${a.nombre}»: no se pudo guardar ($e).');
+      }
+    }
+    _avisar();
+    unawaited(_procesar());
+    return errores;
+  }
+
+  /// Vuelve a analizar un documento desde el primer folio.
+  Future<void> reanalizar(String id) async {
+    final d = (await repositorio.listar()).where((x) => x.id == id).firstOrNull;
+    if (d == null) return;
+    await repositorio.guardar(DocumentoClinico(
+        id: d.id,
+        nombre: d.nombre,
+        subido: d.subido,
+        paginas: d.paginas,
+        estado: EstadoAnalisis.pendiente));
+    _avisar();
+    await _procesar();
+  }
+
+  /// Espera a que termine la cola (para pruebas y para el arranque).
+  Future<void> esperar() async {
+    while (_procesando) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
     }
   }
 
-  Stream<ProgresoAnalisis> _analizar(DocumentoClinico doc, List<PaginaDocumento> paginas) async* {
-    final info = await ia.info();
-    if (info.estado != EstadoIa.lista) {
-      await repositorio.guardar(doc.copiar(estado: EstadoAnalisis.sinIa));
-      _cambios.add(null);
-      yield ProgresoAnalisis(doc.nombre, 0, paginas.length, fin: true);
-      return;
-    }
-    final tipos = <TipoDocumento>[];
-    final resumenes = <String>[];
-    final hallazgos = <Hallazgo>[];
-    DateTime? fecha;
-    final total = paginas.length;
+  /// Cola de análisis: un documento tras otro, folio a folio, guardando
+  /// después de cada folio (si la app se cierra, continúa donde iba).
+  Future<void> _procesar() async {
+    if (_procesando) return;
+    _procesando = true;
+    var hubo = false;
     try {
-      for (var i = 0; i < total; i++) {
-        yield ProgresoAnalisis(doc.nombre, i + 1, total);
-        final p = paginas[i];
-        final respuesta = p.imagen != null
-            ? await ia.leerImagen(p.imagen!, instruccionParaPagina(i + 1, total))
-            : await ia.redactar(instruccionTexto(p.texto!, i + 1, total));
-        final r = interpretarPagina(respuesta, i + 1);
+      while (true) {
+        final pendientes = (await repositorio.listar())
+            .where((d) => d.estado != EstadoAnalisis.analizado && d.estado != EstadoAnalisis.error)
+            .toList()
+          ..sort((a, b) => a.subido.compareTo(b.subido));
+        if (pendientes.isEmpty) break;
+        final info = await ia.info();
+        if (info.estado != EstadoIa.lista) {
+          for (final d in pendientes) {
+            if (d.estado == EstadoAnalisis.pendiente && d.paginasAnalizadas == 0) {
+              await repositorio.guardar(d.copiar(estado: EstadoAnalisis.sinIa));
+            }
+          }
+          break;
+        }
+        await _analizar(pendientes.first, info.modelo);
+        hubo = true;
+      }
+    } finally {
+      _procesando = false;
+      _progreso = null;
+      _avisar();
+    }
+    if (hubo) await _actualizarNarrativa();
+  }
+
+  Future<void> _analizar(DocumentoClinico doc, String modelo) async {
+    try {
+      final bytes = await repositorio.original(doc.id);
+      if (bytes == null) throw StateError('No se encuentra el archivo original.');
+      final abierto = await conversor.abrir(doc.nombre, bytes);
+      final total = abierto.total;
+      final hallazgos = [...doc.hallazgos];
+      final resumenes = [
+        if (doc.resumen.isNotEmpty) ...doc.resumen.split('\n'),
+      ];
+      final tipos = [if (doc.tipo != TipoDocumento.otro) doc.tipo];
+      var fecha = doc.fecha;
+      var d = doc.copiar(estado: EstadoAnalisis.pendiente, motor: modelo);
+      for (var i = doc.paginasAnalizadas; i < total; i++) {
+        _progreso = ProgresoAnalisis(doc.nombre, i + 1, total);
+        _avisar();
+        final r = await _leerPagina(await abierto.pagina(i), i + 1, total);
         if (r != null) {
           tipos.add(r.tipo);
-          if (r.resumen.isNotEmpty) resumenes.add('Folio ${i + 1}: ${r.resumen}');
+          resumenes.add('Folio ${i + 1}: ${r.resumen.isEmpty ? 'sin texto relevante' : r.resumen}');
           hallazgos.addAll(r.hallazgos);
           fecha ??= r.fecha;
+        } else {
+          resumenes.add('Folio ${i + 1}: no se pudo leer con claridad.');
         }
-        // Se guarda tras cada folio: si la app se cierra, no se pierde nada.
-        doc = doc.copiar(
+        d = d.copiar(
             paginasAnalizadas: i + 1,
             tipo: tipoDominante(tipos),
             fecha: fecha,
             resumen: resumenes.join('\n'),
             hallazgos: List.of(hallazgos),
-            motor: info.modelo,
             estado: i + 1 == total ? EstadoAnalisis.analizado : EstadoAnalisis.pendiente);
-        await repositorio.guardar(doc);
+        await repositorio.guardar(d);
       }
-      _cambios.add(null);
-      unawaited(_actualizarNarrativa());
-      yield ProgresoAnalisis(doc.nombre, total, total, fin: true);
+      if (d.estado != EstadoAnalisis.analizado) {
+        await repositorio.guardar(d.copiar(estado: EstadoAnalisis.analizado));
+      }
     } on Object catch (e) {
-      await repositorio.guardar(doc.copiar(estado: EstadoAnalisis.error));
-      _cambios.add(null);
-      yield ProgresoAnalisis(doc.nombre, doc.paginasAnalizadas, total, fin: true, error: '$e');
+      final actual =
+          (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull ?? doc;
+      await repositorio.guardar(actual.copiar(estado: EstadoAnalisis.error));
+      _avisos.add('«${doc.nombre}»: el análisis se detuvo ($e). Pulsa ↻ para reanudarlo.');
     }
+  }
+
+  /// Lee un folio; si la respuesta no es JSON válido, lo pide una vez más.
+  Future<AnalisisPagina?> _leerPagina(PaginaDocumento p, int pagina, int total) async {
+    for (var intento = 0; intento < 2; intento++) {
+      final previo = intento == 0
+          ? ''
+          : 'IMPORTANTE: responde SOLO con el objeto JSON, sin texto antes ni después.\n';
+      final respuesta = p.imagen != null
+          ? await ia.leerImagen(p.imagen!, previo + instruccionParaPagina(pagina, total))
+          : await ia.redactar(previo + instruccionTexto(p.texto!, pagina, total));
+      final r = interpretarPagina(respuesta, pagina);
+      if (r != null) return r;
+    }
+    return null;
   }
 
   Future<void> borrar(String id) async {
     await repositorio.borrar(id);
-    _cambios.add(null);
+    _avisar();
     unawaited(_actualizarNarrativa());
   }
 
@@ -229,11 +353,10 @@ class ServicioClinico {
     try {
       final p = await perfil();
       if (p.vacio || (await ia.info()).estado != EstadoIa.lista) return;
-      final texto = await ia.redactar(instruccionNarrativa(p));
-      final limpio = texto.trim();
-      if (limpio.isNotEmpty) {
-        await repositorio.guardarNarrativa(limpio, reloj());
-        _cambios.add(null);
+      final texto = (await ia.redactar(instruccionNarrativa(p))).trim();
+      if (texto.isNotEmpty) {
+        await repositorio.guardarNarrativa(texto, reloj());
+        _avisar();
       }
     } on Object {
       // La narrativa es opcional: el resumen visual del motor no depende de ella.

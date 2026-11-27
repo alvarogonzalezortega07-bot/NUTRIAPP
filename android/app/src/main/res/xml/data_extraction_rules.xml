@@ -1,12 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+: copia automática en la nube (solo si está cifrada de
-     extremo a extremo con el bloqueo de pantalla) y transferencia directa
-     entre dispositivos de la carpeta de datos cifrados de NUTRIAPP. -->
+<!-- Android 12+: copia en la nube (solo cifrada de extremo a extremo; sin el
+     modelo de IA, el historial local ni los originales, por el límite de
+     25 MB) y transferencia directa entre dispositivos (todo salvo el modelo,
+     que se prepara solo en el dispositivo nuevo). -->
 <data-extraction-rules>
     <cloud-backup disableIfNoEncryptionCapabilities="true">
         <include domain="file" path="." />
+        <exclude domain="file" path="modelos/" />
+        <exclude domain="file" path="historial/" />
+        <exclude domain="file" path="originales/" />
     </cloud-backup>
     <device-transfer>
         <include domain="file" path="." />
+        <exclude domain="file" path="modelos/" />
     </device-transfer>
 </data-extraction-rules>
