@@ -172,7 +172,7 @@ def normalizar(tam=2.1):
 def estudio(altura_obj=2.1):
     sc = bpy.context.scene
     # Plano que solo recoge la sombra (fondo transparente).
-    bpy.ops.mesh.primitive_plane_add(size=30, location=(0, 0, 0))
+    bpy.ops.mesh.primitive_circle_add(radius=2.2, fill_type="NGON", vertices=64, location=(0, 0, 0))
     suelo = bpy.context.object
     suelo.is_shadow_catcher = True
     # Luces de estudio: principal suave, relleno, contra y cenital.
@@ -192,7 +192,7 @@ def estudio(altura_obj=2.1):
     luz("cenital", (0, 0, 7.5), 260, 6.0)
     # Cámara 3/4 ligeramente desde arriba.
     cam_d = bpy.data.cameras.new("cam")
-    cam_d.lens = 58
+    cam_d.lens = 92
     cam = bpy.data.objects.new("cam", cam_d)
     sc.collection.objects.link(cam)
     cam.location = (3.9, -6.4, 4.4)
@@ -237,33 +237,44 @@ def inicio():
 
 
 def perfil():
-    rosa = material("corazon", "#FF6F91", 0.18, barniz=1.0, sss=0.15)
+    rosa = material("corazon", "#FF7A9C", 0.16, barniz=1.0, sss=0.12)
     brillo = material("pulso", "#FFFFFF", 0.2, emision="#FFFFFF", fuerza=2.5)
-    mb = bpy.data.metaballs.new("corazon")
-    mb.resolution = 0.04
-    mb.render_resolution = 0.02
-    o = bpy.data.objects.new("corazon", mb)
+    cu = bpy.data.curves.new("corazon", "CURVE")
+    cu.dimensions = "2D"
+    cu.fill_mode = "BOTH"
+    cu.extrude = 0.18
+    cu.bevel_depth = 0.3
+    cu.bevel_resolution = 8
+    sp = cu.splines.new("POLY")
+    pts = []
+    n = 120
+    for i in range(n):
+        t = i / n * math.tau
+        x = 16 * math.sin(t) ** 3
+        y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
+        pts.append((x / 17, y / 17))
+    sp.points.add(len(pts) - 1)
+    for p, (x, y) in zip(sp.points, pts):
+        p.co = (x, y, 0, 1)
+    sp.use_cyclic_u = True
+    o = bpy.data.objects.new("corazon", cu)
     bpy.context.scene.collection.objects.link(o)
-    for x, z, r in ((-0.48, 0.42, 0.72), (0.48, 0.42, 0.72), (-0.22, -0.2, 0.62), (0.22, -0.2, 0.62),
-                    (0, -0.62, 0.45), (0, -0.95, 0.28)):
-        e = mb.elements.new()
-        e.co = (x, 0, z)
-        e.radius = r
-    o.scale = (1, 0.62, 1)
     bpy.context.view_layer.objects.active = o
     o.select_set(True)
     bpy.ops.object.convert(target="MESH")
     c = bpy.context.object
-    c.rotation_euler = (math.radians(90), 0, math.radians(-18))
-    c.location = (0, 0, 1.2)
+    c.rotation_euler = (math.radians(90), 0, math.radians(-15))
+    c.location = (0, 0, 1.1)
     poner(suavizar(c, subdiv=1), rosa)
-    # Línea de pulso (cardiograma) en relieve brillante.
-    puntos = [(-0.9, 0), (-0.35, 0), (-0.2, 0.32), (-0.02, -0.4), (0.15, 0.55), (0.3, 0), (0.9, 0)]
+    # Línea de pulso (cardiograma) brillante delante del corazón.
+    puntos = [(-0.75, 0.05), (-0.3, 0.05), (-0.17, 0.35), (0.0, -0.3), (0.14, 0.5), (0.28, 0.05), (0.75, 0.05)]
+    ry = math.radians(-15)
     for (x1, y1), (x2, y2) in zip(puntos, puntos[1:]):
         lx, ly = x2 - x1, y2 - y1
         largo = math.hypot(lx, ly)
-        cubo((largo + 0.06, 0.07, 0.07), ((x1 + x2) / 2, -0.62, 1.2 + (y1 + y2) / 2 * 0.6), brillo,
-             rot=(0, -math.atan2(ly * 0.6, lx), 0), bisel=0.03)
+        cx, cz = (x1 + x2) / 2, 1.1 + (y1 + y2) / 2
+        o2 = cubo((largo + 0.05, 0.06, 0.06), (cx * math.cos(ry), -0.62 + cx * math.sin(ry), cz), brillo,
+                  rot=(0, -math.atan2(ly, lx), ry), bisel=0.025)
     renderizar("perfil")
 
 
@@ -280,13 +291,13 @@ def informes():
         r = 0.62
         pa = Vector((r * math.cos(ang), r * math.sin(ang), z))
         pb = Vector((-r * math.cos(ang), -r * math.sin(ang), z))
-        esfera(0.15, pa, a)
-        esfera(0.15, pb, b)
+        esfera(0.19, pa, a)
+        esfera(0.19, pb, b)
         mid = (pa + pb) / 2
         d = pb - pa
         for k, m in ((0.25, p1), (0.75, p2)):
             q = pa + d * k
-            o = cilindro(0.055, d.length / 2 - 0.12, q, m, bisel=0.01)
+            o = cilindro(0.075, d.length / 2 - 0.12, q, m, bisel=0.01)
             o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
         # hebras entre nodos consecutivos
         if i < n - 1:
@@ -297,7 +308,7 @@ def informes():
                 q1 = Vector((s * r * math.cos(ang), s * r * math.sin(ang), z))
                 q2 = Vector((s * r * math.cos(ang2), s * r * math.sin(ang2), z2))
                 dd = q2 - q1
-                o = cilindro(0.07, dd.length, (q1 + q2) / 2, m, bisel=0.0, vertices=24)
+                o = cilindro(0.09, dd.length, (q1 + q2) / 2, m, bisel=0.0, vertices=24)
                 o.rotation_euler = dd.to_track_quat("Z", "Y").to_euler()
     renderizar("informes")
 
@@ -413,20 +424,27 @@ def evolucion():
 
 def escaner():
     aro = material("aro", "#FF8FB1", 0.18, barniz=1.0)
-    cristal = material("lente", "#E8F6FF", 0.0, transmision=1.0, ior=1.5)
+    cristal = material("lente", "#EAF7FF", 0.0, transmision=1.0, ior=1.33)
     mango = material("mango", "#FFD27A", 0.2, barniz=1.0)
-    manzana = material("manzana", "#9BE564", 0.15, barniz=1.0, sss=0.15)
+    manzana = material("manzana", "#A6E86E", 0.15, barniz=1.0, sss=0.15)
     rabo = material("rabo", "#9B6A43", 0.5)
     hoja = material("hoja", "#3FCB6B", 0.3, sss=0.2)
     rayo = material("rayo", "#7CF5FF", 0.2, emision="#7CF5FF", fuerza=3)
-    m = esfera(0.75, (0, 0.2, 0.72), manzana, escala=(1, 1, 0.92))
-    cilindro(0.04, 0.32, (0, 0.2, 1.5), rabo, rot=(0.25, 0, 0), bisel=0)
-    esfera(0.22, (0.17, 0.2, 1.55), hoja, escala=(1, 0.5, 0.12), rot=(0, -0.5, 0.3))
-    t = toro(0.62, 0.09, (0.25, -0.55, 1.25), aro, rot=(math.radians(70), 0, math.radians(-20)))
-    poner(t, aro)
-    cilindro(0.58, 0.05, (0.25, -0.55, 1.25), cristal, rot=(math.radians(70), 0, math.radians(-20)), bisel=0.02)
-    cilindro(0.1, 1.1, (0.95, -1.05, 0.55), mango, rot=(math.radians(40), math.radians(35), 0), bisel=0.04)
-    cubo((1.9, 0.03, 0.04), (0, -0.3, 0.8), rayo, bisel=0.01)
+    esfera(0.8, (-0.35, 0.4, 0.78), manzana, escala=(1, 1, 0.9))
+    cilindro(0.04, 0.35, (-0.33, 0.4, 1.58), rabo, rot=(0.2, 0.15, 0), bisel=0)
+    esfera(0.26, (-0.12, 0.4, 1.62), hoja, escala=(1, 0.5, 0.12), rot=(0, -0.5, 0.3))
+    # Lupa delante, mirando a cámara.
+    rot_lupa = (math.radians(78), 0, math.radians(30))
+    centro = Vector((0.45, -0.5, 1.05))
+    poner(toro(0.6, 0.1, centro, aro, rot=rot_lupa), aro)
+    cilindro(0.56, 0.06, centro, cristal, rot=rot_lupa, bisel=0.02)
+    d = Vector((0.55, -0.15, -0.75)).normalized()
+    p1 = centro + d * 0.68
+    p2 = centro + d * 1.65
+    o = cilindro(0.11, (p2 - p1).length, (p1 + p2) / 2, mango, bisel=0.04)
+    o.rotation_euler = (p2 - p1).to_track_quat("Z", "Y").to_euler()
+    esfera(0.11, p2, mango)
+    cubo((2.2, 0.03, 0.035), (-0.1, -0.05, 0.85), rayo, rot=(0, 0, math.radians(30)), bisel=0.01)
     renderizar("escaner")
 
 
@@ -442,8 +460,17 @@ def compra():
     for z in (0.2, 0.45, 0.7, 0.95):
         cubo((2.2 - z * 0.15, 1.4 - z * 0.1, 0.16), (0, 0, z), cesta, bisel=0.06)
     cubo((2.0, 1.25, 0.12), (0, 0, 0.06), cesta, bisel=0.05)
-    t = toro(0.85, 0.07, (0, 0, 1.05), asa, rot=(math.radians(90), 0, 0))
+    t = toro(0.95, 0.075, (0, 0, 1.0), asa, rot=(math.radians(90), 0, 0))
     poner(t, asa)
+    # Solo el arco superior del asa.
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="DESELECT")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    for v in t.data.vertices:
+        v.select = (t.matrix_world @ v.co).z < 1.0
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.delete(type="VERT")
+    bpy.ops.object.mode_set(mode="OBJECT")
     # Productos asomando.
     esfera(0.38, (0.55, 0.15, 1.15), naranja)
     o = cilindro(0.2, 1.4, (-0.45, 0.1, 1.35), pan, rot=(0.0, math.radians(35), 0.3), bisel=0.15)
