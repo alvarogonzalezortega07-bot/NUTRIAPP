@@ -56,7 +56,6 @@ jobs:
           mkdir -p e2e-apk
           V="${{ matrix.version }}"
           if [ "$V" = modelo ]; then
-            export NUTRIAPP_DEPURABLE=1
             flutter build apk --release --build-name=0.1.2000 --build-number=2000 --dart-define=NUTRIAPP_VERSION=0.1.2000 --dart-define=NUTRIAPP_E2E=true --dart-define=NUTRIAPP_E2E_MODELO=true 2>&1 | tail -n 30
           else
             export NUTRIAPP_URL_ACTUALIZACIONES=http://127.0.0.1:8765/version.json

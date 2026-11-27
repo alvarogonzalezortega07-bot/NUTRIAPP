@@ -143,7 +143,27 @@ object DescargaModelo {
         )
     }
 
-    private fun error(c: Context, t: String?) = prefs(c).edit().putString("error", t).apply()
+    private fun error(c: Context, t: String?) {
+        prefs(c).edit().putString("error", t).apply()
+        informe(c)
+    }
+
+    /**
+     * Estado técnico (sin datos de salud) en la carpeta propia de la app, para
+     * el diagnóstico y la prueba automática: bytes, total, listo y error.
+     */
+    fun informe(c: Context) {
+        try {
+            val s = spec(c) ?: return
+            val dir = c.getExternalFilesDir(null) ?: return
+            val parte = if (s.parte.exists()) s.parte.length() else 0L
+            File(dir, "estado_ia.txt").writeText(
+                "listo=${listo(s)}\nbytes=${if (listo(s)) s.tamano else parte}\ntotal=${s.tamano}\n" +
+                    "verificando=$verificando\nerror=${prefs(c).getString("error", "")}\n"
+            )
+        } catch (e: Exception) {
+        }
+    }
 
     /**
      * Trabajo completo: descarga (reanudable) + verificación. Devuelve true
@@ -163,7 +183,7 @@ object DescargaModelo {
             var intentos = 0
             while (!cancelar) {
                 try {
-                    tramo(s, progreso)
+                    tramo(c, s, progreso)
                     break
                 } catch (e: SinReanudar) {
                     s.parte.delete()
@@ -187,6 +207,7 @@ object DescargaModelo {
             s.destino.delete()
             if (!s.parte.renameTo(s.destino)) throw IllegalStateException("no se pudo mover el modelo")
             s.marca.writeText(s.sha)
+            informe(c)
             // Modelos anteriores (otra versión o variante): fuera.
             s.destino.parentFile?.listFiles()?.forEach {
                 if (!it.path.startsWith(s.destino.path)) it.delete()
@@ -204,7 +225,7 @@ object DescargaModelo {
 
     private class SinReanudar : Exception()
 
-    private fun tramo(s: Spec, progreso: (Long, Long) -> Unit) {
+    private fun tramo(c: Context, s: Spec, progreso: (Long, Long) -> Unit) {
         var desde = if (s.parte.exists()) s.parte.length() else 0L
         if (desde > s.tamano) {
             s.parte.delete()
@@ -244,6 +265,7 @@ object DescargaModelo {
                     val buf = ByteArray(1 shl 20)
                     var total = desde
                     var ultimo = 0L
+                    var ultimoInforme = 0L
                     while (!cancelar) {
                         val n = entrada.read(buf)
                         if (n < 0) break
@@ -254,6 +276,10 @@ object DescargaModelo {
                         if (ahora - ultimo > 1000) {
                             ultimo = ahora
                             progreso(total, s.tamano)
+                            if (ahora - ultimoInforme > 5000) {
+                                ultimoInforme = ahora
+                                informe(c)
+                            }
                         }
                     }
                 }

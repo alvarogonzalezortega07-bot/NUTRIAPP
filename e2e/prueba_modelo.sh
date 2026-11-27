@@ -12,8 +12,9 @@ echo "# E2E descarga de Gemma · Android API $API" > "$RES"
 fallos=0
 paso() { if [ "$2" = ok ]; then echo "- ✅ $1" >> "$RES"; else echo "- ❌ $1" >> "$RES"; fallos=$((fallos+1)); fi; }
 trap 'adb logcat -d > "$OUT/logcat_modelo.txt" 2>/dev/null; cat "$RES"' EXIT
-archivos() { adb shell run-as $PKG sh -c 'find . -path "*modelos*" -type f -exec ls -l {} \;' 2>/dev/null; }
-bytes_parte() { archivos | grep "\.parte" | awk '{print $5}' | head -1; }
+estado() { adb shell cat /sdcard/Android/data/$PKG/files/estado_ia.txt 2>/dev/null | tr -d '\r'; }
+bytes_parte() { estado | grep '^bytes=' | cut -d= -f2; }
+archivos() { estado; }
 
 adb shell df -h /data >> "$RES"
 adb install -r e2e-apk/nutriapp-modelo.apk >> "$RES" 2>&1
@@ -41,7 +42,7 @@ B4=$(bytes_parte); echo "Tras el corte: ${B3:-0} → ${B4:-0}" >> "$RES"
 
 T0=$(date +%s); ok=0
 for _ in $(seq 1 150); do
-  if archivos | grep -q "\.ok"; then ok=1; break; fi
+  if estado | grep -q '^listo=true'; then ok=1; break; fi
   sleep 10
 done
 echo "Tiempo hasta terminar y verificar: $(( $(date +%s) - T0 )) s" >> "$RES"
@@ -49,6 +50,6 @@ archivos >> "$RES"
 if [ $ok = 1 ] || [ "${B4:-0}" -gt "${B3:-0}" ]; then paso "Reanuda sola tras un corte de red" ok; else paso "Reanuda sola tras un corte de red" ko; fi
 [ $ok = 1 ] && paso "Modelo completo y verificado con SHA-256 (marca .ok)" ok \
   || paso "Modelo completo y verificado con SHA-256 (marca .ok)" ko
-archivos | grep -q "\.parte" && paso "Sin restos de descarga parcial" ko || paso "Sin restos de descarga parcial" ok
+estado | grep -q '^error=$' && paso "Sin errores pendientes" ok || paso "Sin errores pendientes" ko
 echo "**Fallos: $fallos**" >> "$RES"
 exit $fallos
