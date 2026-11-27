@@ -43,6 +43,13 @@ abstract interface class ConversorDocumentos {
   Future<DocumentoAbierto> abrir(String nombre, Uint8List bytes);
 }
 
+/// Lee el texto de una imagen en el propio dispositivo (reconocimiento
+/// óptico de caracteres, sin internet). Es cientos de veces más rápido que
+/// pedir a la IA que «mire» la imagen.
+abstract interface class LectorTexto {
+  Future<String> leer(Uint8List imagen);
+}
+
 /// Archivo elegido por el usuario.
 class ArchivoAdjunto {
   const ArchivoAdjunto(this.nombre, this.bytes);
@@ -117,8 +124,16 @@ class ServicioClinico {
     required this.ia,
     required this.reloj,
     this.selector,
+    this.ocr,
     this.esperaReintento = const Duration(seconds: 45),
   });
+
+  /// Lectura rápida del texto de cada folio (null: la IA lee la imagen).
+  final LectorTexto? ocr;
+
+  /// Texto máximo por consulta a la IA (~2.000 tokens) y folios por bloque.
+  static const maxCaracteresBloque = 6000;
+  static const maxFoliosBloque = 6;
 
   final RepositorioClinico repositorio;
   final ConversorDocumentos conversor;
@@ -292,48 +307,121 @@ class ServicioClinico {
       final tipos = [if (doc.tipo != TipoDocumento.otro) doc.tipo];
       var fecha = doc.fecha;
       var d = doc.copiar(estado: EstadoAnalisis.pendiente, motor: modelo);
-      for (var i = doc.paginasAnalizadas; i < total; i++) {
-        _progreso = ProgresoAnalisis(doc.nombre, i + 1, total);
-        _avisar();
-        final r = await _leerPagina(await abierto.pagina(i), i + 1, total);
+
+      Future<void> registrar(AnalisisPagina? r, int desde, int hasta) async {
+        final etiqueta = desde == hasta ? 'Folio $desde' : 'Folios $desde–$hasta';
         if (r != null) {
           tipos.add(r.tipo);
-          resumenes.add('Folio ${i + 1}: ${r.resumen.isEmpty ? 'sin texto relevante' : r.resumen}');
+          resumenes.add('$etiqueta: ${r.resumen.isEmpty ? 'sin datos clínicos' : r.resumen}');
           hallazgos.addAll(r.hallazgos);
           fecha ??= r.fecha;
         } else {
-          resumenes.add('Folio ${i + 1}: no se pudo leer con claridad.');
+          resumenes.add('$etiqueta: no se pudo leer con claridad.');
         }
         d = d.copiar(
-            paginasAnalizadas: i + 1,
+            paginasAnalizadas: hasta,
             tipo: tipoDominante(tipos),
             fecha: fecha,
             resumen: resumenes.join('\n'),
             hallazgos: List.of(hallazgos),
-            estado: i + 1 == total ? EstadoAnalisis.analizado : EstadoAnalisis.pendiente);
+            estado: hasta == total ? EstadoAnalisis.analizado : EstadoAnalisis.pendiente);
+        // Se guarda tras cada bloque: si la app se cierra, sigue desde aquí.
         await repositorio.guardar(d);
       }
+
+      // Folios ya convertidos a texto, pendientes de enviar juntos a la IA.
+      final bloque = StringBuffer();
+      var bloqueDesde = 0;
+      var bloqueHasta = 0;
+      Future<void> enviarBloque() async {
+        if (bloqueDesde == 0) return;
+        final texto = bloque.toString();
+        final desde = bloqueDesde;
+        final hasta = bloqueHasta;
+        bloque.clear();
+        bloqueDesde = 0;
+        final r = await _consultar(() => instruccionBloque(texto, desde, hasta, total), desde);
+        await registrar(r, desde, hasta);
+      }
+
+      for (var i = d.paginasAnalizadas; i < total; i++) {
+        final n = i + 1;
+        _progreso = ProgresoAnalisis(doc.nombre, n, total);
+        _avisar();
+        final p = await abierto.pagina(i);
+        var texto = p.texto;
+        final imagen = p.imagen;
+        if (texto == null && imagen != null && ocr != null) {
+          try {
+            texto = (await ocr!.leer(imagen)).trim();
+          } on Object {
+            texto = null; // si falla la lectura rápida, la IA mira la imagen
+          }
+        }
+        if (texto != null && texto.length < 5 && imagen != null) {
+          // Folio en blanco: no hace falta consultar a la IA.
+          if (bloqueDesde == 0) {
+            await registrar(
+                const AnalisisPagina(
+                    tipo: TipoDocumento.otro, resumen: 'folio en blanco', hallazgos: []),
+                n,
+                n);
+          } else {
+            bloqueHasta = n;
+          }
+          continue;
+        }
+        if (texto != null && (texto.length >= 40 || imagen == null)) {
+          if (bloqueDesde != 0 &&
+              (bloque.length + texto.length > maxCaracteresBloque ||
+                  n - bloqueDesde >= maxFoliosBloque)) {
+            await enviarBloque();
+          }
+          if (bloqueDesde == 0) bloqueDesde = n;
+          bloqueHasta = n;
+          bloque
+            ..writeln('=== FOLIO $n ===')
+            ..writeln(texto.length > maxCaracteresBloque
+                ? texto.substring(0, maxCaracteresBloque)
+                : texto);
+          continue;
+        }
+        // Poco texto reconocible (foto, gráfico): la IA mira la imagen.
+        await enviarBloque();
+        final r = await _consultarImagen(imagen!, n, total);
+        await registrar(r, n, n);
+      }
+      await enviarBloque();
       if (d.estado != EstadoAnalisis.analizado) {
-        await repositorio.guardar(d.copiar(estado: EstadoAnalisis.analizado));
+        await repositorio.guardar(
+            d.copiar(estado: EstadoAnalisis.analizado, paginasAnalizadas: total));
       }
     } on Object catch (e) {
       final actual =
           (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull ?? doc;
       await repositorio.guardar(actual.copiar(estado: EstadoAnalisis.error));
-      _avisos.add('«${doc.nombre}»: el análisis se detuvo ($e). Pulsa ↻ para reanudarlo.');
+      _avisos.add('«${doc.nombre}»: el análisis se detuvo ($e). Se reanudará solo.');
     }
   }
 
-  /// Lee un folio; si la respuesta no es JSON válido, lo pide una vez más.
-  Future<AnalisisPagina?> _leerPagina(PaginaDocumento p, int pagina, int total) async {
+  static const _soloJson =
+      'IMPORTANTE: responde SOLO con el objeto JSON, sin texto antes ni después.\n';
+
+  /// Consulta de texto con un reintento si la respuesta no es JSON válido.
+  Future<AnalisisPagina?> _consultar(String Function() instruccion, int pagina) async {
     for (var intento = 0; intento < 2; intento++) {
-      final previo = intento == 0
-          ? ''
-          : 'IMPORTANTE: responde SOLO con el objeto JSON, sin texto antes ni después.\n';
-      final respuesta = p.imagen != null
-          ? await ia.leerImagen(p.imagen!, previo + instruccionParaPagina(pagina, total))
-          : await ia.redactar(previo + instruccionTexto(p.texto!, pagina, total));
-      final r = interpretarPagina(respuesta, pagina);
+      final previo = intento == 0 ? '' : _soloJson;
+      final r = interpretarPagina(await ia.redactar(previo + instruccion()), pagina);
+      if (r != null) return r;
+    }
+    return null;
+  }
+
+  Future<AnalisisPagina?> _consultarImagen(Uint8List imagen, int pagina, int total) async {
+    for (var intento = 0; intento < 2; intento++) {
+      final previo = intento == 0 ? '' : _soloJson;
+      final r = interpretarPagina(
+          await ia.leerImagen(imagen, previo + instruccionParaPagina(pagina, total)), pagina);
       if (r != null) return r;
     }
     return null;

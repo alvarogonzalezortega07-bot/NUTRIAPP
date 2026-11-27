@@ -21,6 +21,7 @@ import 'application/perfil/repositorio_perfil.dart';
 import 'data/cifrado/almacen_cifrado.dart';
 import 'data/actualizacion/actualizador_android.dart';
 import 'data/clinico/conversor_documentos_sistema.dart';
+import 'data/clinico/lector_texto_mlkit.dart';
 import 'data/clinico/repositorio_clinico_cifrado.dart';
 import 'presentation/tema/version.dart';
 import 'data/clinico/selector_documentos_sistema.dart';
@@ -134,6 +135,7 @@ Dependencias crearDependencias() {
     conversor: const ConversorDocumentosSistema(),
     ia: crearMotorIa(),
     selector: const SelectorDocumentosSistema(),
+    ocr: kIsWeb ? null : LectorTextoMlKit(),
     reloj: DateTime.now,
   );
   // La IA local se prepara sola al abrir la app (sin botones) y analiza lo

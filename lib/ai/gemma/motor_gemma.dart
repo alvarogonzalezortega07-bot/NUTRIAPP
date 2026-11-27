@@ -123,12 +123,26 @@ class MotorGemma implements MotorAnalisis {
         ).fromFile(d.destino.path).install();
         _registrado = true;
       }
-      return _modelo = await FlutterEdgeAi.getActiveModel(
-        defaults: _variante.runtimeDefaults,
-        maxTokens: 6144,
-        supportImage: true,
-        maxNumImages: 1,
-      );
+      // Gráfica del móvil (GPU): según la ficha oficial del modelo, el
+      // primer token llega en 0,8 s frente a 5,3 s en el procesador. Si la
+      // GPU no está disponible, se usa el procesador.
+      try {
+        return _modelo = await FlutterEdgeAi.getActiveModel(
+          defaults: _variante.runtimeDefaults,
+          maxTokens: 6144,
+          preferredBackend: PreferredBackend.gpu,
+          supportImage: true,
+          maxNumImages: 1,
+        );
+      } on Object {
+        return _modelo = await FlutterEdgeAi.getActiveModel(
+          defaults: _variante.runtimeDefaults,
+          maxTokens: 6144,
+          preferredBackend: PreferredBackend.cpu,
+          supportImage: true,
+          maxNumImages: 1,
+        );
+      }
     } on Object {
       if (_usarE2b) rethrow;
       // Retroceso automático: E4B no carga (memoria) → E2B.
@@ -163,7 +177,7 @@ class MotorGemma implements MotorAnalisis {
   @override
   Future<String> redactar(String instruccion) => _enCola(() async {
         final s = await (await _obtenerModelo())
-            .openSession(maxOutputTokens: 2048, temperature: 0.1);
+            .openSession(maxOutputTokens: 1536, temperature: 0.1);
         try {
           await s.addQueryChunk(Message.text(text: instruccion, isUser: true));
           return await s.getResponse();

@@ -76,6 +76,24 @@ void main() {
     expect(ia.lecturas, 3); // 1 reintento + 2 folios
   });
 
+  test('lectura rápida: folios de texto en bloque y folios en blanco sin IA', () async {
+    final ia = MotorIaFalso(respuestas: [_folio1, _folio2]);
+    final s = ServicioClinico(
+        repositorio: RepositorioClinicoMemoria(),
+        conversor: ConversorFalso(),
+        ia: ia,
+        ocr: _OcrFalso({0: 'Glucosa 112 mg/dL ' * 5, 1: '', 2: 'Ferritina 11 ng/mL ' * 5}),
+        reloj: noviembre2026);
+    await s.adjuntar([ArchivoAdjunto('analitica_3.pdf', Uint8List(3))]);
+    await s.esperar();
+    final d = (await s.documentos()).single;
+    expect(d.completo, isTrue);
+    expect(ia.lecturas, 1); // 3 folios → una sola consulta (el blanco no cuenta)
+    expect(ia.textos.single, contains('=== FOLIO 1 ==='));
+    expect(ia.textos.single, contains('=== FOLIO 3 ==='));
+    expect(d.resumen, contains('Folios 1–3'));
+  });
+
   test('sin IA lista: se guarda cifrado y se analiza solo al prepararse', () async {
     final ia = MotorIaFalso(lista: false, respuestas: [_folio2]);
     final s = clinicoPrueba(ia: ia);
@@ -158,4 +176,11 @@ void main() {
     expect(find.byKey(const Key('resumen_clinico')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+}
+
+class _OcrFalso implements LectorTexto {
+  _OcrFalso(this.textos);
+  final Map<int, String> textos;
+  @override
+  Future<String> leer(Uint8List imagen) async => textos[imagen.first] ?? '';
 }

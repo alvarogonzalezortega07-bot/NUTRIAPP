@@ -30,6 +30,22 @@ String instruccionParaPagina(int pagina, int total) => instruccionPagina
 String instruccionTexto(String texto, int pagina, int total) =>
     '${instruccionParaPagina(pagina, total)}\n\nTEXTO DE LA PÁGINA:\n$texto';
 
+/// Varios folios en una sola consulta (texto ya leído en el móvil): menos
+/// llamadas a la IA y respuestas más cortas → análisis mucho más rápido.
+String instruccionBloque(String texto, int desde, int hasta, int total) => '''
+Eres un asistente que transcribe documentos clínicos en español con total exactitud.
+Abajo tienes el texto de los folios $desde a $hasta (de $total), separados por «=== FOLIO n ===».
+Extrae SOLO lo que aparece. No inventes nada. Responde ÚNICAMENTE con un objeto JSON válido:
+{"tipo":"analitica|informeMedico|prescripcion|alergologia|pruebaImagen|composicionCorporal|otro",
+ "fecha":"AAAA-MM-DD o null",
+ "resumen":"máximo 25 palabras con lo esencial",
+ "resultados":[{"pagina":n,"nombre":"analito tal cual","valor":número,"unidad":"unidad","ref_min":número o null,"ref_max":número o null}],
+ "diagnosticos":["..."],"medicacion":["fármaco y pauta"],"alergias":["..."],"intolerancias":["..."],
+ "recomendaciones":["indicaciones dietéticas del profesional"]}
+Usa punto decimal. Si no hay datos clínicos, devuelve listas vacías.
+
+$texto''';
+
 class AnalisisPagina {
   const AnalisisPagina({
     required this.tipo,
@@ -124,6 +140,7 @@ AnalisisPagina? interpretarPagina(String respuesta, int pagina) {
     final nombre = (r['nombre'] ?? '').toString().trim();
     final valor = _numero(r['valor']);
     if (nombre.isEmpty || valor == null) continue;
+    final pag = _numero(r['pagina'])?.round();
     hallazgos.add(Hallazgo(
       tipo: TipoHallazgo.resultado,
       texto: nombre,
@@ -132,7 +149,7 @@ AnalisisPagina? interpretarPagina(String respuesta, int pagina) {
       unidad: r['unidad']?.toString().trim(),
       refMin: _numero(r['ref_min']),
       refMax: _numero(r['ref_max']),
-      pagina: pagina,
+      pagina: pag != null && pag > 0 ? pag : pagina,
     ));
   }
   for (final d in _textos(j['diagnosticos'])) {

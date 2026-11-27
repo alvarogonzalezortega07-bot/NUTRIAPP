@@ -18,8 +18,8 @@ import 'presentation/pantallas/recuperar_acceso.dart';
 import 'presentation/pantallas/suplementacion.dart';
 import 'presentation/tema/carpetas.dart';
 import 'presentation/tema/tema.dart';
-import 'presentation/widgets/aviso_actualizacion.dart';
 import 'presentation/widgets/barra_inferior.dart';
+import 'presentation/widgets/insignia_ia.dart';
 import 'presentation/widgets/barra_superior.dart';
 
 class NutriApp extends StatelessWidget {
@@ -72,23 +72,18 @@ class Armazon extends StatefulWidget {
 
 class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   final List<Carpeta> _historial = [Carpeta.inicio];
-  StreamSubscription<void>? _subActualizacion;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     final a = widget.dependencias.actualizacion;
-    _subActualizacion = a.cambios.listen((_) {
-      if (mounted) setState(() {});
-    });
     unawaited(a.comprobar());
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _subActualizacion?.cancel();
     super.dispose();
   }
 
@@ -216,8 +211,10 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
               alInicio: () => _abrir(Carpeta.inicio),
               alAtras: _atras,
               alAjustes: _abrirAjustes,
+              insignia: _activa == Carpeta.informes
+                  ? InsigniaIa(servicio: widget.dependencias.clinico)
+                  : null,
             ),
-            AvisoActualizacion(servicio: widget.dependencias.actualizacion),
             Expanded(
               child: KeyedSubtree(
                 key: ValueKey('$_activa-$_generacion'),

@@ -63,9 +63,10 @@ enum FaseActualizacion {
   error,
 }
 
-/// Actualización automática: al abrir la app comprueba si hay versión
-/// nueva, la descarga en segundo plano, verifica su huella y la instala al
-/// dejar la app en segundo plano (sin preguntar desde la segunda vez:
+/// Actualización automática y silenciosa (sin avisos en la app): al abrir
+/// la app comprueba si hay versión nueva, la descarga en segundo plano,
+/// verifica su huella y la instala al dejar la app en segundo plano (sin
+/// preguntar desde la segunda vez:
 /// Android solo pide confirmación la primera, porque la versión instalada a
 /// mano tiene como instalador al navegador). Android comprueba además que la
 /// firma coincide antes de reemplazar la app, así que tus datos se conservan.
@@ -118,7 +119,14 @@ class ServicioActualizacion {
       });
       _progreso = null;
       final automatica = await instalador.permisoConcedido() && await instalador.silenciosa();
-      _poner(automatica ? FaseActualizacion.lista : FaseActualizacion.requiereToque);
+      if (automatica) {
+        _poner(FaseActualizacion.lista); // se instala sola al salir de la app
+      } else {
+        // Primera vez: la app no muestra ningún aviso propio; lanza la
+        // instalación y es Android quien pide confirmarla (una sola vez).
+        _poner(FaseActualizacion.requiereToque);
+        await instalador.instalar(_ruta!);
+      }
     } on Object {
       _progreso = null;
       _poner(FaseActualizacion.error);

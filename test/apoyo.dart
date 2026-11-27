@@ -43,6 +43,7 @@ class MotorIaFalso implements MotorAnalisis {
   final List<String> respuestas;
   final String narrativa;
   int lecturas = 0;
+  final List<String> textos = [];
 
   @override
   Future<InfoIa> info() async =>
@@ -60,8 +61,11 @@ class MotorIaFalso implements MotorAnalisis {
       respuestas.isEmpty ? '{}' : respuestas[lecturas++ % respuestas.length];
 
   @override
-  Future<String> redactar(String instruccion) async =>
-      instruccion.startsWith('Redacta') ? narrativa : await leerImagen(Uint8List(0), instruccion);
+  Future<String> redactar(String instruccion) async {
+    if (instruccion.startsWith('Redacta')) return narrativa;
+    textos.add(instruccion);
+    return leerImagen(Uint8List(0), instruccion);
+  }
 }
 
 /// Cada documento tiene tantas páginas como indique su nombre («x_3.pdf»).

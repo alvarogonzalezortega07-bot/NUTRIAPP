@@ -16,12 +16,16 @@ class BarraSuperior extends StatelessWidget {
     required this.alInicio,
     required this.alAtras,
     required this.alAjustes,
+    this.insignia,
   });
 
   final Carpeta carpeta;
   final VoidCallback alInicio;
   final VoidCallback alAtras;
   final VoidCallback alAjustes;
+
+  /// Indicador mínimo en la esquina superior derecha (p. ej. estado de la IA).
+  final Widget? insignia;
 
   @override
   Widget build(BuildContext context) {
@@ -31,7 +35,8 @@ class BarraSuperior extends StatelessWidget {
           key: ValueKey('cabecera_fija_${carpeta.name}'),
           carpeta: carpeta,
           alInicio: alInicio,
-          alAtras: alAtras);
+          alAtras: alAtras,
+          insignia: insignia);
     }
     final colorTexto = enInicio ? ColoresApp.texto : carpeta.textoSobreColor;
     return Container(
@@ -163,11 +168,13 @@ class _CabeceraFija extends StatelessWidget {
     required this.carpeta,
     required this.alInicio,
     required this.alAtras,
+    this.insignia,
   });
 
   final Carpeta carpeta;
   final VoidCallback alInicio;
   final VoidCallback alAtras;
+  final Widget? insignia;
 
   @override
   Widget build(BuildContext context) {
@@ -225,6 +232,10 @@ class _CabeceraFija extends StatelessWidget {
                           etiqueta: 'Atrás',
                           carpeta: carpeta,
                           alPulsar: alAtras),
+                      if (insignia != null) ...[
+                        const Spacer(),
+                        insignia!,
+                      ],
                     ]),
                     const SizedBox(height: 10),
                     Row(children: [

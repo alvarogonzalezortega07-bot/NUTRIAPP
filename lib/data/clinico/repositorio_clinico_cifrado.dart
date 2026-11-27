@@ -12,6 +12,18 @@ class RepositorioClinicoCifrado implements RepositorioClinico {
 
   final AlmacenCifrado _almacen;
   static const _nombre = 'clinico';
+
+  /// Las escrituras van en fila (leer → modificar → guardar, una tras otra).
+  /// Sin esto, dos guardados simultáneos (análisis en segundo plano y un
+  /// documento nuevo, o el resumen de la IA) podían pisarse y hacer
+  /// desaparecer un documento de la lista.
+  Future<void> _fila = Future.value();
+
+  Future<T> _enFila<T>(Future<T> Function() tarea) {
+    final r = _fila.then((_) => tarea());
+    _fila = r.then((_) {}, onError: (_) {});
+    return r;
+  }
   static String _original(String id) => 'clinico_original_$id';
 
   Future<Map<String, Object?>> _leer() async => await _almacen.leer(_nombre) ?? {};
@@ -32,19 +44,19 @@ class RepositorioClinicoCifrado implements RepositorioClinico {
       });
 
   @override
-  Future<void> guardar(DocumentoClinico d) async {
-    final previo = await _leer();
-    final docs = (await listar()).where((x) => x.id != d.id).toList()..add(d);
-    await _escribir(docs, previo);
-  }
+  Future<void> guardar(DocumentoClinico d) => _enFila(() async {
+        final previo = await _leer();
+        final docs = (await listar()).where((x) => x.id != d.id).toList()..add(d);
+        await _escribir(docs, previo);
+      });
 
   @override
-  Future<void> borrar(String id) async {
-    final previo = await _leer();
-    await _escribir((await listar()).where((x) => x.id != id).toList(), previo);
-    await _almacen.borrarBinario(_original(id));
-    await _almacen.eliminarDefinitivamente(_original(id)); // formato anterior
-  }
+  Future<void> borrar(String id) => _enFila(() async {
+        final previo = await _leer();
+        await _escribir((await listar()).where((x) => x.id != id).toList(), previo);
+        await _almacen.borrarBinario(_original(id));
+        await _almacen.eliminarDefinitivamente(_original(id)); // formato anterior
+      });
 
   /// El original se guarda como binario cifrado (sin base64 ni JSON), en un
   /// aislado: rápido y sin bloquear la interfaz aunque el PDF sea grande.
@@ -70,11 +82,11 @@ class RepositorioClinicoCifrado implements RepositorioClinico {
   }
 
   @override
-  Future<void> guardarNarrativa(String texto, DateTime fecha) async {
-    final previo = await _leer();
-    await _almacen.guardar(_nombre, {
-      ...previo,
-      'narrativa': {'texto': texto, 'fecha': fecha.toIso8601String()},
-    });
-  }
+  Future<void> guardarNarrativa(String texto, DateTime fecha) => _enFila(() async {
+        final previo = await _leer();
+        await _almacen.guardar(_nombre, {
+          ...previo,
+          'narrativa': {'texto': texto, 'fecha': fecha.toIso8601String()},
+        });
+      });
 }

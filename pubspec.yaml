@@ -25,6 +25,8 @@ dependencies:
   # dispositivo; nunca se versiona ni va en la APK).
   flutter_edge_ai: ^2.7.0
   flutter_edge_ai_litertlm: ^1.21.1
+  # Lectura rápida del texto de cada folio en el móvil (sin internet).
+  google_mlkit_text_recognition: ^0.17.1
   # Lectura de documentos Word/ODT (ya la usa el paquete pdf).
   archive: any
 

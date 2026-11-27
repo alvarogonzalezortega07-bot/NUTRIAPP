@@ -53,6 +53,8 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // Reglas para ML Kit (solo se usa el alfabeto latino).
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

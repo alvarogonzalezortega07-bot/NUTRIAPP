@@ -67,20 +67,19 @@ void main() {
     expect(i.instaladas, ['/tmp/nutriapp-62.apk']);
   });
 
-  test('primera vez (instalada desde el navegador): un toque y luego automática', () async {
+  test('primera vez (instalada desde el navegador): sin avisos propios, Android confirma', () async {
     final i = _Instalador()
       ..permiso = false
       ..propia = false;
     final s = ServicioActualizacion(buildInstalado: 61, fuente: _Fuente(_v(62)), instalador: i);
     await s.comprobar();
     expect(s.fase, FaseActualizacion.requiereToque);
-    await s.alPasarASegundoPlano();
-    expect(i.instaladas, isEmpty);
-    await s.actualizarAhora();
-    expect(i.pidioPermiso, isTrue);
-    i.permiso = true;
-    await s.actualizarAhora();
+    // Se lanza la instalación directamente: el diálogo es el del sistema.
     expect(i.instaladas, ['/tmp/nutriapp-62.apk']);
+    // No se repite al salir de la app ni al volver a comprobar.
+    await s.alPasarASegundoPlano();
+    await s.comprobar();
+    expect(i.instaladas.length, 1);
   });
 
   test('desarrollo y web: desactivada', () async {
