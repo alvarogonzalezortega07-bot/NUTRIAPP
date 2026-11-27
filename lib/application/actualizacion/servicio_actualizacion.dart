@@ -96,6 +96,10 @@ class ServicioActualizacion {
   String? _ruta;
   bool _comprobando = false;
 
+  /// La app está en segundo plano (el usuario salió): si la descarga termina
+  /// entonces, se instala en el acto y al volver ya está actualizada.
+  bool _fuera = false;
+
   void _poner(FaseActualizacion f) {
     _fase = f;
     _cambios.add(null);
@@ -121,6 +125,7 @@ class ServicioActualizacion {
       final automatica = await instalador.permisoConcedido() && await instalador.silenciosa();
       if (automatica) {
         _poner(FaseActualizacion.lista); // se instala sola al salir de la app
+        if (_fuera) await alPasarASegundoPlano();
       } else {
         // Primera vez: la app no muestra ningún aviso propio; lanza la
         // instalación y es Android quien pide confirmarla (una sola vez).
@@ -146,8 +151,12 @@ class ServicioActualizacion {
     await instalador.instalar(r);
   }
 
+  /// El usuario vuelve a la app.
+  void alVolver() => _fuera = false;
+
   /// Al salir de la app: instalación sin preguntas si Android lo permite.
   Future<void> alPasarASegundoPlano() async {
+    _fuera = true;
     final r = _ruta;
     if (r == null || _fase != FaseActualizacion.lista) return;
     try {

@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
-import '../tema/version.dart';
 import '../widgets/icono_carpeta.dart';
 
 const _meses = [
@@ -96,12 +95,6 @@ class PantallaInicio extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 18),
-              const Center(
-                child: Text('NUTRIAPP · versión $versionApp',
-                    key: Key('version_portada'),
-                    style: TextStyle(
-                        fontSize: 11.5, color: ColoresApp.textoSecundario)),
-              ),
             ],
           ),
         ],

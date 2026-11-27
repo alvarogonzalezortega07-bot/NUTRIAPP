@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'application/suplementacion/servicio_suplementacion.dart';
+import 'application/actualizacion/servicio_actualizacion.dart';
 import 'composicion.dart';
 import 'presentation/pantallas/ajustes.dart';
 import 'presentation/pantallas/alimentos.dart';
@@ -79,11 +80,19 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     final a = widget.dependencias.actualizacion;
     unawaited(a.comprobar());
+    // Mientras usas la app también busca versiones nuevas: así la nueva se
+    // descarga en segundo plano y queda instalada en cuanto sales.
+    if (a.fase != FaseActualizacion.desactivada) {
+      _temporizador = Timer.periodic(const Duration(minutes: 5), (_) => a.comprobar());
+    }
   }
+
+  Timer? _temporizador;
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _temporizador?.cancel();
     super.dispose();
   }
 
@@ -93,7 +102,10 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState estado) {
     final a = widget.dependencias.actualizacion;
     if (estado == AppLifecycleState.paused) unawaited(a.alPasarASegundoPlano());
-    if (estado == AppLifecycleState.resumed) unawaited(a.comprobar());
+    if (estado == AppLifecycleState.resumed) {
+      a.alVolver();
+      unawaited(a.comprobar());
+    }
   }
 
   Carpeta get _activa => _historial.last;

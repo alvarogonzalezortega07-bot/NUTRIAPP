@@ -89,4 +89,12 @@ void main() {
     expect(s.fase, FaseActualizacion.desactivada);
     expect(i.descargas, 0);
   });
+
+  test('si la descarga acaba con la app cerrada, se instala en el acto', () async {
+    final i = _Instalador();
+    final s = ServicioActualizacion(buildInstalado: 64, fuente: _Fuente(_v(65)), instalador: i);
+    await s.alPasarASegundoPlano(); // el usuario sale antes de que haya versión
+    await s.comprobar();
+    expect(i.instaladas, ['/tmp/nutriapp-65.apk']);
+  });
 }

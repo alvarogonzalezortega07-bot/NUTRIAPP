@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
+import '../tema/version.dart';
 import 'cabecera_carpeta.dart';
 import 'icono_carpeta.dart';
 
@@ -94,13 +95,16 @@ class BarraSuperior extends StatelessWidget {
                         ),
                       ),
                     ),
+                    // Versión instalada, en pequeño (p. ej. «v66»).
                     Text(
-                      carpeta.descripcion,
+                      versionCorta,
+                      key: const Key('version_portada'),
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                          color: colorTexto.withValues(alpha: 0.85),
-                          fontSize: 12),
+                          color: colorTexto.withValues(alpha: 0.6),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.4),
                     ),
                   ],
                 ),
