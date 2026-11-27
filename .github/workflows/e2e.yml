@@ -132,7 +132,7 @@ jobs:
           mkdir -p api${{ matrix.api }}
           cp -r /tmp/res/* api${{ matrix.api }}/ 2>/dev/null || true
           git add -A
-          git commit -qm "E2E api ${{ matrix.api }} · ${{ github.sha }}" || true
+          git commit -q --allow-empty -m "E2E api ${{ matrix.api }} · ${{ github.sha }}"
           for i in 1 2 3; do git push -f origin e2e-status:e2e-status-api${{ matrix.api }} && break; sleep 5; done
 
   modelo:
@@ -140,6 +140,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
+      - name: Liberar espacio en disco (el modelo ocupa 3,7 GB en el emulador)
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/lib/node_modules /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy || true
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          df -h /
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
@@ -157,7 +162,7 @@ jobs:
           arch: x86_64
           target: google_apis
           ram-size: 4096M
-          disk-size: 12G
+          disk-size: 9G
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash e2e/prueba_modelo.sh 35
@@ -172,5 +177,5 @@ jobs:
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           mkdir -p modelo && cp -r /tmp/res/* modelo/ 2>/dev/null || true
           git add -A
-          git commit -qm "E2E modelo · ${{ github.sha }}" || true
+          git commit -q --allow-empty -m "E2E modelo · ${{ github.sha }}"
           for i in 1 2 3; do git push -f origin e2e-status:e2e-status-modelo && break; sleep 5; done

@@ -62,9 +62,15 @@ object DescargaModelo {
 
     private fun spec(c: Context): Spec? {
         val p = prefs(c)
+        // Versiones anteriores solo guardaban el nombre: la carpeta es la de
+        // getApplicationSupportDirectory() de Flutter (files/modelos). Así la
+        // descarga empieza nada más actualizarse la app, sin abrirla.
+        val destino = p.getString("destino", null)
+            ?: p.getString("nombre", null)?.let { File(File(c.filesDir, "modelos"), it).path }
+            ?: return null
         return Spec(
             p.getString("url", null) ?: return null,
-            File(p.getString("destino", null) ?: return null),
+            File(destino),
             p.getLong("tamano", 0),
             p.getString("sha", null) ?: return null,
         )
