@@ -133,10 +133,16 @@ enum EstadoSuplemento {
 }
 
 class Evaluacion {
-  const Evaluacion(this.ficha, this.estado, this.motivo);
+  const Evaluacion(this.ficha, this.estado, this.motivo, {this.dato, this.nivel});
   final FichaSuplemento ficha;
   final EstadoSuplemento estado;
   final String motivo;
+
+  /// Dato breve para la tarjeta visual (p. ej. «16 ng/mL» o «48 %»).
+  final String? dato;
+
+  /// Llenado de la barra (0–1): cobertura de la dieta frente a la referencia.
+  final double? nivel;
 }
 
 /// Evaluación mensual: cruza el plan vigente (cobertura de micronutrientes y
@@ -160,10 +166,14 @@ List<Evaluacion> evaluarSuplementos(
       .any((r) => base.porId(r.alimentoId)?.alergenos.contains(Alergeno.pescado) ?? false)));
   final fuerza = {Objetivo.ganarMusculo, Objetivo.recomposicion, Objetivo.tonificar}
       .contains(perfil.objetivo);
-  Evaluacion e(String id, bool valorar, String motivoSi, String motivoNo) => Evaluacion(
+  Evaluacion e(String id, bool valorar, String motivoSi, String motivoNo,
+          {double? cob}) =>
+      Evaluacion(
         fichasSuplementos.firstWhere((f) => f.id == id),
         valorar ? EstadoSuplemento.valorar : EstadoSuplemento.noIndicado,
         valorar ? motivoSi : motivoNo,
+        dato: cob == null ? null : '${cob.round()} % dieta',
+        nivel: cob == null ? null : (cob / 100).clamp(0.0, 1.0),
       );
   final vitD = pct('vitamina_d_ug');
   final hierro = pct('hierro_mg');
@@ -176,6 +186,7 @@ List<Evaluacion> evaluarSuplementos(
         fichasSuplementos.firstWhere((f) => f.id == id),
         valorar ? EstadoSuplemento.valorar : EstadoSuplemento.noIndicado,
         '$motivo (analítica, folio ${r.pagina}).',
+        dato: '${n(r.valor)} ${r.analito.unidad}',
       );
   return [
     e('creatina', fuerza && perfil.sesionesSemana >= 3,
@@ -200,7 +211,8 @@ List<Evaluacion> evaluarSuplementos(
     else
       e('vitamina_d', vitD < 50,
           'El plan aporta el ${vitD.round()} % de la referencia: valora una analítica y tu exposición solar.',
-          'El plan aporta el ${vitD.round()} % de la referencia.'),
+          'El plan aporta el ${vitD.round()} % de la referencia.',
+          cob: vitD),
     if (labFe != null)
       (labFe.valor < 15 || (labFe.refMin != null && labFe.valor < labFe.refMin!))
           ? conLab('hierro', labFe, true,
@@ -212,7 +224,8 @@ List<Evaluacion> evaluarSuplementos(
     else
       e('hierro', hierro < 80,
           'El plan aporta el ${hierro.round()} % de la referencia: solo con analítica (ferritina).',
-          'El plan aporta el ${hierro.round()} % de la referencia.'),
+          'El plan aporta el ${hierro.round()} % de la referencia.',
+          cob: hierro),
     if (labB12 != null && labB12.refMin != null)
       labB12.valor < labB12.refMin!
           ? conLab('vitamina_b12', labB12, true,
@@ -222,7 +235,8 @@ List<Evaluacion> evaluarSuplementos(
     else
       e('vitamina_b12', b12 < 50,
           'El plan aporta el ${b12.round()} % de la referencia.',
-          'El plan aporta el ${b12.round()} % de la referencia.'),
+          'El plan aporta el ${b12.round()} % de la referencia.',
+          cob: b12),
     e('proteina', false, '', 'Tu plan ya cubre el objetivo de proteína (${plan.pctProteina} % de la energía).'),
     e('electrolitos', false, '', 'No necesarios con tu dieta salvo ejercicio prolongado con mucho sudor.'),
   ];

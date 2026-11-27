@@ -35,7 +35,7 @@ class ResumenClinicoVisual extends StatelessWidget {
     final total = p.resultados.length;
     final pct = total == 0 ? 0.0 : p.enRango / total;
     final folios = p.documentos.fold<int>(0, (s, d) => s + d.paginasAnalizadas);
-    final resultados = compacto ? p.resultados.take(4).toList() : p.resultados;
+    final resultados = compacto ? p.resultados.take(6).toList() : p.resultados;
     var orden = 0;
     return Column(
       key: const Key('resumen_clinico'),
@@ -72,7 +72,10 @@ class ResumenClinicoVisual extends StatelessWidget {
             ]),
           ),
         ),
-        if (narrativa != null) ...[
+        if (narrativa != null && compacto) ...[
+          const SizedBox(height: 12),
+          Aparicion(orden: orden++, child: _GloboNarrativa(narrativa!.$1)),
+        ] else if (narrativa != null) ...[
           const SizedBox(height: 12),
           Aparicion(
             orden: orden++,
@@ -105,8 +108,16 @@ class ResumenClinicoVisual extends StatelessWidget {
         if (resultados.isNotEmpty) ...[
           const SizedBox(height: 14),
           const _Titulo('🧪 RESULTADOS ANALIZADOS'),
-          for (final r in resultados)
-            Aparicion(orden: orden++, child: _TarjetaResultado(r)),
+          if (compacto)
+            Aparicion(
+              orden: orden++,
+              child: Wrap(spacing: 10, runSpacing: 10, children: [
+                for (final r in resultados) _BurbujaResultado(r),
+              ]),
+            )
+          else
+            for (final r in resultados)
+              Aparicion(orden: orden++, child: _TarjetaResultado(r)),
           if (compacto && p.resultados.length > resultados.length)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -419,6 +430,97 @@ class ResumenClinicoVacio extends StatelessWidget {
             const Text('🧬', style: TextStyle(fontSize: 30)),
             const SizedBox(width: 12),
             Expanded(child: Text(mensaje)),
+          ]),
+        ),
+      );
+}
+
+
+/// Burbuja de color con el valor de un resultado (versión compacta, PERFIL).
+class _BurbujaResultado extends StatelessWidget {
+  const _BurbujaResultado(this.r);
+  final ResultadoEvaluado r;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = ResumenClinicoVisual.colorNivel(r.nivel);
+    final v = r.valor.toStringAsFixed(r.valor >= 100 ? 0 : 1).replaceAll('.', ',');
+    return Tooltip(
+      message: r.mensaje,
+      child: Container(
+        key: Key('burbuja_${r.analito.clave}'),
+        width: 98,
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(color: color.withValues(alpha: 0.55), width: 1.4),
+        ),
+        child: Column(children: [
+          Container(
+            width: 46,
+            height: 46,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: color,
+              boxShadow: [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 10)],
+            ),
+            child: FittedBox(
+              child: Padding(
+                padding: const EdgeInsets.all(4),
+                child: Text(v, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(r.analito.nombre,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+          Text(r.analito.unidad, style: const TextStyle(fontSize: 9.5, color: ColoresApp.textoSecundario)),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Resumen de Gemma como globo plegable (versión compacta, PERFIL).
+class _GloboNarrativa extends StatefulWidget {
+  const _GloboNarrativa(this.texto);
+  final String texto;
+  @override
+  State<_GloboNarrativa> createState() => _GloboNarrativaState();
+}
+
+class _GloboNarrativaState extends State<_GloboNarrativa> {
+  bool _abierto = false;
+
+  @override
+  Widget build(BuildContext context) => InkWell(
+        key: const Key('narrativa_clinica'),
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => setState(() => _abierto = !_abierto),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(colors: [Color(0xFFF3EEFF), Color(0xFFEAF3FF)]),
+            borderRadius: BorderRadius.only(
+              topLeft: Radius.circular(20),
+              topRight: Radius.circular(20),
+              bottomRight: Radius.circular(20),
+              bottomLeft: Radius.circular(4),
+            ),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('✨ ${widget.texto}',
+                maxLines: _abierto ? null : 3,
+                overflow: _abierto ? TextOverflow.visible : TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, height: 1.35)),
+            const SizedBox(height: 4),
+            Text(_abierto ? 'Gemma 4 · orientativo · toca para plegar' : 'Gemma 4 · toca para leer todo',
+                style: const TextStyle(fontSize: 10, color: Color(0xFF7A6BA8))),
           ]),
         ),
       );

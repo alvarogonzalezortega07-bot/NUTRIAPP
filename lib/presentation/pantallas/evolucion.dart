@@ -88,46 +88,22 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Aparicion(
-          orden: 0,
-          child: CabeceraCarpeta(
-            carpeta: c,
-            pie: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (r != null)
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    ChipCabecera(
-                        icono: Icons.monitor_weight_rounded,
-                        texto: '${_n(r.actual.pesoKg)} kg',
-                        carpeta: c),
-                    ChipCabecera(
-                        icono: r.cambioKg <= 0
-                            ? Icons.trending_down_rounded
-                            : Icons.trending_up_rounded,
-                        texto: '${r.cambioKg > 0 ? '+' : ''}${_n(r.cambioKg)} kg desde el inicio',
-                        carpeta: c),
-                    if (r.ritmoKgSemana != null)
-                      ChipCabecera(
-                          icono: Icons.speed_rounded,
-                          texto: '${r.ritmoKgSemana! > 0 ? '+' : ''}${_n(r.ritmoKgSemana!, 2)} kg/semana',
-                          carpeta: c),
-                  ]),
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  key: const Key('boton_anadir_medicion'),
-                  onPressed: _anadir,
-                  icon: const Icon(Icons.add_rounded, size: 26),
-                  label: const Text('AÑADIR MEDICIÓN',
-                      style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.8)),
-                  style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: c.colorOscuro,
-                      minimumSize: const Size.fromHeight(54)),
-                ),
-              ],
-            ),
-          ),
+        if (r != null)
+          Aparicion(orden: 0, child: _Cifras(r: r))
+        else
+          const SizedBox.shrink(),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          key: const Key('boton_anadir_medicion'),
+          onPressed: _anadir,
+          icon: const Icon(Icons.add_rounded, size: 24),
+          label: const Text('AÑADIR MEDICIÓN',
+              style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.8)),
+          style: FilledButton.styleFrom(
+              backgroundColor: c.colorOscuro,
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(50),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16))),
         ),
         const SizedBox(height: 14),
         if (m.isEmpty)
@@ -135,12 +111,15 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
             orden: 1,
             child: Padding(
               padding: EdgeInsets.all(24),
-              child: Text(
-                'Aún no hay mediciones. Añade tu peso (y, si quieres, cintura, '
-                'cadera y grasa corporal) para ver tu evolución.',
-                key: Key('evolucion_vacia'),
-                textAlign: TextAlign.center,
-              ),
+              child: Column(children: [
+                Text('📈', style: TextStyle(fontSize: 52)),
+                SizedBox(height: 8),
+                Text(
+                  'Añade tu primera medición para ver tu progreso.',
+                  key: Key('evolucion_vacia'),
+                  textAlign: TextAlign.center,
+                ),
+              ]),
             ),
           )
         else ...[
@@ -155,28 +134,10 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
           const SizedBox(height: 12),
           Aparicion(
             orden: 3,
-            child: Card(
-              color: Colors.white,
-              child: Column(children: [
-                for (final x in m)
-                  ListTile(
-                    key: Key('medicion_${x.id}'),
-                    leading: Icon(Icons.event_note_rounded, color: c.colorOscuro),
-                    title: Text('${_n(x.pesoKg)} kg',
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: Text([
-                      _f(x.fecha),
-                      if (x.cinturaCm != null) 'cintura ${_n(x.cinturaCm!)} cm',
-                      if (x.caderaCm != null) 'cadera ${_n(x.caderaCm!)} cm',
-                      if (x.grasaPct != null) 'grasa ${_n(x.grasaPct!)} % (estimación)',
-                    ].join(' · ')),
-                    trailing: IconButton(
-                      tooltip: 'Eliminar',
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      onPressed: () => _borrar(x),
-                    ),
-                  ),
-              ]),
+            child: _LineaTiempo(
+              mediciones: m,
+              alBorrar: _borrar,
+              color: c.colorOscuro,
             ),
           ),
         ],
@@ -185,77 +146,283 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
   }
 }
 
+/// Tres cifras grandes con flechas de tendencia.
+class _Cifras extends StatelessWidget {
+  const _Cifras({required this.r});
+  final ResumenEvolucion r;
+
+  @override
+  Widget build(BuildContext context) {
+    const c = Carpeta.evolucion;
+    final baja = r.cambioKg <= 0;
+    Widget tarjeta(String titulo, String valor, String? flecha, Color color, Key? k) => Expanded(
+          child: Container(
+            key: k,
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              boxShadow: [BoxShadow(color: color.withValues(alpha: 0.18), blurRadius: 12, offset: const Offset(0, 5))],
+              border: Border.all(color: color.withValues(alpha: 0.35)),
+            ),
+            child: Column(children: [
+              Text(titulo,
+                  style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: ColoresApp.textoSecundario)),
+              const SizedBox(height: 4),
+              FittedBox(
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  if (flecha != null)
+                    Text(flecha, style: TextStyle(fontSize: 18, color: color, fontWeight: FontWeight.w900)),
+                  Text(valor, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: color)),
+                ]),
+              ),
+            ]),
+          ),
+        );
+    return Row(children: [
+      tarjeta('PESO ACTUAL', '${_n(r.actual.pesoKg)} kg', null, c.colorOscuro, const Key('cifra_peso')),
+      const SizedBox(width: 8),
+      tarjeta('DESDE EL INICIO', '${r.cambioKg > 0 ? '+' : ''}${_n(r.cambioKg)} kg', baja ? '▼' : '▲',
+          baja ? const Color(0xFF14A05A) : const Color(0xFFF08C00), const Key('cifra_cambio')),
+      const SizedBox(width: 8),
+      tarjeta(
+          'RITMO / SEMANA',
+          r.ritmoKgSemana == null ? '—' : '${r.ritmoKgSemana! > 0 ? '+' : ''}${_n(r.ritmoKgSemana!, 2)}',
+          r.ritmoKgSemana == null ? null : (r.ritmoKgSemana! <= 0 ? '↘' : '↗'),
+          const Color(0xFF2F46D6),
+          const Key('cifra_ritmo')),
+    ]);
+  }
+}
+
+/// Medidores de colores por zonas (con la posición del valor marcada).
 class _Indicadores extends StatelessWidget {
   const _Indicadores({required this.r, required this.sexo});
 
   final ResumenEvolucion r;
   final Sexo? sexo;
 
+  static const _verde = Color(0xFF14A05A);
+  static const _ambar = Color(0xFFF0A000);
+  static const _rojo = Color(0xFFE5384F);
+  static const _azul = Color(0xFF4FA3FF);
+
   @override
   Widget build(BuildContext context) {
-    Widget fila(String n, String v, Riesgo? riesgo) {
-      final color = switch (riesgo) {
-        Riesgo.saludable => const Color(0xFF178A4C),
-        Riesgo.aumentado => const Color(0xFFD97A00),
-        Riesgo.alto => const Color(0xFFC62828),
-        null => ColoresApp.texto,
-      };
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(children: [
-          Expanded(flex: 2, child: Text(n)),
-          const SizedBox(width: 8),
-          Expanded(
-            flex: 3,
-            child: Text(riesgo == null ? v : '$v · ${riesgo.etiqueta}',
-                textAlign: TextAlign.end,
-                style: TextStyle(fontWeight: FontWeight.w800, color: color)),
-          ),
-        ]),
-      );
-    }
-
     final ica = r.cinturaAltura;
     final icc = r.cinturaCadera;
     final s = sexo;
-    return Card(
+    final imc = r.imc;
+    return Container(
       key: const Key('indicadores_evolucion'),
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('INDICADORES',
-                style: TextStyle(
-                    fontSize: 11.5,
-                    letterSpacing: 1.3,
-                    fontWeight: FontWeight.w800,
-                    color: ColoresApp.textoSecundario)),
-            const SizedBox(height: 6),
-            fila('Cambio total',
-                '${r.cambioKg > 0 ? '+' : ''}${_n(r.cambioKg)} kg (${_n(r.cambioPct)} %)', null),
-            if (r.imc != null) fila('IMC', _n(r.imc!), null),
-            if (ica != null)
-              fila('Cintura / altura', _n(ica, 2), riesgoCinturaAltura(ica)),
-            if (icc != null && s != null)
-              fila('Cintura / cadera', _n(icc, 2), riesgoCinturaCadera(icc, s)),
-            for (final a in r.avisos)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text('⚠️ $a', style: const TextStyle(color: Color(0xFFB45F00))),
-              ),
-            const SizedBox(height: 6),
-            const Text(
-              'Criterios: cintura/altura según NICE (0,40–0,49 saludable; '
-              '0,50–0,59 aumentado; ≥ 0,60 alto); cintura/cadera según OMS '
-              '(≥ 0,90 hombres, ≥ 0,85 mujeres). Ritmo: recta de mínimos '
-              'cuadrados. Orientativo; no sustituye una valoración profesional.',
-              style: TextStyle(fontSize: 10.5, color: ColoresApp.textoSecundario),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (imc != null)
+            _Medidor(
+              titulo: 'IMC',
+              etiqueta: _n(imc) +
+                  (imc < 18.5
+                      ? ' · Bajo peso'
+                      : imc < 25
+                          ? ' · Normal'
+                          : imc < 30
+                              ? ' · Sobrepeso'
+                              : ' · Obesidad'),
+              valor: imc,
+              min: 15,
+              max: 40,
+              zonas: const [(18.5, _azul), (25, _verde), (30, _ambar), (40, _rojo)],
             ),
-          ],
-        ),
+          if (ica != null)
+            _Medidor(
+              titulo: 'Cintura / altura',
+              etiqueta: '${_n(ica, 2)} · ${riesgoCinturaAltura(ica).etiqueta}',
+              valor: ica,
+              min: 0.35,
+              max: 0.75,
+              zonas: const [(0.5, _verde), (0.6, _ambar), (0.75, _rojo)],
+            ),
+          if (icc != null && s != null)
+            _Medidor(
+              titulo: 'Cintura / cadera',
+              etiqueta: '${_n(icc, 2)} · ${riesgoCinturaCadera(icc, s).etiqueta}',
+              valor: icc,
+              min: 0.65,
+              max: 1.15,
+              zonas: [(s == Sexo.mujer ? 0.85 : 0.90, _verde), (1.15, _rojo)],
+            ),
+          for (final a in r.avisos)
+            Container(
+              margin: const EdgeInsets.only(top: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: const Color(0xFFFFF3E0), borderRadius: BorderRadius.circular(14)),
+              child: Text('⚠️ $a', style: const TextStyle(color: Color(0xFFB45F00), fontSize: 12.5)),
+            ),
+          const SizedBox(height: 6),
+          const Text(
+            'IMC: OMS (< 18,5 · 18,5–24,9 · 25–29,9 · ≥ 30). Cintura/altura: NICE '
+            '(0,40–0,49 · 0,50–0,59 · ≥ 0,60). Cintura/cadera: OMS (≥ 0,90 hombres, '
+            '≥ 0,85 mujeres). Orientativo.',
+            style: TextStyle(fontSize: 10, color: ColoresApp.textoSecundario),
+          ),
+        ],
       ),
+    );
+  }
+}
+
+class _Medidor extends StatelessWidget {
+  const _Medidor({
+    required this.titulo,
+    required this.etiqueta,
+    required this.valor,
+    required this.min,
+    required this.max,
+    required this.zonas,
+  });
+
+  final String titulo;
+  final String etiqueta;
+  final double valor;
+  final double min;
+  final double max;
+
+  /// (límite superior, color) de cada zona, en orden.
+  final List<(double, Color)> zonas;
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = ((valor - min) / (max - min)).clamp(0.0, 1.0);
+    var colorValor = zonas.last.$2;
+    for (final z in zonas) {
+      if (valor < z.$1) {
+        colorValor = z.$2;
+        break;
+      }
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Text(titulo, style: const TextStyle(fontWeight: FontWeight.w800)),
+          const Spacer(),
+          Flexible(
+            child: Text(etiqueta,
+                textAlign: TextAlign.end,
+                style: TextStyle(fontWeight: FontWeight.w900, color: colorValor)),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        LayoutBuilder(builder: (context, c) {
+          final w = c.maxWidth;
+          var desde = min;
+          return SizedBox(
+            height: 24,
+            child: Stack(clipBehavior: Clip.none, children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 8,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: Row(children: [
+                    for (final z in zonas)
+                      () {
+                        final ancho = ((z.$1.clamp(min, max) - desde) / (max - min)).clamp(0.0, 1.0);
+                        desde = z.$1.clamp(min, max);
+                        return Expanded(
+                          flex: math.max(1, (ancho * 1000).round()),
+                          child: Container(height: 8, color: z.$2.withValues(alpha: 0.85)),
+                        );
+                      }(),
+                  ]),
+                ),
+              ),
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: pos),
+                duration: const Duration(milliseconds: 900),
+                curve: Curves.easeOutBack,
+                builder: (context, v, _) => Positioned(
+                  left: (w - 20) * v.clamp(0.0, 1.0),
+                  top: 0,
+                  child: Container(
+                    width: 20,
+                    height: 24,
+                    alignment: Alignment.topCenter,
+                    child: Icon(Icons.arrow_drop_down_rounded, color: colorValor, size: 26),
+                  ),
+                ),
+              ),
+            ]),
+          );
+        }),
+      ]),
+    );
+  }
+}
+
+/// Línea de tiempo de mediciones con la diferencia respecto a la anterior.
+class _LineaTiempo extends StatelessWidget {
+  const _LineaTiempo({required this.mediciones, required this.alBorrar, required this.color});
+
+  final List<Medicion> mediciones;
+  final Future<void> Function(Medicion) alBorrar;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final orden = [...mediciones]..sort((a, b) => b.fecha.compareTo(a.fecha));
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 12, 4, 6),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Padding(
+          padding: EdgeInsets.only(left: 4, bottom: 6),
+          child: Text('🗓️ HISTORIAL',
+              style: TextStyle(fontSize: 11.5, letterSpacing: 1.2, fontWeight: FontWeight.w800)),
+        ),
+        for (var i = 0; i < orden.length; i++)
+          () {
+            final x = orden[i];
+            final previa = i + 1 < orden.length ? orden[i + 1] : null;
+            final d = previa == null ? null : x.pesoKg - previa.pesoKg;
+            final cd = d == null ? ColoresApp.textoSecundario : (d <= 0 ? const Color(0xFF14A05A) : const Color(0xFFF08C00));
+            return Row(key: Key('medicion_${x.id}'), children: [
+              Column(children: [
+                Container(width: 12, height: 12, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+                if (i + 1 < orden.length) Container(width: 2, height: 34, color: color.withValues(alpha: 0.3)),
+              ]),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${_n(x.pesoKg)} kg', style: const TextStyle(fontWeight: FontWeight.w900)),
+                  Text(
+                      [
+                        _f(x.fecha),
+                        if (x.cinturaCm != null) 'cintura ${_n(x.cinturaCm!)}',
+                        if (x.grasaPct != null) 'grasa ${_n(x.grasaPct!)} %',
+                      ].join(' · '),
+                      style: const TextStyle(fontSize: 11, color: ColoresApp.textoSecundario)),
+                ]),
+              ),
+              if (d != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(color: cd.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+                  child: Text('${d <= 0 ? '▼' : '▲'} ${_n(d.abs())}',
+                      style: TextStyle(color: cd, fontWeight: FontWeight.w800, fontSize: 12)),
+                ),
+              IconButton(
+                tooltip: 'Eliminar',
+                icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                onPressed: () => alBorrar(x),
+              ),
+            ]);
+          }(),
+      ]),
     );
   }
 }

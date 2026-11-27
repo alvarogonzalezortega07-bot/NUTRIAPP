@@ -175,9 +175,19 @@ class ServicioClinico {
 
   /// Arranque automático (al abrir la app): prepara la IA sin que el
   /// usuario tenga que hacer nada y analiza lo que quedase pendiente.
+  bool _precalentado = false;
+
   Future<void> iniciar() async {
     if (_iniciado) return;
     _iniciado = true;
+    // Primero, cargar Gemma en memoria (si el modelo ya está en el
+    // dispositivo) para que esté lista en cuanto el usuario entra.
+    final info = await ia.info();
+    final yaLista = info.estado == EstadoIa.lista;
+    if (yaLista) {
+      _precalentado = true;
+      unawaited(ia.precalentar().catchError((Object _) {}));
+    }
     // Los análisis interrumpidos se reanudan solos desde el folio en que iban.
     for (final d in await repositorio.listar()) {
       if (d.estado == EstadoAnalisis.error) {
@@ -207,7 +217,10 @@ class ServicioClinico {
       _avisar();
     }
     // La IA queda cargada en memoria desde que se abre la app.
-    unawaited(ia.precalentar().catchError((Object _) {}));
+    if (!_precalentado) {
+      _precalentado = true;
+      unawaited(ia.precalentar().catchError((Object _) {}));
+    }
     await _procesar();
   }
 

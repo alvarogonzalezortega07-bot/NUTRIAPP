@@ -65,25 +65,40 @@ class _ComentarioIaState extends State<ComentarioIa> {
         }
         final t = s.data;
         if (t == null) return const SizedBox.shrink();
-        return Container(
+        return Padding(
           key: Key('comentario_ia_${widget.clave}'),
-          margin: const EdgeInsets.symmetric(vertical: 8),
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            color: const Color(0xFFF3F0FF),
-            border: Border.all(color: const Color(0xFFD9CCFF)),
-          ),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('✨', style: TextStyle(fontSize: 16)),
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(colors: [Color(0xFF8E5CFF), Color(0xFF4FA3FF)]),
+              ),
+              child: const Text('✨', style: TextStyle(fontSize: 16)),
+            ),
             const SizedBox(width: 8),
             Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(t, style: const TextStyle(fontSize: 13, height: 1.35)),
-                const SizedBox(height: 4),
-                const Text('Gemma 4 · orientativo, sobre datos validados por el motor',
-                    style: TextStyle(fontSize: 10, color: Color(0xFF7A6BA8))),
-              ]),
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(colors: [Color(0xFFF3EEFF), Color(0xFFEAF3FF)]),
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(20),
+                    topRight: Radius.circular(20),
+                    bottomRight: Radius.circular(20),
+                    bottomLeft: Radius.circular(4),
+                  ),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(t, style: const TextStyle(fontSize: 13, height: 1.35)),
+                  const SizedBox(height: 4),
+                  const Text('Gemma 4 · orientativo, sobre datos validados por el motor',
+                      style: TextStyle(fontSize: 10, color: Color(0xFF7A6BA8))),
+                ]),
+              ),
             ),
           ]),
         );

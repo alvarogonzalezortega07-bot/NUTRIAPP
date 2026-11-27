@@ -308,6 +308,27 @@ class _Documentos extends StatelessWidget {
                           texto: 'Preparando Gemma 4 · $preparando % (solo la primera vez)',
                           valor: preparando! / 100),
                     )
+                  else if (d.estado == EstadoAnalisis.analizado)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
+                      child: Row(key: Key('analizado_${d.id}'), children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                              color: const Color(0xFFE6F6EC), borderRadius: BorderRadius.circular(10)),
+                          child: const Text('Analizado ✅',
+                              style: TextStyle(
+                                  fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF14663C))),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                              '${d.hallazgos.length} ${d.hallazgos.length == 1 ? 'dato extraído' : 'datos extraídos'}',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11, color: ColoresApp.textoSecundario)),
+                        ),
+                      ]),
+                    )
                   else if (d.estado == EstadoAnalisis.error)
                     const Padding(
                       padding: EdgeInsets.fromLTRB(30, 0, 8, 4),

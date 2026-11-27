@@ -161,6 +161,8 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('resumen_clinico')), findsOneWidget);
+    expect(find.text('Analizado ✅'), findsOneWidget); // aviso persistente
+    expect(find.byKey(const Key('progreso_analisis')), findsNothing);
     expect(find.byKey(const Key('resultado_glucosa')), findsOneWidget);
     expect(find.byKey(const Key('resultado_ferritina')), findsOneWidget);
     expect(find.byKey(const Key('ajuste_limitarSodio')), findsOneWidget);

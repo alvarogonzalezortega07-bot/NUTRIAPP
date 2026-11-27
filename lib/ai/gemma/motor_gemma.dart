@@ -108,9 +108,17 @@ class MotorGemma implements MotorAnalisis {
     return c.stream;
   }
 
-  Future<InferenceModel> _obtenerModelo() async {
+  /// Una sola carga en memoria aunque la pidan a la vez la precarga del
+  /// arranque y un análisis (evita cargar el modelo dos veces).
+  Future<InferenceModel>? _cargando;
+
+  Future<InferenceModel> _obtenerModelo() {
     final m = _modelo;
-    if (m != null && !m.isClosed) return m;
+    if (m != null && !m.isClosed) return Future.value(m);
+    return _cargando ??= _cargarModelo().whenComplete(() => _cargando = null);
+  }
+
+  Future<InferenceModel> _cargarModelo() async {
     await _iniciar();
     final d = await _descarga(_variante);
     if (!await d.listo()) throw StateError('La IA local aún se está preparando.');

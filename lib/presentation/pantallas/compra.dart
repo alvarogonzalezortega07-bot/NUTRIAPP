@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/compra/servicio_compra.dart';
+import '../../domain/alimentos/alimento.dart';
 import '../../domain/compra/lista_compra.dart';
 import '../tema/carpetas.dart';
 import '../widgets/cabecera_carpeta.dart';
@@ -83,27 +84,13 @@ class _PantallaCompraState extends State<PantallaCompra> {
     for (final a in l.articulos) {
       (grupos[a.grupo.etiqueta] ??= []).add(a);
     }
+    final total = l.articulos.length;
+    final hechos = total - pendientes;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Aparicion(
-          orden: 0,
-          child: CabeceraCarpeta(
-            carpeta: Carpeta.compra,
-            subtitulo: 'Desde ${tituloPlan(l.plan)}',
-            pie: Wrap(spacing: 8, runSpacing: 8, children: [
-              ChipCabecera(
-                  icono: Icons.shopping_cart_rounded,
-                  texto: '$pendientes por comprar',
-                  carpeta: Carpeta.compra),
-              ChipCabecera(
-                  icono: Icons.check_circle_rounded,
-                  texto: '${l.articulos.length - pendientes} en la cesta',
-                  carpeta: Carpeta.compra),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 14),
+        Aparicion(orden: 0, child: _Cesta(hechos: hechos, total: total, titulo: tituloPlan(l.plan))),
+        const SizedBox(height: 12),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: SegmentedButton<String>(
@@ -120,80 +107,216 @@ class _PantallaCompraState extends State<PantallaCompra> {
             },
           ),
         ),
-        const SizedBox(height: 10),
-        Card(
-          color: Colors.white,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${tituloPlan(l.plan)} · versión ${l.plan.version}',
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text(l.periodo.etiqueta),
-                const SizedBox(height: 4),
-                Text(
-                  '$pendientes pendientes de ${l.articulos.length} · '
-                  'Cada día se come una opción por comida (día 1: opción 1, '
-                  'día 2: opción 2…); la lista suma solo esas cantidades.',
-                  key: const Key('resumen_compra'),
-                  style: const TextStyle(
-                      fontSize: 12, color: ColoresApp.textoSecundario),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
+        Text('📅 ${l.periodo.etiqueta} · $pendientes por comprar',
+            key: const Key('resumen_compra'),
+            style: const TextStyle(fontSize: 12, color: ColoresApp.textoSecundario)),
         for (final e in grupos.entries) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 10, 4, 4),
-            child: Text(e.key.toUpperCase(),
-                style: TextStyle(
-                    fontSize: 12,
-                    letterSpacing: 1.3,
-                    fontWeight: FontWeight.w800,
-                    color: Carpeta.compra.colorOscuro)),
-          ),
-          Card(
-            color: Colors.white,
-            margin: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (final a in e.value)
-                  CheckboxListTile(
-                    key: Key('compra_${a.alimentoId}'),
-                    value: l.adquiridos.contains(a.alimentoId),
-                    onChanged: (v) => _marcar(a.alimentoId, v ?? false),
-                    title: Text(
-                      a.nombre,
-                      style: TextStyle(
-                        decoration: l.adquiridos.contains(a.alimentoId)
-                            ? TextDecoration.lineThrough
-                            : null,
-                      ),
-                    ),
-                    subtitle: Text([
-                      if (a.perecedero) 'Perecedero',
-                      if (a.pesoCocinado) 'Peso ya cocinado',
-                    ].join(' · ')),
-                    secondary: Text(a.cantidadCompra,
-                        key: Key('cantidad_${a.alimentoId}'),
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-                    controlAffinity: ListTileControlAffinity.leading,
-                  ),
-              ],
-            ),
+          const SizedBox(height: 14),
+          _GrupoCompra(
+            grupo: e.value.first.grupo,
+            articulos: e.value,
+            adquiridos: l.adquiridos,
+            alMarcar: _marcar,
           ),
         ],
         const SizedBox(height: 12),
         const Text(
-          'Cantidades redondeadas al alza a 50 g. Los alimentos marcados como '
-          '«peso ya cocinado» (arroz, pasta, legumbres, patata) aparecen en el '
-          'peso del plato preparado.',
-          style: TextStyle(fontSize: 11, color: ColoresApp.textoSecundario),
+          '🔎 Cantidades redondeadas a 50 g. 🍳 = peso del plato ya cocinado '
+          '(arroz, pasta, legumbres, patata). 🧊 = perecedero, cómpralo cerca del día.',
+          style: TextStyle(fontSize: 10.5, color: ColoresApp.textoSecundario),
         ),
       ],
     );
   }
+}
+
+
+/// Anillo de progreso de la cesta.
+class _Cesta extends StatelessWidget {
+  const _Cesta({required this.hechos, required this.total, required this.titulo});
+  final int hechos;
+  final int total;
+  final String titulo;
+
+  @override
+  Widget build(BuildContext context) {
+    const c = Carpeta.compra;
+    final v = total == 0 ? 0.0 : hechos / total;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: c.degradadoVivo,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [BoxShadow(color: c.colorOscuro.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 8))],
+      ),
+      child: Row(children: [
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: v),
+          duration: const Duration(milliseconds: 900),
+          curve: Curves.easeOutCubic,
+          builder: (context, x, _) => SizedBox(
+            width: 84,
+            height: 84,
+            child: Stack(alignment: Alignment.center, children: [
+              SizedBox.expand(
+                child: CircularProgressIndicator(
+                  value: x,
+                  strokeWidth: 9,
+                  strokeCap: StrokeCap.round,
+                  color: Colors.white,
+                  backgroundColor: Colors.white.withValues(alpha: 0.25),
+                ),
+              ),
+              Column(mainAxisSize: MainAxisSize.min, children: [
+                const Text('🛒', style: TextStyle(fontSize: 22)),
+                Text('${(x * 100).round()} %',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
+              ]),
+            ]),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(titulo.toUpperCase(),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: 0.8)),
+            const SizedBox(height: 6),
+            Text('$hechos de $total en la cesta',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
+            const SizedBox(height: 4),
+            const Text('Toca un artículo para marcarlo',
+                style: TextStyle(color: Colors.white, fontSize: 11.5)),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Grupo de alimentos con su color, icono y fichas de artículos.
+class _GrupoCompra extends StatelessWidget {
+  const _GrupoCompra({
+    required this.grupo,
+    required this.articulos,
+    required this.adquiridos,
+    required this.alMarcar,
+  });
+
+  final GrupoAlimento grupo;
+  final List<ArticuloCompra> articulos;
+  final Set<String> adquiridos;
+  final Future<void> Function(String, bool) alMarcar;
+
+  static (String, Color) estilo(GrupoAlimento g) => switch (g) {
+        GrupoAlimento.verdura => ('🥦', const Color(0xFF2E9E4F)),
+        GrupoAlimento.fruta => ('🍊', const Color(0xFFF08C00)),
+        GrupoAlimento.proteina => ('🐟', const Color(0xFFD94B4B)),
+        GrupoAlimento.legumbre => ('🫘', const Color(0xFF9C6B30)),
+        GrupoAlimento.lacteo => ('🥛', const Color(0xFF4FA3FF)),
+        GrupoAlimento.cereal => ('🌾', const Color(0xFFD9A400)),
+        GrupoAlimento.tuberculo => ('🥔', const Color(0xFFB07A3B)),
+        GrupoAlimento.grasa => ('🫒', const Color(0xFF6B8E23)),
+        GrupoAlimento.frutosSecos => ('🥜', const Color(0xFF8D5A2B)),
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final (emoji, color) = estilo(grupo);
+    final hechos = articulos.where((a) => adquiridos.contains(a.alimentoId)).length;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+            child: Text(emoji, style: const TextStyle(fontSize: 20)),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(grupo.etiqueta.toUpperCase(),
+                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.0, color: color, fontSize: 12.5)),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+            child: Text('$hechos/${articulos.length}',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11.5)),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        for (final a in articulos) _Ficha(a: a, color: color, hecho: adquiridos.contains(a.alimentoId), alMarcar: alMarcar),
+      ]),
+    );
+  }
+}
+
+class _Ficha extends StatelessWidget {
+  const _Ficha({required this.a, required this.color, required this.hecho, required this.alMarcar});
+  final ArticuloCompra a;
+  final Color color;
+  final bool hecho;
+  final Future<void> Function(String, bool) alMarcar;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Material(
+          color: hecho ? color.withValues(alpha: 0.08) : const Color(0xFFF8F8F6),
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            key: Key('compra_${a.alimentoId}'),
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => alMarcar(a.alimentoId, !hecho),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Row(children: [
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 220),
+                    width: 26,
+                    height: 26,
+                    decoration: BoxDecoration(
+                      color: hecho ? color : Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: color, width: 2),
+                    ),
+                    child: hecho
+                        ? Icon(Icons.check_rounded,
+                            key: Key('marcado_${a.alimentoId}'), size: 18, color: Colors.white)
+                        : null,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      '${a.nombre}${a.perecedero ? ' 🧊' : ''}${a.pesoCocinado ? ' 🍳' : ''}',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        decoration: hecho ? TextDecoration.lineThrough : null,
+                        color: hecho ? ColoresApp.textoSecundario : ColoresApp.texto,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
+                    child: Text(a.cantidadCompra,
+                        key: Key('cantidad_${a.alimentoId}'),
+                        style: TextStyle(fontWeight: FontWeight.w900, color: color, fontSize: 12.5)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      );
 }

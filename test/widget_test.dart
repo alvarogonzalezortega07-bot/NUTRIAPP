@@ -361,13 +361,13 @@ void main() {
     await tester.tap(find.byKey(const Key('portada_compra')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('resumen_compra')), findsOneWidget);
-    final casilla = find.byType(CheckboxListTile).first;
-    expect(casilla, findsOneWidget);
-    expect(tester.widget<CheckboxListTile>(casilla).value, isFalse);
-    await tester.tap(casilla);
+    bool clave(Widget w, String p) =>
+        w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith(p);
+    final ficha = find.byWidgetPredicate((w) => w is InkWell && clave(w, 'compra_')).first;
+    expect(find.byWidgetPredicate((w) => clave(w, 'marcado_')), findsNothing);
+    await tester.tap(ficha);
     await tester.pumpAndSettle();
-    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile).first).value,
-        isTrue);
+    expect(find.byWidgetPredicate((w) => clave(w, 'marcado_')), findsOneWidget);
     await tester.tap(find.text('Mes'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Mes completo (días 1–30)'), findsOneWidget);
@@ -709,7 +709,7 @@ void main() {
     expect(find.byKey(const Key('suplemento_creatina')), findsOneWidget);
     await tester.tap(find.text('Omega 3 (EPA + DHA)'));
     await tester.pumpAndSettle();
-    expect(find.text('DOSIS ESTUDIADA'), findsOneWidget);
+    expect(find.text('📏 DOSIS ESTUDIADA'), findsOneWidget);
     expect(find.textContaining('250 mg/día'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
