@@ -26,6 +26,7 @@ import 'package:nutriapp/data/copias/cifrador_copias.dart';
 import 'package:nutriapp/data/informes/pdf_informe.dart';
 import 'package:nutriapp/data/informes/pdf_plan.dart';
 import 'package:nutriapp/composicion.dart';
+import 'package:nutriapp/application/ajustes/servicio_ajustes.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
 import 'package:nutriapp/domain/alimentos/base_completa.dart';
 import 'package:nutriapp/domain/escaner/producto.dart';
@@ -197,7 +198,8 @@ NutriApp appPrueba(
     AbrirCamara? abrirCamara,
     ServicioCopias? copias,
     GestorClave? gestorClave,
-    ServicioClinico? clinico}) {
+    ServicioClinico? clinico,
+    ServicioAjustes? ajustes}) {
   final perfiles = perfil ?? RepositorioPerfilMemoria();
   final dietas = servicioDietasPrueba(perfiles, planes ?? RepositorioPlanesMemoria());
   final c = clinico ?? clinicoPrueba();
@@ -233,6 +235,7 @@ NutriApp appPrueba(
           fuente: const FuenteActualizacionesWeb('https://ejemplo.invalido/version.json'),
           instalador: const InstaladorApkNulo()),
       cargarBaseCompleta: () async => baseCompletaPrueba,
+      ajustes: ajustes,
     ),
   );
 }

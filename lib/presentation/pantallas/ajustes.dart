@@ -5,13 +5,19 @@ import '../../application/actualizacion/servicio_actualizacion.dart';
 import '../../application/copias/servicio_copias.dart';
 import '../tema/carpetas.dart';
 import '../tema/version.dart';
+import 'ajustes_extra.dart';
+import '../../application/ajustes/servicio_ajustes.dart';
+import '../../application/clinico/servicio_clinico.dart';
 
 /// Ajustes. Incluye las copias de seguridad cifradas (crear, verificar y
 /// restaurar). Devuelve `true` al cerrarse si se han restaurado datos.
 class PantallaAjustes extends StatefulWidget {
-  const PantallaAjustes({super.key, required this.copias, this.actualizacion});
+  const PantallaAjustes(
+      {super.key, required this.copias, this.actualizacion, this.ajustes, this.clinico});
 
   final ServicioCopias copias;
+  final ServicioAjustes? ajustes;
+  final ServicioClinico? clinico;
 
   /// Diagnóstico de las actualizaciones automáticas (sin avisos en la app).
   final ServicioActualizacion? actualizacion;
@@ -173,14 +179,6 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
 
   @override
   Widget build(BuildContext context) {
-    const otras = [
-      ('Apariencia', 'Clara, oscura o automática', Icons.palette),
-      ('Tamaño de texto', 'Accesibilidad', Icons.text_fields),
-      ('Notificaciones', 'Comidas, hidratación, nuevo mes', Icons.notifications),
-      ('IA local', 'Gemma 4 E4B · pendiente de descarga', Icons.memory),
-      ('Sincronización automática', 'Google Drive del usuario (próximamente)', Icons.sync),
-      ('Diagnóstico', 'Registro de errores exportable', Icons.bug_report),
-    ];
     final c = Carpeta.perfil;
     return PopScope(
       canPop: false,
@@ -315,14 +313,36 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
             ),
             if (widget.actualizacion != null)
               _DiagnosticoActualizacion(servicio: widget.actualizacion!),
-            for (final (titulo, sub, icono) in otras)
+            if (widget.ajustes != null)
               ListTile(
-                leading: Icon(icono),
-                title: Text(titulo),
-                subtitle: Text(sub),
+                key: const Key('ajuste_texto'),
+                leading: const Icon(Icons.text_fields_rounded),
+                title: const Text('Tamaño de texto'),
+                subtitle: const Text('Accesibilidad: se aplica en toda la app'),
                 trailing: const Icon(Icons.chevron_right),
-                enabled: false,
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => PantallaTamanoTexto(ajustes: widget.ajustes!))),
               ),
+            if (widget.clinico != null)
+              ListTile(
+                key: const Key('ajuste_ia'),
+                leading: const Icon(Icons.memory_rounded),
+                title: const Text('IA local (Gemma 4)'),
+                subtitle: const Text('Estado, descarga y prueba de rendimiento'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => PantallaIaLocal(clinico: widget.clinico!))),
+              ),
+            ListTile(
+              key: const Key('ajuste_diagnostico'),
+              leading: const Icon(Icons.bug_report_rounded),
+              title: const Text('Diagnóstico'),
+              subtitle: const Text('Informe técnico para copiar y enviar'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => PantallaDiagnostico(
+                      clinico: widget.clinico, actualizacion: widget.actualizacion))),
+            ),
           ],
         ),
       ),
@@ -369,7 +389,12 @@ class _DiagnosticoActualizacionState extends State<_DiagnosticoActualizacion>
     try {
       final d = await i.diagnostico();
       final p = await i.permisoConcedido();
-      if (mounted) setState(() => (_sistema, _permiso) = (d, p));
+      if (mounted) {
+        setState(() {
+          _sistema = d;
+          _permiso = p;
+        });
+      }
     } on Object {
       // Web o pruebas: sin diagnóstico del sistema.
     }

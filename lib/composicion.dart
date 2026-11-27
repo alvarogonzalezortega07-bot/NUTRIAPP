@@ -1,3 +1,5 @@
+import 'application/ajustes/servicio_ajustes.dart';
+import 'data/ajustes/repositorio_ajustes_cifrado.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -58,7 +60,12 @@ class Dependencias {
     required this.actualizacion,
     required this.asistente,
     required Future<BaseCompleta> Function() cargarBaseCompleta,
-  }) : _cargarBaseCompleta = cargarBaseCompleta;
+    ServicioAjustes? ajustes,
+  })  : _cargarBaseCompleta = cargarBaseCompleta,
+        ajustes = ajustes ?? ServicioAjustes(RepositorioAjustesMemoria());
+
+  /// Ajustes persistentes (tamaño de texto…).
+  final ServicioAjustes ajustes;
 
   final RepositorioPerfil perfiles;
   final ServicioDietas dietas;
@@ -112,7 +119,9 @@ Dependencias crearDependencias() {
   final RepositorioHidratacion agua;
   final RepositorioClinico clinicoRepo;
   final CacheAsistente cacheAsistente;
+  final RepositorioAjustes repoAjustes;
   if (kIsWeb) {
+    repoAjustes = RepositorioAjustesMemoria();
     cacheAsistente = CacheAsistenteMemoria();
     clinicoRepo = RepositorioClinicoMemoria();
     agua = RepositorioHidratacionMemoria();
@@ -131,6 +140,7 @@ Dependencias crearDependencias() {
     );
     documentos = almacen;
     gestor = almacen;
+    repoAjustes = RepositorioAjustesCifrado(almacen);
     mediciones = RepositorioMedicionesCifrado(almacen);
     agua = RepositorioHidratacionCifrado(almacen);
     clinicoRepo = RepositorioClinicoCifrado(almacen);
@@ -183,5 +193,6 @@ Dependencias crearDependencias() {
       instalador: kIsWeb ? const InstaladorApkNulo() : const InstaladorApkAndroid(),
     ),
     cargarBaseCompleta: cargarBaseCompleta,
+    ajustes: ServicioAjustes(repoAjustes),
   );
 }

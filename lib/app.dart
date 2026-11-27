@@ -45,8 +45,14 @@ class NutriApp extends StatelessWidget {
       darkTheme: temaOscuro(),
       themeMode: ThemeMode.light,
       // El asistente Gemma está disponible en todas las pantallas.
-      builder: (context, child) =>
-          AmbitoAsistente(servicio: dependencias.asistente, child: child!),
+      // Tamaño de texto elegido en Ajustes (se aplica al instante).
+      builder: (context, child) => ValueListenableBuilder<double>(
+        valueListenable: dependencias.ajustes.escalaTexto,
+        builder: (context, escala, _) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
+          child: AmbitoAsistente(servicio: dependencias.asistente, child: child!),
+        ),
+      ),
       home: Arranque(
         gestor: dependencias.gestorClave,
         app: Armazon(
@@ -82,6 +88,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(widget.dependencias.ajustes.cargar());
     final a = widget.dependencias.actualizacion;
     unawaited(a.comprobar());
     // Mientras usas la app también busca versiones nuevas: así la nueva se
@@ -141,7 +148,9 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
       MaterialPageRoute(
           builder: (_) => PantallaAjustes(
               copias: widget.dependencias.copias,
-              actualizacion: widget.dependencias.actualizacion)),
+              actualizacion: widget.dependencias.actualizacion,
+              ajustes: widget.dependencias.ajustes,
+              clinico: widget.dependencias.clinico)),
     );
     if (!mounted) return;
     if (restaurado == true) {
