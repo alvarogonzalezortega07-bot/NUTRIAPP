@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../tema/carpetas.dart';
 import 'icono_carpeta.dart';
 
-/// Barra inferior ligera con los mismos iconos 3D de la portada: Perfil,
-/// Informes, DIETA ACTUAL (central y destacada) y Mis dietas. El resto de
-/// apartados (Suplementos, Evolución, Escáner, Compra) se abre desde la
+/// Barra inferior con los mismos iconos 3D de la portada: Perfil, Informes,
+/// INICIO (botón central destacado con la casa), Dieta y Mis dietas. El resto
+/// de apartados (Suplementos, Evolución, Escáner, Compra) se abre desde la
 /// portada.
 class BarraInferior extends StatelessWidget {
   const BarraInferior({
@@ -26,7 +26,7 @@ class BarraInferior extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 76,
+          height: 78,
           child: Row(
             children: [
               for (final c in Carpeta.barraIzquierda)
@@ -41,9 +41,9 @@ class BarraInferior extends StatelessWidget {
                   ),
                 ),
               Expanded(
-                child: _BotonCentral(
-                  activa: activa == Carpeta.dietaActual,
-                  alPulsar: () => alSeleccionar(Carpeta.dietaActual),
+                child: _BotonInicio(
+                  activa: activa == Carpeta.inicio,
+                  alPulsar: () => alSeleccionar(Carpeta.inicio),
                 ),
               ),
               for (final c in Carpeta.barraDerecha)
@@ -128,39 +128,116 @@ class _Elemento extends StatelessWidget {
   }
 }
 
-class _BotonCentral extends StatelessWidget {
-  const _BotonCentral({required this.activa, required this.alPulsar});
+/// Botón INICIO central: casa 3D realista sobre un pulsador cuadrado con
+/// aro arcoíris que reúne los colores de todos los apartados, brillo de
+/// cristal y halo. Sobresale de la barra y late suavemente al estar activo.
+class _BotonInicio extends StatelessWidget {
+  const _BotonInicio({required this.activa, required this.alPulsar});
 
   final bool activa;
   final VoidCallback alPulsar;
 
+  static final _arcoiris = SweepGradient(colors: [
+    Carpeta.perfil.colorClaro,
+    Carpeta.informes.colorClaro,
+    Carpeta.suplementacion.colorClaro,
+    Carpeta.escaner.colorClaro,
+    Carpeta.dietaActual.colorClaro,
+    Carpeta.compra.colorClaro,
+    Carpeta.evolucion.colorClaro,
+    Carpeta.perfil.colorClaro,
+  ]);
+
   @override
   Widget build(BuildContext context) {
+    const t = 54.0;
     return Semantics(
       button: true,
       selected: activa,
-      label: Carpeta.dietaActual.etiquetaCorta,
+      label: 'Inicio',
       excludeSemantics: true,
-      child: InkWell(
+      child: GestureDetector(
+        key: const Key('barra_inicio'),
+        behavior: HitTestBehavior.opaque,
         onTap: alPulsar,
-        customBorder: const CircleBorder(),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            AnimatedScale(
-              duration: const Duration(milliseconds: 200),
-              scale: activa ? 1.06 : 1.0,
-              child: const IconoCarpeta(carpeta: Carpeta.dietaActual, tamano: 42),
-            ),
-            const SizedBox(height: 1),
-            Text(
-              Carpeta.dietaActual.etiquetaCorta,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: Carpeta.dietaActual.colorOscuro,
+            Transform.translate(
+              offset: const Offset(0, -6),
+              child: AnimatedScale(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutBack,
+                scale: activa ? 1.08 : 1.0,
+                child: Container(
+                  width: t,
+                  height: t,
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    gradient: _arcoiris,
+                    borderRadius: BorderRadius.circular(t * 0.30),
+                    boxShadow: [
+                      BoxShadow(
+                          color: Carpeta.informes.colorClaro.withValues(alpha: activa ? 0.55 : 0.35),
+                          blurRadius: activa ? 18 : 12,
+                          offset: const Offset(-3, 4)),
+                      BoxShadow(
+                          color: Carpeta.dietaActual.colorClaro.withValues(alpha: activa ? 0.55 : 0.35),
+                          blurRadius: activa ? 18 : 12,
+                          offset: const Offset(3, 4)),
+                    ],
+                  ),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(t * 0.26),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFFFFFFFF), Color(0xFFF4F1EA), Color(0xFFE6EEFF)],
+                      ),
+                    ),
+                    child: Stack(alignment: Alignment.center, children: [
+                      Positioned(
+                        top: 4,
+                        left: 6,
+                        child: Container(
+                          width: t * 0.42,
+                          height: t * 0.16,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            gradient: LinearGradient(colors: [
+                              Colors.white.withValues(alpha: 0.95),
+                              Colors.white.withValues(alpha: 0.0),
+                            ]),
+                          ),
+                        ),
+                      ),
+                      Image.asset(
+                        Carpeta.inicio.imagen,
+                        width: t * 0.62,
+                        height: t * 0.62,
+                        filterQuality: FilterQuality.high,
+                        errorBuilder: (context, error, pila) =>
+                            Icon(Icons.home_rounded, size: t * 0.5, color: Carpeta.inicio.colorOscuro),
+                      ),
+                    ]),
+                  ),
+                ),
               ),
             ),
+            ShaderMask(
+              shaderCallback: (r) => LinearGradient(colors: [
+                Carpeta.perfil.colorOscuro,
+                Carpeta.informes.colorOscuro,
+                Carpeta.dietaActual.colorOscuro,
+              ]).createShader(r),
+              child: Text('Inicio',
+                  style: TextStyle(
+                      fontSize: 11.5,
+                      color: Colors.white,
+                      fontWeight: activa ? FontWeight.w900 : FontWeight.w800)),
+            ),
+            const SizedBox(height: 6),
           ],
         ),
       ),

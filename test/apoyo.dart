@@ -7,6 +7,8 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/app.dart';
 import 'package:nutriapp/ai/motor_analisis.dart';
+import 'package:nutriapp/application/actualizacion/servicio_actualizacion.dart';
+import 'package:nutriapp/data/actualizacion/actualizador_android.dart';
 import 'package:nutriapp/application/clinico/servicio_clinico.dart';
 import 'package:nutriapp/application/compra/servicio_compra.dart';
 import 'package:nutriapp/application/copias/gestor_clave.dart';
@@ -215,6 +217,10 @@ NutriApp appPrueba(
           perfiles: perfiles,
           reloj: noviembre2026),
       clinico: c,
+      actualizacion: ServicioActualizacion(
+          buildInstalado: 0,
+          fuente: const FuenteActualizacionesWeb('https://ejemplo.invalido/version.json'),
+          instalador: const InstaladorApkNulo()),
       cargarBaseCompleta: () async => baseCompletaPrueba,
     ),
   );

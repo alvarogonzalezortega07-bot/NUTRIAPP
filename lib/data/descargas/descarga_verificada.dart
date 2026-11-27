@@ -4,12 +4,12 @@ import 'dart:isolate';
 
 import 'package:cryptography/cryptography.dart';
 
-/// Descarga resistente del modelo: reanuda donde se quedó (cabecera Range)
+/// Descarga resistente (modelo de IA y actualizaciones de la app): reanuda donde se quedó (cabecera Range)
 /// tras cortes de red, cierres de la app o reinicios, reintenta con espera
 /// creciente y verifica la huella SHA-256 publicada en el catálogo antes de
-/// darlo por bueno. El modelo nunca va en el repositorio ni en la APK.
-class DescargaModelo {
-  DescargaModelo({
+/// darlo por bueno.
+class DescargaVerificada {
+  DescargaVerificada({
     required this.url,
     required this.destino,
     required this.tamano,

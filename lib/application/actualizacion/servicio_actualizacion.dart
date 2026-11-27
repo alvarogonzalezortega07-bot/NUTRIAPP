@@ -1,0 +1,157 @@
+import 'dart:async';
+
+/// Versión publicada de la app (manifiesto `version.json` de cada versión).
+class VersionDisponible {
+  const VersionDisponible({
+    required this.version,
+    required this.build,
+    required this.url,
+    required this.tamano,
+    required this.sha256,
+  });
+
+  final String version;
+  final int build;
+  final String url;
+  final int tamano;
+  final String sha256;
+
+  static VersionDisponible? deJson(Map<String, Object?> j) {
+    final b = (j['build'] as num?)?.toInt();
+    final url = j['apk'] as String?;
+    final t = (j['tamano'] as num?)?.toInt();
+    final h = j['sha256'] as String?;
+    if (b == null || url == null || t == null || h == null || h.length != 64) return null;
+    if (!url.startsWith('https://')) return null; // solo descargas seguras
+    return VersionDisponible(
+        version: j['version'] as String? ?? '0.1.$b', build: b, url: url, tamano: t, sha256: h);
+  }
+}
+
+abstract interface class FuenteActualizaciones {
+  /// Última versión publicada, o null si no se puede consultar.
+  Future<VersionDisponible?> ultima();
+}
+
+abstract interface class InstaladorApk {
+  /// Android permite a NUTRIAPP instalar sus propias actualizaciones.
+  Future<bool> permisoConcedido();
+
+  /// Abre el ajuste «Instalar apps desconocidas» de NUTRIAPP (una sola vez).
+  Future<void> pedirPermiso();
+
+  /// La app es su propia instaladora: Android actualiza sin preguntar.
+  Future<bool> silenciosa();
+
+  /// Descarga (reanudable) y verifica la huella SHA-256. Devuelve la ruta.
+  Future<String> descargar(VersionDisponible v, void Function(int porcentaje) progreso);
+
+  Future<void> instalar(String ruta);
+}
+
+enum FaseActualizacion {
+  /// Sin versión de publicación (desarrollo o web): no se actualiza.
+  desactivada,
+  alDia,
+  descargando,
+
+  /// Descargada y verificada: se instala sola al salir de la app.
+  lista,
+
+  /// Falta el permiso de Android (una vez) o confirmar la primera vez.
+  requiereToque,
+  error,
+}
+
+/// Actualización automática: al abrir la app comprueba si hay versión
+/// nueva, la descarga en segundo plano, verifica su huella y la instala al
+/// dejar la app en segundo plano (sin preguntar desde la segunda vez:
+/// Android solo pide confirmación la primera, porque la versión instalada a
+/// mano tiene como instalador al navegador). Android comprueba además que la
+/// firma coincide antes de reemplazar la app, así que tus datos se conservan.
+class ServicioActualizacion {
+  ServicioActualizacion({
+    required this.buildInstalado,
+    required this.fuente,
+    required this.instalador,
+  });
+
+  final int buildInstalado;
+  final FuenteActualizaciones fuente;
+  final InstaladorApk instalador;
+
+  final _cambios = StreamController<void>.broadcast();
+  Stream<void> get cambios => _cambios.stream;
+
+  FaseActualizacion _fase = FaseActualizacion.alDia;
+  FaseActualizacion get fase => buildInstalado <= 0 ? FaseActualizacion.desactivada : _fase;
+
+  VersionDisponible? _disponible;
+  VersionDisponible? get disponible => _disponible;
+
+  int? _progreso;
+  int? get progreso => _progreso;
+
+  String? _ruta;
+  bool _comprobando = false;
+
+  void _poner(FaseActualizacion f) {
+    _fase = f;
+    _cambios.add(null);
+  }
+
+  Future<void> comprobar() async {
+    if (buildInstalado <= 0 || _comprobando) return;
+    if (_fase == FaseActualizacion.lista || _fase == FaseActualizacion.requiereToque) return;
+    _comprobando = true;
+    try {
+      final v = await fuente.ultima();
+      if (v == null || v.build <= buildInstalado) {
+        _poner(FaseActualizacion.alDia);
+        return;
+      }
+      _disponible = v;
+      _poner(FaseActualizacion.descargando);
+      _ruta = await instalador.descargar(v, (p) {
+        _progreso = p;
+        _cambios.add(null);
+      });
+      _progreso = null;
+      final automatica = await instalador.permisoConcedido() && await instalador.silenciosa();
+      _poner(automatica ? FaseActualizacion.lista : FaseActualizacion.requiereToque);
+    } on Object {
+      _progreso = null;
+      _poner(FaseActualizacion.error);
+    } finally {
+      _comprobando = false;
+    }
+  }
+
+  /// Botón del aviso (solo la primera vez): da el permiso o confirma.
+  Future<void> actualizarAhora() async {
+    final r = _ruta;
+    if (r == null) return;
+    if (!await instalador.permisoConcedido()) {
+      await instalador.pedirPermiso();
+      return;
+    }
+    await instalador.instalar(r);
+  }
+
+  /// Al salir de la app: instalación sin preguntas si Android lo permite.
+  Future<void> alPasarASegundoPlano() async {
+    final r = _ruta;
+    if (r == null || _fase != FaseActualizacion.lista) return;
+    try {
+      await instalador.instalar(r);
+    } on Object {
+      _poner(FaseActualizacion.requiereToque);
+    }
+  }
+}
+
+/// Número de compilación a partir de la versión «0.1.N» (0 = desarrollo).
+int buildDeVersion(String v) {
+  final m = RegExp(r'^\d+\.\d+\.(\d+)$').firstMatch(v.trim());
+  return m == null ? 0 : int.parse(m.group(1)!);
+}

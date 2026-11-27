@@ -66,7 +66,7 @@ enum Carpeta {
   /// Accesos de la barra inferior a izquierda y derecha del botón central.
   /// Compra y Escáner no van en la barra: se abren desde la portada.
   static const List<Carpeta> barraIzquierda = [perfil, informes];
-  static const List<Carpeta> barraDerecha = [misDietas];
+  static const List<Carpeta> barraDerecha = [dietaActual, misDietas];
 
   /// Fondo suave del interior de cada apartado, acorde con su tema.
   Color get fondoInterior => Color.lerp(const Color(0xFFFBFAF7), colorClaro, 0.16)!;

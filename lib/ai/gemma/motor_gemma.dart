@@ -7,7 +7,7 @@ import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../motor_analisis.dart';
-import 'descarga_modelo.dart';
+import '../../data/descargas/descarga_verificada.dart';
 
 MotorAnalisis crearMotorIa() => MotorGemma();
 
@@ -31,10 +31,10 @@ class MotorGemma implements MotorAnalisis {
   LiteRtLmVariant get _variante => _usarE2b ? _e2b : _e4b;
   String get _nombre => _usarE2b ? 'Gemma 4 E2B' : 'Gemma 4 E4B';
 
-  Future<DescargaModelo> _descarga(LiteRtLmVariant v) async {
+  Future<DescargaVerificada> _descarga(LiteRtLmVariant v) async {
     final dir = await getApplicationSupportDirectory();
     final a = v.file;
-    return DescargaModelo(
+    return DescargaVerificada(
       url: a.url,
       destino: File('${dir.path}${Platform.pathSeparator}modelos'
           '${Platform.pathSeparator}${a.installFilename}'),

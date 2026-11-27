@@ -1,0 +1,93 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nutriapp/application/actualizacion/servicio_actualizacion.dart';
+
+class _Fuente implements FuenteActualizaciones {
+  _Fuente(this.v);
+  VersionDisponible? v;
+  @override
+  Future<VersionDisponible?> ultima() async => v;
+}
+
+class _Instalador implements InstaladorApk {
+  bool permiso = true;
+  bool propia = true;
+  int descargas = 0;
+  final instaladas = <String>[];
+  bool pidioPermiso = false;
+
+  @override
+  Future<bool> permisoConcedido() async => permiso;
+  @override
+  Future<void> pedirPermiso() async => pidioPermiso = true;
+  @override
+  Future<bool> silenciosa() async => propia;
+  @override
+  Future<String> descargar(VersionDisponible v, void Function(int) progreso) async {
+    descargas++;
+    progreso(50);
+    progreso(100);
+    return '/tmp/nutriapp-${v.build}.apk';
+  }
+
+  @override
+  Future<void> instalar(String ruta) async => instaladas.add(ruta);
+}
+
+VersionDisponible _v(int b) => VersionDisponible(
+    version: '0.1.$b', build: b, url: 'https://x/app.apk', tamano: 100, sha256: 'a' * 64);
+
+void main() {
+  test('versión a partir de NUTRIAPP_VERSION', () {
+    expect(buildDeVersion('0.1.62'), 62);
+    expect(buildDeVersion('desarrollo'), 0);
+  });
+
+  test('manifiesto: solo descargas https con huella SHA-256 completa', () {
+    final ok = {'version': '0.1.70', 'build': 70, 'apk': 'https://g/a.apk', 'tamano': 9, 'sha256': 'b' * 64};
+    expect(VersionDisponible.deJson(ok)!.build, 70);
+    expect(VersionDisponible.deJson({...ok, 'apk': 'http://g/a.apk'}), isNull);
+    expect(VersionDisponible.deJson({...ok, 'sha256': 'corta'}), isNull);
+  });
+
+  test('misma versión o anterior: no descarga nada', () async {
+    final i = _Instalador();
+    final s = ServicioActualizacion(buildInstalado: 61, fuente: _Fuente(_v(61)), instalador: i);
+    await s.comprobar();
+    expect(s.fase, FaseActualizacion.alDia);
+    expect(i.descargas, 0);
+  });
+
+  test('versión nueva: descarga y se instala sola al salir de la app', () async {
+    final i = _Instalador();
+    final s = ServicioActualizacion(buildInstalado: 61, fuente: _Fuente(_v(62)), instalador: i);
+    await s.comprobar();
+    expect(s.fase, FaseActualizacion.lista);
+    expect(i.instaladas, isEmpty); // nunca interrumpe mientras se usa
+    await s.alPasarASegundoPlano();
+    expect(i.instaladas, ['/tmp/nutriapp-62.apk']);
+  });
+
+  test('primera vez (instalada desde el navegador): un toque y luego automática', () async {
+    final i = _Instalador()
+      ..permiso = false
+      ..propia = false;
+    final s = ServicioActualizacion(buildInstalado: 61, fuente: _Fuente(_v(62)), instalador: i);
+    await s.comprobar();
+    expect(s.fase, FaseActualizacion.requiereToque);
+    await s.alPasarASegundoPlano();
+    expect(i.instaladas, isEmpty);
+    await s.actualizarAhora();
+    expect(i.pidioPermiso, isTrue);
+    i.permiso = true;
+    await s.actualizarAhora();
+    expect(i.instaladas, ['/tmp/nutriapp-62.apk']);
+  });
+
+  test('desarrollo y web: desactivada', () async {
+    final i = _Instalador();
+    final s = ServicioActualizacion(buildInstalado: 0, fuente: _Fuente(_v(99)), instalador: i);
+    await s.comprobar();
+    expect(s.fase, FaseActualizacion.desactivada);
+    expect(i.descargas, 0);
+  });
+}

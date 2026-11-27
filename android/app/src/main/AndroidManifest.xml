@@ -4,6 +4,9 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <!-- Consulta del producto escaneado en Open Food Facts (solo el código). -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Actualización automática: NUTRIAPP instala sus propias versiones nuevas
+         (firmadas con el mismo certificado). -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
     <!-- Copia automática de Android (Google Drive): solo la carpeta de datos
          cifrados, con la clave respaldada mediante la contraseña del usuario
          (nunca el Keystore). Ver res/xml/*_rules.xml. -->
@@ -41,6 +44,9 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <receiver
+            android:name=".ReceptorInstalacion"
+            android:exported="false" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

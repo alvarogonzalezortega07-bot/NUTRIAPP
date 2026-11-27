@@ -15,8 +15,11 @@ concurrency:
 jobs:
   calidad:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # La compilación del APK con el motor de IA tarda ~12 min; margen holgado.
+    timeout-minutes: 50
     # bash con pipefail: un fallo antes de «| tee» marca el paso como fallido.
+    env:
+      HAY_TOKEN_ACTUALIZACIONES: ${{ secrets.ACTUALIZACIONES_TOKEN != '' && 'si' || 'no' }}
     defaults:
       run:
         shell: bash
@@ -117,6 +120,35 @@ jobs:
             Versión de prueba de la Fase 1. Commit ${{ github.sha }}.
             Análisis estático y pruebas superados antes de compilar.
 
+      # Actualización automática: la app instalada consulta un repositorio
+      # PÚBLICO que solo contiene la APK firmada y su manifiesto (nunca el
+      # código). Requiere el secreto ACTUALIZACIONES_TOKEN; sin él se omite.
+      - name: Manifiesto de actualización
+        id: manifiesto
+        if: steps.release.outcome == 'success' && env.HAY_TOKEN_ACTUALIZACIONES == 'si'
+        run: |
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          N=${{ github.run_number }}
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          TAM=$(stat -c%s "$APK")
+          URL="https://github.com/${{ github.repository_owner }}/NUTRIAPP-actualizaciones/releases/download/v0.1.$N/app-release.apk"
+          printf '{"version":"0.1.%s","build":%s,"apk":"%s","tamano":%s,"sha256":"%s"}\n' "$N" "$N" "$URL" "$TAM" "$SHA" > build/version.json
+          cat build/version.json | tee ci-logs/10-actualizacion.log
+
+      - name: Publicar actualización para la app instalada
+        id: actualizacion
+        if: steps.manifiesto.outcome == 'success'
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: ${{ github.repository_owner }}/NUTRIAPP-actualizaciones
+          token: ${{ secrets.ACTUALIZACIONES_TOKEN }}
+          tag_name: v0.1.${{ github.run_number }}
+          name: NUTRIAPP 0.1.${{ github.run_number }}
+          make_latest: true
+          files: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/version.json
+
       - name: Publicar estado en la rama ci-status
         if: always()
         env:
@@ -128,6 +160,7 @@ jobs:
           RES_BUILD: ${{ steps.build.outcome }}
           RES_RELEASE: ${{ steps.release.outcome }}
           RES_WEB: ${{ steps.web.outcome }}
+          RES_ACT: ${{ steps.actualizacion.outcome }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           mkdir -p /tmp/estado && cd /tmp/estado
@@ -149,6 +182,7 @@ jobs:
             echo "build: $RES_BUILD"
             echo "release: $RES_RELEASE"
             echo "web: $RES_WEB"
+            echo "actualizacion: $RES_ACT (token: $HAY_TOKEN_ACTUALIZACIONES)"
             echo "firma: $(cat "$GITHUB_WORKSPACE/ci-logs/08-firma.log" 2>/dev/null)"
           } > STATUS.md
           git init -q

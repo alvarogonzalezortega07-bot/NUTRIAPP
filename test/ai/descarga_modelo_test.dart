@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nutriapp/ai/gemma/descarga_modelo.dart';
+import 'package:nutriapp/data/descargas/descarga_verificada.dart';
 
 /// Servidor local que imita a Hugging Face: redirige a un «CDN» y admite
 /// reanudar con la cabecera Range.
@@ -45,7 +45,7 @@ void main() {
     // Media descarga de una sesión anterior (la app se cerró).
     destino.parent.createSync(recursive: true);
     File('${destino.path}.parte').writeAsBytesSync(datos.sublist(0, 120000));
-    final d = DescargaModelo(
+    final d = DescargaVerificada(
         url: 'http://127.0.0.1:${srv.port}/modelo',
         destino: destino,
         tamano: datos.length,
@@ -64,7 +64,7 @@ void main() {
     final datos = List<int>.generate(5000, (i) => i % 256);
     final (srv, _) = await _servidor(datos);
     final destino = File('${dir.path}/modelos/gemma.litertlm');
-    final d = DescargaModelo(
+    final d = DescargaVerificada(
         url: 'http://127.0.0.1:${srv.port}/modelo',
         destino: destino,
         tamano: datos.length,

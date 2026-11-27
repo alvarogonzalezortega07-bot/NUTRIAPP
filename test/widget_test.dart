@@ -713,4 +713,25 @@ void main() {
     expect(find.textContaining('250 mg/día'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('BARRA INFERIOR: botón Inicio central con la casa', (tester) async {
+    await _tamano(tester, const Size(390, 1400));
+    await tester.pumpWidget(_app(perfil: RepositorioPerfilMemoria(_perfilCompleto)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('barra_inicio')), findsOneWidget);
+    expect(find.byKey(const Key('barra_dietaActual')), findsOneWidget);
+    // Orden: Perfil, Informes, INICIO (centro), Dieta, Mis dietas.
+    final xs = [
+      for (final k in ['barra_perfil', 'barra_informes', 'barra_inicio', 'barra_dietaActual', 'barra_misDietas'])
+        tester.getCenter(find.byKey(Key(k))).dx
+    ];
+    expect(xs, orderedEquals([...xs]..sort()));
+    expect(xs[2], closeTo(195, 2)); // justo en el centro de la pantalla
+    await tester.tap(find.byKey(const Key('barra_misDietas')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('barra_inicio')));
+    await tester.pumpAndSettle();
+    expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

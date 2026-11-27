@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'application/suplementacion/servicio_suplementacion.dart';
@@ -16,6 +18,7 @@ import 'presentation/pantallas/recuperar_acceso.dart';
 import 'presentation/pantallas/suplementacion.dart';
 import 'presentation/tema/carpetas.dart';
 import 'presentation/tema/tema.dart';
+import 'presentation/widgets/aviso_actualizacion.dart';
 import 'presentation/widgets/barra_inferior.dart';
 import 'presentation/widgets/barra_superior.dart';
 
@@ -67,8 +70,36 @@ class Armazon extends StatefulWidget {
   State<Armazon> createState() => _ArmazonState();
 }
 
-class _ArmazonState extends State<Armazon> {
+class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   final List<Carpeta> _historial = [Carpeta.inicio];
+  StreamSubscription<void>? _subActualizacion;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    final a = widget.dependencias.actualizacion;
+    _subActualizacion = a.cambios.listen((_) {
+      if (mounted) setState(() {});
+    });
+    unawaited(a.comprobar());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _subActualizacion?.cancel();
+    super.dispose();
+  }
+
+  /// Al salir de la app se instala la versión nueva ya descargada; al volver,
+  /// se comprueba si hay otra.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    final a = widget.dependencias.actualizacion;
+    if (estado == AppLifecycleState.paused) unawaited(a.alPasarASegundoPlano());
+    if (estado == AppLifecycleState.resumed) unawaited(a.comprobar());
+  }
 
   Carpeta get _activa => _historial.last;
 
@@ -186,6 +217,7 @@ class _ArmazonState extends State<Armazon> {
               alAtras: _atras,
               alAjustes: _abrirAjustes,
             ),
+            AvisoActualizacion(servicio: widget.dependencias.actualizacion),
             Expanded(
               child: KeyedSubtree(
                 key: ValueKey('$_activa-$_generacion'),
