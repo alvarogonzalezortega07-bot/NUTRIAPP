@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
+import '../../application/actualizacion/servicio_actualizacion.dart';
 import '../../application/copias/servicio_copias.dart';
 import '../tema/carpetas.dart';
 import '../tema/version.dart';
@@ -8,9 +9,12 @@ import '../tema/version.dart';
 /// Ajustes. Incluye las copias de seguridad cifradas (crear, verificar y
 /// restaurar). Devuelve `true` al cerrarse si se han restaurado datos.
 class PantallaAjustes extends StatefulWidget {
-  const PantallaAjustes({super.key, required this.copias});
+  const PantallaAjustes({super.key, required this.copias, this.actualizacion});
 
   final ServicioCopias copias;
+
+  /// Diagnóstico de las actualizaciones automáticas (sin avisos en la app).
+  final ServicioActualizacion? actualizacion;
 
   @override
   State<PantallaAjustes> createState() => _PantallaAjustesState();
@@ -309,6 +313,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               title: Text('Versión instalada'),
               subtitle: Text('NUTRIAPP $versionApp · iconos 3D: Fluent Emoji (Microsoft, licencia MIT)'),
             ),
+            if (widget.actualizacion != null)
+              _DiagnosticoActualizacion(servicio: widget.actualizacion!),
             for (final (titulo, sub, icono) in otras)
               ListTile(
                 leading: Icon(icono),
@@ -319,6 +325,63 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+/// Estado de las actualizaciones automáticas, en letra pequeña (solo aquí).
+class _DiagnosticoActualizacion extends StatefulWidget {
+  const _DiagnosticoActualizacion({required this.servicio});
+  final ServicioActualizacion servicio;
+
+  @override
+  State<_DiagnosticoActualizacion> createState() => _DiagnosticoActualizacionState();
+}
+
+class _DiagnosticoActualizacionState extends State<_DiagnosticoActualizacion> {
+  String? _sistema;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.servicio.instalador.diagnostico().then((d) {
+      if (mounted) setState(() => _sistema = d);
+    }).catchError((Object _) {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.servicio;
+    final h = s.ultimaComprobacion;
+    String dos(int n) => n.toString().padLeft(2, '0');
+    final lineas = [
+      'Estado: ${switch (s.fase) {
+        FaseActualizacion.desactivada => 'desactivadas en esta compilación',
+        FaseActualizacion.alDia => 'al día',
+        FaseActualizacion.descargando => 'descargando v${s.disponible?.build} (${s.progreso ?? 0} %)',
+        FaseActualizacion.lista => 'v${s.disponible?.build} lista: se instala al salir',
+        FaseActualizacion.requiereToque => 'v${s.disponible?.build}: Android pide confirmar',
+        FaseActualizacion.error => 'incidencia',
+      }}',
+      if (h != null) 'Última comprobación: ${dos(h.hour)}:${dos(h.minute)} · publicada: v${s.ultimaPublicada ?? '?'}',
+      if (s.ultimoError != null) 'Detalle: ${s.ultimoError}',
+      if (_sistema != null) _sistema!,
+    ];
+    return ListTile(
+      key: const Key('diagnostico_actualizacion'),
+      leading: const Icon(Icons.system_update_rounded),
+      title: const Text('Actualizaciones automáticas'),
+      subtitle: Text(lineas.join('\n'), style: const TextStyle(fontSize: 11.5)),
+      trailing: IconButton(
+        tooltip: 'Permitir que NUTRIAPP se actualice sola',
+        icon: const Icon(Icons.security_update_good_rounded),
+        onPressed: () async {
+          if (!await s.instalador.permisoConcedido()) await s.instalador.pedirPermiso();
+          await s.comprobar();
+          if (mounted) setState(() {});
+        },
       ),
     );
   }

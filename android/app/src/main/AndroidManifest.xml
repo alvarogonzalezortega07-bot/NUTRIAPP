@@ -7,6 +7,8 @@
     <!-- Actualización automática: NUTRIAPP instala sus propias versiones nuevas
          (firmadas con el mismo certificado). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
+    <!-- Android 12+: actualizar sin pedir confirmación (desde la 2.ª vez). -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION"/>
     <!-- Copia automática de Android (Google Drive): solo la carpeta de datos
          cifrados, con la clave respaldada mediante la contraseña del usuario
          (nunca el Keystore). Ver res/xml/*_rules.xml. -->

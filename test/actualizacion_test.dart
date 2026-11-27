@@ -31,6 +31,8 @@ class _Instalador implements InstaladorApk {
 
   @override
   Future<void> instalar(String ruta) async => instaladas.add(ruta);
+  @override
+  Future<String?> diagnostico() async => null;
 }
 
 VersionDisponible _v(int b) => VersionDisponible(

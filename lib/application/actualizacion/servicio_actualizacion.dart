@@ -47,6 +47,9 @@ abstract interface class InstaladorApk {
   Future<String> descargar(VersionDisponible v, void Function(int porcentaje) progreso);
 
   Future<void> instalar(String ruta);
+
+  /// Diagnóstico del sistema: instalador de registro y último resultado.
+  Future<String?> diagnostico();
 }
 
 enum FaseActualizacion {
@@ -96,6 +99,11 @@ class ServicioActualizacion {
   String? _ruta;
   bool _comprobando = false;
 
+  /// Diagnóstico (solo se muestra en Ajustes).
+  DateTime? ultimaComprobacion;
+  int? ultimaPublicada;
+  String? ultimoError;
+
   /// La app está en segundo plano (el usuario salió): si la descarga termina
   /// entonces, se instala en el acto y al volver ya está actualizada.
   bool _fuera = false;
@@ -111,6 +119,9 @@ class ServicioActualizacion {
     _comprobando = true;
     try {
       final v = await fuente.ultima();
+      ultimaComprobacion = DateTime.now();
+      ultimaPublicada = v?.build;
+      ultimoError = v == null ? 'No se pudo consultar la última versión publicada.' : null;
       if (v == null || v.build <= buildInstalado) {
         _poner(FaseActualizacion.alDia);
         return;
@@ -132,8 +143,9 @@ class ServicioActualizacion {
         _poner(FaseActualizacion.requiereToque);
         await instalador.instalar(_ruta!);
       }
-    } on Object {
+    } on Object catch (e) {
       _progreso = null;
+      ultimoError = '$e';
       _poner(FaseActualizacion.error);
     } finally {
       _comprobando = false;
@@ -161,7 +173,8 @@ class ServicioActualizacion {
     if (r == null || _fase != FaseActualizacion.lista) return;
     try {
       await instalador.instalar(r);
-    } on Object {
+    } on Object catch (e) {
+      ultimoError = '$e';
       _poner(FaseActualizacion.requiereToque);
     }
   }

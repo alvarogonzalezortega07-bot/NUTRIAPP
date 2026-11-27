@@ -135,7 +135,9 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   Future<void> _abrirAjustes() async {
     final restaurado = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-          builder: (_) => PantallaAjustes(copias: widget.dependencias.copias)),
+          builder: (_) => PantallaAjustes(
+              copias: widget.dependencias.copias,
+              actualizacion: widget.dependencias.actualizacion)),
     );
     if (!mounted) return;
     if (restaurado == true) {

@@ -68,6 +68,17 @@ class InstaladorApkAndroid implements InstaladorApk {
 
   @override
   Future<void> instalar(String ruta) => _canal.invokeMethod<void>('instalar', {'ruta': ruta});
+
+  @override
+  Future<String?> diagnostico() async {
+    final inst = await _canal.invokeMethod<String>('instalador');
+    final estado = await _canal.invokeMethod<String>('estado');
+    final propio = inst == 'es.nutriapp.nutriapp';
+    return [
+      'Instalada por: ${inst ?? 'desconocido'}${propio ? ' (la propia app: actualizaciones sin preguntar)' : ' (la próxima pedirá confirmar una vez)'}',
+      if (estado != null) 'Último intento: $estado',
+    ].join('\n');
+  }
 }
 
 /// Web y pruebas: nunca se actualiza sola.
@@ -84,4 +95,6 @@ class InstaladorApkNulo implements InstaladorApk {
       throw UnsupportedError('Sin actualizaciones en esta plataforma');
   @override
   Future<void> instalar(String ruta) async {}
+  @override
+  Future<String?> diagnostico() async => null;
 }

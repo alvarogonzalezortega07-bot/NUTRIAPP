@@ -12,12 +12,18 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /**
  * Actualización automática de NUTRIAPP con el PackageInstaller de Android.
- * Desde la segunda actualización la app es su propia instaladora y Android 12+
- * permite actualizar sin preguntar (USER_ACTION_NOT_REQUIRED). Android siempre
- * verifica que la firma coincide antes de reemplazar la app.
+ * - La primera vez (app instalada a mano: su instalador es el navegador o el
+ *   gestor de archivos) Android pide confirmar una vez.
+ * - Desde entonces NUTRIAPP es su propia instaladora y, con el permiso
+ *   UPDATE_PACKAGES_WITHOUT_USER_ACTION, Android 12+ actualiza sin preguntar.
+ * Android verifica siempre que la firma coincide antes de reemplazar la app,
+ * y conserva todos sus datos.
  */
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -38,6 +44,8 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         }
                         "silenciosa" -> result.success(esSuPropiaInstaladora())
+                        "instalador" -> result.success(instaladorActual())
+                        "estado" -> result.success(ReceptorInstalacion.leerEstado(this))
                         "instalar" -> {
                             instalar(call.argument<String>("ruta")!!)
                             result.success(null)
@@ -45,18 +53,35 @@ class MainActivity : FlutterActivity() {
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
+                    ReceptorInstalacion.guardarEstado(this, "Error al instalar: ${e.message}")
                     result.error("ACTUALIZADOR", e.message, null)
                 }
             }
     }
 
-    private fun esSuPropiaInstaladora(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
-        val info = packageManager.getInstallSourceInfo(packageName)
-        val propia = info.installingPackageName == packageName
-        val duena = Build.VERSION.SDK_INT >= 34 && info.updateOwnerPackageName == packageName
-        return propia || duena
+    override fun onResume() {
+        super.onResume()
+        // Confirmación que Android pidió con la app en segundo plano: se
+        // muestra ahora que está en primer plano.
+        val pendiente = ReceptorInstalacion.confirmacionPendiente
+        if (pendiente != null) {
+            ReceptorInstalacion.confirmacionPendiente = null
+            try {
+                startActivity(pendiente)
+            } catch (e: Exception) {
+            }
+        }
     }
+
+    private fun instaladorActual(): String? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            packageManager.getInstallSourceInfo(packageName).installingPackageName
+        } else {
+            null
+        }
+
+    private fun esSuPropiaInstaladora(): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && instaladorActual() == packageName
 
     private fun instalar(ruta: String) {
         val archivo = File(ruta)
@@ -66,9 +91,6 @@ class MainActivity : FlutterActivity() {
         params.setSize(archivo.length())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-        }
-        if (Build.VERSION.SDK_INT >= 34) {
-            params.setRequestUpdateOwnership(true)
         }
         val id = instalador.createSession(params)
         instalador.openSession(id).use { sesion ->
@@ -82,24 +104,62 @@ class MainActivity : FlutterActivity() {
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
             val pendiente = PendingIntent.getBroadcast(this, id, intent, flags)
+            ReceptorInstalacion.guardarEstado(this, "Instalando ${archivo.name}…")
             sesion.commit(pendiente.intentSender)
         }
     }
 }
 
-/** Recibe el resultado; si Android pide confirmar (primera vez), la muestra. */
+/** Resultado de cada instalación (se guarda para el diagnóstico de Ajustes). */
 class ReceptorInstalacion : BroadcastReceiver() {
+    companion object {
+        @Volatile
+        var confirmacionPendiente: Intent? = null
+
+        private fun archivo(c: Context) = File(c.filesDir, "actualizacion_estado.txt")
+
+        fun guardarEstado(c: Context, texto: String) {
+            try {
+                val hora = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date())
+                archivo(c).writeText("$hora · $texto")
+            } catch (e: Exception) {
+            }
+        }
+
+        fun leerEstado(c: Context): String? =
+            try {
+                archivo(c).takeIf { it.exists() }?.readText()
+            } catch (e: Exception) {
+                null
+            }
+    }
+
     override fun onReceive(context: Context, intent: Intent) {
         val estado = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        if (estado == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            val confirmar: Intent? = if (Build.VERSION.SDK_INT >= 33) {
-                intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra(Intent.EXTRA_INTENT)
+        val mensaje = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
+        when (estado) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                val confirmar: Intent? = if (Build.VERSION.SDK_INT >= 33) {
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                }
+                guardarEstado(context, "Android pide confirmar la actualización")
+                if (confirmar != null) {
+                    confirmar.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    confirmacionPendiente = confirmar
+                    try {
+                        context.startActivity(confirmar)
+                        confirmacionPendiente = null
+                    } catch (e: Exception) {
+                        // Con la app en segundo plano Android puede bloquearlo:
+                        // se mostrará al volver a la app (MainActivity.onResume).
+                    }
+                }
             }
-            confirmar?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (confirmar != null) context.startActivity(confirmar)
+            PackageInstaller.STATUS_SUCCESS -> guardarEstado(context, "Actualización instalada")
+            else -> guardarEstado(context, "Instalación fallida ($estado): $mensaje")
         }
     }
 }
