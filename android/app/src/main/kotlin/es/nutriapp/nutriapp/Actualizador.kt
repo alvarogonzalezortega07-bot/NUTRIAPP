@@ -88,13 +88,34 @@ object Actualizador {
     }
 
     /** Programa una comprobación en cuanto haya red (p. ej. tras reiniciar). */
-    fun comprobarConRed(c: Context) {
+    fun comprobarConRed(c: Context, esperaMs: Long = 0) {
         val js = c.getSystemService(JobScheduler::class.java) ?: return
-        js.schedule(
-            JobInfo.Builder(ID_INMEDIATO, ComponentName(c, TrabajoActualizacion::class.java))
-                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
-                .build()
-        )
+        val b = JobInfo.Builder(ID_INMEDIATO, ComponentName(c, TrabajoActualizacion::class.java))
+            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+        if (esperaMs > 0) b.setMinimumLatency(esperaMs)
+        js.schedule(b.build())
+    }
+
+    /**
+     * Android pidió confirmación con la app en segundo plano. Suele deberse
+     * a su límite de una actualización silenciosa cada ~30 s por app: se
+     * reintenta sola al minuto. Solo si se repite varias veces se deja la
+     * confirmación para cuando el usuario abra la app.
+     */
+    fun confirmacionEnSegundoPlano(c: Context): Boolean {
+        val p = prefs(c)
+        val n = p.getInt("pendientes_seguidos", 0) + 1
+        p.edit().putInt("pendientes_seguidos", n).apply()
+        if (n <= 3) {
+            comprobarConRed(c, 60_000L)
+            return true
+        }
+        return false
+    }
+
+    fun instalacionCompletada(c: Context) {
+        prefs(c).edit().putInt("pendientes_seguidos", 0).apply()
+        necesitaConfirmar(c, false)
     }
 
     // ---------------- Trabajo principal ----------------
@@ -369,7 +390,7 @@ class ReceptorArranque : BroadcastReceiver() {
         Actualizador.programar(context)
         DescargaModelo.reanudar(context)
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
-            Actualizador.necesitaConfirmar(context, false)
+            Actualizador.instalacionCompletada(context)
             Actualizador.estado(context, "Actualización instalada: v${Actualizador.buildInstalado(context)}")
         } else {
             Actualizador.comprobarConRed(context)
@@ -395,6 +416,10 @@ class ReceptorInstalacion : BroadcastReceiver() {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra(Intent.EXTRA_INTENT)
                 }
+                if (!Actualizador.enPrimerPlano && Actualizador.confirmacionEnSegundoPlano(context)) {
+                    Actualizador.estado(context, "Android pidió esperar: se reintenta solo en 1 min")
+                    return
+                }
                 Actualizador.estado(context, "Android pide confirmar la actualización (solo la primera vez)")
                 Actualizador.necesitaConfirmar(context, true)
                 if (confirmar != null) {
@@ -411,7 +436,7 @@ class ReceptorInstalacion : BroadcastReceiver() {
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> {
-                Actualizador.necesitaConfirmar(context, false)
+                Actualizador.instalacionCompletada(context)
                 Actualizador.estado(context, "Actualización instalada")
             }
             else -> Actualizador.estado(context, "Instalación fallida ($estado): $mensaje")
