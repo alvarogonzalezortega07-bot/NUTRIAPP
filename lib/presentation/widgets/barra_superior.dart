@@ -233,8 +233,10 @@ class _CabeceraFija extends StatelessWidget {
                           carpeta: carpeta,
                           alPulsar: alAtras),
                       if (insignia != null) ...[
-                        const Spacer(),
-                        insignia!,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Align(alignment: Alignment.centerRight, child: insignia),
+                        ),
                       ],
                     ]),
                     const SizedBox(height: 10),

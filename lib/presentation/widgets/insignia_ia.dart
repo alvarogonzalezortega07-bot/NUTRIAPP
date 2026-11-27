@@ -64,11 +64,12 @@ class _InsigniaIaState extends State<InsigniaIa> {
           color: Colors.white.withValues(alpha: 0.22),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Text('$texto · 🔒',
-              style: const TextStyle(
-                  color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
-        ]),
+        child: Text('$texto · 🔒',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            softWrap: false,
+            style: const TextStyle(
+                color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
       ),
     );
   }
