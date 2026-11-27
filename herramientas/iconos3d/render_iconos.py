@@ -236,34 +236,16 @@ def inicio():
 def perfil():
     rosa = material("corazon", "#FF7A9C", 0.16, barniz=1.0, sss=0.12)
     brillo = material("pulso", "#FFFFFF", 0.2, emision="#FFFFFF", fuerza=2.5)
-    # Corazón «hinchado»: metabolas que rellenan la ecuación implícita
-    # (x² + z² − 1)³ − x²·z³ ≤ 0 en el plano XZ.
-    mb = bpy.data.metaballs.new("corazon")
-    mb.resolution = 0.05
-    mb.render_resolution = 0.025
-    paso = 0.16
-    z = -1.2
-    while z <= 1.35:
-        x = -1.3
-        while x <= 1.3:
-            if (x * x + z * z - 1) ** 3 - x * x * z ** 3 <= -0.02:
-                e = mb.elements.new()
-                e.co = (x * 0.62, 0, z * 0.62)
-                e.radius = 0.2
-                e.stiffness = 1.6
-            x += paso
-        z += paso
-    ob = bpy.data.objects.new("corazon", mb)
-    bpy.context.scene.collection.objects.link(ob)
-    ob.scale = (1, 0.6, 1)
-    bpy.context.view_layer.objects.active = ob
-    ob.select_set(True)
-    bpy.ops.object.convert(target="MESH")
-    c = bpy.context.object
-    bpy.ops.object.transform_apply(scale=True)
-    c.location = (0, 0, 1.1)
-    c.rotation_euler = (0, 0, math.radians(-12))
-    poner(suavizar(c, subdiv=1), rosa)
+    # Corazón «hinchado»: dos lóbulos elipsoidales en V (técnica clásica de
+    # modelado), con superficie lisa y barniz.
+    for sgn in (1, -1):
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=1, segments=64, ring_count=32,
+                                             location=(sgn * 0.3, 0, 1.25))
+        o = bpy.context.object
+        o.scale = (0.48, 0.36, 0.86)
+        o.rotation_euler = (0, math.radians(sgn * 38), 0)
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+        poner(suavizar(o), rosa)
     # Línea de pulso (cardiograma) brillante sobre la cara frontal.
     puntos = [(-0.62, 0.05), (-0.28, 0.05), (-0.16, 0.32), (0.0, -0.28), (0.13, 0.45), (0.26, 0.05), (0.62, 0.05)]
     ry = math.radians(-12)
@@ -271,8 +253,8 @@ def perfil():
         lx, ly = x2 - x1, y2 - y1
         largo = math.hypot(lx, ly)
         cx, cz = (x1 + x2) / 2, 1.1 + (y1 + y2) / 2
-        cubo((largo + 0.05, 0.06, 0.06), (cx * math.cos(ry), -0.33 + cx * math.sin(ry), cz), brillo,
-             rot=(0, -math.atan2(ly, lx), ry), bisel=0.025)
+        cubo((largo + 0.05, 0.06, 0.06), (cx, -0.4, cz + 0.12), brillo,
+             rot=(0, -math.atan2(ly, lx), 0), bisel=0.025)
     renderizar("perfil")
 
 

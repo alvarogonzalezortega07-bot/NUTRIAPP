@@ -309,7 +309,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               key: Key('version_instalada'),
               leading: Icon(Icons.info_rounded),
               title: Text('Versión instalada'),
-              subtitle: Text('NUTRIAPP $versionApp · iconos 3D: Fluent Emoji (Microsoft, licencia MIT)'),
+              subtitle: Text('NUTRIAPP $versionApp · iconos 3D propios (Blender)'),
             ),
             if (widget.actualizacion != null)
               _DiagnosticoActualizacion(servicio: widget.actualizacion!),
