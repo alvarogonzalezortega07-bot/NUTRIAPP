@@ -34,6 +34,13 @@ abstract interface class FuenteActualizaciones {
 }
 
 abstract interface class InstaladorApk {
+  /// La plataforma gestiona sola todo el proceso (Android: Actualizador.kt,
+  /// también con la app cerrada). Entonces la parte Flutter solo lo avisa.
+  bool get nativo;
+
+  /// Pide a la plataforma una comprobación inmediata (solo si [nativo]).
+  Future<void> comprobarNativo();
+
   /// Android permite a NUTRIAPP instalar sus propias actualizaciones.
   Future<bool> permisoConcedido();
 
@@ -115,6 +122,15 @@ class ServicioActualizacion {
 
   Future<void> comprobar() async {
     if (buildInstalado <= 0 || _comprobando) return;
+    if (instalador.nativo) {
+      ultimaComprobacion = DateTime.now();
+      try {
+        await instalador.comprobarNativo();
+      } on Object catch (e) {
+        ultimoError = '$e';
+      }
+      return;
+    }
     if (_fase == FaseActualizacion.lista || _fase == FaseActualizacion.requiereToque) return;
     _comprobando = true;
     try {
@@ -169,6 +185,7 @@ class ServicioActualizacion {
   /// Al salir de la app: instalación sin preguntas si Android lo permite.
   Future<void> alPasarASegundoPlano() async {
     _fuera = true;
+    if (instalador.nativo) return; // lo hace Android al salir (onPause)
     final r = _ruta;
     if (r == null || _fase != FaseActualizacion.lista) return;
     try {

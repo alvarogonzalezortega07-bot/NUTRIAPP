@@ -9,6 +9,12 @@ class _Fuente implements FuenteActualizaciones {
 }
 
 class _Instalador implements InstaladorApk {
+  _Instalador({this.nativo = false});
+  @override
+  final bool nativo;
+  int comprobacionesNativas = 0;
+  @override
+  Future<void> comprobarNativo() async => comprobacionesNativas++;
   bool permiso = true;
   bool propia = true;
   int descargas = 0;
@@ -98,5 +104,17 @@ void main() {
     await s.alPasarASegundoPlano(); // el usuario sale antes de que haya versión
     await s.comprobar();
     expect(i.instaladas, ['/tmp/nutriapp-65.apk']);
+  });
+
+  test('Android: la actualización la gestiona el sistema (también con la app cerrada)', () async {
+    final i = _Instalador(nativo: true);
+    final f = _Fuente(_v(80));
+    final s = ServicioActualizacion(buildInstalado: 70, fuente: f, instalador: i);
+    await s.comprobar();
+    await s.comprobar();
+    await s.alPasarASegundoPlano();
+    expect(i.comprobacionesNativas, 2); // cada apertura o regreso
+    expect(i.descargas, 0); // Flutter no descarga: lo hace Android
+    expect(i.instaladas, isEmpty);
   });
 }

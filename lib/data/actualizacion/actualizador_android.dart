@@ -1,12 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
 
 import '../../application/actualizacion/servicio_actualizacion.dart';
-import '../descargas/descarga_verificada.dart';
 
 /// Manifiesto público de la última versión (solo la APK, nunca el código).
 const urlActualizaciones = String.fromEnvironment(
@@ -34,56 +31,46 @@ class FuenteActualizacionesWeb implements FuenteActualizaciones {
   }
 }
 
-/// Instalador nativo (PackageInstaller de Android, en MainActivity.kt).
+/// Actualización nativa de Android (Actualizador.kt): comprueba, descarga,
+/// verifica e instala por sí misma, también con la app cerrada.
 class InstaladorApkAndroid implements InstaladorApk {
   const InstaladorApkAndroid();
 
   static const _canal = MethodChannel('nutriapp/actualizador');
 
   @override
-  Future<bool> permisoConcedido() async =>
-      await _canal.invokeMethod<bool>('permisoConcedido') ?? false;
+  bool get nativo => true;
 
   @override
-  Future<void> pedirPermiso() => _canal.invokeMethod<void>('pedirPermiso');
+  Future<void> comprobarNativo() => _canal.invokeMethod<void>('comprobar');
 
   @override
-  Future<bool> silenciosa() async => await _canal.invokeMethod<bool>('silenciosa') ?? false;
+  Future<bool> permisoConcedido() async => true;
 
   @override
-  Future<String> descargar(VersionDisponible v, void Function(int) progreso) async {
-    final dir = await getTemporaryDirectory();
-    final destino = File('${dir.path}${Platform.pathSeparator}actualizacion'
-        '${Platform.pathSeparator}nutriapp-${v.build}.apk');
-    // Borra descargas de versiones anteriores.
-    if (await destino.parent.exists()) {
-      await for (final e in destino.parent.list()) {
-        if (e is File && !e.path.contains('nutriapp-${v.build}.apk')) await e.delete();
-      }
-    }
-    final d = DescargaVerificada(url: v.url, destino: destino, tamano: v.tamano, sha256: v.sha256);
-    await d.ejecutar(progreso);
-    return destino.path;
-  }
+  Future<void> pedirPermiso() async {}
 
   @override
-  Future<void> instalar(String ruta) => _canal.invokeMethod<void>('instalar', {'ruta': ruta});
+  Future<bool> silenciosa() async => true;
 
   @override
-  Future<String?> diagnostico() async {
-    final inst = await _canal.invokeMethod<String>('instalador');
-    final estado = await _canal.invokeMethod<String>('estado');
-    final propio = inst == 'es.nutriapp.nutriapp';
-    return [
-      'Instalada por: ${inst ?? 'desconocido'}${propio ? ' (la propia app: actualizaciones sin preguntar)' : ' (la próxima pedirá confirmar una vez)'}',
-      if (estado != null) 'Último intento: $estado',
-    ].join('\n');
-  }
+  Future<String> descargar(VersionDisponible v, void Function(int) progreso) =>
+      throw UnsupportedError('La descarga la hace Android (Actualizador.kt)');
+
+  @override
+  Future<void> instalar(String ruta) async {}
+
+  @override
+  Future<String?> diagnostico() => _canal.invokeMethod<String>('diagnostico');
 }
 
 /// Web y pruebas: nunca se actualiza sola.
 class InstaladorApkNulo implements InstaladorApk {
   const InstaladorApkNulo();
+  @override
+  bool get nativo => false;
+  @override
+  Future<void> comprobarNativo() async {}
   @override
   Future<bool> permisoConcedido() async => false;
   @override

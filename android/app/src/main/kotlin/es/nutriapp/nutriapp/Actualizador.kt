@@ -1,0 +1,380 @@
+package es.nutriapp.nutriapp
+
+import android.app.PendingIntent
+import android.app.job.JobInfo
+import android.app.job.JobParameters
+import android.app.job.JobScheduler
+import android.app.job.JobService
+import android.content.BroadcastReceiver
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
+
+/**
+ * Actualización automática NATIVA de NUTRIAPP (no depende de que la parte
+ * Flutter esté abierta):
+ *  1. Consulta version.json del repositorio público de actualizaciones.
+ *  2. Si hay una compilación mayor que la instalada, descarga la APK
+ *     (reanudable) y verifica tamaño y huella SHA-256.
+ *  3. La instala con PackageInstaller y USER_ACTION_NOT_REQUIRED: con la app
+ *     cerrada o en segundo plano, en el acto; con la app abierta, al salir
+ *     de ella (para no cerrarla mientras se usa).
+ * Se ejecuta al abrir/volver a la app y cada 30 min en segundo plano
+ * (JobScheduler, también tras reiniciar el móvil). Android verifica la firma
+ * antes de reemplazar la app y conserva todos sus datos.
+ */
+object Actualizador {
+    const val URL_MANIFIESTO =
+        "https://github.com/alvarogonzalezortega07-bot/NUTRIAPP-actualizaciones/releases/latest/download/version.json"
+    private const val ID_PERIODICO = 7101
+    private const val ID_INMEDIATO = 7102
+    private const val PREFS = "actualizador"
+
+    @Volatile
+    var enPrimerPlano = false
+
+    /** APK verificada que espera a que el usuario salga de la app. */
+    @Volatile
+    var pendiente: File? = null
+
+    private val enCurso = AtomicBoolean(false)
+
+    // ---------------- Programación ----------------
+
+    fun programar(c: Context) {
+        val js = c.getSystemService(JobScheduler::class.java) ?: return
+        val comp = ComponentName(c, TrabajoActualizacion::class.java)
+        if (js.getPendingJob(ID_PERIODICO) == null) {
+            js.schedule(
+                JobInfo.Builder(ID_PERIODICO, comp)
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                    .setPeriodic(30 * 60 * 1000L)
+                    .setPersisted(true)
+                    .build()
+            )
+        }
+    }
+
+    /** Comprobación inmediata en segundo plano (hilo propio). */
+    fun comprobarYa(c: Context) {
+        val app = c.applicationContext
+        Thread { ejecutar(app) }.start()
+    }
+
+    /** Programa una comprobación en cuanto haya red (p. ej. tras reiniciar). */
+    fun comprobarConRed(c: Context) {
+        val js = c.getSystemService(JobScheduler::class.java) ?: return
+        js.schedule(
+            JobInfo.Builder(ID_INMEDIATO, ComponentName(c, TrabajoActualizacion::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .build()
+        )
+    }
+
+    // ---------------- Trabajo principal ----------------
+
+    fun ejecutar(c: Context) {
+        if (!enCurso.compareAndSet(false, true)) return
+        try {
+            val m = leerManifiesto() ?: run {
+                estado(c, "No se pudo consultar la última versión (sin conexión)")
+                return
+            }
+            val instalada = buildInstalado(c)
+            prefs(c).edit()
+                .putLong("ultima_comprobacion", System.currentTimeMillis())
+                .putInt("ultima_publicada", m.build)
+                .apply()
+            if (m.build <= instalada) {
+                limpiar(c, null)
+                pendiente = null
+                estado(c, "Al día: v$instalada instalada, v${m.build} publicada")
+                return
+            }
+            val apk = descargar(c, m)
+            if (!c.packageManager.canRequestPackageInstalls()) {
+                estado(c, "v${m.build} descargada; falta el permiso «Instalar apps desconocidas» para NUTRIAPP")
+                pedirPermisoUnaVez(c, m.build)
+                return
+            }
+            if (enPrimerPlano && prefs(c).getBoolean("necesita_confirmar", false)) {
+                // Android ya pidió confirmar una vez: se lanza con la app
+                // delante para que su ventana aparezca y baste un toque.
+                instalar(c, apk, m.build)
+            } else if (enPrimerPlano) {
+                pendiente = apk
+                estado(c, "v${m.build} lista: se instala al salir de la app")
+            } else {
+                instalar(c, apk, m.build)
+            }
+        } catch (e: Exception) {
+            estado(c, "Error: ${e.javaClass.simpleName} ${e.message ?: ""}")
+        } finally {
+            enCurso.set(false)
+        }
+    }
+
+    /** Al salir de la app: instala la versión que estaba esperando. */
+    fun alSalir(c: Context) {
+        val apk = pendiente ?: return
+        pendiente = null
+        val app = c.applicationContext
+        Thread {
+            try {
+                instalar(app, apk, buildDeArchivo(apk))
+            } catch (e: Exception) {
+                estado(app, "Error al instalar: ${e.message}")
+            }
+        }.start()
+    }
+
+    // ---------------- Detalles ----------------
+
+    private class Manifiesto(val build: Int, val apk: String, val tamano: Long, val sha256: String)
+
+    private fun leerManifiesto(): Manifiesto? = try {
+        val con = abrir(URL_MANIFIESTO)
+        try {
+            if (con.responseCode != 200) null else {
+                val j = JSONObject(con.inputStream.bufferedReader().readText())
+                val apk = j.getString("apk")
+                val sha = j.getString("sha256").lowercase(Locale.ROOT)
+                if (!apk.startsWith("https://") || !Regex("^[0-9a-f]{64}$").matches(sha)) null
+                else Manifiesto(j.getInt("build"), apk, j.getLong("tamano"), sha)
+            }
+        } finally {
+            con.disconnect()
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    private fun abrir(url: String, desde: Long = 0): HttpURLConnection {
+        val con = URL(url).openConnection() as HttpURLConnection
+        con.instanceFollowRedirects = true
+        con.connectTimeout = 20000
+        con.readTimeout = 60000
+        con.setRequestProperty("User-Agent", "NUTRIAPP")
+        con.setRequestProperty("Cache-Control", "no-cache")
+        if (desde > 0) con.setRequestProperty("Range", "bytes=$desde-")
+        return con
+    }
+
+    fun buildInstalado(c: Context): Int =
+        c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode.toInt()
+
+    private fun carpeta(c: Context) = File(c.filesDir, "actualizacion").apply { mkdirs() }
+
+    private fun buildDeArchivo(f: File): Int =
+        Regex("nutriapp-(\\d+)\\.apk").find(f.name)?.groupValues?.get(1)?.toInt() ?: 0
+
+    private fun limpiar(c: Context, conservar: File?) {
+        carpeta(c).listFiles()?.forEach { if (it != conservar) it.delete() }
+    }
+
+    private fun descargar(c: Context, m: Manifiesto): File {
+        val destino = File(carpeta(c), "nutriapp-${m.build}.apk")
+        val marca = File(carpeta(c), "nutriapp-${m.build}.ok")
+        if (destino.exists() && marca.exists() && destino.length() == m.tamano) return destino
+        limpiar(c, destino)
+        if (destino.length() > m.tamano) destino.delete()
+        estado(c, "Descargando v${m.build}…")
+        var desde = destino.length()
+        val con = abrir(m.apk, desde)
+        try {
+            val codigo = con.responseCode
+            val anadir = codigo == 206 && desde > 0
+            if (codigo != 200 && codigo != 206) throw IllegalStateException("HTTP $codigo")
+            if (!anadir) desde = 0
+            FileOutputStream(destino, anadir).use { salida ->
+                con.inputStream.use { it.copyTo(salida, 256 * 1024) }
+            }
+        } finally {
+            con.disconnect()
+        }
+        if (destino.length() != m.tamano) {
+            throw IllegalStateException("descarga incompleta (${destino.length()}/${m.tamano}); se reanudará")
+        }
+        val md = MessageDigest.getInstance("SHA-256")
+        destino.inputStream().use { e ->
+            val buf = ByteArray(1 shl 20)
+            while (true) {
+                val n = e.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        val hex = md.digest().joinToString("") { "%02x".format(it) }
+        if (hex != m.sha256) {
+            destino.delete()
+            throw IllegalStateException("huella SHA-256 distinta: descarga descartada")
+        }
+        marca.writeText(hex)
+        return destino
+    }
+
+    private fun pedirPermisoUnaVez(c: Context, build: Int) {
+        // La pantalla es de Android (no un aviso de la app) y solo se abre con
+        // la app delante, una vez por versión: sin ese permiso Android no
+        // deja que ninguna app instale nada.
+        if (!enPrimerPlano || prefs(c).getInt("permiso_pedido", 0) == build) return
+        prefs(c).edit().putInt("permiso_pedido", build).apply()
+        try {
+            c.startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${c.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e: Exception) {
+        }
+    }
+
+    fun instalar(c: Context, archivo: File, build: Int) {
+        if (!archivo.exists()) return
+        val pi = c.packageManager.packageInstaller
+        // Cancela sesiones propias que hubieran quedado a medias.
+        pi.mySessions.forEach { s ->
+            try {
+                pi.abandonSession(s.sessionId)
+            } catch (e: Exception) {
+            }
+        }
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(c.packageName)
+        params.setSize(archivo.length())
+        params.setInstallReason(android.content.pm.PackageManager.INSTALL_REASON_USER)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        }
+        if (Build.VERSION.SDK_INT >= 34) {
+            params.setPackageSource(PackageInstaller.PACKAGE_SOURCE_OTHER)
+        }
+        val id = pi.createSession(params)
+        pi.openSession(id).use { sesion ->
+            archivo.inputStream().use { entrada ->
+                sesion.openWrite("nutriapp.apk", 0, archivo.length()).use { salida ->
+                    entrada.copyTo(salida, 256 * 1024)
+                    sesion.fsync(salida)
+                }
+            }
+            val intent = Intent(c, ReceptorInstalacion::class.java)
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+            val p = PendingIntent.getBroadcast(c, id, intent, flags)
+            estado(c, "Instalando v$build…")
+            sesion.commit(p.intentSender)
+        }
+    }
+
+    // ---------------- Estado (diagnóstico de Ajustes) ----------------
+
+    private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    fun necesitaConfirmar(c: Context, si: Boolean) {
+        prefs(c).edit().putBoolean("necesita_confirmar", si).apply()
+    }
+
+    fun estado(c: Context, texto: String) {
+        val hora = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date())
+        prefs(c).edit().putString("estado", "$hora · $texto").apply()
+    }
+
+    fun diagnostico(c: Context): String {
+        val p = prefs(c)
+        val inst = try {
+            c.packageManager.getInstallSourceInfo(c.packageName).installingPackageName
+        } catch (e: Exception) {
+            null
+        }
+        val ultima = p.getLong("ultima_comprobacion", 0)
+        val hora = if (ultima == 0L) "nunca" else
+            SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date(ultima))
+        return listOf(
+            "Instalada: v${buildInstalado(c)} · publicada: v${p.getInt("ultima_publicada", 0)} (comprobado: $hora)",
+            "Permiso «Instalar apps desconocidas»: ${if (c.packageManager.canRequestPackageInstalls()) "sí" else "NO"}",
+            "Instalada por: ${inst ?: "desconocido"}",
+            "Último intento: ${p.getString("estado", "—")}",
+        ).joinToString("\n")
+    }
+}
+
+/** Trabajo periódico en segundo plano (JobScheduler). */
+class TrabajoActualizacion : JobService() {
+    override fun onStartJob(params: JobParameters): Boolean {
+        Thread {
+            Actualizador.ejecutar(applicationContext)
+            jobFinished(params, false)
+        }.start()
+        return true
+    }
+
+    override fun onStopJob(params: JobParameters): Boolean = true
+}
+
+/** Tras reiniciar el móvil o tras actualizarse: reprograma la comprobación. */
+class ReceptorArranque : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        Actualizador.programar(context)
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            Actualizador.necesitaConfirmar(context, false)
+            Actualizador.estado(context, "Actualización instalada: v${Actualizador.buildInstalado(context)}")
+        } else {
+            Actualizador.comprobarConRed(context)
+        }
+    }
+}
+
+/** Resultado de cada instalación. */
+class ReceptorInstalacion : BroadcastReceiver() {
+    companion object {
+        @Volatile
+        var confirmacionPendiente: Intent? = null
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        val estado = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        val mensaje = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
+        when (estado) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                val confirmar: Intent? = if (Build.VERSION.SDK_INT >= 33) {
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                }
+                Actualizador.estado(context, "Android pide confirmar la actualización (solo la primera vez)")
+                Actualizador.necesitaConfirmar(context, true)
+                if (confirmar != null) {
+                    confirmar.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    if (Actualizador.enPrimerPlano) {
+                        try {
+                            context.startActivity(confirmar)
+                            return
+                        } catch (e: Exception) {
+                        }
+                    }
+                    // Se mostrará en cuanto se abra la app (MainActivity.onResume).
+                    confirmacionPendiente = confirmar
+                }
+            }
+            PackageInstaller.STATUS_SUCCESS -> {
+                Actualizador.necesitaConfirmar(context, false)
+                Actualizador.estado(context, "Actualización instalada")
+            }
+            else -> Actualizador.estado(context, "Instalación fallida ($estado): $mensaje")
+        }
+    }
+}
