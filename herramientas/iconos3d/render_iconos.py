@@ -189,17 +189,100 @@ def estudio(altura_obj=2.1):
     luz("cenital", (0, 0, 7.5), 260, 6.0)
     # Cámara 3/4 ligeramente desde arriba.
     cam_d = bpy.data.cameras.new("cam")
-    cam_d.lens = 92
+    cam_d.lens = 62
     cam = bpy.data.objects.new("cam", cam_d)
     sc.collection.objects.link(cam)
-    cam.location = (3.9, -6.4, 4.4)
+    cam.location = (4.2, -6.6, 4.1)
     objetivo = Vector((0, 0, altura_obj * 0.46))
     cam.rotation_euler = (objetivo - cam.location).to_track_quat("-Z", "Y").to_euler()
     sc.camera = cam
 
 
+def escenario_holografico(acento="#22E6FF"):
+    """Escena tecnológica tipo holograma: plataforma de cristal con bordes de
+    neón, circuitos luminosos en el suelo, anillo holográfico, paneles HUD
+    flotantes, partículas de luz y resplandor (glare)."""
+    sc = bpy.context.scene
+    sc.render.film_transparent = False
+    w = sc.world.node_tree.nodes["Background"]
+    w.inputs[0].default_value = color("#050C22")
+    w.inputs[1].default_value = 0.6
+    cian = material("neon_cian", "#22E6FF", 0.3, emision="#22E6FF", fuerza=9)
+    naranja = material("neon_naranja", "#FF8A2A", 0.3, emision="#FF8A2A", fuerza=8)
+    acento_m = material("neon_acento", acento, 0.3, emision=acento, fuerza=7)
+    suelo = material("suelo", "#0B1633", 0.22, metal=0.85)
+    cristal = material("plataforma", "#9FF3FF", 0.04, transmision=0.92, ior=1.45)
+    panel = material("panel", "#7FE9FF", 0.05, transmision=0.95, emision="#0E5A7A", fuerza=0.6)
+    cubo((16, 16, 0.02), (0, 0, -0.2), suelo, bisel=0)
+    cubo((3.0, 3.0, 0.18), (0, 0, -0.09), cristal, bisel=0.03)
+    for (dx, dy, lx, ly) in ((0, 1.5, 3.0, 0.035), (0, -1.5, 3.0, 0.035), (1.5, 0, 0.035, 3.0), (-1.5, 0, 0.035, 3.0)):
+        cubo((lx, ly, 0.035), (dx, dy, 0.0), cian, bisel=0)
+    toro(1.85, 0.018, (0, 0, -0.17), acento_m)
+    # Circuitos que salen de la plataforma (trazas en ángulo recto con nodos).
+    random.seed(11)
+    for i in range(26):
+        lado = random.choice((-1, 1))
+        eje = random.choice(("x", "y"))
+        m = cian if random.random() < 0.6 else naranja
+        p0 = random.uniform(-1.3, 1.3)
+        largo1 = random.uniform(0.6, 2.8)
+        quiebro = random.uniform(-1.2, 1.2)
+        largo2 = random.uniform(0.5, 2.5)
+        if eje == "x":
+            x0 = lado * 1.5
+            cubo((largo1, 0.025, 0.01), (x0 + lado * largo1 / 2, p0, -0.185), m, bisel=0)
+            x1 = x0 + lado * largo1
+            cubo((0.025, abs(quiebro), 0.01), (x1, p0 + quiebro / 2, -0.185), m, bisel=0)
+            cubo((largo2, 0.025, 0.01), (x1 + lado * largo2 / 2, p0 + quiebro, -0.185), m, bisel=0)
+            cilindro(0.045, 0.02, (x1 + lado * largo2, p0 + quiebro, -0.18), m, bisel=0, vertices=16)
+        else:
+            y0 = lado * 1.5
+            cubo((0.025, largo1, 0.01), (p0, y0 + lado * largo1 / 2, -0.185), m, bisel=0)
+            y1 = y0 + lado * largo1
+            cubo((abs(quiebro), 0.025, 0.01), (p0 + quiebro / 2, y1, -0.185), m, bisel=0)
+            cubo((0.025, largo2, 0.01), (p0 + quiebro, y1 + lado * largo2 / 2, -0.185), m, bisel=0)
+            cilindro(0.045, 0.02, (p0 + quiebro, y1 + lado * largo2, -0.18), m, bisel=0, vertices=16)
+    # Paneles HUD flotantes detrás, con barras de datos luminosas.
+    for (x, y, rz) in ((-2.0, 1.4, math.radians(25)), (2.1, 1.6, math.radians(-30))):
+        cubo((1.3, 0.02, 0.95), (x, y, 1.55), panel, rot=(0, 0, rz), bisel=0.01)
+        for k, h in enumerate((0.25, 0.45, 0.35, 0.6, 0.5)):
+            dx = (-0.45 + k * 0.22)
+            cubo((0.12, 0.025, h), (x + dx * math.cos(rz), y - 0.02 + dx * math.sin(rz), 1.15 + h / 2),
+                 naranja if k % 2 else cian, rot=(0, 0, rz), bisel=0)
+        for z in (1.07, 2.03):
+            cubo((1.3, 0.025, 0.02), (x, y - 0.01, z), cian, rot=(0, 0, rz), bisel=0)
+    # Partículas de luz.
+    for i in range(70):
+        esfera(random.uniform(0.008, 0.028),
+               (random.uniform(-3, 3), random.uniform(-2.5, 3), random.uniform(0.1, 3.2)),
+               cian if i % 3 else naranja)
+    # Resplandor (glare) en composición.
+    sc.use_nodes = True
+    nt = sc.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    rl = nt.nodes.new("CompositorNodeRLayers")
+    gl = nt.nodes.new("CompositorNodeGlare")
+    gl.glare_type = "FOG_GLOW"
+    gl.quality = "HIGH"
+    gl.threshold = 0.9
+    gl.size = 7
+    co = nt.nodes.new("CompositorNodeComposite")
+    nt.links.new(rl.outputs["Image"], gl.inputs["Image"])
+    nt.links.new(gl.outputs["Image"], co.inputs["Image"])
+
+
+ACENTOS = {
+    "inicio": "#7CFFB2", "perfil": "#FF5C8A", "informes": "#6FA8FF", "dietaActual": "#FFB02E",
+    "misDietas": "#FFD24A", "suplementacion": "#C08CFF", "evolucion": "#3FF2E0", "escaner": "#FF6FB0",
+    "compra": "#FFA640",
+}
+
+
 def renderizar(nombre):
     normalizar()
+    if os.environ.get("ESTILO", "holo") == "holo":
+        escenario_holografico(ACENTOS.get(nombre, "#22E6FF"))
     estudio()
     sc = bpy.context.scene
     sc.render.filepath = os.path.join(SALIDA, f"{nombre}.png")
@@ -234,7 +317,7 @@ def inicio():
 
 
 def perfil():
-    rosa = material("corazon", "#FF7A9C", 0.16, barniz=1.0, sss=0.12)
+    rosa = material("corazon", "#F2304F", 0.14, barniz=1.0, sss=0.15)
     brillo = material("pulso", "#FFFFFF", 0.2, emision="#FFFFFF", fuerza=2.5)
     # Corazón «hinchado»: dos lóbulos elipsoidales en V (técnica clásica de
     # modelado), con superficie lisa y barniz.

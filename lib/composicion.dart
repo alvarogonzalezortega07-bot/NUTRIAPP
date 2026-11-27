@@ -162,7 +162,9 @@ Dependencias crearDependencias() {
   // que quedase pendiente.
   // En la prueba automática de actualizaciones (emulador) no se descarga
   // el modelo de 3,7 GB.
-  if (!const bool.fromEnvironment('NUTRIAPP_E2E')) unawaited(clinico.iniciar());
+  if (!const bool.fromEnvironment('NUTRIAPP_E2E') || const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) {
+    unawaited(clinico.iniciar());
+  }
   final dietas = ServicioDietas(
       perfiles: perfiles,
       planes: planes,

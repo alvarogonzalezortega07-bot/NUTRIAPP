@@ -146,6 +146,8 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
                     Text(i?.modelo ?? 'Gemma 4',
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
                     Text(estado, style: const TextStyle(color: Colors.white)),
+                    if (i?.estado == EstadoIa.descargando && i?.detalle != null)
+                      Text(i!.detalle!, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
                   ]),
                 ),
               ]),
@@ -164,7 +166,7 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
           _Dato('💾', 'Tamaño del modelo',
               i?.tamanoGb == null ? '—' : '${i!.tamanoGb!.toStringAsFixed(2)} GB (descarga única)'),
           const _Dato('📥', 'Descarga',
-              'Gestor de descargas de Android: continúa con la app cerrada y se verifica con SHA-256.'),
+              'La hace Android en segundo plano (Wi-Fi o datos): sigue con la app cerrada, se reanuda tras cortes y se verifica con SHA-256.'),
           const _Dato('⚡', 'Arranque', 'Se carga en memoria al abrir la app, antes que nada.'),
           const _Dato('🔎', 'Lectura rápida', 'Las analíticas se leen al instante con el motor; Gemma solo analiza lo clínico.'),
           const _Dato('🔒', 'Privacidad', 'Todo se procesa en el teléfono: ningún informe sale del dispositivo.'),

@@ -106,48 +106,37 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
 
-      - name: Publicar APK en Releases
-        id: release
-        if: steps.build.outcome == 'success'
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v0.1.${{ github.run_number }}
-          name: NUTRIAPP 0.1.${{ github.run_number }}
-          prerelease: false
-          make_latest: true
-          files: build/app/outputs/flutter-apk/app-release.apk
-          body: |
-            Versión de prueba de la Fase 1. Commit ${{ github.sha }}.
-            Análisis estático y pruebas superados antes de compilar.
-
       # Actualización automática: la app instalada consulta un repositorio
       # PÚBLICO que solo contiene la APK firmada y su manifiesto (nunca el
       # código). Requiere el secreto ACTUALIZACIONES_TOKEN; sin él se omite.
       - name: Manifiesto de actualización
         id: manifiesto
-        if: steps.release.outcome == 'success' && env.HAY_TOKEN_ACTUALIZACIONES == 'si'
+        if: steps.build.outcome == 'success' && env.HAY_TOKEN_ACTUALIZACIONES == 'si'
         run: |
           APK=build/app/outputs/flutter-apk/app-release.apk
           N=${{ github.run_number }}
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           TAM=$(stat -c%s "$APK")
-          URL="https://github.com/${{ github.repository_owner }}/NUTRIAPP-actualizaciones/releases/download/v0.1.$N/app-release.apk"
+          URL="https://github.com/${{ github.repository_owner }}/NUTRIAPP-actualizaciones/releases/download/actual/app-release.apk"
           printf '{"version":"0.1.%s","build":%s,"apk":"%s","tamano":%s,"sha256":"%s"}\n' "$N" "$N" "$URL" "$TAM" "$SHA" > build/version.json
           cat build/version.json | tee ci-logs/10-actualizacion.log
 
+      # Una sola publicación fija («actual») cuyos archivos se reemplazan:
+      # GitHub no envía correos al sustituir archivos (sí al crear versiones).
       - name: Publicar actualización para la app instalada
         id: actualizacion
         if: steps.manifiesto.outcome == 'success'
-        uses: softprops/action-gh-release@v2
-        with:
-          repository: ${{ github.repository_owner }}/NUTRIAPP-actualizaciones
-          token: ${{ secrets.ACTUALIZACIONES_TOKEN }}
-          tag_name: v0.1.${{ github.run_number }}
-          name: NUTRIAPP 0.1.${{ github.run_number }}
-          make_latest: true
-          files: |
-            build/app/outputs/flutter-apk/app-release.apk
-            build/version.json
+        env:
+          GH_TOKEN: ${{ secrets.ACTUALIZACIONES_TOKEN }}
+          REPO: ${{ github.repository_owner }}/NUTRIAPP-actualizaciones
+        run: |
+          if ! gh release view actual -R "$REPO" >/dev/null 2>&1; then
+            gh release create actual -R "$REPO" --title "NUTRIAPP (versión vigente)" --notes "Se actualiza sola." --latest
+          fi
+          gh release upload actual -R "$REPO" --clobber build/app/outputs/flutter-apk/app-release.apk
+          gh release upload actual -R "$REPO" --clobber build/version.json
+          gh release edit actual -R "$REPO" --latest >/dev/null
+          echo "publicada v0.1.${{ github.run_number }} en «actual»" | tee -a ci-logs/10-actualizacion.log
 
       - name: Publicar estado en la rama ci-status
         if: always()
@@ -158,7 +147,6 @@ jobs:
           RES_FORMAT: ${{ steps.format.outcome }}
           RES_TEST: ${{ steps.test.outcome }}
           RES_BUILD: ${{ steps.build.outcome }}
-          RES_RELEASE: ${{ steps.release.outcome }}
           RES_WEB: ${{ steps.web.outcome }}
           RES_ACT: ${{ steps.actualizacion.outcome }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -180,7 +168,6 @@ jobs:
             echo "format: $RES_FORMAT"
             echo "test: $RES_TEST"
             echo "build: $RES_BUILD"
-            echo "release: $RES_RELEASE"
             echo "web: $RES_WEB"
             echo "actualizacion: $RES_ACT (token: $HAY_TOKEN_ACTUALIZACIONES)"
             echo "firma: $(cat "$GITHUB_WORKSPACE/ci-logs/08-firma.log" 2>/dev/null)"

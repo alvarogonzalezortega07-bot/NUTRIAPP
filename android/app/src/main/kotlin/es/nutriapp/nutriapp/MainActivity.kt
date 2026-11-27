@@ -40,14 +40,13 @@ class MainActivity : FlutterActivity() {
                             DescargaModelo.iniciar(
                                 this,
                                 call.argument<String>("url")!!,
-                                call.argument<String>("nombre")!!,
+                                call.argument<String>("destino")!!,
                                 (call.argument<Number>("tamano")!!).toLong(),
                                 call.argument<String>("sha256")!!,
                             )
-                            result.success(DescargaModelo.carpeta(this).path)
+                            result.success(null)
                         }
                         "estado" -> result.success(DescargaModelo.estado(this))
-                        "carpeta" -> result.success(DescargaModelo.carpeta(this).path)
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
@@ -60,6 +59,8 @@ class MainActivity : FlutterActivity() {
         super.onResume()
         Actualizador.enPrimerPlano = true
         Actualizador.programar(this)
+        // La descarga de Gemma (si falta) arranca nada más abrir la app.
+        DescargaModelo.reanudar(this)
         // Confirmación que Android pidió con la app en segundo plano.
         val pendiente = ReceptorInstalacion.confirmacionPendiente
         if (pendiente != null) {

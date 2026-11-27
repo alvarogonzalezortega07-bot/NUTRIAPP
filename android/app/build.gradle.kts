@@ -55,6 +55,8 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // Solo la prueba E2E: permite inspeccionar los archivos (run-as).
+            if (System.getenv("NUTRIAPP_DEPURABLE") == "1") isDebuggable = true
             // Reglas para ML Kit (solo se usa el alfabeto latino).
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }

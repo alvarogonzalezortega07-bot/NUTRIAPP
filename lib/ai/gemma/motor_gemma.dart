@@ -32,30 +32,27 @@ class MotorGemma implements MotorAnalisis {
   LiteRtLmVariant get _variante => _usarE2b ? _e2b : _e4b;
   String get _nombre => _usarE2b ? 'Gemma 4 E2B' : 'Gemma 4 E4B';
 
-  String? _carpetaNativa;
-
-  /// Android: el gestor de descargas del sistema baja el modelo aunque la
-  /// app se cierre (antes la descarga solo avanzaba con la app abierta). Si
-  /// ya había un modelo completo en la carpeta antigua, se sigue usando.
+  /// Android: la descarga la hace un servicio en primer plano de Android
+  /// (sigue con la app cerrada, por Wi-Fi o datos). Misma ruta y marca que
+  /// la descarga Dart, así se aprovecha lo ya descargado.
   Future<Descarga> _descarga(LiteRtLmVariant v) async {
     final dir = await getApplicationSupportDirectory();
     final a = v.file;
-    final interna = DescargaVerificada(
-      url: a.url,
-      destino: File('${dir.path}${Platform.pathSeparator}modelos'
-          '${Platform.pathSeparator}${a.installFilename}'),
-      tamano: a.sizeBytes,
-      sha256: a.sha256,
-    );
-    if (!Platform.isAndroid || await interna.listo()) return interna;
-    final carpeta = _carpetaNativa ??= await DescargaModeloAndroid.carpeta();
-    if (carpeta == null) return interna;
-    // Descarga antigua a medias en la carpeta interna: ya no se usa.
-    final vieja = File('${interna.destino.path}.parte');
-    if (await vieja.exists()) await vieja.delete();
-    return DescargaModeloAndroid(
-        url: a.url, nombre: a.installFilename, tamano: a.sizeBytes, sha256: a.sha256, carpeta: carpeta);
+    final destino = File('${dir.path}${Platform.pathSeparator}modelos'
+        '${Platform.pathSeparator}${a.installFilename}');
+    if (Platform.isAndroid) {
+      return DescargaModeloAndroid(url: _url(a.url), destino: destino, tamano: _tam(a.sizeBytes), sha256: _sha(a.sha256));
+    }
+    return DescargaVerificada(url: a.url, destino: destino, tamano: a.sizeBytes, sha256: a.sha256);
   }
+
+  // Prueba automática E2E: permite apuntar a otro archivo de modelo.
+  static const _urlE2e = String.fromEnvironment('NUTRIAPP_MODELO_URL');
+  static const _tamE2e = int.fromEnvironment('NUTRIAPP_MODELO_TAMANO');
+  static const _shaE2e = String.fromEnvironment('NUTRIAPP_MODELO_SHA');
+  String _url(String u) => _urlE2e.isEmpty ? u : _urlE2e;
+  int _tam(int t) => _tamE2e == 0 ? t : _tamE2e;
+  String _sha(String h) => _shaE2e.isEmpty ? h : _shaE2e;
 
   Future<void> _iniciar() async {
     if (_iniciado) return;
@@ -76,7 +73,8 @@ class MotorGemma implements MotorAnalisis {
     }
     final gb = _variante.file.sizeBytes / 1e9;
     if (_progreso != null) {
-      return InfoIa(EstadoIa.descargando, modelo: _nombre, progreso: _progreso, tamanoGb: gb);
+      return InfoIa(EstadoIa.descargando,
+          modelo: _nombre, progreso: _progreso, tamanoGb: gb, detalle: DescargaModeloAndroid.ultimoError);
     }
     if (await (await _descarga(_variante)).listo()) {
       return InfoIa(EstadoIa.lista, modelo: _nombre, tamanoGb: gb);
@@ -133,6 +131,8 @@ class MotorGemma implements MotorAnalisis {
   }
 
   Future<InferenceModel> _cargarModelo() async {
+    // La prueba E2E (emulador) solo comprueba la descarga, no carga 3,7 GB.
+    if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) throw StateError('E2E: modelo no cargado');
     await _iniciar();
     final d = await _descarga(_variante);
     if (!await d.listo()) throw StateError('La IA local aún se está preparando.');

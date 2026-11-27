@@ -1,209 +1,354 @@
 package es.nutriapp.nutriapp
 
-import android.app.DownloadManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
 import android.app.job.JobInfo
 import android.app.job.JobParameters
 import android.app.job.JobScheduler
 import android.app.job.JobService
-import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.os.PowerManager
 import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Descarga del modelo Gemma con el gestor de descargas de Android
- * (DownloadManager): sigue aunque la app se cierre, HyperOS la mande a
- * segundo plano o el móvil se reinicie, reanuda sola tras cortes de red y no
- * muestra notificaciones. Al terminar verifica la huella SHA-256 publicada
- * en el catálogo y deja la marca «.ok» que la parte Flutter comprueba.
- * El archivo se guarda en la carpeta privada de la app (Android/data), que
- * Android conserva al actualizar la app.
+ * Descarga del modelo Gemma (3,7 GB) hecha por la propia app en un servicio
+ * en primer plano de Android: continúa con la pantalla apagada, con la app
+ * en segundo plano o tras cerrarla, por Wi-Fi o datos móviles, sin depender
+ * del gestor de descargas del sistema (que en algunos móviles —p. ej.
+ * HyperOS— deja en espera las descargas grandes por datos móviles).
+ *
+ * - Reanuda donde se quedó (cabecera Range, redirecciones manuales).
+ * - Reintenta sola con espera creciente si se corta la red.
+ * - Verifica la huella SHA-256 publicada y deja la marca «.ok» que la parte
+ *   Flutter comprueba (mismo formato que DescargaVerificada).
+ * - Si Android no permite iniciar el servicio (segundo plano), sigue con un
+ *   trabajo programado de JobScheduler.
  */
 object DescargaModelo {
     private const val PREFS = "descarga_modelo"
-    private const val ID_VERIFICAR = 7201
-    private val verificando = AtomicBoolean(false)
+    private const val ID_TRABAJO = 7202
+    const val CANAL = "descarga_ia"
+    const val ID_NOTIF = 7203
+
+    private val enCurso = AtomicBoolean(false)
+
+    @Volatile
+    var bytes: Long = 0
+
+    @Volatile
+    var verificando = false
+
+    @Volatile
+    var cancelar = false
 
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    private fun dm(c: Context) = c.getSystemService(DownloadManager::class.java)
 
-    fun carpeta(c: Context): File =
-        File(c.getExternalFilesDir(null) ?: c.filesDir, "modelos").apply { mkdirs() }
-
-    private fun destino(c: Context, nombre: String) = File(carpeta(c), nombre)
-    private fun parte(c: Context, nombre: String) = File(carpeta(c), "$nombre.parte")
-    private fun marca(c: Context, nombre: String) = File(carpeta(c), "$nombre.ok")
-
-    private fun listo(c: Context, nombre: String, tamano: Long, sha: String): Boolean {
-        val d = destino(c, nombre)
-        val m = marca(c, nombre)
-        return d.exists() && d.length() == tamano && m.exists() && m.readText().trim() == sha
+    class Spec(val url: String, val destino: File, val tamano: Long, val sha: String) {
+        val parte get() = File(destino.path + ".parte")
+        val marca get() = File(destino.path + ".ok")
     }
 
-    /** Inicia (o continúa) la descarga. Idempotente. */
-    fun iniciar(c: Context, url: String, nombre: String, tamano: Long, sha: String) {
-        prefs(c).edit()
-            .putString("url", url).putString("nombre", nombre)
-            .putLong("tamano", tamano).putString("sha", sha)
-            .apply()
-        asegurar(c)
-    }
-
-    /** Tras reiniciar o actualizar la app: continúa con lo guardado. */
-    fun reanudar(c: Context) {
-        if (prefs(c).getString("nombre", null) != null) asegurar(c)
-    }
-
-    private fun asegurar(c: Context) {
+    private fun spec(c: Context): Spec? {
         val p = prefs(c)
-        val url = p.getString("url", null) ?: return
-        val nombre = p.getString("nombre", null) ?: return
-        val tamano = p.getLong("tamano", 0)
-        val sha = p.getString("sha", null) ?: return
-        if (listo(c, nombre, tamano, sha)) return
-        val id = p.getLong("id", -1)
-        if (id >= 0) {
-            when (estadoDm(c, id)?.first) {
-                DownloadManager.STATUS_RUNNING,
-                DownloadManager.STATUS_PENDING,
-                DownloadManager.STATUS_PAUSED -> return
-                DownloadManager.STATUS_SUCCESSFUL -> {
-                    programarVerificacion(c)
-                    return
-                }
-                else -> {
-                    try {
-                        dm(c).remove(id)
-                    } catch (e: Exception) {
-                    }
-                }
-            }
-        }
-        // Reintentos espaciados si Android dio la descarga por fallida.
-        val ahora = System.currentTimeMillis()
-        if (id >= 0 && ahora - p.getLong("ultimo_intento", 0) < 60_000L) return
-        p.edit().putLong("ultimo_intento", ahora).apply()
-        // Nueva descarga (DownloadManager no reutiliza archivos ajenos).
-        parte(c, nombre).delete()
-        val r = DownloadManager.Request(Uri.parse(url))
-            .setDestinationUri(Uri.fromFile(parte(c, nombre)))
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_HIDDEN)
-            .setAllowedOverMetered(true)
-            .setAllowedOverRoaming(true)
-            .setTitle("Gemma 4 · NUTRIAPP")
-            .addRequestHeader("User-Agent", "NUTRIAPP")
-        p.edit().putLong("id", dm(c).enqueue(r)).putString("error", null).apply()
-    }
-
-    /** (estado, descargados, total) según DownloadManager. */
-    private fun estadoDm(c: Context, id: Long): Triple<Int, Long, Long>? = try {
-        dm(c).query(DownloadManager.Query().setFilterById(id)).use { cur ->
-            if (!cur.moveToFirst()) null else Triple(
-                cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS)),
-                cur.getLong(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR)),
-                cur.getLong(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES)),
-            )
-        }
-    } catch (e: Exception) {
-        null
-    }
-
-    /** Estado para la parte Flutter: listo, porcentaje y ruta del archivo. */
-    fun estado(c: Context): Map<String, Any?> {
-        val p = prefs(c)
-        val nombre = p.getString("nombre", null)
-            ?: return mapOf("listo" to false, "porcentaje" to 0)
-        val tamano = p.getLong("tamano", 0)
-        val sha = p.getString("sha", "") ?: ""
-        if (listo(c, nombre, tamano, sha)) {
-            return mapOf("listo" to true, "porcentaje" to 100, "ruta" to destino(c, nombre).path)
-        }
-        val e = estadoDm(c, p.getLong("id", -1))
-        if (e == null) asegurar(c) // la descarga se perdió: se vuelve a pedir
-        if (e?.first == DownloadManager.STATUS_SUCCESSFUL) programarVerificacion(c)
-        if (e?.first == DownloadManager.STATUS_FAILED) asegurar(c)
-        val hechos = e?.second ?: 0
-        val pct = if (tamano > 0) (hechos * 100 / tamano).toInt().coerceIn(0, 99) else 0
-        return mapOf(
-            "listo" to false,
-            "porcentaje" to pct,
-            "verificando" to verificando.get(),
-            "error" to p.getString("error", null),
+        return Spec(
+            p.getString("url", null) ?: return null,
+            File(p.getString("destino", null) ?: return null),
+            p.getLong("tamano", 0),
+            p.getString("sha", null) ?: return null,
         )
     }
 
-    fun programarVerificacion(c: Context) {
+    fun listoAhora(c: Context) = spec(c)?.let { listo(it) } ?: false
+    fun ocupado() = enCurso.get()
+
+    fun listo(s: Spec) = s.destino.exists() && s.destino.length() == s.tamano &&
+        s.marca.exists() && s.marca.readText().trim() == s.sha
+
+    /** Guarda qué descargar y la inicia (idempotente). */
+    fun iniciar(c: Context, url: String, destino: String, tamano: Long, sha: String) {
+        prefs(c).edit().putString("url", url).putString("destino", destino)
+            .putLong("tamano", tamano).putString("sha", sha).apply()
+        limpiarDescargaAntigua(c)
+        asegurar(c)
+    }
+
+    /** Tras reiniciar o actualizar la app: continúa lo pendiente. */
+    fun reanudar(c: Context) {
+        val s = spec(c) ?: return
+        if (!listo(s)) asegurar(c)
+    }
+
+    fun asegurar(c: Context) {
+        val s = spec(c) ?: return
+        if (listo(s) || enCurso.get()) return
+        try {
+            val i = Intent(c, ServicioDescargaModelo::class.java)
+            if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+        } catch (e: Exception) {
+            // Android no deja iniciar servicios en segundo plano: trabajo programado.
+            programarTrabajo(c)
+        }
+    }
+
+    fun programarTrabajo(c: Context) {
         val js = c.getSystemService(JobScheduler::class.java) ?: return
         js.schedule(
-            JobInfo.Builder(ID_VERIFICAR, ComponentName(c, TrabajoVerificarModelo::class.java))
-                .setOverrideDeadline(0)
+            JobInfo.Builder(ID_TRABAJO, ComponentName(c, TrabajoDescargaModelo::class.java))
+                .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY)
+                .setPersisted(true)
                 .build()
         )
     }
 
-    /** Verifica la huella SHA-256 y deja el modelo listo. */
-    fun verificar(c: Context) {
-        if (!verificando.compareAndSet(false, true)) return
+    /** Versiones anteriores usaban el gestor de descargas (Android/data). */
+    private fun limpiarDescargaAntigua(c: Context) {
         try {
-            val p = prefs(c)
-            val nombre = p.getString("nombre", null) ?: return
-            val tamano = p.getLong("tamano", 0)
-            val sha = p.getString("sha", null) ?: return
-            if (listo(c, nombre, tamano, sha)) return
-            val f = parte(c, nombre)
-            if (!f.exists() || f.length() != tamano) return
-            val md = MessageDigest.getInstance("SHA-256")
-            f.inputStream().use { e ->
-                val buf = ByteArray(4 shl 20)
-                while (true) {
-                    val n = e.read(buf)
-                    if (n < 0) break
-                    md.update(buf, 0, n)
-                }
-            }
-            val hex = md.digest().joinToString("") { "%02x".format(it) }
-            if (hex == sha) {
-                val d = destino(c, nombre)
-                d.delete()
-                if (!f.renameTo(d)) throw IllegalStateException("no se pudo mover el modelo")
-                marca(c, nombre).writeText(sha)
-                // Borra modelos anteriores (otra versión o variante).
-                carpeta(c).listFiles()?.forEach {
-                    if (!it.name.startsWith(nombre)) it.delete()
-                }
-                p.edit().remove("id").putString("error", null).apply()
-            } else {
-                f.delete()
-                p.edit().remove("id").putString("error", "huella SHA-256 distinta: se descarga de nuevo").apply()
-                asegurar(c)
-            }
+            val id = prefs(c).getLong("id", -1)
+            if (id >= 0) c.getSystemService(android.app.DownloadManager::class.java).remove(id)
+            prefs(c).edit().remove("id").apply()
+            c.getExternalFilesDir(null)?.let { File(it, "modelos").deleteRecursively() }
         } catch (e: Exception) {
-            prefs(c).edit().putString("error", e.message).apply()
-        } finally {
-            verificando.set(false)
         }
     }
-}
 
-/** Fin de una descarga de Android: si es la del modelo, se verifica. */
-class ReceptorDescargaModelo : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) {
-        DescargaModelo.programarVerificacion(context)
+    fun estado(c: Context): Map<String, Any?> {
+        val s = spec(c) ?: return mapOf("listo" to false, "bytes" to 0L)
+        if (listo(s)) return mapOf("listo" to true, "bytes" to s.tamano, "ruta" to s.destino.path)
+        if (!enCurso.get()) asegurar(c)
+        val hechos = if (enCurso.get() && bytes > 0) bytes else (if (s.parte.exists()) s.parte.length() else 0L)
+        return mapOf(
+            "listo" to false,
+            "bytes" to hechos,
+            "tamano" to s.tamano,
+            "verificando" to verificando,
+            "error" to prefs(c).getString("error", null),
+        )
+    }
+
+    private fun error(c: Context, t: String?) = prefs(c).edit().putString("error", t).apply()
+
+    /**
+     * Trabajo completo: descarga (reanudable) + verificación. Devuelve true
+     * si el modelo queda listo. [progreso] recibe los bytes descargados.
+     */
+    fun ejecutar(c: Context, progreso: (Long, Long) -> Unit): Boolean {
+        val s = spec(c) ?: return false
+        if (listo(s)) return true
+        if (!enCurso.compareAndSet(false, true)) return false
+        cancelar = false
+        val pm = c.getSystemService(PowerManager::class.java)
+        val wl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "nutriapp:modelo")
+        wl.acquire(4 * 3600 * 1000L)
+        try {
+            s.destino.parentFile?.mkdirs()
+            bytes = if (s.parte.exists()) s.parte.length() else 0L
+            var intentos = 0
+            while (!cancelar) {
+                try {
+                    tramo(s, progreso)
+                    break
+                } catch (e: SinReanudar) {
+                    s.parte.delete()
+                } catch (e: Exception) {
+                    intentos++
+                    error(c, "Sin conexión o corte de red: se reintenta (${e.message ?: e.javaClass.simpleName})")
+                    if (intentos > 40) return false
+                    Thread.sleep(minOf(60_000L, 3_000L * intentos))
+                }
+            }
+            if (cancelar) return false
+            error(c, null)
+            verificando = true
+            val hex = huella(s.parte)
+            verificando = false
+            if (hex != s.sha) {
+                s.parte.delete()
+                error(c, "La descarga no superó la verificación SHA-256: se repite")
+                return false
+            }
+            s.destino.delete()
+            if (!s.parte.renameTo(s.destino)) throw IllegalStateException("no se pudo mover el modelo")
+            s.marca.writeText(s.sha)
+            // Modelos anteriores (otra versión o variante): fuera.
+            s.destino.parentFile?.listFiles()?.forEach {
+                if (!it.path.startsWith(s.destino.path)) it.delete()
+            }
+            return true
+        } catch (e: Exception) {
+            error(c, "Error: ${e.message}")
+            return false
+        } finally {
+            verificando = false
+            if (wl.isHeld) wl.release()
+            enCurso.set(false)
+        }
+    }
+
+    private class SinReanudar : Exception()
+
+    private fun tramo(s: Spec, progreso: (Long, Long) -> Unit) {
+        var desde = if (s.parte.exists()) s.parte.length() else 0L
+        if (desde > s.tamano) {
+            s.parte.delete()
+            desde = 0
+        }
+        if (desde == s.tamano) return
+        var url = URL(s.url)
+        var con: HttpURLConnection
+        var saltos = 0
+        while (true) {
+            con = url.openConnection() as HttpURLConnection
+            con.instanceFollowRedirects = false
+            con.connectTimeout = 30_000
+            con.readTimeout = 60_000
+            con.setRequestProperty("User-Agent", "NUTRIAPP")
+            if (desde > 0) con.setRequestProperty("Range", "bytes=$desde-")
+            val code = con.responseCode
+            if (code in 300..399) {
+                val loc = con.getHeaderField("Location") ?: throw IllegalStateException("redirección sin destino")
+                con.disconnect()
+                url = URL(url, loc)
+                if (++saltos > 10) throw IllegalStateException("demasiadas redirecciones")
+                continue
+            }
+            if (code == 416) throw SinReanudar()
+            if (code != 200 && code != 206) throw IllegalStateException("HTTP $code")
+            if (desde > 0 && code == 200) {
+                // El servidor no admite reanudar: se empieza de cero.
+                s.parte.delete()
+                desde = 0
+            }
+            break
+        }
+        try {
+            FileOutputStream(s.parte, desde > 0).use { salida ->
+                con.inputStream.use { entrada ->
+                    val buf = ByteArray(1 shl 20)
+                    var total = desde
+                    var ultimo = 0L
+                    while (!cancelar) {
+                        val n = entrada.read(buf)
+                        if (n < 0) break
+                        salida.write(buf, 0, n)
+                        total += n
+                        bytes = total
+                        val ahora = System.currentTimeMillis()
+                        if (ahora - ultimo > 1000) {
+                            ultimo = ahora
+                            progreso(total, s.tamano)
+                        }
+                    }
+                }
+            }
+        } finally {
+            con.disconnect()
+        }
+        if (!cancelar && s.parte.length() < s.tamano) throw IllegalStateException("conexión cortada")
+    }
+
+    private fun huella(f: File): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { e ->
+            val buf = ByteArray(4 shl 20)
+            while (true) {
+                val n = e.read(buf)
+                if (n < 0) break
+                md.update(buf, 0, n)
+            }
+        }
+        return md.digest().joinToString("") { "%02x".format(it) }
     }
 }
 
-class TrabajoVerificarModelo : JobService() {
+/** Servicio en primer plano que hace la descarga (notificación discreta). */
+class ServicioDescargaModelo : Service() {
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    private fun notificacion(pct: Int, verificando: Boolean): Notification {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(DescargaModelo.CANAL) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(DescargaModelo.CANAL, "Preparación de la IA", NotificationManager.IMPORTANCE_LOW)
+                    .apply { setShowBadge(false) }
+            )
+        }
+        val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, DescargaModelo.CANAL)
+        else @Suppress("DEPRECATION") Notification.Builder(this)
+        return b.setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle("Preparando Gemma 4 (solo la primera vez)")
+            .setContentText(if (verificando) "Verificando el modelo…" else "$pct %")
+            .setProgress(100, pct, verificando)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val n = notificacion(0, false)
+        try {
+            if (Build.VERSION.SDK_INT >= 34) {
+                startForeground(DescargaModelo.ID_NOTIF, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(DescargaModelo.ID_NOTIF, n)
+            }
+        } catch (e: Exception) {
+            DescargaModelo.programarTrabajo(this)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (DescargaModelo.ocupado() || DescargaModelo.listoAhora(this)) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val nm = getSystemService(NotificationManager::class.java)
+        Thread {
+            val ok = DescargaModelo.ejecutar(applicationContext) { hechos, total ->
+                val pct = if (total > 0) (hechos * 100 / total).toInt() else 0
+                try {
+                    nm.notify(DescargaModelo.ID_NOTIF, notificacion(pct, false))
+                } catch (e: Exception) {
+                }
+            }
+            if (!ok && !DescargaModelo.listoAhora(applicationContext)) DescargaModelo.programarTrabajo(applicationContext)
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }.start()
+        return START_NOT_STICKY
+    }
+
+    // Android 15: límite diario de los servicios de sincronización.
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        DescargaModelo.cancelar = true
+        DescargaModelo.programarTrabajo(this)
+        stopSelf()
+    }
+}
+
+/** Plan B (sin servicio): continúa por tramos con JobScheduler. */
+class TrabajoDescargaModelo : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread {
-            DescargaModelo.verificar(applicationContext)
-            jobFinished(params, false)
+            val ok = DescargaModelo.ejecutar(applicationContext) { _, _ -> }
+            jobFinished(params, !ok && !DescargaModelo.listoAhora(applicationContext))
         }.start()
         return true
     }
 
-    override fun onStopJob(params: JobParameters): Boolean = true
+    override fun onStopJob(params: JobParameters): Boolean {
+        DescargaModelo.cancelar = true
+        return true
+    }
 }

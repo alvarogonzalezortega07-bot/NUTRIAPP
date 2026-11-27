@@ -5,23 +5,22 @@ import 'package:flutter/services.dart';
 
 import 'descarga_verificada.dart';
 
-/// Descarga del modelo con el gestor de descargas de Android
-/// (DescargaModelo.kt): continúa con la app cerrada, en segundo plano o tras
-/// reiniciar, y verifica la huella SHA-256 al terminar. Esta clase solo la
-/// pide y sigue su progreso.
+/// Descarga del modelo hecha por Android en un servicio en primer plano
+/// (DescargaModelo.kt): sigue con la app cerrada o la pantalla apagada, por
+/// Wi-Fi o datos, reanuda tras cortes y verifica la huella SHA-256. Esta
+/// clase solo la pide y sigue su progreso. Usa la misma ruta y la misma
+/// marca «.ok» que [DescargaVerificada].
 class DescargaModeloAndroid implements Descarga {
   DescargaModeloAndroid({
     required this.url,
-    required this.nombre,
+    required this.destino,
     required this.tamano,
     required this.sha256,
-    required String carpeta,
-  }) : destino = File('$carpeta${Platform.pathSeparator}$nombre');
+  });
 
   static const canal = MethodChannel('nutriapp/modelo');
 
   final String url;
-  final String nombre;
   final int tamano;
   final String sha256;
 
@@ -29,6 +28,9 @@ class DescargaModeloAndroid implements Descarga {
   final File destino;
 
   File get _marca => File('${destino.path}.ok');
+
+  /// Último error informado por Android (sin conexión, etc.).
+  static String? ultimoError;
 
   @override
   Future<bool> listo() async =>
@@ -43,8 +45,8 @@ class DescargaModeloAndroid implements Descarga {
   @override
   Future<int> descargado() async {
     if (await listo()) return tamano;
-    final pct = (await _estado())['porcentaje'] as int? ?? 0;
-    return tamano * pct ~/ 100;
+    final parte = File('${destino.path}.parte');
+    return await parte.exists() ? await parte.length() : 0;
   }
 
   @override
@@ -53,9 +55,10 @@ class DescargaModeloAndroid implements Descarga {
       progreso(100);
       return;
     }
-    await canal.invokeMethod<String>('iniciar', {
+    await destino.parent.create(recursive: true);
+    await canal.invokeMethod<void>('iniciar', {
       'url': url,
-      'nombre': nombre,
+      'destino': destino.path,
       'tamano': tamano,
       'sha256': sha256,
     });
@@ -63,24 +66,18 @@ class DescargaModeloAndroid implements Descarga {
     while (true) {
       final e = await _estado();
       if (e['listo'] == true || await listo()) {
+        ultimoError = null;
         progreso(100);
         return;
       }
-      final pct = e['porcentaje'] as int? ?? 0;
+      ultimoError = e['error'] as String?;
+      final b = (e['bytes'] as num?)?.toInt() ?? 0;
+      final pct = (b * 100 ~/ tamano).clamp(0, 99);
       if (pct != ultimo) {
         ultimo = pct;
         progreso(pct);
       }
-      await Future<void>.delayed(const Duration(seconds: 2));
-    }
-  }
-
-  /// Carpeta privada (Android/data) donde Android guarda el modelo.
-  static Future<String?> carpeta() async {
-    try {
-      return await canal.invokeMethod<String>('carpeta');
-    } on Object {
-      return null;
+      await Future<void>.delayed(const Duration(seconds: 1));
     }
   }
 }
