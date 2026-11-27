@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../application/suplementacion/servicio_suplementacion.dart';
 import '../../domain/suplementacion/suplementos.dart';
 import '../tema/carpetas.dart';
+import '../../application/asistente/instrucciones.dart';
+import '../widgets/comentario_ia.dart';
 import '../widgets/cabecera_carpeta.dart';
 import '../widgets/vista_plan.dart';
 
@@ -71,6 +73,10 @@ class PantallaSuplementacion extends StatelessWidget {
                     ),
                   ),
                 ),
+              Builder(builder: (context) {
+                final (clave, instruccion) = comentarioSuplementos(r.evaluaciones);
+                return ComentarioIa(clave: clave, instruccion: instruccion);
+              }),
               for (var i = 0; i < r.evaluaciones.length; i++)
                 Aparicion(orden: i + 1, child: _Tarjeta(r.evaluaciones[i])),
               const SizedBox(height: 8),

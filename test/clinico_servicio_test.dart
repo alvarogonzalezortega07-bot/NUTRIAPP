@@ -103,6 +103,7 @@ void main() {
     await s.iniciar(); // arranque de la app: prepara la IA sin botones
     await s.esperar();
     expect((await s.documentos()).single.estado, EstadoAnalisis.analizado);
+    expect(ia.precalentamientos, 1); // Gemma queda cargada al abrir la app
   });
 
   test('formato no compatible: se informa y no se guarda nada', () async {

@@ -154,6 +154,27 @@ class MotorGemma implements MotorAnalisis {
     }
   }
 
+  @override
+  Future<void> precalentar() async {
+    await _obtenerModelo();
+    await _limpiarModelosAntiguos();
+  }
+
+  /// Cuando la app pasa a un modelo nuevo (más potente o actualizado), borra
+  /// los archivos de modelos anteriores para no ocupar espacio.
+  Future<void> _limpiarModelosAntiguos() async {
+    try {
+      final actual = (await _descarga(_variante)).destino;
+      final dir = actual.parent;
+      if (!await dir.exists()) return;
+      await for (final e in dir.list()) {
+        if (e is File && !e.path.startsWith(actual.path)) await e.delete();
+      }
+    } on Object {
+      // Limpieza opcional.
+    }
+  }
+
   /// Una generación cada vez (el modelo es único en el dispositivo).
   Future<String> _enCola(Future<String> Function() tarea) {
     final r = _cola.then((_) => tarea());

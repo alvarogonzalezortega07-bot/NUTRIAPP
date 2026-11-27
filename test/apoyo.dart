@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/app.dart';
 import 'package:nutriapp/ai/motor_analisis.dart';
 import 'package:nutriapp/application/actualizacion/servicio_actualizacion.dart';
+import 'package:nutriapp/application/asistente/servicio_asistente.dart';
 import 'package:nutriapp/data/actualizacion/actualizador_android.dart';
 import 'package:nutriapp/application/clinico/servicio_clinico.dart';
 import 'package:nutriapp/application/compra/servicio_compra.dart';
@@ -59,6 +60,10 @@ class MotorIaFalso implements MotorAnalisis {
   @override
   Future<String> leerImagen(Uint8List imagen, String instruccion) async =>
       respuestas.isEmpty ? '{}' : respuestas[lecturas++ % respuestas.length];
+
+  int precalentamientos = 0;
+  @override
+  Future<void> precalentar() async => precalentamientos++;
 
   @override
   Future<String> redactar(String instruccion) async {
@@ -221,6 +226,8 @@ NutriApp appPrueba(
           perfiles: perfiles,
           reloj: noviembre2026),
       clinico: c,
+      asistente: ServicioAsistente(
+          ia: const MotorAnalisisNoDisponible(), cache: CacheAsistenteMemoria()),
       actualizacion: ServicioActualizacion(
           buildInstalado: 0,
           fuente: const FuenteActualizacionesWeb('https://ejemplo.invalido/version.json'),

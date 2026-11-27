@@ -6,6 +6,8 @@ import '../../application/evolucion/servicio_evolucion.dart';
 import '../../domain/evolucion/medicion.dart';
 import '../../domain/motor/modelos.dart';
 import '../tema/carpetas.dart';
+import '../../application/asistente/instrucciones.dart';
+import '../widgets/comentario_ia.dart';
 import '../widgets/cabecera_carpeta.dart';
 
 String _n(double v, [int d = 1]) => v.toStringAsFixed(d).replaceAll('.', ',');
@@ -145,6 +147,11 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
           Aparicion(orden: 1, child: _Grafica(mediciones: m)),
           const SizedBox(height: 12),
           if (r != null) Aparicion(orden: 2, child: _Indicadores(r: r, sexo: _sexo)),
+          if (r != null)
+            Builder(builder: (context) {
+              final (clave, instruccion) = comentarioEvolucion(r);
+              return ComentarioIa(clave: clave, instruccion: instruccion);
+            }),
           const SizedBox(height: 12),
           Aparicion(
             orden: 3,

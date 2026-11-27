@@ -36,6 +36,10 @@ abstract interface class MotorAnalisis {
 
   /// Responde a una instrucción solo de texto.
   Future<String> redactar(String instruccion);
+
+  /// Carga el modelo en memoria por adelantado (al abrir la app), para que
+  /// el primer análisis empiece al instante.
+  Future<void> precalentar();
 }
 
 /// Sin IA local (web y pruebas sin modelo): los documentos se guardan y se
@@ -57,4 +61,7 @@ class MotorAnalisisNoDisponible implements MotorAnalisis {
   @override
   Future<String> redactar(String instruccion) =>
       throw UnsupportedError('IA local no disponible en esta plataforma.');
+
+  @override
+  Future<void> precalentar() async {}
 }

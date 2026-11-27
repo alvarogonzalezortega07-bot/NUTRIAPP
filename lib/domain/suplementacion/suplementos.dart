@@ -6,6 +6,7 @@
 library;
 
 import '../alimentos/alimento.dart';
+import '../clinico/evaluacion_clinica.dart';
 import '../dieta/plan.dart';
 import '../micronutrientes/cobertura.dart';
 import '../perfil/perfil.dart';
@@ -141,12 +142,18 @@ class Evaluacion {
 /// Evaluación mensual: cruza el plan vigente (cobertura de micronutrientes y
 /// alimentos), el perfil y las exclusiones. Sin analíticas no se recomienda
 /// ningún suplemento; solo se señalan los que conviene valorar.
+/// [clinico]: analíticas validadas por el motor clínico. Cuando existe un
+/// valor de laboratorio, prevalece sobre la estimación de la dieta.
 List<Evaluacion> evaluarSuplementos(
   PerfilNutricional perfil,
   PlanMensual plan,
   List<Cobertura> cobertura,
-  BaseAlimentos base,
-) {
+  BaseAlimentos base, {
+  PerfilClinico? clinico,
+}) {
+  ResultadoEvaluado? lab(String clave) =>
+      clinico?.resultados.where((r) => r.analito.clave == clave).firstOrNull;
+  String n(double v) => v.toStringAsFixed(v >= 100 ? 0 : 1).replaceAll('.', ',');
   double pct(String clave) =>
       cobertura.firstWhere((c) => c.referencia.clave == clave).porcentaje;
   final hayPescado = plan.comidas.any((c) => c.alternativas.any((a) => a.raciones
@@ -161,22 +168,61 @@ List<Evaluacion> evaluarSuplementos(
   final vitD = pct('vitamina_d_ug');
   final hierro = pct('hierro_mg');
   final b12 = pct('vitamina_b12_ug');
+  final labD = lab('vitamina_d');
+  final labFe = lab('ferritina');
+  final labB12 = lab('vitamina_b12');
+  final labTg = lab('trigliceridos');
+  Evaluacion conLab(String id, ResultadoEvaluado r, bool valorar, String motivo) => Evaluacion(
+        fichasSuplementos.firstWhere((f) => f.id == id),
+        valorar ? EstadoSuplemento.valorar : EstadoSuplemento.noIndicado,
+        '$motivo (analítica, folio ${r.pagina}).',
+      );
   return [
     e('creatina', fuerza && perfil.sesionesSemana >= 3,
         'Entrenas ${perfil.sesionesSemana} días/semana con objetivo de fuerza o composición corporal.',
         'Útil sobre todo en entrenamiento de fuerza o muy intenso frecuente.'),
-    e('omega3', !hayPescado,
-        'Tu plan de este mes no incluye pescado: valora una fuente de omega 3.',
-        'Tu plan incluye pescado, fuente natural de omega 3.'),
-    e('vitamina_d', vitD < 50,
-        'El plan aporta el ${vitD.round()} % de la referencia: valora una analítica y tu exposición solar.',
-        'El plan aporta el ${vitD.round()} % de la referencia.'),
-    e('hierro', hierro < 80,
-        'El plan aporta el ${hierro.round()} % de la referencia: solo con analítica (ferritina).',
-        'El plan aporta el ${hierro.round()} % de la referencia.'),
-    e('vitamina_b12', b12 < 50,
-        'El plan aporta el ${b12.round()} % de la referencia.',
-        'El plan aporta el ${b12.round()} % de la referencia.'),
+    if (labTg != null && labTg.valor >= 150)
+      conLab('omega3', labTg, true,
+          'Triglicéridos ${n(labTg.valor)} mg/dL (≥ 150): el omega 3 en dosis de 2–4 g se estudia para reducirlos; coméntalo con tu médico')
+    else
+      e('omega3', !hayPescado,
+          'Tu plan de este mes no incluye pescado: valora una fuente de omega 3.',
+          'Tu plan incluye pescado, fuente natural de omega 3.'),
+    if (labD != null)
+      labD.valor < 20
+          ? conLab('vitamina_d', labD, true,
+              'Vitamina D ${n(labD.valor)} ng/mL (< 20, IOM): valora con tu médico la suplementación')
+          : labD.valor > 50
+              ? conLab('vitamina_d', labD, false,
+                  'Vitamina D ${n(labD.valor)} ng/mL (> 50): no conviene suplementar sin control')
+              : conLab('vitamina_d', labD, false,
+                  'Vitamina D ${n(labD.valor)} ng/mL: suficiente (≥ 20)')
+    else
+      e('vitamina_d', vitD < 50,
+          'El plan aporta el ${vitD.round()} % de la referencia: valora una analítica y tu exposición solar.',
+          'El plan aporta el ${vitD.round()} % de la referencia.'),
+    if (labFe != null)
+      (labFe.valor < 15 || (labFe.refMin != null && labFe.valor < labFe.refMin!))
+          ? conLab('hierro', labFe, true,
+              'Ferritina ${n(labFe.valor)} µg/L (baja): valora con tu médico si necesitas hierro')
+          : conLab('hierro', labFe, false,
+              labFe.refMax != null && labFe.valor > labFe.refMax!
+                  ? 'Ferritina ${n(labFe.valor)} µg/L, por encima del rango: no tomes hierro sin indicación'
+                  : 'Ferritina ${n(labFe.valor)} µg/L: sin déficit de hierro')
+    else
+      e('hierro', hierro < 80,
+          'El plan aporta el ${hierro.round()} % de la referencia: solo con analítica (ferritina).',
+          'El plan aporta el ${hierro.round()} % de la referencia.'),
+    if (labB12 != null && labB12.refMin != null)
+      labB12.valor < labB12.refMin!
+          ? conLab('vitamina_b12', labB12, true,
+              'Vitamina B12 ${n(labB12.valor)} pg/mL, por debajo del rango del laboratorio')
+          : conLab('vitamina_b12', labB12, false,
+              'Vitamina B12 ${n(labB12.valor)} pg/mL, dentro del rango del laboratorio')
+    else
+      e('vitamina_b12', b12 < 50,
+          'El plan aporta el ${b12.round()} % de la referencia.',
+          'El plan aporta el ${b12.round()} % de la referencia.'),
     e('proteina', false, '', 'Tu plan ya cubre el objetivo de proteína (${plan.pctProteina} % de la energía).'),
     e('electrolitos', false, '', 'No necesarios con tu dieta salvo ejercicio prolongado con mucho sudor.'),
   ];

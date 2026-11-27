@@ -24,7 +24,11 @@ class ServicioSuplementacion {
     final perfil = await dietas.perfiles.cargar();
     if (plan == null || perfil == null) return const ResultadoSuplementacion(null, []);
     final cob = await dietas.coberturaMicros(plan);
+    // Las analíticas de INFORMES CLÍNICOS (validadas por el motor) prevalecen.
+    final clinico = await dietas.clinico?.call();
     return ResultadoSuplementacion(
-        plan, evaluarSuplementos(perfil, plan, cob, await dietas.baseAlimentos()));
+        plan,
+        evaluarSuplementos(perfil, plan, cob, await dietas.baseAlimentos(),
+            clinico: clinico));
   }
 }

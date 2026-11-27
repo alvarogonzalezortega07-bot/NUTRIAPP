@@ -94,40 +94,12 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
         Aparicion(
             orden: orden++,
             child: _BotonAdjuntar(alPulsar: _guardando ? null : _adjuntar, guardando: _guardando)),
-        if (progreso != null) ...[
-          const SizedBox(height: 8),
-          _LineaEstado(
-              key: const Key('progreso_analisis'),
-              texto: 'Analizando «${progreso.documento}» · folio ${progreso.pagina}/${progreso.total}',
-              valor: progreso.total == 0 ? null : progreso.pagina / progreso.total),
-        ] else if (preparando != null && pendientes > 0) ...[
-          const SizedBox(height: 8),
-          _LineaEstado(
-              key: const Key('tarjeta_preparando_ia'),
-              texto: 'Preparando Gemma 4 · $preparando % · $pendientes en cola',
-              valor: preparando / 100),
-        ],
-        for (final a in avisos) ...[
-          const SizedBox(height: 6),
-          Text(a,
-              key: const Key('aviso_informes'),
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFFB45F00))),
-        ],
-        const SizedBox(height: 16),
-        if (p.resultados.isEmpty && p.ajustes.isEmpty && p.diagnosticos.isEmpty)
-          ResumenClinicoVacio(
-              mensaje: p.vacio
-                  ? 'Adjunta analíticas o informes: aquí verás tu resumen.'
-                  : pendientes > 0
-                      ? 'Tu resumen aparecerá aquí al terminar el análisis.'
-                      : 'Sin datos con repercusión nutricional.')
-        else
-          ResumenClinicoVisual(perfil: p, narrativa: _narrativa),
         if (!p.vacio) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           _Documentos(
             documentos: p.documentos,
-            enCurso: progreso?.documento,
+            progreso: progreso,
+            preparando: preparando,
             alBorrar: (d) async {
               final ok = await showDialog<bool>(
                 context: context,
@@ -149,6 +121,22 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
             iaLista: ia?.estado == EstadoIa.lista,
           ),
         ],
+        for (final a in avisos) ...[
+          const SizedBox(height: 6),
+          Text(a,
+              key: const Key('aviso_informes'),
+              style: const TextStyle(fontSize: 11.5, color: Color(0xFFB45F00))),
+        ],
+        const SizedBox(height: 16),
+        if (p.resultados.isEmpty && p.ajustes.isEmpty && p.diagnosticos.isEmpty)
+          ResumenClinicoVacio(
+              mensaje: p.vacio
+                  ? 'Adjunta analíticas o informes: aquí verás tu resumen.'
+                  : pendientes > 0
+                      ? 'Tu resumen aparecerá aquí al terminar el análisis.'
+                      : 'Sin datos con repercusión nutricional.')
+        else
+          ResumenClinicoVisual(perfil: p, narrativa: _narrativa),
       ],
     );
   }
@@ -230,60 +218,107 @@ class _LineaEstado extends StatelessWidget {
 class _Documentos extends StatelessWidget {
   const _Documentos({
     required this.documentos,
-    required this.enCurso,
+    required this.progreso,
+    required this.preparando,
     required this.alBorrar,
     required this.alReanalizar,
     required this.iaLista,
   });
 
   final List<DocumentoClinico> documentos;
-  final String? enCurso;
+  final ProgresoAnalisis? progreso;
+  final int? preparando;
   final void Function(DocumentoClinico) alBorrar;
   final void Function(DocumentoClinico) alReanalizar;
   final bool iaLista;
 
+  static IconData _icono(TipoDocumento t) => switch (t) {
+        TipoDocumento.analitica => Icons.science_rounded,
+        TipoDocumento.informeMedico => Icons.description_rounded,
+        TipoDocumento.prescripcion => Icons.medication_rounded,
+        TipoDocumento.alergologia => Icons.no_food_rounded,
+        TipoDocumento.pruebaImagen => Icons.image_search_rounded,
+        TipoDocumento.composicionCorporal => Icons.monitor_weight_rounded,
+        TipoDocumento.otro => Icons.insert_drive_file_rounded,
+      };
+
   @override
-  Widget build(BuildContext context) => Card(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        clipBehavior: Clip.antiAlias,
-        child: ExpansionTile(
-          key: const Key('lista_documentos'),
-          leading: const Icon(Icons.folder_special_rounded, color: Color(0xFF2F46D6)),
-          title: Text('Documentos analizados (${documentos.length})',
-              style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: const Text('Clasificados automáticamente por la IA'),
-          children: [
-            for (final d in documentos)
-              ListTile(
-                key: Key('documento_${d.id}'),
-                title: Text(d.nombre, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text([
-                  d.tipo.etiqueta,
-                  '${d.paginasAnalizadas}/${d.paginas} folios',
-                  switch (d.estado) {
-                    EstadoAnalisis.analizado => 'analizado${d.motor == null ? '' : ' con ${d.motor}'}',
-                    EstadoAnalisis.pendiente => d.nombre == enCurso ? 'analizando ahora' : 'en cola',
-                    EstadoAnalisis.sinIa => 'en cola (preparando la IA)',
-                    EstadoAnalisis.error => 'análisis detenido: pulsa ↻',
-                  },
-                ].join(' · ')),
-                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (d.estado == EstadoAnalisis.error && iaLista)
-                    IconButton(
-                      tooltip: 'Analizar de nuevo',
-                      icon: const Icon(Icons.refresh_rounded),
-                      onPressed: () => alReanalizar(d),
+  Widget build(BuildContext context) {
+    final esperando = documentos
+        .where((d) => d.estado == EstadoAnalisis.sinIa || d.estado == EstadoAnalisis.pendiente)
+        .map((d) => d.id)
+        .toList();
+    return Column(
+      key: const Key('lista_documentos'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final d in documentos)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Material(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Row(children: [
+                    Icon(_icono(d.tipo), size: 20, color: const Color(0xFF2F46D6)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(d.nombre,
+                            key: Key('documento_${d.id}'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                        Text('${d.tipo.etiqueta} · ${d.paginas} folios',
+                            style: const TextStyle(
+                                fontSize: 11, color: ColoresApp.textoSecundario)),
+                      ]),
                     ),
-                  IconButton(
-                    key: Key('borrar_${d.id}'),
-                    tooltip: 'Eliminar',
-                    icon: const Icon(Icons.delete_outline_rounded),
-                    onPressed: () => alBorrar(d),
-                  ),
+                    if (d.estado == EstadoAnalisis.error && iaLista)
+                      IconButton(
+                        tooltip: 'Reanudar el análisis',
+                        visualDensity: VisualDensity.compact,
+                        icon: const Icon(Icons.refresh_rounded, size: 20),
+                        onPressed: () => alReanalizar(d),
+                      ),
+                    IconButton(
+                      key: Key('borrar_${d.id}'),
+                      tooltip: 'Eliminar',
+                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                      onPressed: () => alBorrar(d),
+                    ),
+                  ]),
+                  // Aviso SOLO mientras se analiza (o espera a la IA).
+                  if (progreso != null && progreso!.documento == d.nombre &&
+                      d.estado != EstadoAnalisis.analizado)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
+                      child: _LineaEstado(
+                          key: const Key('progreso_analisis'),
+                          texto: 'Gemma está analizando · folio ${progreso!.pagina}/${progreso!.total}',
+                          valor: progreso!.total == 0 ? null : progreso!.pagina / progreso!.total),
+                    )
+                  else if (preparando != null && esperando.isNotEmpty && esperando.first == d.id)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
+                      child: _LineaEstado(
+                          key: const Key('tarjeta_preparando_ia'),
+                          texto: 'Preparando Gemma 4 · $preparando % (solo la primera vez)',
+                          valor: preparando! / 100),
+                    )
+                  else if (d.estado == EstadoAnalisis.error)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(30, 0, 8, 4),
+                      child: Text('Análisis detenido: se reanudará solo',
+                          style: TextStyle(fontSize: 11, color: Color(0xFFB45F00))),
+                    ),
                 ]),
               ),
-          ],
-        ),
-      );
+            ),
+          ),
+      ],
+    );
+  }
 }

@@ -20,6 +20,7 @@ import 'presentation/pantallas/suplementacion.dart';
 import 'presentation/tema/carpetas.dart';
 import 'presentation/tema/tema.dart';
 import 'presentation/widgets/barra_inferior.dart';
+import 'presentation/widgets/comentario_ia.dart';
 import 'presentation/widgets/insignia_ia.dart';
 import 'presentation/widgets/barra_superior.dart';
 
@@ -43,6 +44,9 @@ class NutriApp extends StatelessWidget {
       theme: temaClaro(),
       darkTheme: temaOscuro(),
       themeMode: ThemeMode.light,
+      // El asistente Gemma está disponible en todas las pantallas.
+      builder: (context, child) =>
+          AmbitoAsistente(servicio: dependencias.asistente, child: child!),
       home: Arranque(
         gestor: dependencias.gestorClave,
         app: Armazon(

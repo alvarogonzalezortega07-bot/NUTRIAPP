@@ -4,6 +4,8 @@ import '../../domain/alimentos/base_completa.dart';
 import '../../domain/alimentos/buscador.dart';
 import '../../domain/alimentos/valoracion.dart';
 import '../tema/carpetas.dart';
+import '../../application/asistente/instrucciones.dart';
+import '../widgets/comentario_ia.dart';
 import '../widgets/tarjeta_valoracion.dart';
 
 /// Buscador de la base nutricional completa (módulo 10) con análisis de
@@ -221,6 +223,11 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
                   fontSize: 12, color: ColoresApp.textoSecundario)),
           const SizedBox(height: 12),
           TarjetaValoracion(valoracion: valorar(datosDeBaseCompleta(base, a))),
+          Builder(builder: (context) {
+            final (clave, instruccion) =
+                comentarioAlimento(a.nombreMostrado, valorar(datosDeBaseCompleta(base, a)));
+            return ComentarioIa(clave: clave, instruccion: instruccion);
+          }),
           const SizedBox(height: 14),
           TextField(
             key: const Key('campo_gramos'),

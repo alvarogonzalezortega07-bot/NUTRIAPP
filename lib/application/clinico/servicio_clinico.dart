@@ -206,6 +206,8 @@ class ServicioClinico {
       _preparacionIa = null;
       _avisar();
     }
+    // La IA queda cargada en memoria desde que se abre la app.
+    unawaited(ia.precalentar().catchError((Object _) {}));
     await _procesar();
   }
 
@@ -266,6 +268,7 @@ class ServicioClinico {
   Future<void> _procesar() async {
     if (_procesando) return;
     _procesando = true;
+    _avisos.clear();
     var hubo = false;
     try {
       while (true) {

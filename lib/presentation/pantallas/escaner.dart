@@ -4,6 +4,8 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../application/escaner/servicio_escaner.dart';
 import '../../domain/escaner/producto.dart';
 import '../tema/carpetas.dart';
+import '../../application/asistente/instrucciones.dart';
+import '../widgets/comentario_ia.dart';
 import '../widgets/cabecera_carpeta.dart';
 import '../widgets/tarjeta_valoracion.dart';
 
@@ -214,6 +216,10 @@ class _PantallaEscanerState extends State<PantallaEscaner> {
       ),
       const SizedBox(height: 8),
       Aparicion(orden: 2, child: TarjetaValoracion(valoracion: r.valoracion!)),
+      Builder(builder: (context) {
+        final (clave, instruccion) = comentarioAlimento(p.nombre, r.valoracion!);
+        return ComentarioIa(clave: clave, instruccion: instruccion);
+      }),
       const SizedBox(height: 10),
       Aparicion(
         orden: 3,

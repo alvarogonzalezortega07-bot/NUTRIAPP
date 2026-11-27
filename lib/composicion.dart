@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'ai/fabrica_ia.dart';
 import 'application/actualizacion/servicio_actualizacion.dart';
+import 'application/asistente/servicio_asistente.dart';
 import 'application/clinico/servicio_clinico.dart';
 import 'application/compra/servicio_compra.dart';
 import 'application/copias/gestor_clave.dart';
@@ -20,6 +21,7 @@ import 'application/informes/servicio_informes.dart';
 import 'application/perfil/repositorio_perfil.dart';
 import 'data/cifrado/almacen_cifrado.dart';
 import 'data/actualizacion/actualizador_android.dart';
+import 'data/asistente/cache_asistente_cifrada.dart';
 import 'data/clinico/conversor_documentos_sistema.dart';
 import 'data/clinico/lector_texto_mlkit.dart';
 import 'data/clinico/repositorio_clinico_cifrado.dart';
@@ -54,6 +56,7 @@ class Dependencias {
     required this.hidratacion,
     required this.clinico,
     required this.actualizacion,
+    required this.asistente,
     required Future<BaseCompleta> Function() cargarBaseCompleta,
   }) : _cargarBaseCompleta = cargarBaseCompleta;
 
@@ -72,6 +75,9 @@ class Dependencias {
 
   /// Actualización automática de la app instalada.
   final ServicioActualizacion actualizacion;
+
+  /// Asistente Gemma común a todos los apartados.
+  final ServicioAsistente asistente;
   final Future<BaseCompleta> Function() _cargarBaseCompleta;
   Future<BaseCompleta>? _baseCompleta;
 
@@ -105,7 +111,9 @@ Dependencias crearDependencias() {
   final RepositorioMediciones mediciones;
   final RepositorioHidratacion agua;
   final RepositorioClinico clinicoRepo;
+  final CacheAsistente cacheAsistente;
   if (kIsWeb) {
+    cacheAsistente = CacheAsistenteMemoria();
     clinicoRepo = RepositorioClinicoMemoria();
     agua = RepositorioHidratacionMemoria();
     mediciones = RepositorioMedicionesMemoria();
@@ -126,14 +134,16 @@ Dependencias crearDependencias() {
     mediciones = RepositorioMedicionesCifrado(almacen);
     agua = RepositorioHidratacionCifrado(almacen);
     clinicoRepo = RepositorioClinicoCifrado(almacen);
+    cacheAsistente = CacheAsistenteCifrada(almacen);
     perfiles = RepositorioPerfilCifrado(almacen);
     planes = RepositorioPlanesCifrado(almacen);
     marcas = RepositorioMarcasCompraCifrado(almacen);
   }
+  final motorIa = crearMotorIa();
   final clinico = ServicioClinico(
     repositorio: clinicoRepo,
     conversor: const ConversorDocumentosSistema(),
-    ia: crearMotorIa(),
+    ia: motorIa,
     selector: const SelectorDocumentosSistema(),
     ocr: kIsWeb ? null : LectorTextoMlKit(),
     reloj: DateTime.now,
@@ -164,6 +174,7 @@ Dependencias crearDependencias() {
     evolucion: ServicioEvolucion(mediciones: mediciones, perfiles: perfiles),
     hidratacion: ServicioHidratacion(repositorio: agua, perfiles: perfiles),
     clinico: clinico,
+    asistente: ServicioAsistente(ia: motorIa, cache: cacheAsistente),
     actualizacion: ServicioActualizacion(
       buildInstalado: kIsWeb ? 0 : buildDeVersion(versionApp),
       fuente: const FuenteActualizacionesWeb(),

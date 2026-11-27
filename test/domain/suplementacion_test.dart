@@ -3,6 +3,8 @@ import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
 import 'package:nutriapp/application/suplementacion/servicio_suplementacion.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
+import 'package:nutriapp/domain/clinico/documento_clinico.dart';
+import 'package:nutriapp/domain/clinico/evaluacion_clinica.dart';
 import 'package:nutriapp/domain/perfil/perfil.dart';
 import 'package:nutriapp/domain/suplementacion/suplementos.dart';
 
@@ -63,5 +65,40 @@ void main() {
         EstadoSuplemento.valorar);
     expect(await estado(perfilCompletoPrueba.copiar(sesionesSemana: 1)),
         EstadoSuplemento.noIndicado);
+  });
+
+  test('las analíticas validadas prevalecen sobre la estimación de la dieta', () async {
+    final dietas = servicioDietasPrueba(
+        RepositorioPerfilMemoria(perfilCompletoPrueba), RepositorioPlanesMemoria());
+    final plan = (await dietas.generar(noviembre2026())).valor!;
+    final cob = await dietas.coberturaMicros(plan);
+    Hallazgo r(String a, double v, String u, {double? min, double? max}) => Hallazgo(
+        tipo: TipoHallazgo.resultado, texto: a, analito: a, valor: v, unidad: u,
+        refMin: min, refMax: max, pagina: 3);
+    final pc = evaluarClinica([
+      DocumentoClinico(
+          id: 'a',
+          nombre: 'Analítica',
+          subido: DateTime(2026, 11, 1),
+          paginas: 3,
+          paginasAnalizadas: 3,
+          estado: EstadoAnalisis.analizado,
+          hallazgos: [
+            r('Vitamina D', 14, 'ng/mL'),
+            r('Ferritina', 120, 'ng/mL', min: 30, max: 400),
+            r('Vitamina B12', 150, 'pg/mL', min: 200, max: 900),
+            r('Triglicéridos', 180, 'mg/dL'),
+          ]),
+    ]);
+    final ev = {
+      for (final e in evaluarSuplementos(perfilCompletoPrueba, plan, cob, await dietas.baseAlimentos(),
+          clinico: pc))
+        e.ficha.id: e
+    };
+    expect(ev['vitamina_d']!.estado, EstadoSuplemento.valorar); // 14 < 20 ng/mL
+    expect(ev['vitamina_d']!.motivo, contains('folio 3'));
+    expect(ev['hierro']!.estado, EstadoSuplemento.noIndicado); // ferritina en rango
+    expect(ev['vitamina_b12']!.estado, EstadoSuplemento.valorar); // < rango del laboratorio
+    expect(ev['omega3']!.estado, EstadoSuplemento.valorar); // TG 180 ≥ 150
   });
 }

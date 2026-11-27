@@ -7,6 +7,8 @@ import '../../domain/alimentos/alimento.dart';
 import '../../domain/dieta/plan.dart';
 import '../../domain/dieta/sustitucion.dart';
 import '../tema/carpetas.dart';
+import '../../application/asistente/instrucciones.dart';
+import '../widgets/comentario_ia.dart';
 import '../widgets/cabecera_carpeta.dart';
 import '../widgets/panel_micronutrientes.dart';
 import '../widgets/tarjeta_hidratacion.dart';
@@ -194,6 +196,10 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
             Aparicion(orden: 2, child: _TarjetaPersonalizacion(plan.personalizacion)),
             const SizedBox(height: 12),
           ],
+          Builder(builder: (context) {
+            final (clave, instruccion) = comentarioDieta(plan);
+            return ComentarioIa(clave: clave, instruccion: instruccion);
+          }),
           VistaPlan(
             key: ValueKey(plan.id),
             plan: plan,
