@@ -48,18 +48,36 @@ jobs:
         run: |
           echo "$KS" | base64 -d > android/app/nutriapp.jks
           printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=nutriapp\nstoreFile=nutriapp.jks\n' "$PW" "$PW" > android/key.properties
-      - name: Compilar versiones 1000, 1001 y 1002
+      - name: Compilar versión 1000
         env:
           NUTRIAPP_URL_ACTUALIZACIONES: http://127.0.0.1:8765/version.json
         run: |
           mkdir -p e2e-apk
-          for N in 1000 1001 1002; do
-            flutter build apk --release --build-name=0.1.$N --build-number=$N \
-              --dart-define=NUTRIAPP_VERSION=0.1.$N --dart-define=NUTRIAPP_E2E=true 2>&1 | tail -n 5
-            cp build/app/outputs/flutter-apk/app-release.apk e2e-apk/nutriapp-$N.apk
-            df -h / | tail -1
-          done
-          ls -la e2e-apk
+          compilar() { flutter build apk --release --build-name=0.1.1000 --build-number=1000 --dart-define=NUTRIAPP_VERSION=0.1.1000 --dart-define=NUTRIAPP_E2E=true > build-1000.log 2>&1; }
+          compilar || { echo "reintento"; sleep 10; compilar; } || { tail -n 60 build-1000.log; exit 1; }
+          tail -n 3 build-1000.log
+          cp build/app/outputs/flutter-apk/app-release.apk e2e-apk/nutriapp-1000.apk
+          df -h / | tail -1
+      - name: Compilar versión 1001
+        env:
+          NUTRIAPP_URL_ACTUALIZACIONES: http://127.0.0.1:8765/version.json
+        run: |
+          mkdir -p e2e-apk
+          compilar() { flutter build apk --release --build-name=0.1.1001 --build-number=1001 --dart-define=NUTRIAPP_VERSION=0.1.1001 --dart-define=NUTRIAPP_E2E=true > build-1001.log 2>&1; }
+          compilar || { echo "reintento"; sleep 10; compilar; } || { tail -n 60 build-1001.log; exit 1; }
+          tail -n 3 build-1001.log
+          cp build/app/outputs/flutter-apk/app-release.apk e2e-apk/nutriapp-1001.apk
+          df -h / | tail -1
+      - name: Compilar versión 1002
+        env:
+          NUTRIAPP_URL_ACTUALIZACIONES: http://127.0.0.1:8765/version.json
+        run: |
+          mkdir -p e2e-apk
+          compilar() { flutter build apk --release --build-name=0.1.1002 --build-number=1002 --dart-define=NUTRIAPP_VERSION=0.1.1002 --dart-define=NUTRIAPP_E2E=true > build-1002.log 2>&1; }
+          compilar || { echo "reintento"; sleep 10; compilar; } || { tail -n 60 build-1002.log; exit 1; }
+          tail -n 3 build-1002.log
+          cp build/app/outputs/flutter-apk/app-release.apk e2e-apk/nutriapp-1002.apk
+          df -h / | tail -1
       - uses: actions/upload-artifact@v4
         with:
           name: e2e-apk
