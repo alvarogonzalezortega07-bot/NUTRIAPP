@@ -83,6 +83,10 @@ object DescargaModelo {
                 }
             }
         }
+        // Reintentos espaciados si Android dio la descarga por fallida.
+        val ahora = System.currentTimeMillis()
+        if (id >= 0 && ahora - p.getLong("ultimo_intento", 0) < 60_000L) return
+        p.edit().putLong("ultimo_intento", ahora).apply()
         // Nueva descarga (DownloadManager no reutiliza archivos ajenos).
         parte(c, nombre).delete()
         val r = DownloadManager.Request(Uri.parse(url))

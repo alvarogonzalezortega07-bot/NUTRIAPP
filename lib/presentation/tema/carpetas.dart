@@ -71,7 +71,8 @@ enum Carpeta {
   /// Fondo suave del interior de cada apartado, acorde con su tema.
   Color get fondoInterior => Color.lerp(const Color(0xFFFBFAF7), colorClaro, 0.16)!;
 
-  /// Ilustración 3D realista del apartado (Fluent Emoji 3D, licencia MIT).
+  /// Ilustración 3D realista del apartado (render propio con Blender, ver
+  /// herramientas/iconos3d).
   String get imagen => 'assets/iconos/$name.png';
 
   /// Degradado de tres tonos para los recuadros (más vivo y con brillo).
