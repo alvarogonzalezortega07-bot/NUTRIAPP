@@ -233,12 +233,21 @@ class _Tarjeta extends StatelessWidget {
                 ),
                 child: Text(icono, style: const TextStyle(fontSize: 22)),
               ),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
-                child: Text(valorar ? '⚠️ Valorar' : '✓ No hace falta',
-                    style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+                      child: Text(valorar ? '⚠️ Valorar' : '✓ Cubierto',
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                ),
               ),
             ]),
             const SizedBox(height: 10),
