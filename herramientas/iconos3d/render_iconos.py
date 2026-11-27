@@ -42,10 +42,10 @@ def escena_nueva():
     sc.render.image_settings.color_mode = "RGBA"
     try:
         sc.view_settings.view_transform = "AgX"
-        sc.view_settings.look = "AgX - Punchy"
+        sc.view_settings.look = "AgX - High Contrast"
     except Exception:
         sc.view_settings.view_transform = "Filmic"
-    sc.view_settings.exposure = 0.35
+    sc.view_settings.exposure = 0.0
     w = bpy.data.worlds.new("mundo")
     sc.world = w
     w.use_nodes = True
@@ -55,9 +55,17 @@ def escena_nueva():
     return sc
 
 
-def color(h):
+def color(h, vivo=False):
     h = h.lstrip("#")
     r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    if vivo:
+        # Colores más intensos y naturales (aspecto realista, no pastel).
+        import colorsys
+        hh, ss, vv = colorsys.rgb_to_hsv(r, g, b)
+        if ss > 0.08:
+            ss = min(1.0, ss * 1.55 + 0.08)
+            vv = vv * 0.9
+        r, g, b = colorsys.hsv_to_rgb(hh, ss, vv)
     # sRGB → lineal
     f = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
     return (f(r), f(g), f(b), 1.0)
@@ -75,7 +83,7 @@ def material(nombre, base, rugosidad=0.3, metal=0.0, barniz=0.0, transmision=0.0
     m = bpy.data.materials.new(nombre)
     m.use_nodes = True
     b = m.node_tree.nodes["Principled BSDF"]
-    entrada(b, ["Base Color"], color(base))
+    entrada(b, ["Base Color"], color(base, vivo=emision is None and transmision < 0.5))
     entrada(b, ["Roughness"], rugosidad)
     entrada(b, ["Metallic"], metal)
     entrada(b, ["Coat Weight", "Clearcoat"], barniz)
@@ -189,7 +197,7 @@ def estudio(altura_obj=2.1):
     luz("cenital", (0, 0, 7.5), 260, 6.0)
     # Cámara 3/4 ligeramente desde arriba.
     cam_d = bpy.data.cameras.new("cam")
-    cam_d.lens = 62
+    cam_d.lens = 78
     cam = bpy.data.objects.new("cam", cam_d)
     sc.collection.objects.link(cam)
     cam.location = (4.2, -6.6, 4.1)
@@ -220,7 +228,7 @@ def escenario_holografico(acento="#22E6FF"):
     toro(1.85, 0.018, (0, 0, -0.17), acento_m)
     # Circuitos que salen de la plataforma (trazas en ángulo recto con nodos).
     random.seed(11)
-    for i in range(26):
+    for i in range(14):
         lado = random.choice((-1, 1))
         eje = random.choice(("x", "y"))
         m = cian if random.random() < 0.6 else naranja
@@ -230,20 +238,20 @@ def escenario_holografico(acento="#22E6FF"):
         largo2 = random.uniform(0.5, 2.5)
         if eje == "x":
             x0 = lado * 1.5
-            cubo((largo1, 0.025, 0.01), (x0 + lado * largo1 / 2, p0, -0.185), m, bisel=0)
+            cubo((largo1, 0.016, 0.006), (x0 + lado * largo1 / 2, p0, -0.185), m, bisel=0)
             x1 = x0 + lado * largo1
-            cubo((0.025, abs(quiebro), 0.01), (x1, p0 + quiebro / 2, -0.185), m, bisel=0)
-            cubo((largo2, 0.025, 0.01), (x1 + lado * largo2 / 2, p0 + quiebro, -0.185), m, bisel=0)
+            cubo((0.016, abs(quiebro), 0.006), (x1, p0 + quiebro / 2, -0.185), m, bisel=0)
+            cubo((largo2, 0.016, 0.006), (x1 + lado * largo2 / 2, p0 + quiebro, -0.185), m, bisel=0)
             cilindro(0.045, 0.02, (x1 + lado * largo2, p0 + quiebro, -0.18), m, bisel=0, vertices=16)
         else:
             y0 = lado * 1.5
-            cubo((0.025, largo1, 0.01), (p0, y0 + lado * largo1 / 2, -0.185), m, bisel=0)
+            cubo((0.016, largo1, 0.006), (p0, y0 + lado * largo1 / 2, -0.185), m, bisel=0)
             y1 = y0 + lado * largo1
-            cubo((abs(quiebro), 0.025, 0.01), (p0 + quiebro / 2, y1, -0.185), m, bisel=0)
-            cubo((0.025, largo2, 0.01), (p0 + quiebro, y1 + lado * largo2 / 2, -0.185), m, bisel=0)
+            cubo((abs(quiebro), 0.016, 0.006), (p0 + quiebro / 2, y1, -0.185), m, bisel=0)
+            cubo((0.016, largo2, 0.006), (p0 + quiebro, y1 + lado * largo2 / 2, -0.185), m, bisel=0)
             cilindro(0.045, 0.02, (p0 + quiebro, y1 + lado * largo2, -0.18), m, bisel=0, vertices=16)
     # Paneles HUD flotantes detrás, con barras de datos luminosas.
-    for (x, y, rz) in ((-2.0, 1.4, math.radians(25)), (2.1, 1.6, math.radians(-30))):
+    for (x, y, rz) in ((2.0, 2.0, math.radians(-30)),):
         cubo((1.3, 0.02, 0.95), (x, y, 1.55), panel, rot=(0, 0, rz), bisel=0.01)
         for k, h in enumerate((0.25, 0.45, 0.35, 0.6, 0.5)):
             dx = (-0.45 + k * 0.22)
