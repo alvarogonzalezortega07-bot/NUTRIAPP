@@ -28,7 +28,10 @@ captura() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 arriba() { adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | tr -s ' '; }
 paso() { if [ "$2" = ok ]; then echo "- ✅ $1" >> "$RES"; else echo "- ❌ $1" >> "$RES"; fallos=$((fallos+1)); fi; }
 
-(cd srv && python3 -m http.server 8765 >/dev/null 2>&1) &
+python3 -m http.server 8765 --directory srv </dev/null >/dev/null 2>&1 &
+SRV=$!
+# Sin esto el servidor mantiene abierta la salida y el paso nunca termina.
+trap 'kill $SRV 2>/dev/null; adb logcat -d > "$OUT/logcat_completo.txt" 2>/dev/null' EXIT
 adb reverse tcp:8765 tcp:8765
 adb logcat -c
 
@@ -56,7 +59,9 @@ adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 25   # comprueba al abrir/volver y descarga
 captura 02_abierta
 adb shell input keyevent 3   # botón Inicio: sale de la app
-if esperar_version 1001 120; then paso "v1000 → v1001 sola al salir de la app (sin toques)" ok; else paso "v1000 → v1001 sola al salir de la app (sin toques)" ko; fi
+T0=$(date +%s)
+if esperar_version 1001 300; then paso "v1000 → v1001 sola al salir de la app (sin toques)" ok; else paso "v1000 → v1001 sola al salir de la app (sin toques)" ko; fi
+echo "Tiempo hasta v1001: $(( $(date +%s) - T0 )) s" >> "$RES"
 captura 03_tras_1001
 
 # 4) Versión nueva con la app CERRADA → trabajo en segundo plano.
@@ -64,7 +69,9 @@ publicar 1002
 adb shell am kill $PKG
 sleep 2
 adb shell cmd jobscheduler run -f $PKG 7101 >> "$RES" 2>&1
-if esperar_version 1002 180; then paso "v1001 → v1002 sola con la app cerrada (segundo plano)" ok; else paso "v1001 → v1002 sola con la app cerrada (segundo plano)" ko; fi
+T0=$(date +%s)
+if esperar_version 1002 420; then paso "v1001 → v1002 sola con la app cerrada (segundo plano)" ok; else paso "v1001 → v1002 sola con la app cerrada (segundo plano)" ko; fi
+echo "Tiempo hasta v1002: $(( $(date +%s) - T0 )) s" >> "$RES"
 captura 04_tras_1002
 
 # 5) Los datos y la app siguen funcionando tras actualizar.

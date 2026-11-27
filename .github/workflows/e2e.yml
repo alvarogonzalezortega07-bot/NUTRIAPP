@@ -96,8 +96,7 @@ jobs:
           git config user.name "nutriapp-ci"
           git config user.email "ci@nutriapp.local"
           mkdir -p /tmp/res && cp -r e2e-salida/* /tmp/res/ 2>/dev/null || true
-          git fetch origin e2e-status || true
-          git checkout -B e2e-status
+          git checkout --orphan e2e-status
           git rm -rq --cached . >/dev/null 2>&1 || true
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           mkdir -p api${{ matrix.api }}
