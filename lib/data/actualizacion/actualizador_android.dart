@@ -45,10 +45,10 @@ class InstaladorApkAndroid implements InstaladorApk {
   Future<void> comprobarNativo() => _canal.invokeMethod<void>('comprobar');
 
   @override
-  Future<bool> permisoConcedido() async => true;
+  Future<bool> permisoConcedido() async => await _canal.invokeMethod<bool>('permiso') ?? false;
 
   @override
-  Future<void> pedirPermiso() async {}
+  Future<void> pedirPermiso() => _canal.invokeMethod<void>('pedirPermiso');
 
   @override
   Future<bool> silenciosa() async => true;

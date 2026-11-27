@@ -1,0 +1,82 @@
+#!/usr/bin/env bash
+# Prueba real de la actualización automática en el emulador.
+set -uo pipefail
+API="${1:-?}"
+PKG=es.nutriapp.nutriapp
+OUT=e2e-salida
+mkdir -p "$OUT" srv
+RES="$OUT/RESULTADO.md"
+echo "# E2E actualización · Android API $API" > "$RES"
+fallos=0
+
+version() { adb shell dumpsys package $PKG | grep -m1 versionCode | sed -E 's/.*versionCode=([0-9]+).*/\1/'; }
+publicar() { # $1 = build publicado
+  local N=$1 F="srv/nutriapp-$1.apk"
+  cp "e2e-apk/nutriapp-$N.apk" "$F"
+  printf '{"version":"0.1.%s","build":%s,"apk":"http://127.0.0.1:8765/nutriapp-%s.apk","tamano":%s,"sha256":"%s"}\n' \
+    "$N" "$N" "$N" "$(stat -c%s "$F")" "$(sha256sum "$F" | cut -d' ' -f1)" > srv/version.json
+  echo "Publicada: $(cat srv/version.json)" >> "$RES"
+}
+esperar_version() { # $1 = esperado, $2 = segundos
+  for _ in $(seq 1 "$2"); do
+    [ "$(version)" = "$1" ] && return 0
+    sleep 1
+  done
+  return 1
+}
+captura() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
+arriba() { adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | tr -s ' '; }
+paso() { if [ "$2" = ok ]; then echo "- ✅ $1" >> "$RES"; else echo "- ❌ $1" >> "$RES"; fallos=$((fallos+1)); fi; }
+
+(cd srv && python3 -m http.server 8765 >/dev/null 2>&1) &
+adb reverse tcp:8765 tcp:8765
+adb logcat -c
+
+# 1) Instalar la versión 1000 (a mano, como el usuario).
+adb install -r e2e-apk/nutriapp-1000.apk >> "$RES" 2>&1
+[ "$(version)" = 1000 ] && paso "Instalada v1000" ok || paso "Instalada v1000" ko
+publicar 1000
+
+# 2) Sin permiso: al abrir, Android muestra su pantalla para concederlo.
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 20
+captura 01_permiso
+A=$(arriba); echo "Actividad: $A" >> "$RES"
+echo "$A" | grep -qiE "ExternalSources|UnknownSources|settings" && paso "Sin permiso: se abre la pantalla de Android para concederlo" ok \
+  || paso "Sin permiso: se abre la pantalla de Android para concederlo" ko
+
+# Conceder el permiso (lo que hará el usuario una vez con el interruptor).
+adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow
+adb shell input keyevent 4
+sleep 3
+
+# 3) Versión nueva con la app abierta → se instala sola al salir de la app.
+publicar 1001
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 25   # comprueba al abrir/volver y descarga
+captura 02_abierta
+adb shell input keyevent 3   # botón Inicio: sale de la app
+if esperar_version 1001 120; then paso "v1000 → v1001 sola al salir de la app (sin toques)" ok; else paso "v1000 → v1001 sola al salir de la app (sin toques)" ko; fi
+captura 03_tras_1001
+
+# 4) Versión nueva con la app CERRADA → trabajo en segundo plano.
+publicar 1002
+adb shell am kill $PKG
+sleep 2
+adb shell cmd jobscheduler run -f $PKG 7101 >> "$RES" 2>&1
+if esperar_version 1002 180; then paso "v1001 → v1002 sola con la app cerrada (segundo plano)" ok; else paso "v1001 → v1002 sola con la app cerrada (segundo plano)" ko; fi
+captura 04_tras_1002
+
+# 5) Los datos y la app siguen funcionando tras actualizar.
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 12
+captura 05_abre_tras_actualizar
+adb shell pidof $PKG >/dev/null && paso "La app abre tras actualizarse" ok || paso "La app abre tras actualizarse" ko
+
+echo "" >> "$RES"
+echo "Versión final instalada: $(version)" >> "$RES"
+echo "Instalada por: $(adb shell dumpsys package $PKG | grep -m1 installerPackageName | tr -s ' ')" >> "$RES"
+echo "**Fallos: $fallos**" >> "$RES"
+adb logcat -d | grep -iE "nutriapp|PackageInstaller|Actualiz|InstallSession" | tail -n 400 > "$OUT/logcat.txt" || true
+cat "$RES"
+exit $fallos

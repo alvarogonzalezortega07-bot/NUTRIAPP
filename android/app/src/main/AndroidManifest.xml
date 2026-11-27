@@ -22,7 +22,13 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="NUTRIAPP"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:networkSecurityConfig="@xml/network_security_config">
+        <!-- Manifiesto de actualizaciones (vacío = el oficial; lo cambia solo
+             la compilación de pruebas E2E). -->
+        <meta-data
+            android:name="nutriapp.actualizaciones"
+            android:value="${urlActualizaciones}" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

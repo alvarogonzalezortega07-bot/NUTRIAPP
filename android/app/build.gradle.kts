@@ -33,6 +33,8 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        // Solo la prueba E2E define otro manifiesto de actualizaciones.
+        manifestPlaceholders["urlActualizaciones"] = System.getenv("NUTRIAPP_URL_ACTUALIZACIONES") ?: ""
     }
 
     signingConfigs {

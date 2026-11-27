@@ -21,6 +21,11 @@ class MainActivity : FlutterActivity() {
                             result.success(null)
                         }
                         "diagnostico" -> result.success(Actualizador.diagnostico(this))
+                        "permiso" -> result.success(Actualizador.permisoConcedido(this))
+                        "pedirPermiso" -> {
+                            Actualizador.abrirAjustePermiso(this)
+                            result.success(null)
+                        }
                         else -> result.notImplemented()
                     }
                 } catch (e: Exception) {
@@ -65,6 +70,7 @@ class MainActivity : FlutterActivity() {
             }
         }
         Actualizador.comprobarYa(this)
+        Actualizador.pedirPermisoAlArrancar(this)
     }
 
     override fun onPause() {

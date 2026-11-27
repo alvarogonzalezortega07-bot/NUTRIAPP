@@ -40,6 +40,18 @@ import java.util.concurrent.atomic.AtomicBoolean
 object Actualizador {
     const val URL_MANIFIESTO =
         "https://github.com/alvarogonzalezortega07-bot/NUTRIAPP-actualizaciones/releases/latest/download/version.json"
+
+    /** URL del manifiesto: la oficial, salvo en la compilación de pruebas E2E. */
+    fun urlManifiesto(c: Context): String = try {
+        c.packageManager.getApplicationInfo(c.packageName, android.content.pm.PackageManager.GET_META_DATA)
+            .metaData?.getString("nutriapp.actualizaciones")?.takeIf { it.isNotBlank() } ?: URL_MANIFIESTO
+    } catch (e: Exception) {
+        URL_MANIFIESTO
+    }
+
+    /** Solo https; http únicamente hacia el propio dispositivo (pruebas E2E). */
+    private fun urlPermitida(u: String) =
+        u.startsWith("https://") || u.startsWith("http://127.0.0.1:") || u.startsWith("http://localhost:")
     private const val ID_PERIODICO = 7101
     private const val ID_INMEDIATO = 7102
     private const val PREFS = "actualizador"
@@ -90,7 +102,7 @@ object Actualizador {
     fun ejecutar(c: Context) {
         if (!enCurso.compareAndSet(false, true)) return
         try {
-            val m = leerManifiesto() ?: run {
+            val m = leerManifiesto(urlManifiesto(c)) ?: run {
                 estado(c, "No se pudo consultar la última versión (sin conexión)")
                 return
             }
@@ -146,14 +158,14 @@ object Actualizador {
 
     private class Manifiesto(val build: Int, val apk: String, val tamano: Long, val sha256: String)
 
-    private fun leerManifiesto(): Manifiesto? = try {
-        val con = abrir(URL_MANIFIESTO)
+    private fun leerManifiesto(url: String): Manifiesto? = try {
+        val con = abrir(url)
         try {
             if (con.responseCode != 200) null else {
                 val j = JSONObject(con.inputStream.bufferedReader().readText())
                 val apk = j.getString("apk")
                 val sha = j.getString("sha256").lowercase(Locale.ROOT)
-                if (!apk.startsWith("https://") || !Regex("^[0-9a-f]{64}$").matches(sha)) null
+                if (!urlPermitida(apk) || !Regex("^[0-9a-f]{64}$").matches(sha)) null
                 else Manifiesto(j.getInt("build"), apk, j.getLong("tamano"), sha)
             }
         } finally {
@@ -225,6 +237,33 @@ object Actualizador {
         }
         marca.writeText(hex)
         return destino
+    }
+
+    fun permisoConcedido(c: Context) = c.packageManager.canRequestPackageInstalls()
+
+    /** Abre la pantalla de Android para conceder el permiso. */
+    fun abrirAjustePermiso(c: Context) {
+        try {
+            c.startActivity(
+                Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${c.packageName}"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        } catch (e: Exception) {
+        }
+    }
+
+    /**
+     * Primer arranque: sin este permiso Android no deja instalar ninguna
+     * actualización, así que se pide una vez (pantalla de Android, no aviso
+     * de la app). Si se rechaza, se vuelve a ofrecer como mucho una vez al día.
+     */
+    fun pedirPermisoAlArrancar(c: Context) {
+        if (permisoConcedido(c)) return
+        val p = prefs(c)
+        val ahora = System.currentTimeMillis()
+        if (ahora - p.getLong("permiso_pedido_en", 0) < 24 * 3600 * 1000L) return
+        p.edit().putLong("permiso_pedido_en", ahora).apply()
+        abrirAjustePermiso(c)
     }
 
     private fun pedirPermisoUnaVez(c: Context, build: Int) {

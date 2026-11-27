@@ -150,7 +150,9 @@ Dependencias crearDependencias() {
   );
   // La IA local se prepara sola al abrir la app (sin botones) y analiza lo
   // que quedase pendiente.
-  unawaited(clinico.iniciar());
+  // En la prueba automática de actualizaciones (emulador) no se descarga
+  // el modelo de 3,7 GB.
+  if (!const bool.fromEnvironment('NUTRIAPP_E2E')) unawaited(clinico.iniciar());
   final dietas = ServicioDietas(
       perfiles: perfiles,
       planes: planes,

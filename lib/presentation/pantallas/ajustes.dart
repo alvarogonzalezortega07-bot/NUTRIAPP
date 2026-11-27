@@ -340,15 +340,39 @@ class _DiagnosticoActualizacion extends StatefulWidget {
   State<_DiagnosticoActualizacion> createState() => _DiagnosticoActualizacionState();
 }
 
-class _DiagnosticoActualizacionState extends State<_DiagnosticoActualizacion> {
+class _DiagnosticoActualizacionState extends State<_DiagnosticoActualizacion>
+    with WidgetsBindingObserver {
   String? _sistema;
+  bool? _permiso;
 
   @override
   void initState() {
     super.initState();
-    widget.servicio.instalador.diagnostico().then((d) {
-      if (mounted) setState(() => _sistema = d);
-    }).catchError((Object _) {});
+    WidgetsBinding.instance.addObserver(this);
+    _leer();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // Al volver de la pantalla de Android se refresca el estado del permiso.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState e) {
+    if (e == AppLifecycleState.resumed) _leer();
+  }
+
+  Future<void> _leer() async {
+    final i = widget.servicio.instalador;
+    try {
+      final d = await i.diagnostico();
+      final p = await i.permisoConcedido();
+      if (mounted) setState(() => (_sistema, _permiso) = (d, p));
+    } on Object {
+      // Web o pruebas: sin diagnóstico del sistema.
+    }
   }
 
   @override
@@ -357,32 +381,40 @@ class _DiagnosticoActualizacionState extends State<_DiagnosticoActualizacion> {
     final h = s.ultimaComprobacion;
     String dos(int n) => n.toString().padLeft(2, '0');
     final lineas = [
-      'Estado: ${switch (s.fase) {
-        FaseActualizacion.desactivada => 'desactivadas en esta compilación',
-        FaseActualizacion.alDia => 'al día',
-        FaseActualizacion.descargando => 'descargando v${s.disponible?.build} (${s.progreso ?? 0} %)',
-        FaseActualizacion.lista => 'v${s.disponible?.build} lista: se instala al salir',
-        FaseActualizacion.requiereToque => 'v${s.disponible?.build}: Android pide confirmar',
-        FaseActualizacion.error => 'incidencia',
-      }}',
-      if (h != null) 'Última comprobación: ${dos(h.hour)}:${dos(h.minute)} · publicada: v${s.ultimaPublicada ?? '?'}',
+      if (!s.instalador.nativo) ...[
+        'Estado: ${switch (s.fase) {
+          FaseActualizacion.desactivada => 'desactivadas en esta compilación',
+          FaseActualizacion.alDia => 'al día',
+          FaseActualizacion.descargando => 'descargando v${s.disponible?.build} (${s.progreso ?? 0} %)',
+          FaseActualizacion.lista => 'v${s.disponible?.build} lista: se instala al salir',
+          FaseActualizacion.requiereToque => 'v${s.disponible?.build}: Android pide confirmar',
+          FaseActualizacion.error => 'incidencia',
+        }}',
+        if (h != null) 'Última comprobación: ${dos(h.hour)}:${dos(h.minute)} · publicada: v${s.ultimaPublicada ?? '?'}',
+      ],
       if (s.ultimoError != null) 'Detalle: ${s.ultimoError}',
       if (_sistema != null) _sistema!,
     ];
-    return ListTile(
-      key: const Key('diagnostico_actualizacion'),
-      leading: const Icon(Icons.system_update_rounded),
-      title: const Text('Actualizaciones automáticas'),
-      subtitle: Text(lineas.join('\n'), style: const TextStyle(fontSize: 11.5)),
-      trailing: IconButton(
-        tooltip: 'Permitir que NUTRIAPP se actualice sola',
-        icon: const Icon(Icons.security_update_good_rounded),
-        onPressed: () async {
-          if (!await s.instalador.permisoConcedido()) await s.instalador.pedirPermiso();
-          await s.comprobar();
-          if (mounted) setState(() {});
-        },
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ListTile(
+        key: const Key('diagnostico_actualizacion'),
+        leading: Icon(_permiso == false ? Icons.gpp_maybe_rounded : Icons.verified_user_rounded,
+            color: _permiso == false ? const Color(0xFFE5384F) : const Color(0xFF14A05A)),
+        title: Text(_permiso == false
+            ? 'Actualizaciones automáticas: falta 1 permiso'
+            : 'Actualizaciones automáticas: activas'),
+        subtitle: Text(lineas.join('\n'), style: const TextStyle(fontSize: 11.5)),
       ),
-    );
+      if (_permiso == false)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: FilledButton.icon(
+            key: const Key('boton_permiso_actualizar'),
+            onPressed: () => s.instalador.pedirPermiso(),
+            icon: const Icon(Icons.security_update_good_rounded),
+            label: const Text('ACTIVAR: «PERMITIR DE ESTA FUENTE»'),
+          ),
+        ),
+    ]);
   }
 }
