@@ -33,4 +33,8 @@ referencia: lienzo «NUTRIAPP — Diseño smartphone y tablet».
 - HECHO: INFORMES CLÍNICOS con Gemma 4 E4B→E2B (flutter_edge_ai + LiteRT-LM, modelo descargado en el dispositivo): todos los folios, clasificación automática, motor clínico con umbrales verificados, resumen visual en Informes y Perfil, dieta personalizada.
 - Cabecera única por apartado (título + Inicio/Atrás) en la barra superior; pulsadores cuadrados.
 - HECHO: actualización automática NATIVA (Actualizador.kt): CI publica APK + version.json (SHA-256) en el repo público NUTRIAPP-actualizaciones (secreto ACTUALIZACIONES_TOKEN); Android comprueba al abrir/volver y cada 30 min con JobScheduler (también con la app cerrada y tras reiniciar), descarga reanudable, verifica la huella e instala con PackageInstaller (USER_ACTION_NOT_REQUIRED) al salir de la app. Botón INICIO central en la barra inferior.
-- Siguientes: multiperfil con PIN, sincronización cifrada, ajustes persistentes y modo oscuro, recetario.
+- HECHO: prueba E2E real de la autoactualización (workflow e2e.yml, emulador Android 14 y 15, commit con `[e2e]`): sin permiso abre la pantalla de Android; v1000→1001 al salir de la app; 1001→1002 con la app cerrada. No publicar cambios del actualizador sin E2E verde.
+- HECHO: iconos 3D realistas propios renderizados con Blender/Cycles en CI (herramientas/iconos3d, workflow iconos.yml → rama iconos-render); marco de cristal claro, mismos en portada, barra inferior y cabeceras.
+- HECHO: Ajustes funcionales: tamaño de texto persistente, IA local (estado + prueba real de Gemma), diagnóstico copiable, botón de permiso de actualizaciones.
+- HECHO: modelo Gemma descargado con DownloadManager (DescargaModelo.kt, continúa con la app cerrada); lectura rápida del motor para analíticas (lectura_rapida.dart), Gemma solo para lo clínico.
+- Siguientes: notificaciones (comidas, hidratación, nuevo mes), modo oscuro, multiperfil con PIN, sincronización cifrada, recetario.
