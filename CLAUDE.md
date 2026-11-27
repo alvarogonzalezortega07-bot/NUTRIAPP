@@ -32,4 +32,5 @@ referencia: lienzo «NUTRIAPP — Diseño smartphone y tablet».
 - HECHO: suplementación, evolución, hidratación (dentro de DIETA ACTUAL), copia de seguridad 100 % automática (llave_auto.json + reglas clientSideEncryption).
 - HECHO: INFORMES CLÍNICOS con Gemma 4 E4B→E2B (flutter_edge_ai + LiteRT-LM, modelo descargado en el dispositivo): todos los folios, clasificación automática, motor clínico con umbrales verificados, resumen visual en Informes y Perfil, dieta personalizada.
 - Cabecera única por apartado (título + Inicio/Atrás) en la barra superior; pulsadores cuadrados.
+- HECHO: actualización automática: CI publica APK + version.json (SHA-256) en el repo público NUTRIAPP-actualizaciones (secreto ACTUALIZACIONES_TOKEN); la app lo instala con PackageInstaller al pasar a segundo plano. Botón INICIO central en la barra inferior.
 - Siguientes: multiperfil con PIN, sincronización cifrada, ajustes persistentes y modo oscuro, recetario.
