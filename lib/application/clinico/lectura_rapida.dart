@@ -207,6 +207,18 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
       alergenosEnTexto(texto).isNotEmpty;
   // Analitos del catálogo mencionados que no se han podido leer con seguridad.
   final leidos = {for (final h in resultados) h.analito};
-  final pendientes = analitos.any((a) => !leidos.contains(a.clave) && _contieneSinonimo(n, a));
+  // Se quitan antes los nombres de lo ya leído («hemoglobina glicada» no
+  // cuenta como «hemoglobina» pendiente).
+  final sinonimosLeidos = [
+    for (final a in analitos)
+      if (leidos.contains(a.clave))
+        for (final x in a.sinonimos) normalizarTexto(x),
+  ]..sort((x, y) => y.length.compareTo(x.length));
+  var resto = ' $n ';
+  for (final x in sinonimosLeidos) {
+    resto = resto.replaceAll(' $x ', ' ');
+  }
+  final pendientes =
+      analitos.any((a) => !leidos.contains(a.clave) && _contieneSinonimo(resto.trim(), a));
   return LecturaRapida(resultados, necesitaIa: clinico || dudas || pendientes);
 }
