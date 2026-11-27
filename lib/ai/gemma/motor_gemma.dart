@@ -7,6 +7,7 @@ import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../motor_analisis.dart';
+import '../../data/descargas/descarga_modelo_android.dart';
 import '../../data/descargas/descarga_verificada.dart';
 
 MotorAnalisis crearMotorIa() => MotorGemma();
@@ -31,16 +32,29 @@ class MotorGemma implements MotorAnalisis {
   LiteRtLmVariant get _variante => _usarE2b ? _e2b : _e4b;
   String get _nombre => _usarE2b ? 'Gemma 4 E2B' : 'Gemma 4 E4B';
 
-  Future<DescargaVerificada> _descarga(LiteRtLmVariant v) async {
+  String? _carpetaNativa;
+
+  /// Android: el gestor de descargas del sistema baja el modelo aunque la
+  /// app se cierre (antes la descarga solo avanzaba con la app abierta). Si
+  /// ya había un modelo completo en la carpeta antigua, se sigue usando.
+  Future<Descarga> _descarga(LiteRtLmVariant v) async {
     final dir = await getApplicationSupportDirectory();
     final a = v.file;
-    return DescargaVerificada(
+    final interna = DescargaVerificada(
       url: a.url,
       destino: File('${dir.path}${Platform.pathSeparator}modelos'
           '${Platform.pathSeparator}${a.installFilename}'),
       tamano: a.sizeBytes,
       sha256: a.sha256,
     );
+    if (!Platform.isAndroid || await interna.listo()) return interna;
+    final carpeta = _carpetaNativa ??= await DescargaModeloAndroid.carpeta();
+    if (carpeta == null) return interna;
+    // Descarga antigua a medias en la carpeta interna: ya no se usa.
+    final vieja = File('${interna.destino.path}.parte');
+    if (await vieja.exists()) await vieja.delete();
+    return DescargaModeloAndroid(
+        url: a.url, nombre: a.installFilename, tamano: a.sizeBytes, sha256: a.sha256, carpeta: carpeta);
   }
 
   Future<void> _iniciar() async {

@@ -8,7 +8,15 @@ import 'package:cryptography/cryptography.dart';
 /// tras cortes de red, cierres de la app o reinicios, reintenta con espera
 /// creciente y verifica la huella SHA-256 publicada en el catálogo antes de
 /// darlo por bueno.
-class DescargaVerificada {
+/// Descarga de un archivo grande verificado (modelo de IA).
+abstract interface class Descarga {
+  File get destino;
+  Future<bool> listo();
+  Future<int> descargado();
+  Future<void> ejecutar(void Function(int porcentaje) progreso);
+}
+
+class DescargaVerificada implements Descarga {
   DescargaVerificada({
     required this.url,
     required this.destino,
@@ -17,6 +25,7 @@ class DescargaVerificada {
   });
 
   final String url;
+  @override
   final File destino;
   final int tamano;
   final String sha256;
@@ -25,6 +34,7 @@ class DescargaVerificada {
   File get _verificado => File('${destino.path}.ok');
 
   /// true si el modelo completo y verificado ya está en el dispositivo.
+  @override
   Future<bool> listo() async =>
       await destino.exists() &&
       await destino.length() == tamano &&
@@ -32,12 +42,14 @@ class DescargaVerificada {
       (await _verificado.readAsString()).trim() == sha256;
 
   /// Bytes ya descargados (para mostrar el progreso al reabrir la app).
+  @override
   Future<int> descargado() async {
     if (await listo()) return tamano;
     return await _parte.exists() ? await _parte.length() : 0;
   }
 
   /// Descarga (o reanuda) y verifica. Emite el porcentaje 0–100.
+  @override
   Future<void> ejecutar(void Function(int porcentaje) progreso) async {
     if (await listo()) {
       progreso(100);

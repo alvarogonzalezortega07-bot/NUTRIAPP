@@ -328,6 +328,7 @@ class TrabajoActualizacion : JobService() {
 class ReceptorArranque : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         Actualizador.programar(context)
+        DescargaModelo.reanudar(context)
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             Actualizador.necesitaConfirmar(context, false)
             Actualizador.estado(context, "Actualización instalada: v${Actualizador.buildInstalado(context)}")

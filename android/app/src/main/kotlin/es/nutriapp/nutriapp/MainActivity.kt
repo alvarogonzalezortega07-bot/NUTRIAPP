@@ -27,6 +27,28 @@ class MainActivity : FlutterActivity() {
                     result.error("ACTUALIZADOR", e.message, null)
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/modelo")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "iniciar" -> {
+                            DescargaModelo.iniciar(
+                                this,
+                                call.argument<String>("url")!!,
+                                call.argument<String>("nombre")!!,
+                                (call.argument<Number>("tamano")!!).toLong(),
+                                call.argument<String>("sha256")!!,
+                            )
+                            result.success(DescargaModelo.carpeta(this).path)
+                        }
+                        "estado" -> result.success(DescargaModelo.estado(this))
+                        "carpeta" -> result.success(DescargaModelo.carpeta(this).path)
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("MODELO", e.message, null)
+                }
+            }
     }
 
     override fun onResume() {

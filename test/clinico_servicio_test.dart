@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nutriapp/application/clinico/extraccion.dart';
+import 'package:nutriapp/application/clinico/lectura_rapida.dart';
 import 'package:nutriapp/application/clinico/servicio_clinico.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
@@ -76,22 +77,60 @@ void main() {
     expect(ia.lecturas, 3); // 1 reintento + 2 folios
   });
 
-  test('lectura rápida: folios de texto en bloque y folios en blanco sin IA', () async {
-    final ia = MotorIaFalso(respuestas: [_folio1, _folio2]);
+  test('lectura rápida del motor: analítica sin IA; solo lo clínico va a Gemma', () async {
+    final ia = MotorIaFalso(respuestas: [_folio2]);
     final s = ServicioClinico(
         repositorio: RepositorioClinicoMemoria(),
         conversor: ConversorFalso(),
         ia: ia,
-        ocr: _OcrFalso({0: 'Glucosa 112 mg/dL ' * 5, 1: '', 2: 'Ferritina 11 ng/mL ' * 5}),
+        ocr: _OcrFalso({
+          0: 'BIOQUÍMICA\nGlucosa  112  mg/dL  70 - 110\nFerritina 11 ng/mL (30-400)\n'
+              'Glucosa en orina 0 mg/dL',
+          1: '',
+          2: 'Juicio clínico: hipertensión arterial. Tratamiento: enalapril 10 mg cada 24 h.',
+        }),
         reloj: noviembre2026);
     await s.adjuntar([ArchivoAdjunto('analitica_3.pdf', Uint8List(3))]);
     await s.esperar();
     final d = (await s.documentos()).single;
     expect(d.completo, isTrue);
-    expect(ia.lecturas, 1); // 3 folios → una sola consulta (el blanco no cuenta)
-    expect(ia.textos.single, contains('=== FOLIO 1 ==='));
+    expect(ia.lecturas, 1); // solo el folio clínico; analítica y blanco sin IA
     expect(ia.textos.single, contains('=== FOLIO 3 ==='));
-    expect(d.resumen, contains('Folios 1–3'));
+    expect(ia.textos.single, isNot(contains('=== FOLIO 1 ===')));
+    final glucosa = d.hallazgos.firstWhere((h) => h.analito == 'glucosa');
+    expect((glucosa.valor, glucosa.unidad, glucosa.refMin, glucosa.refMax, glucosa.pagina),
+        (112.0, 'mg/dl', 70.0, 110.0, 1));
+    expect(d.hallazgos.where((h) => h.analito == 'glucosa'), hasLength(1)); // sin orina
+    final p = await s.perfil();
+    expect(p.resultados.firstWhere((r) => r.analito.clave == 'ferritina').nivel, Nivel.alerta);
+    expect(p.medicaciones, contains('Enalapril 10 mg/24 h'));
+  });
+
+  test('lectura rápida: formatos habituales y casos dudosos', () {
+    LecturaRapida l(String t) => lecturaRapida(t, 4);
+    final a = l('Hemoglobina glicada (HbA1c)  6,1 %  4,0-6,0\n'
+        'Colesterol total 215 mg/dl < 200\nColesterol HDL 52 mg/dL > 40\n'
+        'Colesterol no HDL 163 mg/dL\nTSH 2.35 µUI/mL 0.35 - 4.94\n'
+        'Sodio 139 mEq/L 135-145\nFGe 88 ml/min/1.73m2 >60');
+    expect(a.necesitaIa, isFalse);
+    final r = {for (final h in a.resultados) h.analito: h};
+    expect(r['hba1c']!.valor, 6.1);
+    expect((r['colesterol_total']!.valor, r['colesterol_total']!.refMax), (215.0, 200.0));
+    expect(r['hdl']!.refMin, 40.0);
+    expect(r['tsh']!.valor, 2.35);
+    expect(r['sodio']!.unidad, 'meq/l');
+    expect(r['filtrado_glomerular']!.refMin, 60.0);
+    expect(r.length, 6); // «no HDL» no se confunde con el total
+    // Tabla en columnas (nombre sin valor), sin unidad o valor imposible → IA.
+    expect(l('Glucosa\nFerritina\n95\n40').necesitaIa, isTrue);
+    expect(l('Glucosa 95').necesitaIa, isTrue);
+    expect(l('Glucosa 9500 mg/dL').necesitaIa, isTrue);
+    // Hoja administrativa sin nada útil para la dieta → sin IA.
+    final adm = l('Consentimiento informado. Firma del paciente. Fecha 12/03/2026');
+    expect(adm.necesitaIa, isFalse);
+    expect(adm.resultados, isEmpty);
+    // Alergias o diagnósticos → IA.
+    expect(l('Alergia a frutos secos').necesitaIa, isTrue);
   });
 
   test('sin IA lista: se guarda cifrado y se analiza solo al prepararse', () async {

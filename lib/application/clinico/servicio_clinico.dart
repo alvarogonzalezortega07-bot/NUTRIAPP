@@ -5,6 +5,7 @@ import '../../ai/motor_analisis.dart';
 import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
 import 'extraccion.dart';
+import 'lectura_rapida.dart';
 
 /// Página lista para la IA: imagen (PDF rasterizado, foto) o texto.
 class PaginaDocumento {
@@ -349,15 +350,19 @@ class ServicioClinico {
       final bloque = StringBuffer();
       var bloqueDesde = 0;
       var bloqueHasta = 0;
+      // Resultados que la lectura rápida del motor ya leyó en esos folios.
+      final rapidos = <Hallazgo>[];
       Future<void> enviarBloque() async {
         if (bloqueDesde == 0) return;
         final texto = bloque.toString();
         final desde = bloqueDesde;
         final hasta = bloqueHasta;
+        final leidos = List.of(rapidos);
         bloque.clear();
+        rapidos.clear();
         bloqueDesde = 0;
         final r = await _consultar(() => instruccionBloque(texto, desde, hasta, total), desde);
-        await registrar(r, desde, hasta);
+        await registrar(_combinar(r, leidos), desde, hasta);
       }
 
       for (var i = d.paginasAnalizadas; i < total; i++) {
@@ -388,6 +393,27 @@ class ServicioClinico {
           continue;
         }
         if (texto != null && (texto.length >= 40 || imagen == null)) {
+          // Lectura rápida del motor: si el folio solo trae analítica bien
+          // alineada (o nada útil para la dieta), no hace falta la IA.
+          final rapida = lecturaRapida(texto, n);
+          if (!rapida.necesitaIa) {
+            if (bloqueDesde != 0) {
+              rapidos.addAll(rapida.resultados);
+              bloqueHasta = n;
+            } else {
+              await registrar(
+                  AnalisisPagina(
+                      tipo: rapida.resultados.isEmpty ? TipoDocumento.otro : TipoDocumento.analitica,
+                      resumen: rapida.resultados.isEmpty
+                          ? 'sin datos clínicos para la dieta'
+                          : '${rapida.resultados.length} resultados de analítica leídos',
+                      hallazgos: rapida.resultados),
+                  n,
+                  n);
+            }
+            continue;
+          }
+          rapidos.addAll(rapida.resultados);
           if (bloqueDesde != 0 &&
               (bloque.length + texto.length > maxCaracteresBloque ||
                   n - bloqueDesde >= maxFoliosBloque)) {
@@ -418,6 +444,22 @@ class ServicioClinico {
       await repositorio.guardar(actual.copiar(estado: EstadoAnalisis.error));
       _avisos.add('«${doc.nombre}»: el análisis se detuvo ($e). Se reanudará solo.');
     }
+  }
+
+  /// Une lo leído por el motor con lo que aporta la IA (sin duplicar el
+  /// mismo analito del mismo folio: manda la lectura del motor).
+  static AnalisisPagina? _combinar(AnalisisPagina? ia, List<Hallazgo> leidos) {
+    if (leidos.isEmpty) return ia;
+    final claves = {for (final h in leidos) '${h.analito}@${h.pagina}'};
+    final deIa = (ia?.hallazgos ?? const <Hallazgo>[])
+        .where((h) => !(h.tipo == TipoHallazgo.resultado && claves.contains('${h.analito}@${h.pagina}')))
+        .toList();
+    return AnalisisPagina(
+      tipo: ia?.tipo ?? TipoDocumento.analitica,
+      fecha: ia?.fecha,
+      resumen: ia?.resumen ?? '${leidos.length} resultados de analítica leídos',
+      hallazgos: [...leidos, ...deIa],
+    );
   }
 
   static const _soloJson =
