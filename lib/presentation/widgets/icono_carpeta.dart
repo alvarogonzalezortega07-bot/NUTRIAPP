@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../tema/carpetas.dart';
 
 /// Pulsador cuadrado de cada apartado (el mismo en la portada, la barra
-/// inferior y las cabeceras): cristal claro esmerilado con borde luminoso,
-/// halo de luz, ilustración 3D realista renderizada con Blender (Cycles) y
-/// efecto de hundirse al pulsar.
+/// inferior y las cabeceras): escena 3D realista de estilo holográfico
+/// (objeto sobre plataforma de cristal con neón, circuitos y partículas,
+/// renderizada con Blender), aro de neón y efecto de hundirse al pulsar.
 class IconoCarpeta extends StatefulWidget {
   const IconoCarpeta({super.key, required this.carpeta, this.tamano = 48});
 
@@ -89,75 +89,55 @@ class _Cupula extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tamano;
-    final radio = t * 0.28;
+    final radio = t * 0.26;
+    final borde = (t * 0.045).clamp(1.5, 4.0);
     final claro = carpeta.colorClaro;
-    return Stack(
-      alignment: Alignment.center,
-      clipBehavior: Clip.none,
-      children: [
-        // Cristal claro esmerilado con borde luminoso del color del apartado.
-        Container(
-          width: t,
-          height: t,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radio),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                Colors.white,
-                Color.lerp(Colors.white, claro, 0.10)!,
-                Color.lerp(Colors.white, claro, 0.28)!,
-              ],
-              stops: const [0.0, 0.55, 1.0],
+    return Container(
+      width: t,
+      height: t,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radio),
+        // Aro de neón: cian tecnológico + color del apartado.
+        gradient: SweepGradient(colors: [
+          const Color(0xFF22E6FF),
+          Color.lerp(claro, Colors.white, 0.3)!,
+          const Color(0xFFFF8A2A),
+          claro,
+          const Color(0xFF22E6FF),
+        ]),
+        boxShadow: [
+          BoxShadow(color: const Color(0xFF22E6FF).withValues(alpha: 0.45), blurRadius: t * 0.16),
+        ],
+      ),
+      padding: EdgeInsets.all(borde),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radio - borde),
+        child: Stack(fit: StackFit.expand, children: [
+          // Escena 3D realista renderizada con Blender (Cycles).
+          Image.asset(
+            carpeta.imagen,
+            fit: BoxFit.cover,
+            filterQuality: FilterQuality.high,
+            semanticLabel: carpeta.etiquetaCorta,
+            errorBuilder: (context, error, pila) => ColoredBox(
+              color: const Color(0xFF050C22),
+              child: Icon(carpeta.icono, size: t * 0.5, color: claro),
             ),
-            border: Border.all(color: Colors.white, width: (t * 0.025).clamp(1.0, 3.0)),
-            boxShadow: [
-              BoxShadow(color: claro.withValues(alpha: 0.55), blurRadius: t * 0.18, spreadRadius: -t * 0.02),
-            ],
           ),
-        ),
-        // Halo de luz detrás de la ilustración.
-        Container(
-          width: t * 0.78,
-          height: t * 0.78,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: RadialGradient(colors: [
-              Colors.white,
-              Colors.white.withValues(alpha: 0.0),
-            ]),
-          ),
-        ),
-        // Reflejo de cristal.
-        Positioned(
-          top: t * 0.06,
-          left: t * 0.10,
-          child: IgnorePointer(
-            child: Container(
-              width: t * 0.5,
-              height: t * 0.16,
+          // Reflejo de cristal.
+          IgnorePointer(
+            child: DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(t * 0.1),
                 gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.white.withValues(alpha: 0.85), Colors.white.withValues(alpha: 0.0)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.center,
+                  colors: [Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0.0)],
                 ),
               ),
             ),
           ),
-        ),
-        // Ilustración 3D realista (render propio con Blender).
-        Image.asset(
-          carpeta.imagen,
-          width: t * 0.84,
-          height: t * 0.84,
-          filterQuality: FilterQuality.high,
-          semanticLabel: carpeta.etiquetaCorta,
-          errorBuilder: (context, error, pila) => Icon(carpeta.icono, size: t * 0.5, color: carpeta.colorOscuro),
-        ),
-      ],
+        ]),
+      ),
     );
   }
 }
