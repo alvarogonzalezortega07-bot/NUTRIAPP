@@ -171,10 +171,7 @@ def normalizar(tam=2.1):
 
 def estudio(altura_obj=2.1):
     sc = bpy.context.scene
-    # Plano que solo recoge la sombra (fondo transparente).
-    bpy.ops.mesh.primitive_circle_add(radius=2.2, fill_type="NGON", vertices=64, location=(0, 0, 0))
-    suelo = bpy.context.object
-    suelo.is_shadow_catcher = True
+    # Sin suelo: la sombra suave la dibuja la app bajo cada icono.
     # Luces de estudio: principal suave, relleno, contra y cenital.
     def luz(nombre, pos, energia, tam, col=(1, 1, 1)):
         d = bpy.data.lights.new(nombre, "AREA")
@@ -237,44 +234,50 @@ def inicio():
 
 
 def perfil():
+    import bmesh
     rosa = material("corazon", "#FF7A9C", 0.16, barniz=1.0, sss=0.12)
     brillo = material("pulso", "#FFFFFF", 0.2, emision="#FFFFFF", fuerza=2.5)
-    cu = bpy.data.curves.new("corazon", "CURVE")
-    cu.dimensions = "2D"
-    cu.fill_mode = "BOTH"
-    cu.extrude = 0.18
-    cu.bevel_depth = 0.3
-    cu.bevel_resolution = 8
-    sp = cu.splines.new("POLY")
-    pts = []
-    n = 120
+    me = bpy.data.meshes.new("corazon")
+    bm = bmesh.new()
+    n = 72
+    contorno = []
     for i in range(n):
         t = i / n * math.tau
-        x = 16 * math.sin(t) ** 3
-        y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
-        pts.append((x / 17, y / 17))
-    sp.points.add(len(pts) - 1)
-    for p, (x, y) in zip(sp.points, pts):
-        p.co = (x, y, 0, 1)
-    sp.use_cyclic_u = True
-    o = bpy.data.objects.new("corazon", cu)
-    bpy.context.scene.collection.objects.link(o)
-    bpy.context.view_layer.objects.active = o
-    o.select_set(True)
-    bpy.ops.object.convert(target="MESH")
-    c = bpy.context.object
-    c.rotation_euler = (math.radians(90), 0, math.radians(-15))
+        x = 16 * math.sin(t) ** 3 / 17
+        z = (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 17
+        contorno.append((x, z))
+    delante = [bm.verts.new((x, -0.28, z)) for x, z in contorno]
+    detras = [bm.verts.new((x, 0.28, z)) for x, z in contorno]
+    for i in range(n):
+        j = (i + 1) % n
+        bm.faces.new((delante[i], delante[j], detras[j], detras[i]))
+    bm.faces.new(list(reversed(delante)))
+    bm.faces.new(detras)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(me)
+    bm.free()
+    c = bpy.data.objects.new("corazon", me)
+    bpy.context.scene.collection.objects.link(c)
     c.location = (0, 0, 1.1)
-    poner(suavizar(c, subdiv=1), rosa)
-    # Línea de pulso (cardiograma) brillante delante del corazón.
-    puntos = [(-0.75, 0.05), (-0.3, 0.05), (-0.17, 0.35), (0.0, -0.3), (0.14, 0.5), (0.28, 0.05), (0.75, 0.05)]
-    ry = math.radians(-15)
+    c.rotation_euler = (0, 0, math.radians(-12))
+    bv = c.modifiers.new("bisel", "BEVEL")
+    bv.width = 0.26
+    bv.segments = 8
+    bv.limit_method = "ANGLE"
+    sd = c.modifiers.new("subdiv", "SUBSURF")
+    sd.levels = sd.render_levels = 2
+    for p in me.polygons:
+        p.use_smooth = True
+    poner(c, rosa)
+    # Línea de pulso (cardiograma) brillante sobre la cara frontal.
+    puntos = [(-0.62, 0.05), (-0.28, 0.05), (-0.16, 0.32), (0.0, -0.28), (0.13, 0.45), (0.26, 0.05), (0.62, 0.05)]
+    ry = math.radians(-12)
     for (x1, y1), (x2, y2) in zip(puntos, puntos[1:]):
         lx, ly = x2 - x1, y2 - y1
         largo = math.hypot(lx, ly)
         cx, cz = (x1 + x2) / 2, 1.1 + (y1 + y2) / 2
-        o2 = cubo((largo + 0.05, 0.06, 0.06), (cx * math.cos(ry), -0.62 + cx * math.sin(ry), cz), brillo,
-                  rot=(0, -math.atan2(ly, lx), ry), bisel=0.025)
+        cubo((largo + 0.05, 0.06, 0.06), (cx * math.cos(ry), -0.56 + cx * math.sin(ry), cz), brillo,
+             rot=(0, -math.atan2(ly, lx), ry), bisel=0.025)
     renderizar("perfil")
 
 
@@ -444,41 +447,47 @@ def escaner():
     o = cilindro(0.11, (p2 - p1).length, (p1 + p2) / 2, mango, bisel=0.04)
     o.rotation_euler = (p2 - p1).to_track_quat("Z", "Y").to_euler()
     esfera(0.11, p2, mango)
-    cubo((2.2, 0.03, 0.035), (-0.1, -0.05, 0.85), rayo, rot=(0, 0, math.radians(30)), bisel=0.01)
     renderizar("escaner")
 
 
 def compra():
-    cesta = material("cesta", "#FFC98A", 0.35, barniz=0.5)
-    asa = material("asa", "#FF9E6B", 0.2, barniz=0.8)
+    kraft = material("kraft", "#F6D3A6", 0.55, sss=0.05)
+    asa = material("asa", "#FF9E6B", 0.25, barniz=0.6)
     naranja = material("naranja", "#FFA53D", 0.25, barniz=0.6, sss=0.1)
     pan = material("pan", "#E7B27A", 0.55, sss=0.1)
     verde = material("verde", "#7EDB6A", 0.35, sss=0.25)
-    leche = material("leche", "#FFFFFF", 0.3, barniz=0.4)
+    leche = material("leche", "#FFFFFF", 0.25, barniz=0.5)
     tapon = material("tapon", "#6FC3FF", 0.2, barniz=0.8)
-    # Cesta con listones (tejido simplificado).
-    for z in (0.2, 0.45, 0.7, 0.95):
-        cubo((2.2 - z * 0.15, 1.4 - z * 0.1, 0.16), (0, 0, z), cesta, bisel=0.06)
-    cubo((2.0, 1.25, 0.12), (0, 0, 0.06), cesta, bisel=0.05)
-    t = toro(0.95, 0.075, (0, 0, 1.0), asa, rot=(math.radians(90), 0, 0))
-    poner(t, asa)
-    # Solo el arco superior del asa.
+    etiqueta = material("etiqueta", "#8FE3B0", 0.3, barniz=0.5)
+    # Bolsa de papel abierta por arriba.
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0.8))
+    bolsa = bpy.context.object
+    bolsa.scale = (1.7, 1.0, 1.6)
+    bpy.ops.object.transform_apply(scale=True)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="DESELECT")
     bpy.ops.object.mode_set(mode="OBJECT")
-    for v in t.data.vertices:
-        v.select = (t.matrix_world @ v.co).z < 1.0
+    for f in bolsa.data.polygons:
+        f.select = f.normal.z > 0.9
     bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.delete(type="VERT")
+    bpy.ops.mesh.delete(type="FACE")
     bpy.ops.object.mode_set(mode="OBJECT")
-    # Productos asomando.
-    esfera(0.38, (0.55, 0.15, 1.15), naranja)
-    o = cilindro(0.2, 1.4, (-0.45, 0.1, 1.35), pan, rot=(0.0, math.radians(35), 0.3), bisel=0.15)
-    cubo((0.42, 0.42, 0.95), (0.1, 0.35, 1.25), leche, bisel=0.06)
-    cilindro(0.12, 0.12, (0.1, 0.35, 1.8), tapon, bisel=0.03)
-    for i in range(5):
-        esfera(0.28, (-0.75 + i * 0.12, -0.35, 1.2 + (i % 2) * 0.12), verde, escala=(1, 0.6, 0.18),
-               rot=(0.6, 0.3 * i, 0.4 * i))
+    sol = bolsa.modifiers.new("grosor", "SOLIDIFY")
+    sol.thickness = 0.05
+    poner(suavizar(bolsa, bisel=0.04, segmentos=3), kraft)
+    cubo((1.74, 1.04, 0.14), (0, 0, 1.55), kraft, bisel=0.03)  # doblez del borde
+    cubo((0.9, 0.02, 0.5), (0, -0.52, 0.75), etiqueta, bisel=0.05)
+    for x in (-0.45, 0.45):
+        t = toro(0.28, 0.04, (x, -0.42, 1.62), asa, rot=(math.radians(90), 0, 0))
+        poner(t, asa)
+    # Productos que asoman.
+    esfera(0.36, (0.45, 0.1, 1.75), naranja)
+    cilindro(0.18, 1.5, (-0.45, 0.15, 1.9), pan, rot=(math.radians(18), math.radians(-14), 0), bisel=0.16)
+    cubo((0.38, 0.38, 0.9), (0.05, 0.25, 1.75), leche, bisel=0.07)
+    cilindro(0.11, 0.12, (0.05, 0.25, 2.26), tapon, bisel=0.03)
+    for i in range(6):
+        esfera(0.3, (-0.2 + i * 0.1, -0.15, 1.75 + (i % 2) * 0.1), verde, escala=(1, 0.55, 0.16),
+               rot=(0.9, 0.3 * i, 0.5 * i))
     renderizar("compra")
 
 
