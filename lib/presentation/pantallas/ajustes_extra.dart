@@ -15,7 +15,7 @@ class PantallaTamanoTexto extends StatelessWidget {
   const PantallaTamanoTexto({super.key, required this.ajustes});
   final ServicioAjustes ajustes;
 
-  static const _nombres = {0.9: 'Pequeño', 1.0: 'Normal', 1.15: 'Grande', 1.3: 'Muy grande', 1.4: 'Máximo'};
+  static final _nombres = <double, String>{0.9: 'Pequeño', 1.0: 'Normal', 1.15: 'Grande', 1.3: 'Muy grande', 1.4: 'Máximo'};
 
   @override
   Widget build(BuildContext context) {
