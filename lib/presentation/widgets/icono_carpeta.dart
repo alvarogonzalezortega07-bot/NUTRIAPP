@@ -129,21 +129,6 @@ class _Cupula extends StatelessWidget {
             ]),
           ),
         ),
-        // Sombra suave de apoyo.
-        Positioned(
-          bottom: t * 0.10,
-          child: Container(
-            width: t * 0.52,
-            height: t * 0.09,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(t),
-              gradient: RadialGradient(colors: [
-                Color.lerp(carpeta.colorOscuro, Colors.black, 0.3)!.withValues(alpha: 0.30),
-                Colors.transparent,
-              ]),
-            ),
-          ),
-        ),
         // Reflejo de cristal.
         Positioned(
           top: t * 0.06,
