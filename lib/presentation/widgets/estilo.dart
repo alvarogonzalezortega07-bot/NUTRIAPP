@@ -312,10 +312,10 @@ class _PintorFondo extends CustomPainter {
       canvas.drawRect(
           Rect.fromLTWH(s.width * x - 1, 0, 2, s.height * 0.6),
           Paint()
-            ..shader = LinearGradient(
+            ..shader = const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [const Color(0x0042D8FF), const Color(0x6642D8FF), const Color(0x0042D8FF)])
+                    colors: [Color(0x0042D8FF), Color(0x6642D8FF), Color(0x0042D8FF)])
                 .createShader(Rect.fromLTWH(0, 0, s.width, s.height * 0.6)));
     }
     // Puntos de luz.

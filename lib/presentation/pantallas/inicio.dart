@@ -140,7 +140,7 @@ class PantallaInicio extends StatelessWidget {
                     top: 0,
                     width: 470 * f,
                     height: _altoCabecera * f,
-                    child: Semantics(label: 'NUTRIAPP IA', header: true, child: const SizedBox.expand()),
+                    child: Semantics(container: true, label: 'NUTRIAPP IA', header: true, child: const SizedBox.expand()),
                   ),
                   Positioned(
                     right: 40 * f,

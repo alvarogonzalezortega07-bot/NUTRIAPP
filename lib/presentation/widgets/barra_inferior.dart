@@ -174,8 +174,10 @@ class _BotonInicio extends StatelessWidget {
                 border: Border.all(color: neonCian, width: 2),
                 boxShadow: [BoxShadow(color: neonCian.withValues(alpha: activa ? 0.8 : 0.5), blurRadius: activa ? 18 : 12)],
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
+              padding: const EdgeInsets.all(3),
+              child: FittedBox(
+                child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Image.asset('assets/barra/inicio.png',
                       height: 38,
@@ -191,6 +193,7 @@ class _BotonInicio extends StatelessWidget {
                           fontWeight: FontWeight.w900,
                           shadows: [Shadow(color: neonCian, blurRadius: 6)])),
                 ],
+              ),
               ),
             ),
           ),
