@@ -78,15 +78,21 @@ class PantallaInicio extends StatelessWidget {
       final f = math.min(r.maxWidth / (_anchoDiseno - 60), r.maxHeight / _altoDiseno);
       final ancho = _anchoDiseno * f;
       final alto = math.max(r.maxHeight, _altoDiseno * f);
-      // Alto sobrante repartido entre las filas (en unidades del diseño).
+      // Alto sobrante (unidades del diseño): primero se agrandan un poco la
+      // fila superior y la inferior (sin deformar) y el resto se reparte
+      // como separación entre filas.
       final sobra = math.max(0.0, alto / f - _altoDiseno);
-      double desplazamiento(int fila) => switch (fila) {
-            1 => sobra * 0.16,
-            2 => sobra * 0.42,
-            3 => sobra * 0.64,
-            _ => sobra * 0.72,
-          };
-      final yEstado = 1050 + desplazamiento(4);
+      final k1 = (1 + sobra / 1100).clamp(1.0, 1.28);
+      final k3 = (1 + sobra / 2400).clamp(1.0, 1.12);
+      final extra1 = 275 * (k1 - 1), extra3 = 260 * (k3 - 1), extraPed = 190 * (k3 - 1);
+      final resto = math.max(0.0, sobra - extra1 - extra3 - extraPed);
+      final d1 = resto * 0.16;
+      final d2 = d1 + extra1 + resto * 0.24;
+      final d3 = d2 + resto * 0.20;
+      final d4 = d2 + resto * 0.30 + (extra3 - extraPed).clamp(0.0, 999.0);
+      double desplazamiento(int fila) => switch (fila) { 1 => d1, 2 => d2, 3 => d3, _ => d4 };
+      double escala(int fila) => switch (fila) { 1 => k1, 2 => 1.0, _ => k3 };
+      final yEstado = 1050 + d4 + extraPed;
 
       Widget zona(Key clave, String etiqueta, double x0, double y0, double x1, double y1, VoidCallback al) {
         final w = math.max((x1 - x0) * f, 48.0), h = math.max((y1 - y0) * f, 48.0);
@@ -114,14 +120,22 @@ class PantallaInicio extends StatelessWidget {
       }
 
       // Pieza del diseño con su resplandor de neón.
+      // Rectángulo final de una pieza: agrandada desde su centro horizontal.
+      Rect caja(_Pieza p) {
+        final k = escala(p.fila);
+        final w = (p.x1 - p.x0) * k, h = (p.y1 - p.y0) * k;
+        final cx = (p.x0 + p.x1) / 2;
+        return Rect.fromLTWH(cx - w / 2, p.y0 + desplazamiento(p.fila), w, h);
+      }
+
       Widget pieza(_Pieza p) {
-        final dy = desplazamiento(p.fila);
+        final c = caja(p);
         final img = Image.asset('assets/portada/p_${p.nombre}.png', fit: BoxFit.fill, excludeFromSemantics: true);
         return Positioned(
-          left: p.x0 * f,
-          top: (p.y0 + dy) * f,
-          width: (p.x1 - p.x0) * f,
-          height: (p.y1 - p.y0) * f,
+          left: c.left * f,
+          top: c.top * f,
+          width: c.width * f,
+          height: c.height * f,
           child: Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
             if (estiloActual.resplandor)
               Opacity(
@@ -137,13 +151,11 @@ class PantallaInicio extends StatelessWidget {
       }
 
       Widget carpeta(Carpeta c) {
-        final p = _piezas.firstWhere((x) => x.nombre == c.name);
-        final dy = desplazamiento(p.fila);
-        return zona(Key('portada_${c.name}'), c.titulo, p.x0, p.y0 + dy, p.x1, p.y1 + dy, () => alAbrir(c));
+        final r = caja(_piezas.firstWhere((x) => x.nombre == c.name));
+        return zona(Key('portada_${c.name}'), c.titulo, r.left, r.top, r.right, r.bottom, () => alAbrir(c));
       }
 
-      final ped = _piezas.last;
-      final dyPed = desplazamiento(ped.fila);
+      final ped = caja(_piezas.last);
 
       return Stack(children: [
         // Fondo a los lados (tableta): el propio fondo del diseño difuminado.
@@ -242,7 +254,7 @@ class PantallaInicio extends StatelessWidget {
                       ])
                         carpeta(c),
                       zona(const Key('boton_buscar_alimentos'), 'Buscar y analizar cualquier alimento con la IA',
-                          ped.x0 + 40, ped.y0 + dyPed, ped.x1 - 40, ped.y1 + dyPed, alBuscarAlimentos),
+                          ped.left + 40, ped.top, ped.right - 40, ped.bottom, alBuscarAlimentos),
                     ]),
                   ),
                 ),
