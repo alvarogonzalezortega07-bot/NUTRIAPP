@@ -121,6 +121,19 @@ object Actualizador {
 
     // ---------------- Trabajo principal ----------------
 
+    /**
+     * Desde un trabajo de JobScheduler: si ya hay una descarga en marcha
+     * (iniciada con la app abierta), el trabajo espera a que termine. Así
+     * Android no congela el proceso al salir de la app a media descarga.
+     */
+    fun ejecutarOEsperar(c: Context) {
+        if (enCurso.get()) {
+            while (enCurso.get()) Thread.sleep(1000)
+            return
+        }
+        ejecutar(c)
+    }
+
     fun ejecutar(c: Context) {
         if (!enCurso.compareAndSet(false, true)) return
         try {
@@ -164,7 +177,12 @@ object Actualizador {
 
     /** Al salir de la app: instala la versión que estaba esperando. */
     fun alSalir(c: Context) {
-        val apk = pendiente ?: return
+        val apk = pendiente ?: run {
+            // Se sale con la descarga aún en curso: un trabajo del sistema la
+            // mantiene viva y la instala al terminar.
+            if (enCurso.get()) comprobarConRed(c.applicationContext)
+            return
+        }
         pendiente = null
         val app = c.applicationContext
         Thread {
@@ -351,6 +369,7 @@ object Actualizador {
     fun estado(c: Context, texto: String) {
         val hora = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date())
         prefs(c).edit().putString("estado", "$hora · $texto").apply()
+        android.util.Log.i("NUTRIAPP-ACT", texto)
     }
 
     fun diagnostico(c: Context): String {
@@ -377,7 +396,7 @@ object Actualizador {
 class TrabajoActualizacion : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread {
-            Actualizador.ejecutar(applicationContext)
+            Actualizador.ejecutarOEsperar(applicationContext)
             jobFinished(params, false)
         }.start()
         return true
