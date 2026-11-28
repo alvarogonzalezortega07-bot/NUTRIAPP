@@ -40,6 +40,8 @@ trap 'kill $SRV 2>/dev/null; adb logcat -d > "$OUT/logcat_completo.txt" 2>/dev/n
 # Sin «adb reverse»: el emulador descarga directamente del anfitrión
 # (10.0.2.2); mover 137 MB por adb tumbaba la conexión con el emulador.
 adb logcat -c
+# Vigilancia del anfitrión (memoria, disco, procesos) para diagnosticar caídas.
+( while true; do { date +%T; free -m | sed -n 2p; df -h / | tail -1; ps -eo rss,comm --sort=-rss | sed -n 2,4p; } >> "$OUT/anfitrion.txt" 2>&1; sleep 2; done & )
 # Registro continuo (se conserva aunque el emulador se caiga).
 ( "$(type -P adb)" logcat -v time > "$OUT/logcat_vivo.txt" 2>&1 & )
 
@@ -97,5 +99,7 @@ echo "Versión final instalada: $(version)" >> "$RES"
 echo "Instalada por: $(adb shell dumpsys package $PKG | grep -m1 installerPackageName | tr -s ' ')" >> "$RES"
 echo "**Fallos: $fallos**" >> "$RES"
 adb logcat -d | grep -iE "nutriapp|PackageInstaller|Actualiz|InstallSession" | tail -n 400 > "$OUT/logcat.txt" || true
+sudo dmesg 2>/dev/null | tail -80 > "$OUT/dmesg.txt" || true
+ls -la /tmp/android-runner/ >> "$OUT/dmesg.txt" 2>&1 || true
 cat "$RES"
 exit $fallos
