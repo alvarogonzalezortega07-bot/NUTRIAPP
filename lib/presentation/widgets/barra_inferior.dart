@@ -2,11 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
 import 'icono_carpeta.dart';
+import 'superficies.dart';
 
-/// Barra inferior con los mismos iconos 3D de la portada: Perfil, Informes,
-/// INICIO (botón central destacado con la casa), Dieta y Mis dietas. El resto
-/// de apartados (Suplementos, Evolución, Escáner, Compra) se abre desde la
-/// portada.
 class BarraInferior extends StatelessWidget {
   const BarraInferior({
     super.key,
@@ -19,45 +16,48 @@ class BarraInferior extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: const Color(0xFF082E50),
-      elevation: 16,
-      shadowColor: const Color(0x33000000),
+    final amplia = MediaQuery.sizeOf(context).width >= 700;
+    final antes = [
+      ...Carpeta.barraIzquierda,
+      if (amplia) Carpeta.suplementacion
+    ];
+    final despues = [
+      ...Carpeta.barraDerecha,
+      if (amplia) ...[Carpeta.compra, Carpeta.escaner]
+    ];
+    Widget acceso(Carpeta c) => Expanded(
+          child: _Elemento(
+            key: Key('barra_${c.name}'),
+            etiqueta: c.etiquetaCorta,
+            carpeta: c,
+            color: c.colorClaro,
+            activa: c == activa,
+            alPulsar: () => alSeleccionar(c),
+          ),
+        );
+    return ColoredBox(
+      color: azulNutriapp,
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 78,
-          child: Row(
-            children: [
-              for (final c in Carpeta.barraIzquierda)
-                Expanded(
-                  child: _Elemento(
-                    key: Key('barra_${c.name}'),
-                    etiqueta: c.etiquetaCorta,
-                    carpeta: c,
-                    color: c.colorOscuro,
-                    activa: c == activa,
-                    alPulsar: () => alSeleccionar(c),
+        minimum: const EdgeInsets.fromLTRB(8, 3, 8, 5),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Ink(
+            height: 68 + MediaQuery.textScalerOf(context).scale(18),
+            decoration: marcoLuminoso(context: context, radio: 28),
+            child: Row(
+              children: [
+                Expanded(child: Row(children: antes.map(acceso).toList())),
+                SizedBox(
+                  width: amplia ? 82 : 64,
+                  child: _BotonInicio(
+                    activa: activa == Carpeta.inicio,
+                    alPulsar: () => alSeleccionar(Carpeta.inicio),
                   ),
                 ),
-              Expanded(
-                child: _BotonInicio(
-                  activa: activa == Carpeta.inicio,
-                  alPulsar: () => alSeleccionar(Carpeta.inicio),
-                ),
-              ),
-              for (final c in Carpeta.barraDerecha)
-                Expanded(
-                  child: _Elemento(
-                    key: Key('barra_${c.name}'),
-                    etiqueta: c.etiquetaCorta,
-                    carpeta: c,
-                    color: c.colorOscuro,
-                    activa: c == activa,
-                    alPulsar: () => alSeleccionar(c),
-                  ),
-                ),
-            ],
+                Expanded(child: Row(children: despues.map(acceso).toList())),
+              ],
+            ),
           ),
         ),
       ),
@@ -96,15 +96,19 @@ class _Elemento extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 220),
               curve: Curves.easeOutBack,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
               decoration: BoxDecoration(
                 color: activa ? color.withValues(alpha: 0.14) : null,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: AnimatedScale(
-                duration: const Duration(milliseconds: 220),
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 220),
                 curve: Curves.easeOutBack,
                 scale: activa ? 1.12 : 1.0,
                 child: IconoCarpeta(carpeta: c, tamano: 32),
@@ -163,58 +167,70 @@ class _BotonInicio extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Transform.translate(
-              offset: const Offset(0, -6),
-              child: AnimatedScale(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutBack,
-                scale: activa ? 1.08 : 1.0,
-                child: Container(
-                  width: t,
-                  height: t,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    gradient: _arcoiris,
-                    borderRadius: BorderRadius.circular(t * 0.30),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Carpeta.informes.colorClaro.withValues(alpha: activa ? 0.55 : 0.35),
-                          blurRadius: activa ? 18 : 12,
-                          offset: const Offset(-3, 4)),
-                      BoxShadow(
-                          color: Carpeta.dietaActual.colorClaro.withValues(alpha: activa ? 0.55 : 0.35),
-                          blurRadius: activa ? 18 : 12,
-                          offset: const Offset(3, 4)),
-                    ],
-                  ),
-                  // Casa 3D realista sobre plataforma holográfica (mismo estilo
-                  // que los iconos de los apartados), a sangre en el botón.
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(t * 0.26),
-                    child: Image.asset(
-                      Carpeta.inicio.imagen,
-                      fit: BoxFit.cover,
-                      filterQuality: FilterQuality.high,
-                      errorBuilder: (context, error, pila) =>
-                          Icon(Icons.home_rounded, size: t * 0.5, color: Carpeta.inicio.colorOscuro),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Transform.translate(
+                  offset: const Offset(0, -6),
+                  child: AnimatedScale(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 260),
+                    curve: Curves.easeOutBack,
+                    scale: activa ? 1.08 : 1.0,
+                    child: Container(
+                      width: t,
+                      height: t,
+                      padding: const EdgeInsets.all(3),
+                      decoration: BoxDecoration(
+                        gradient: _arcoiris,
+                        borderRadius: BorderRadius.circular(t * 0.30),
+                        boxShadow: [
+                          BoxShadow(
+                              color: Carpeta.informes.colorClaro
+                                  .withValues(alpha: activa ? 0.55 : 0.35),
+                              blurRadius: activa ? 18 : 12,
+                              offset: const Offset(-3, 4)),
+                          BoxShadow(
+                              color: Carpeta.dietaActual.colorClaro
+                                  .withValues(alpha: activa ? 0.55 : 0.35),
+                              blurRadius: activa ? 18 : 12,
+                              offset: const Offset(3, 4)),
+                        ],
+                      ),
+                      // Casa 3D realista sobre plataforma holográfica (mismo estilo
+                      // que los iconos de los apartados), a sangre en el botón.
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(t * 0.26),
+                        child: Image.asset(
+                          Carpeta.inicio.imagen,
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.high,
+                          errorBuilder: (context, error, pila) => Icon(
+                              Icons.home_rounded,
+                              size: t * 0.5,
+                              color: Carpeta.inicio.colorOscuro),
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
             ShaderMask(
-              shaderCallback: (r) => LinearGradient(colors: [
-                const Color(0xFF75EFFF),
+              shaderCallback: (r) => const LinearGradient(colors: [
+                Color(0xFF75EFFF),
                 Colors.white,
-                const Color(0xFFA9FF48),
+                Color(0xFFA9FF48),
               ]).createShader(r),
               child: Text('Inicio',
                   style: TextStyle(
+                      height: 1.15,
                       fontSize: 11.5,
                       color: Colors.white,
                       fontWeight: activa ? FontWeight.w900 : FontWeight.w800)),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
           ],
         ),
       ),

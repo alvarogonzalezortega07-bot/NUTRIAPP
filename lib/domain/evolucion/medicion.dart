@@ -11,6 +11,9 @@ class Medicion {
     this.cinturaCm,
     this.caderaCm,
     this.grasaPct,
+    this.masaMuscularKg,
+    this.musculoEsqueleticoKg,
+    this.indiceGrasaVisceral,
     this.nota,
     this.origen = 'manual',
   });
@@ -23,6 +26,11 @@ class Medicion {
   /// Porcentaje de grasa corporal (báscula de bioimpedancia u otro método):
   /// es una estimación del dispositivo.
   final double? grasaPct;
+  final double? masaMuscularKg;
+  final double? musculoEsqueleticoKg;
+
+  /// Índice registrado por la báscula, en la escala del fabricante.
+  final double? indiceGrasaVisceral;
   final String? nota;
   final String origen;
 
@@ -34,6 +42,11 @@ class Medicion {
         'cintura_cm': cinturaCm,
         'cadera_cm': caderaCm,
         'grasa_pct': grasaPct,
+        if (masaMuscularKg != null) 'masa_muscular_kg': masaMuscularKg,
+        if (musculoEsqueleticoKg != null)
+          'musculo_esqueletico_kg': musculoEsqueleticoKg,
+        if (indiceGrasaVisceral != null)
+          'indice_grasa_visceral': indiceGrasaVisceral,
         'nota': nota,
         'origen': origen,
       };
@@ -44,25 +57,53 @@ class Medicion {
         cinturaCm: (j['cintura_cm'] as num?)?.toDouble(),
         caderaCm: (j['cadera_cm'] as num?)?.toDouble(),
         grasaPct: (j['grasa_pct'] as num?)?.toDouble(),
+        masaMuscularKg: (j['masa_muscular_kg'] as num?)?.toDouble(),
+        musculoEsqueleticoKg: (j['musculo_esqueletico_kg'] as num?)?.toDouble(),
+        indiceGrasaVisceral: (j['indice_grasa_visceral'] as num?)?.toDouble(),
         nota: j['nota'] as String?,
         origen: (j['origen'] as String?) ?? 'manual',
       );
 
   /// Validación de rangos plausibles (evita errores de tecleo).
-  static List<String> validar(
-      {required double? peso, double? cintura, double? cadera, double? grasa}) {
+  static List<String> validar({
+    required double? peso,
+    double? cintura,
+    double? cadera,
+    double? grasa,
+    double? masaMuscular,
+    double? musculoEsqueletico,
+    double? indiceGrasaVisceral,
+  }) {
     final e = <String>[];
-    if (peso == null || peso < 25 || peso > 350) {
+    if (peso == null || !peso.isFinite || peso < 25 || peso > 350) {
       e.add('Peso entre 25 y 350 kg.');
     }
-    if (cintura != null && (cintura < 40 || cintura > 250)) {
+    if (cintura != null &&
+        (!cintura.isFinite || cintura < 40 || cintura > 250)) {
       e.add('Cintura entre 40 y 250 cm.');
     }
-    if (cadera != null && (cadera < 50 || cadera > 250)) {
+    if (cadera != null && (!cadera.isFinite || cadera < 50 || cadera > 250)) {
       e.add('Cadera entre 50 y 250 cm.');
     }
-    if (grasa != null && (grasa < 3 || grasa > 70)) {
+    if (grasa != null && (!grasa.isFinite || grasa < 3 || grasa > 70)) {
       e.add('Grasa corporal entre 3 y 70 %.');
+    }
+    if (masaMuscular != null &&
+        (!masaMuscular.isFinite ||
+            masaMuscular <= 0 ||
+            (peso != null && masaMuscular > peso))) {
+      e.add('La masa muscular debe ser positiva y no superar el peso.');
+    }
+    if (musculoEsqueletico != null &&
+        (!musculoEsqueletico.isFinite ||
+            musculoEsqueletico <= 0 ||
+            (masaMuscular != null && musculoEsqueletico > masaMuscular) ||
+            (peso != null && musculoEsqueletico > peso))) {
+      e.add('Comprueba el músculo esquelético registrado en kg.');
+    }
+    if (indiceGrasaVisceral != null &&
+        (!indiceGrasaVisceral.isFinite || indiceGrasaVisceral < 0)) {
+      e.add('El índice de grasa visceral debe ser un número positivo o cero.');
     }
     return e;
   }
@@ -124,7 +165,9 @@ class ResumenEvolucion {
     double? ritmo;
     final dias = act.fecha.difference(ini.fecha).inHours / 24;
     if (m.length >= 2 && dias >= 7) {
-      final xs = [for (final x in m) x.fecha.difference(ini.fecha).inHours / 24];
+      final xs = [
+        for (final x in m) x.fecha.difference(ini.fecha).inHours / 24
+      ];
       final ys = [for (final x in m) x.pesoKg];
       final mx = xs.reduce((a, b) => a + b) / xs.length;
       final my = ys.reduce((a, b) => a + b) / ys.length;

@@ -1,3 +1,5 @@
+import '../widgets/procesamiento.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/dieta/servicio_dietas.dart';
@@ -129,8 +131,8 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
     );
     if (elegida == null || !mounted) return;
     final mensajero = ScaffoldMessenger.of(context);
-    final res = await widget.servicio
-        .sustituir(plan, c, a, r, elegida, widget.reloj());
+    final res =
+        await widget.servicio.sustituir(plan, c, a, r, elegida, widget.reloj());
     if (!mounted) return;
     if (res.esValido) {
       setState(() => _plan = res.valor);
@@ -176,8 +178,15 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
         ),
         const SizedBox(height: 14),
         if (widget.hidratacion != null) ...[
-          Aparicion(orden: 1, child: TarjetaHidratacion(servicio: widget.hidratacion!)),
+          Aparicion(
+              orden: 1,
+              child: TarjetaHidratacion(servicio: widget.hidratacion!)),
           const SizedBox(height: 14),
+        ],
+        if (_generando) ...[
+          const EstadoProcesamiento(
+              fase: 'Calculando y validando la dieta personalizada'),
+          const SizedBox(height: 10),
         ],
         if (_error != null) ...[
           Card(
@@ -189,11 +198,14 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
           ),
           const SizedBox(height: 10),
         ],
-        if (plan == null) ..._sinPlan() else ...[
+        if (plan == null)
+          ..._sinPlan()
+        else ...[
           BotonesPdf(plan: plan, informes: widget.informes),
           const SizedBox(height: 12),
           if (plan.personalizacion.isNotEmpty) ...[
-            Aparicion(orden: 2, child: _TarjetaPersonalizacion(plan.personalizacion)),
+            Aparicion(
+                orden: 2, child: _TarjetaPersonalizacion(plan.personalizacion)),
             const SizedBox(height: 12),
           ],
           Builder(builder: (context) {
@@ -308,7 +320,8 @@ class _Comprobacion extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(texto, style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(texto,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
                 if (detalle != null)
                   Text(detalle!,
                       style: const TextStyle(
@@ -351,8 +364,8 @@ class _BotonGenerar extends StatelessWidget {
             minimumSize: const Size.fromHeight(64),
             foregroundColor: const Color(0xFF2A1200),
             disabledForegroundColor: const Color(0xFF2A1200),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           ),
           icon: generando
               ? const SizedBox(
@@ -384,8 +397,8 @@ class _HojaSustitucion extends StatelessWidget {
     final o = original.nutrientes;
     return SafeArea(
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
         child: FutureBuilder<List<PropuestaSustitucion>>(
           future: propuestas,
           builder: (context, snap) {
@@ -427,7 +440,8 @@ class _HojaSustitucion extends StatelessWidget {
                       child: ListTile(
                         key: Key('sustituto_$i'),
                         title: Text(lista[i].alimento.nombre,
-                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text(
                             '${lista[i].estado.etiqueta.isEmpty ? '' : 'Peso ${lista[i].estado.etiqueta} · '}'
                             '${_g(lista[i].nutrientes.kcal)} kcal · '
@@ -449,7 +463,6 @@ class _HojaSustitucion extends StatelessWidget {
   }
 }
 
-
 /// Qué ha cambiado en la dieta a partir de los informes clínicos.
 class _TarjetaPersonalizacion extends StatelessWidget {
   const _TarjetaPersonalizacion(this.ajustes);
@@ -469,15 +482,20 @@ class _TarjetaPersonalizacion extends StatelessWidget {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('🧠 DIETA PERSONALIZADA CON TUS INFORMES CLÍNICOS',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+              style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14)),
           const SizedBox(height: 8),
           for (final a in ajustes)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Text('✔️ $a', style: const TextStyle(color: Colors.white, height: 1.3)),
+              child: Text('✔️ $a',
+                  style: const TextStyle(color: Colors.white, height: 1.3)),
             ),
           const SizedBox(height: 4),
-          const Text('Gemma 4 extrajo los datos; el motor nutricional los validó y '
+          const Text(
+              'Gemma 4 extrajo los datos; el motor nutricional los validó y '
               'calculó el plan.',
               style: TextStyle(color: Colors.white70, fontSize: 11)),
         ]),

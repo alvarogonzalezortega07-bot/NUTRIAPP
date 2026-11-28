@@ -1,10 +1,13 @@
+import 'procesamiento.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/asistente/servicio_asistente.dart';
 
 /// Da acceso al asistente Gemma en cualquier pantalla.
 class AmbitoAsistente extends InheritedWidget {
-  const AmbitoAsistente({super.key, required this.servicio, required super.child});
+  const AmbitoAsistente(
+      {super.key, required this.servicio, required super.child});
 
   final ServicioAsistente servicio;
 
@@ -18,7 +21,8 @@ class AmbitoAsistente extends InheritedWidget {
 /// Comentario breve de Gemma sobre datos ya calculados por el motor. Si la
 /// IA no está lista, no muestra nada (sin avisos ni recuadros vacíos).
 class ComentarioIa extends StatefulWidget {
-  const ComentarioIa({super.key, required this.clave, required this.instruccion});
+  const ComentarioIa(
+      {super.key, required this.clave, required this.instruccion});
 
   final String clave;
   final String instruccion;
@@ -46,7 +50,8 @@ class _ComentarioIaState extends State<ComentarioIa> {
   void _cargar() {
     if (_clave == widget.clave && _texto != null) return;
     _clave = widget.clave;
-    _texto = AmbitoAsistente.de(context)?.comentar(widget.clave, widget.instruccion);
+    _texto =
+        AmbitoAsistente.de(context)?.comentar(widget.clave, widget.instruccion);
   }
 
   @override
@@ -59,8 +64,7 @@ class _ComentarioIaState extends State<ComentarioIa> {
         if (s.connectionState != ConnectionState.done) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 6),
-            child: Text('✨ Gemma está redactando…',
-                style: TextStyle(fontSize: 11, color: Color(0xFF6B2FD1))),
+            child: EstadoProcesamiento(fase: 'Gemma está redactando…'),
           );
         }
         final t = s.data;
@@ -69,22 +73,14 @@ class _ComentarioIaState extends State<ComentarioIa> {
           key: Key('comentario_ia_${widget.clave}'),
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(colors: [Color(0xFF8E5CFF), Color(0xFF4FA3FF)]),
-              ),
-              child: const Text('✨', style: TextStyle(fontSize: 16)),
-            ),
+            const NucleoHolografico(tamano: 34),
             const SizedBox(width: 8),
             Expanded(
               child: Container(
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
                 decoration: const BoxDecoration(
-                  gradient: LinearGradient(colors: [Color(0xFFF3EEFF), Color(0xFFEAF3FF)]),
+                  gradient: LinearGradient(
+                      colors: [Color(0xFFF3EEFF), Color(0xFFEAF3FF)]),
                   borderRadius: BorderRadius.only(
                     topLeft: Radius.circular(20),
                     topRight: Radius.circular(20),
@@ -92,12 +88,17 @@ class _ComentarioIaState extends State<ComentarioIa> {
                     bottomLeft: Radius.circular(4),
                   ),
                 ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t, style: const TextStyle(fontSize: 13, height: 1.35)),
-                  const SizedBox(height: 4),
-                  const Text('Gemma 4 · orientativo, sobre datos validados por el motor',
-                      style: TextStyle(fontSize: 10, color: Color(0xFF7A6BA8))),
-                ]),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t,
+                          style: const TextStyle(fontSize: 13, height: 1.35)),
+                      const SizedBox(height: 4),
+                      const Text(
+                          'Gemma 4 · orientativo, sobre datos validados por el motor',
+                          style: TextStyle(
+                              fontSize: 10, color: Color(0xFF7A6BA8))),
+                    ]),
               ),
             ),
           ]),

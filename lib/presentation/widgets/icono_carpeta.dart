@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
+import 'superficies.dart';
 
 /// Pulsador cuadrado de cada apartado (el mismo en la portada, la barra
 /// inferior y las cabeceras): escena 3D realista de estilo holográfico
@@ -27,6 +28,10 @@ class _IconoCarpetaState extends State<IconoCarpeta> {
   Widget build(BuildContext context) {
     final c = widget.carpeta;
     final t = widget.tamano;
+    final brillo = intensidadLuminosidad(AmbienteVisual.de(context));
+    final duracion = MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : const Duration(milliseconds: 110);
     final hundido = _pulsado ? t * 0.05 : 0.0;
     // Listener no consume el toque: el recuadro que lo contiene sigue
     // recibiendo la pulsación.
@@ -46,18 +51,20 @@ class _IconoCarpetaState extends State<IconoCarpeta> {
               top: t * 0.08,
               height: t,
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 110),
+                duration: duracion,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(t * 0.28),
                   color: Color.lerp(c.colorClaro, c.colorOscuro, 0.45),
                   boxShadow: [
                     BoxShadow(
-                      color: c.colorClaro.withValues(alpha: _pulsado ? 0.30 : 0.55),
+                      color: c.colorClaro
+                          .withValues(alpha: brillo * (_pulsado ? 0.30 : 0.55)),
                       blurRadius: t * 0.22,
                       spreadRadius: -t * 0.04,
                     ),
                     BoxShadow(
-                      color: c.colorOscuro.withValues(alpha: _pulsado ? 0.25 : 0.50),
+                      color: c.colorOscuro
+                          .withValues(alpha: _pulsado ? 0.25 : 0.50),
                       blurRadius: t * (_pulsado ? 0.10 : 0.26),
                       offset: Offset(0, t * (_pulsado ? 0.03 : 0.12)),
                     ),
@@ -66,7 +73,7 @@ class _IconoCarpetaState extends State<IconoCarpeta> {
               ),
             ),
             AnimatedPositioned(
-              duration: const Duration(milliseconds: 110),
+              duration: duracion,
               left: 0,
               right: 0,
               top: hundido,
@@ -89,6 +96,7 @@ class _Cupula extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = tamano;
+    final brillo = intensidadLuminosidad(AmbienteVisual.de(context));
     final radio = t * 0.26;
     final borde = (t * 0.045).clamp(1.5, 4.0);
     final claro = carpeta.colorClaro;
@@ -106,7 +114,9 @@ class _Cupula extends StatelessWidget {
           const Color(0xFF22E6FF),
         ]),
         boxShadow: [
-          BoxShadow(color: const Color(0xFF22E6FF).withValues(alpha: 0.45), blurRadius: t * 0.16),
+          BoxShadow(
+              color: const Color(0xFF22E6FF).withValues(alpha: brillo * 0.60),
+              blurRadius: t * 0.16),
         ],
       ),
       padding: EdgeInsets.all(borde),
@@ -131,7 +141,10 @@ class _Cupula extends StatelessWidget {
                 gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.center,
-                  colors: [Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0.0)],
+                  colors: [
+                    Colors.white.withValues(alpha: 0.22),
+                    Colors.white.withValues(alpha: 0.0)
+                  ],
                 ),
               ),
             ),

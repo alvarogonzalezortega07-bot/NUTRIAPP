@@ -64,7 +64,8 @@ void main() {
     // Espera a que se decodifiquen las ilustraciones antes de capturar.
     await t.runAsync(() async {
       for (final c in Carpeta.values) {
-        await precacheImage(AssetImage(c.imagen), t.element(find.byType(Scaffold)));
+        await precacheImage(
+            AssetImage(c.imagen), t.element(find.byType(Scaffold)));
       }
     });
     await _captura(t, '00_iconos');
@@ -95,12 +96,17 @@ void main() {
             warnIfMissed: false);
         await t.pumpAndSettle();
         final k = find.byKey(Key('portada_${c.name}'));
-        await t.dragUntilVisible(k, find.byType(ListView).first, const Offset(0, -250));
-  await t.ensureVisible(k);
+        await t.dragUntilVisible(
+            k, find.byType(ListView).first, const Offset(0, -250));
+        await t.ensureVisible(k);
         await t.pumpAndSettle();
         await t.tap(k);
         await _captura(t, '${nombre}_${c.index + 1}_${c.name}');
       }
+      await t.tap(find.byKey(const Key('boton_inicio')).hitTestable().first);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('boton_ajustes')));
+      await _captura(t, '${nombre}_10_ajustes');
     });
   }
 }

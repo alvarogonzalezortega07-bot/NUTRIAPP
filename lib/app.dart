@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'application/suplementacion/servicio_suplementacion.dart';
+import 'application/ajustes/servicio_ajustes.dart';
 import 'application/actualizacion/servicio_actualizacion.dart';
 import 'composicion.dart';
 import 'presentation/pantallas/ajustes.dart';
@@ -17,6 +18,7 @@ import 'presentation/pantallas/mis_dietas.dart';
 import 'presentation/pantallas/perfil.dart';
 import 'presentation/pantallas/preparacion.dart';
 import 'presentation/pantallas/recuperar_acceso.dart';
+import 'presentation/pantallas/recordatorios.dart';
 import 'presentation/pantallas/suplementacion.dart';
 import 'presentation/tema/carpetas.dart';
 import 'presentation/tema/tema.dart';
@@ -24,6 +26,7 @@ import 'presentation/widgets/barra_inferior.dart';
 import 'presentation/widgets/comentario_ia.dart';
 import 'presentation/widgets/insignia_ia.dart';
 import 'presentation/widgets/barra_superior.dart';
+import 'presentation/widgets/superficies.dart';
 
 class NutriApp extends StatelessWidget {
   const NutriApp(
@@ -47,11 +50,26 @@ class NutriApp extends StatelessWidget {
       themeMode: ThemeMode.light,
       // El asistente Gemma está disponible en todas las pantallas.
       // Tamaño de texto elegido en Ajustes (se aplica al instante).
-      builder: (context, child) => ValueListenableBuilder<double>(
-        valueListenable: dependencias.ajustes.escalaTexto,
-        builder: (context, escala, _) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
-          child: AmbitoAsistente(servicio: dependencias.asistente, child: child!),
+      builder: (context, child) => ValueListenableBuilder<AspectoVisual>(
+        valueListenable: dependencias.ajustes.aspecto,
+        builder: (context, aspecto, _) => AmbienteVisual(
+          aspecto: aspecto,
+          child: ValueListenableBuilder<double>(
+            valueListenable: dependencias.ajustes.escalaTexto,
+            builder: (context, escala, _) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(escala),
+                highContrast:
+                    aspecto.altoContraste || MediaQuery.highContrastOf(context),
+                disableAnimations: !aspecto.animaciones ||
+                    MediaQuery.disableAnimationsOf(context),
+              ),
+              child: AmbitoAsistente(
+                servicio: dependencias.asistente,
+                child: child!,
+              ),
+            ),
+          ),
         ),
       ),
       home: Arranque(
@@ -95,7 +113,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     // Mientras usas la app también busca versiones nuevas: así la nueva se
     // descarga en segundo plano y queda instalada en cuanto sales.
     if (a.fase != FaseActualizacion.desactivada) {
-      _temporizador = Timer.periodic(const Duration(minutes: 5), (_) => a.comprobar());
+      _temporizador =
+          Timer.periodic(const Duration(minutes: 5), (_) => a.comprobar());
     }
   }
 
@@ -105,14 +124,19 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     final d = widget.dependencias;
     await d.ajustes.cargar();
     final s = d.sistema;
-    if (s == null || !mounted || const bool.fromEnvironment('NUTRIAPP_SIN_PREPARACION')) return;
+    if (s == null ||
+        !mounted ||
+        const bool.fromEnvironment('NUTRIAPP_SIN_PREPARACION')) {
+      return;
+    }
     final ahora = DateTime.now().millisecondsSinceEpoch;
     if (ahora - d.ajustes.preparacionMostrada < 20 * 3600 * 1000) return;
     if (!await PantallaPreparacion.faltaAlgo(s, d.ajustes) || !mounted) return;
     await d.ajustes.marcarPreparacionMostrada(ahora);
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => PantallaPreparacion(sistema: s, ajustes: d.ajustes, clinico: d.clinico)));
+        builder: (_) => PantallaPreparacion(
+            sistema: s, ajustes: d.ajustes, clinico: d.clinico)));
   }
 
   Timer? _temporizador;
@@ -168,7 +192,9 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
               actualizacion: widget.dependencias.actualizacion,
               ajustes: widget.dependencias.ajustes,
               clinico: widget.dependencias.clinico,
-              sistema: widget.dependencias.sistema)),
+              sistema: widget.dependencias.sistema,
+              alNavegar: _abrir,
+              alRecordatorios: _abrirRecordatorios)),
     );
     if (!mounted) return;
     if (restaurado == true) {
@@ -184,6 +210,14 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     }
   }
 
+  void _abrirRecordatorios() {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PantallaRecordatorios(
+        programador: widget.dependencias.recordatorios,
+      ),
+    ));
+  }
+
   void _abrirAlimentos() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -197,11 +231,11 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     switch (_activa) {
       case Carpeta.inicio:
         return PantallaInicio(
-            alAbrir: _abrir,
-            fecha: widget.reloj(),
-            alBuscarAlimentos: _abrirAlimentos,
-            planDelMes: widget.dependencias.dietas.planDelMes(widget.reloj()),
-          );
+          alAbrir: _abrir,
+          fecha: widget.reloj(),
+          alBuscarAlimentos: _abrirAlimentos,
+          planDelMes: widget.dependencias.dietas.planDelMes(widget.reloj()),
+        );
       case Carpeta.perfil:
         return PantallaPerfil(
             repositorio: widget.dependencias.perfiles,
@@ -209,6 +243,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
             planVigente: () =>
                 widget.dependencias.dietas.planDelMes(widget.reloj()),
             clinico: widget.dependencias.clinico,
+            evolucion: widget.dependencias.evolucion,
+            alAbrir: _abrir,
             reloj: widget.reloj);
       case Carpeta.informes:
         return PantallaInformesClinicos(servicio: widget.dependencias.clinico);
@@ -247,8 +283,9 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
         if (!didPop) _atras();
       },
       child: Scaffold(
-        backgroundColor:
-            _activa == Carpeta.inicio ? ColoresApp.fondo : _activa.fondoInterior,
+        backgroundColor: _activa == Carpeta.inicio
+            ? ColoresApp.fondo
+            : _activa.fondoInterior,
         body: Column(
           children: [
             BarraSuperior(
@@ -256,6 +293,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
               alInicio: () => _abrir(Carpeta.inicio),
               alAtras: _atras,
               alAjustes: _abrirAjustes,
+              alRecordatorios: _abrirRecordatorios,
               insignia: _activa == Carpeta.informes
                   ? InsigniaIa(servicio: widget.dependencias.clinico)
                   : null,
@@ -263,14 +301,31 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
             Expanded(
               child: KeyedSubtree(
                 key: ValueKey('$_activa-$_generacion'),
-                child: _activa == Carpeta.inicio
+                child: _activa == Carpeta.inicio || _activa == Carpeta.perfil
                     ? _contenido()
                     : Theme(
-                        data: Theme.of(context).copyWith(
-                          colorScheme: ColorScheme.fromSeed(seedColor: _activa.colorOscuro),
-                          scaffoldBackgroundColor: _activa.fondoInterior,
+                        data: temaInterior(Theme.of(context), _activa,
+                            AmbienteVisual.de(context)),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                _activa.fondoInterior,
+                                Color.lerp(
+                                    _activa.fondoInterior, Colors.white, .7)!,
+                              ],
+                            ),
+                          ),
+                          child: Align(
+                            alignment: Alignment.topCenter,
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 1050),
+                              child: _contenido(),
+                            ),
+                          ),
                         ),
-                        child: _contenido(),
                       ),
               ),
             ),

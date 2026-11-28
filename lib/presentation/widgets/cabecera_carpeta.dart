@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
+import 'superficies.dart';
 
 /// Pictogramas decorativos acordes con el tema de cada carpeta.
 extension DecoracionCarpeta on Carpeta {
@@ -83,27 +84,21 @@ class CabeceraCarpeta extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final texto = carpeta.textoSobreColor;
+    final texto = carpeta.colorOscuro;
     final linea = titulo ?? subtitulo;
     if (linea == null && pie == null) return const SizedBox.shrink();
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 700),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 350),
       curve: Curves.easeOutCubic,
       builder: (context, t, _) {
         return Container(
           key: Key('estado_${carpeta.name}'),
           clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: carpeta.degradadoVivo,
-            boxShadow: [
-              BoxShadow(
-                  color: carpeta.colorOscuro.withValues(alpha: 0.30),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8)),
-            ],
-          ),
+          decoration: marcoLuminoso(
+              context: context, acento: carpeta.colorClaro, claro: true),
           child: Stack(
             children: [
               for (var i = 0; i < 2 && i < carpeta.decoracion.length; i++)
@@ -112,8 +107,11 @@ class CabeceraCarpeta extends StatelessWidget {
                   top: -8.0 + i * 18,
                   child: Transform.rotate(
                     angle: (i.isEven ? -1 : 1) * math.pi / 12,
-                    child: Icon(carpeta.decoracion[i + 2 < carpeta.decoracion.length ? i + 2 : i],
-                        size: 46, color: texto.withValues(alpha: 0.13 * t)),
+                    child: Icon(
+                        carpeta.decoracion[
+                            i + 2 < carpeta.decoracion.length ? i + 2 : i],
+                        size: 46,
+                        color: texto.withValues(alpha: 0.13 * t)),
                   ),
                 ),
               Padding(
@@ -125,7 +123,8 @@ class CabeceraCarpeta extends StatelessWidget {
                     children: [
                       if (linea != null)
                         Row(children: [
-                          Icon(Icons.auto_awesome_rounded, color: texto, size: 20),
+                          Icon(Icons.auto_awesome_rounded,
+                              color: texto, size: 20),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(linea,
@@ -169,9 +168,10 @@ class Aparicion extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: Duration(milliseconds: 380 + 70 * orden.clamp(0, 8)),
+      duration: Duration(milliseconds: 230 + 35 * orden.clamp(0, 8)),
       curve: Curves.easeOutCubic,
       builder: (context, t, c) => Opacity(
         opacity: t,
@@ -185,7 +185,10 @@ class Aparicion extends StatelessWidget {
 /// Chip de estado translúcido para usar sobre la cabecera.
 class ChipCabecera extends StatelessWidget {
   const ChipCabecera(
-      {super.key, required this.icono, required this.texto, required this.carpeta});
+      {super.key,
+      required this.icono,
+      required this.texto,
+      required this.carpeta});
 
   final IconData icono;
   final String texto;

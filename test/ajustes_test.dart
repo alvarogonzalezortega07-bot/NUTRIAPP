@@ -5,12 +5,37 @@ import 'package:nutriapp/application/ajustes/servicio_ajustes.dart';
 import 'apoyo.dart';
 
 void main() {
-  testWidgets('AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico', (tester) async {
+  test('el aspecto persiste y conserva otros ajustes guardados', () async {
+    final repositorio = RepositorioAjustesMemoria();
+    await repositorio.guardar({'preferencia_anterior': 'conservar'});
+    final servicio = ServicioAjustes(repositorio);
+    final visual = aspectoInicial.copiar(
+      modo: ModoVisual.nocturno,
+      intensidad: .35,
+      resplandor: false,
+      animaciones: false,
+      altoContraste: true,
+    );
+    await Future.wait([
+      servicio.cambiarAspecto(visual),
+      servicio.cambiarEscala(1.3),
+    ]);
+    final recargado = ServicioAjustes(repositorio);
+    await recargado.cargar();
+    expect(recargado.aspecto.value, visual);
+    expect(recargado.escalaTexto.value, 1.3);
+    expect((await repositorio.cargar())['preferencia_anterior'], 'conservar');
+  });
+
+  testWidgets(
+      'AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico',
+      (tester) async {
     await tamanoPrueba(tester, const Size(390, 1800));
     final repo = RepositorioAjustesMemoria();
     final ajustes = ServicioAjustes(repo);
     final ia = MotorIaFalso(respuestas: ['Sí, lista para analizar.']);
-    await tester.pumpWidget(appPrueba(ajustes: ajustes, clinico: clinicoPrueba(ia: ia)));
+    await tester.pumpWidget(
+        appPrueba(ajustes: ajustes, clinico: clinicoPrueba(ia: ia)));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('boton_ajustes')));
     await tester.pumpAndSettle();

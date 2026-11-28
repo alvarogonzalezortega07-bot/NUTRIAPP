@@ -1,3 +1,5 @@
+import '../widgets/procesamiento.dart';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -119,8 +121,7 @@ class _PantallaEscanerState extends State<PantallaEscaner> {
                 style: IconButton.styleFrom(
                     backgroundColor: carpeta.colorOscuro,
                     minimumSize: const Size(56, 56)),
-                onPressed:
-                    _consultando ? null : () => _consultar(_codigo.text),
+                onPressed: _consultando ? null : () => _consultar(_codigo.text),
                 icon: const Icon(Icons.search_rounded),
               ),
             ],
@@ -130,7 +131,8 @@ class _PantallaEscanerState extends State<PantallaEscaner> {
         if (_consultando)
           const Padding(
             padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
+            child: EstadoProcesamiento(
+                fase: 'Consultando el producto en Open Food Facts'),
           )
         else if (r?.error != null)
           Aparicion(
@@ -139,7 +141,8 @@ class _PantallaEscanerState extends State<PantallaEscaner> {
               color: const Color(0xFFFDE7EE),
               child: ListTile(
                 key: const Key('error_escaner'),
-                leading: const Icon(Icons.info_rounded, color: Color(0xFFC2185B)),
+                leading:
+                    const Icon(Icons.info_rounded, color: Color(0xFFC2185B)),
                 title: Text(r!.error!),
               ),
             ),
@@ -171,8 +174,9 @@ class _PantallaEscanerState extends State<PantallaEscaner> {
   List<Widget> _ficha(ResultadoEscaneo r) {
     final p = r.producto!;
     final d = p.datos;
-    String v(double? x, String u) =>
-        x == null ? 'sin dato' : '${x.toStringAsFixed(x >= 10 ? 0 : 1).replaceAll('.', ',')} $u';
+    String v(double? x, String u) => x == null
+        ? 'sin dato'
+        : '${x.toStringAsFixed(x >= 10 ? 0 : 1).replaceAll('.', ',')} $u';
     return [
       if (r.alergias.isNotEmpty)
         Aparicion(
@@ -181,7 +185,8 @@ class _PantallaEscanerState extends State<PantallaEscaner> {
             key: const Key('alerta_alergenos'),
             color: const Color(0xFFC62828),
             icono: Icons.dangerous_rounded,
-            texto: 'CONTIENE ${r.alergias.map((a) => a.etiqueta.toUpperCase()).join(', ')}: '
+            texto:
+                'CONTIENE ${r.alergias.map((a) => a.etiqueta.toUpperCase()).join(', ')}: '
                 'no apto según tu perfil.',
           ),
         ),
@@ -205,7 +210,8 @@ class _PantallaEscanerState extends State<PantallaEscaner> {
             leading: Icon(Icons.inventory_2_rounded,
                 color: Carpeta.escaner.colorOscuro, size: 34),
             title: Text(p.nombre,
-                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
             subtitle: Text([
               if (p.marca != null) p.marca!,
               if (p.cantidad != null) p.cantidad!,
@@ -217,7 +223,8 @@ class _PantallaEscanerState extends State<PantallaEscaner> {
       const SizedBox(height: 8),
       Aparicion(orden: 2, child: TarjetaValoracion(valoracion: r.valoracion!)),
       Builder(builder: (context) {
-        final (clave, instruccion) = comentarioAlimento(p.nombre, r.valoracion!);
+        final (clave, instruccion) =
+            comentarioAlimento(p.nombre, r.valoracion!);
         return ComentarioIa(clave: clave, instruccion: instruccion);
       }),
       const SizedBox(height: 10),
@@ -249,7 +256,8 @@ class _PantallaEscanerState extends State<PantallaEscaner> {
                     padding: const EdgeInsets.symmetric(vertical: 3),
                     child: Row(children: [
                       Expanded(child: Text(n)),
-                      Text(x, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      Text(x,
+                          style: const TextStyle(fontWeight: FontWeight.w700)),
                     ]),
                   ),
                 if (p.ingredientes != null) ...[
@@ -259,7 +267,8 @@ class _PantallaEscanerState extends State<PantallaEscaner> {
                 ],
                 const SizedBox(height: 8),
                 const Text(ProductoEscaneado.fuente,
-                    style: TextStyle(fontSize: 10.5, color: ColoresApp.textoSecundario)),
+                    style: TextStyle(
+                        fontSize: 10.5, color: ColoresApp.textoSecundario)),
               ],
             ),
           ),
@@ -271,7 +280,10 @@ class _PantallaEscanerState extends State<PantallaEscaner> {
 
 class _Alerta extends StatelessWidget {
   const _Alerta(
-      {super.key, required this.color, required this.icono, required this.texto});
+      {super.key,
+      required this.color,
+      required this.icono,
+      required this.texto});
 
   final Color color;
   final IconData icono;
@@ -298,7 +310,9 @@ class _Alerta extends StatelessWidget {
         Expanded(
           child: Text(texto,
               style: const TextStyle(
-                  color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14.5)),
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14.5)),
         ),
       ]),
     );
@@ -426,7 +440,8 @@ class _PantallaCamaraState extends State<PantallaCamara> {
                 width: 280,
                 height: 170,
                 decoration: BoxDecoration(
-                  border: Border.all(color: Carpeta.escaner.colorClaro, width: 4),
+                  border:
+                      Border.all(color: Carpeta.escaner.colorClaro, width: 4),
                   borderRadius: BorderRadius.circular(22),
                 ),
               ),
@@ -440,7 +455,9 @@ class _PantallaCamaraState extends State<PantallaCamara> {
               'Centra el código de barras dentro del marco',
               textAlign: TextAlign.center,
               style: TextStyle(
-                  color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700),
             ),
           ),
         ],

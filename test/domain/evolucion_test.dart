@@ -7,6 +7,28 @@ import 'package:nutriapp/domain/motor/modelos.dart';
 import '../apoyo.dart';
 
 void main() {
+  test('composición registrada conserva la unidad y admite datos anteriores',
+      () {
+    final medida = Medicion(
+      fecha: DateTime(2026, 11, 1),
+      pesoKg: 82,
+      grasaPct: 14.8,
+      masaMuscularKg: 38.6,
+      musculoEsqueleticoKg: 32,
+      indiceGrasaVisceral: 5,
+    );
+    final vuelta = Medicion.deJson(medida.aJson());
+    expect(vuelta.masaMuscularKg, 38.6);
+    expect(vuelta.musculoEsqueleticoKg, 32);
+    expect(vuelta.indiceGrasaVisceral, 5);
+    final anterior = Medicion.deJson({
+      'fecha': medida.fecha.toIso8601String(),
+      'peso_kg': 82,
+    });
+    expect(anterior.indiceGrasaVisceral, isNull);
+    expect(Medicion.validar(peso: 82, masaMuscular: 83), isNotEmpty);
+  });
+
   final d0 = DateTime(2026, 11, 1);
 
   test('ritmo por mínimos cuadrados (comprobado a mano)', () {
@@ -30,7 +52,8 @@ void main() {
         ResumenEvolucion.de([
           Medicion(fecha: d0, pesoKg: 80),
           Medicion(fecha: d0.add(const Duration(days: 3)), pesoKg: 79),
-        ])!.ritmoKgSemana,
+        ])!
+            .ritmoKgSemana,
         isNull);
     // −2 kg en 7 días: 2 > 1 % de 78 = 0,78 kg/semana.
     final r = ResumenEvolucion.de([
@@ -59,16 +82,19 @@ void main() {
     expect(Medicion.validar(peso: null), isNotEmpty);
     expect(Medicion.validar(peso: 800), isNotEmpty);
     expect(Medicion.validar(peso: 80, cintura: 20), isNotEmpty);
-    expect(Medicion.validar(peso: 80, cintura: 90, cadera: 100, grasa: 18), isEmpty);
+    expect(Medicion.validar(peso: 80, cintura: 90, cadera: 100, grasa: 18),
+        isEmpty);
   });
 
-  test('servicio: añadir actualiza el peso del perfil y se puede borrar', () async {
+  test('servicio: añadir actualiza el peso del perfil y se puede borrar',
+      () async {
     final perfiles = RepositorioPerfilMemoria(perfilCompletoPrueba);
     final s = ServicioEvolucion(
         mediciones: RepositorioMedicionesMemoria(), perfiles: perfiles);
     await s.anadir(Medicion(fecha: d0, pesoKg: 79.4));
     expect((await perfiles.cargar())!.pesoKg, 79.4);
-    await s.anadir(Medicion(fecha: d0.subtract(const Duration(days: 5)), pesoKg: 81));
+    await s.anadir(
+        Medicion(fecha: d0.subtract(const Duration(days: 5)), pesoKg: 81));
     // Una medición anterior no cambia el peso actual del perfil.
     expect((await perfiles.cargar())!.pesoKg, 79.4);
     expect((await s.listar()).first.pesoKg, 79.4);

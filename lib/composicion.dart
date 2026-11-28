@@ -5,7 +5,8 @@ import 'data/sistema/sistema_android.dart';
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show compute, kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, compute, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
@@ -23,6 +24,7 @@ import 'application/evolucion/servicio_evolucion.dart';
 import 'application/hidratacion/servicio_hidratacion.dart';
 import 'application/informes/servicio_informes.dart';
 import 'application/perfil/repositorio_perfil.dart';
+import 'application/recordatorios/servicio_recordatorios.dart';
 import 'data/cifrado/almacen_cifrado.dart';
 import 'data/actualizacion/actualizador_android.dart';
 import 'data/asistente/cache_asistente_cifrada.dart';
@@ -36,10 +38,12 @@ import 'data/copias/cifrador_copias.dart';
 import 'data/dieta/repositorio_planes_cifrado.dart';
 import 'data/escaner/fuente_open_food_facts.dart';
 import 'data/evolucion/repositorio_mediciones_cifrado.dart';
+import 'data/evolucion/fuente_health_connect.dart';
 import 'data/hidratacion/repositorio_hidratacion_cifrado.dart';
 import 'data/informes/pdf_informe.dart';
 import 'data/informes/pdf_plan.dart';
 import 'data/perfil/repositorio_perfil_cifrado.dart';
+import 'data/recordatorios/recordatorios_android.dart';
 import 'data/plataforma/almacen_clave_seguro.dart';
 import 'data/plataforma/canal_copias_sistema.dart';
 import 'data/plataforma/exportador_pdf_sistema.dart';
@@ -64,6 +68,7 @@ class Dependencias {
     required Future<BaseCompleta> Function() cargarBaseCompleta,
     ServicioAjustes? ajustes,
     this.sistema,
+    this.recordatorios,
   })  : _cargarBaseCompleta = cargarBaseCompleta,
         ajustes = ajustes ?? ServicioAjustes(RepositorioAjustesMemoria());
 
@@ -72,6 +77,7 @@ class Dependencias {
 
   /// Requisitos del sistema (permiso, batería, inicio automático). Solo Android.
   final ServicioSistema? sistema;
+  final ProgramadorRecordatorios? recordatorios;
 
   final RepositorioPerfil perfiles;
   final ServicioDietas dietas;
@@ -110,7 +116,8 @@ Future<BaseCompleta> cargarBaseCompleta() async {
 }
 
 Future<BaseAlimentos> cargarBaseAlimentos() async {
-  final texto = await rootBundle.loadString('assets/alimentos/alimentos_usda.json');
+  final texto =
+      await rootBundle.loadString('assets/alimentos/alimentos_usda.json');
   return BaseAlimentos.deJson(jsonDecode(texto) as Map<String, Object?>);
 }
 
@@ -168,7 +175,8 @@ Dependencias crearDependencias() {
   // que quedase pendiente.
   // En la prueba automática de actualizaciones (emulador) no se descarga
   // el modelo de 3,7 GB.
-  if (!const bool.fromEnvironment('NUTRIAPP_E2E') || const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) {
+  if (!const bool.fromEnvironment('NUTRIAPP_E2E') ||
+      const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) {
     unawaited(clinico.iniciar());
   }
   final dietas = ServicioDietas(
@@ -191,17 +199,26 @@ Dependencias crearDependencias() {
         canal: const CanalCopiasSistema(),
         gestor: gestor),
     gestorClave: gestor,
-    evolucion: ServicioEvolucion(mediciones: mediciones, perfiles: perfiles),
+    evolucion: ServicioEvolucion(
+        mediciones: mediciones,
+        perfiles: perfiles,
+        fuente: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+            ? FuenteHealthConnect()
+            : null),
     hidratacion: ServicioHidratacion(repositorio: agua, perfiles: perfiles),
     clinico: clinico,
     asistente: ServicioAsistente(ia: motorIa, cache: cacheAsistente),
     actualizacion: ServicioActualizacion(
       buildInstalado: kIsWeb ? 0 : buildDeVersion(versionApp),
       fuente: const FuenteActualizacionesWeb(),
-      instalador: kIsWeb ? const InstaladorApkNulo() : const InstaladorApkAndroid(),
+      instalador:
+          kIsWeb ? const InstaladorApkNulo() : const InstaladorApkAndroid(),
     ),
     cargarBaseCompleta: cargarBaseCompleta,
     ajustes: ServicioAjustes(repoAjustes),
     sistema: kIsWeb ? null : const SistemaAndroid(),
+    recordatorios: !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+        ? RecordatoriosAndroid()
+        : null,
   );
 }

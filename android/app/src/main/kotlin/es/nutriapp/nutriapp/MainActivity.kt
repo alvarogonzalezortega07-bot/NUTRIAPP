@@ -1,6 +1,6 @@
 package es.nutriapp.nutriapp
 
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
@@ -9,7 +9,7 @@ import io.flutter.plugin.common.MethodChannel
  * avisos: comprueba al abrirse y al volver, instala al salir, y un trabajo
  * de Android repite la comprobación cada 30 min aunque la app esté cerrada.
  */
-class MainActivity : FlutterActivity() {
+class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/actualizador")
@@ -44,6 +44,32 @@ class MainActivity : FlutterActivity() {
                     }
                 } catch (e: Exception) {
                     result.error("SISTEMA", e.message, null)
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/recordatorios")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "permiso" -> result.success(Recordatorios.permiso(this))
+                        "abrirPermisos" -> {
+                            Recordatorios.abrirPermisos(this)
+                            result.success(null)
+                        }
+                        "listar" -> result.success(Recordatorios.listar(this))
+                        "guardar" -> {
+                            Recordatorios.guardar(
+                                this,
+                                requireNotNull(call.argument<String>("tipo")),
+                                requireNotNull(call.argument<Boolean>("activo")),
+                                requireNotNull(call.argument<Int>("hora")),
+                                requireNotNull(call.argument<Int>("minuto")),
+                            )
+                            result.success(null)
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("RECORDATORIOS", e.message, null)
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/modelo")

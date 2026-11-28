@@ -1,10 +1,10 @@
-import 'dart:math' as math;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
 import '../widgets/icono_carpeta.dart';
+import '../widgets/superficies.dart';
+import '../widgets/procesamiento.dart';
 
 const _meses = [
   'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', //
@@ -37,132 +37,131 @@ class PantallaInicio extends StatelessWidget {
     return LayoutBuilder(builder: (context, r) {
       final esTableta = r.maxWidth >= 700;
       final relleno = esTableta ? 32.0 : 18.0;
-      return DecoratedBox(
-        decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, -0.25), radius: 1.15, colors: [Color(0xFF176B91), Color(0xFF082E50), Color(0xFF04172B)])),
-        child: Stack(
-        children: [
-          const Positioned.fill(
-            child: IgnorePointer(child: CustomPaint(painter: _FondoNutricional())),
-          ),
-          ListView(
-            padding: EdgeInsets.fromLTRB(relleno, 8, relleno, 24),
-            children: [
-              _BuscadorRapido(alPulsar: alBuscarAlimentos),
-              const SizedBox(height: 16),
-              const _TituloZona('MI INFORMACIÓN PERSONAL'),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _TarjetaGrande(
-                      key: const Key('portada_perfil'),
-                      carpeta: Carpeta.perfil,
-                      alto: esTableta ? 210 : 192,
-                      alPulsar: () => alAbrir(Carpeta.perfil),
-                    ),
+      return FondoNutriapp(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(relleno, 8, relleno, 24),
+          children: [
+            _BuscadorRapido(alPulsar: alBuscarAlimentos),
+            const SizedBox(height: 16),
+            const _TituloZona('MI INFORMACIÓN PERSONAL'),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _TarjetaGrande(
+                    key: const Key('portada_perfil'),
+                    carpeta: Carpeta.perfil,
+                    alto: esTableta ? 210 : 192,
+                    alPulsar: () => alAbrir(Carpeta.perfil),
                   ),
-                  SizedBox(width: esTableta ? 20 : 12),
-                  Expanded(
-                    child: _TarjetaGrande(
-                      key: const Key('portada_informes'),
-                      carpeta: Carpeta.informes,
-                      alto: esTableta ? 210 : 192,
-                      alPulsar: () => alAbrir(Carpeta.informes),
-                    ),
+                ),
+                SizedBox(width: esTableta ? 20 : 12),
+                Expanded(
+                  child: _TarjetaGrande(
+                    key: const Key('portada_informes'),
+                    carpeta: Carpeta.informes,
+                    alto: esTableta ? 210 : 192,
+                    alPulsar: () => alAbrir(Carpeta.informes),
                   ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              if (esTableta)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: Column(children: [
-                      for (final carpeta in [Carpeta.suplementacion, Carpeta.compra])
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 18),
-                          child: SizedBox(height: 150, width: double.infinity,
-                            child: _TarjetaGestion(key: Key('portada_${carpeta.name}'), carpeta: carpeta, alPulsar: () => alAbrir(carpeta))),
-                        ),
-                    ])),
-                    const SizedBox(width: 18),
-                    Expanded(flex: 2, child: _TarjetaDietaActual(
-                      titulo: tituloDietaDelMes(fecha), plan: planDelMes,
-                      alPulsar: () => alAbrir(Carpeta.dietaActual))),
-                    const SizedBox(width: 18),
-                    Expanded(child: Column(children: [
-                      for (final carpeta in [Carpeta.misDietas, Carpeta.escaner])
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 18),
-                          child: SizedBox(height: 150, width: double.infinity,
-                            child: _TarjetaGestion(key: Key('portada_${carpeta.name}'), carpeta: carpeta, alPulsar: () => alAbrir(carpeta))),
-                        ),
-                    ])),
-                  ],
-                )
-              else ...[
-                _TarjetaDietaActual(titulo: tituloDietaDelMes(fecha), plan: planDelMes,
-                    alPulsar: () => alAbrir(Carpeta.dietaActual)),
-                const SizedBox(height: 18),
-                GridView.count(
-                  crossAxisCount: 2, shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 16, crossAxisSpacing: 16, childAspectRatio: 1.15,
-                  children: [
-                    for (final carpeta in [Carpeta.suplementacion, Carpeta.misDietas, Carpeta.compra, Carpeta.escaner])
-                      _TarjetaGestion(key: Key('portada_${carpeta.name}'), carpeta: carpeta, alPulsar: () => alAbrir(carpeta)),
-                  ],
                 ),
               ],
-              const SizedBox(height: 16),
-              SizedBox(height: 110, child: _TarjetaGestion(
-                key: const Key('portada_evolucion'), carpeta: Carpeta.evolucion,
-                alPulsar: () => alAbrir(Carpeta.evolucion))),
+            ),
+            const SizedBox(height: 18),
+            const _TituloZona('GESTIÓN Y SEGUIMIENTO'),
+            const SizedBox(height: 10),
+            if (esTableta)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                      child: Column(children: [
+                    for (final carpeta in [
+                      Carpeta.suplementacion,
+                      Carpeta.compra
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 18),
+                        child: SizedBox(
+                            height: 150,
+                            width: double.infinity,
+                            child: _TarjetaGestion(
+                                key: Key('portada_${carpeta.name}'),
+                                carpeta: carpeta,
+                                alPulsar: () => alAbrir(carpeta))),
+                      ),
+                  ])),
+                  const SizedBox(width: 18),
+                  Expanded(
+                    flex: 2,
+                    child: Column(
+                      children: [
+                        _TarjetaDietaActual(
+                          titulo: tituloDietaDelMes(fecha),
+                          plan: planDelMes,
+                          alPulsar: () => alAbrir(Carpeta.dietaActual),
+                        ),
+                        const SizedBox(height: 12),
+                        const NucleoHolografico(tamano: 42),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 18),
+                  Expanded(
+                      child: Column(children: [
+                    for (final carpeta in [Carpeta.misDietas, Carpeta.escaner])
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 18),
+                        child: SizedBox(
+                            height: 150,
+                            width: double.infinity,
+                            child: _TarjetaGestion(
+                                key: Key('portada_${carpeta.name}'),
+                                carpeta: carpeta,
+                                alPulsar: () => alAbrir(carpeta))),
+                      ),
+                  ])),
+                ],
+              )
+            else ...[
+              _TarjetaDietaActual(
+                  titulo: tituloDietaDelMes(fecha),
+                  plan: planDelMes,
+                  alPulsar: () => alAbrir(Carpeta.dietaActual)),
               const SizedBox(height: 18),
+              GridView.count(
+                crossAxisCount: 2,
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                mainAxisSpacing: 16,
+                crossAxisSpacing: 16,
+                childAspectRatio: 1.15,
+                children: [
+                  for (final carpeta in [
+                    Carpeta.suplementacion,
+                    Carpeta.misDietas,
+                    Carpeta.compra,
+                    Carpeta.escaner
+                  ])
+                    _TarjetaGestion(
+                        key: Key('portada_${carpeta.name}'),
+                        carpeta: carpeta,
+                        alPulsar: () => alAbrir(carpeta)),
+                ],
+              ),
             ],
-          ),
-        ],
-      ));
+            const SizedBox(height: 16),
+            SizedBox(
+                height: 110,
+                child: _TarjetaGestion(
+                    key: const Key('portada_evolucion'),
+                    carpeta: Carpeta.evolucion,
+                    alPulsar: () => alAbrir(Carpeta.evolucion))),
+            const SizedBox(height: 18),
+          ],
+        ),
+      );
     });
   }
-}
-
-/// Fondo con formas suaves de temática nutricional (hojas y frutas) que no
-/// compiten con el contenido.
-class _FondoNutricional extends CustomPainter {
-  const _FondoNutricional();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final p = Paint()..style = PaintingStyle.fill;
-    void hoja(Offset c, double l, double angulo, Color color) {
-      canvas.save();
-      canvas.translate(c.dx, c.dy);
-      canvas.rotate(angulo);
-      final camino = Path()
-        ..moveTo(0, -l / 2)
-        ..quadraticBezierTo(l * 0.42, 0, 0, l / 2)
-        ..quadraticBezierTo(-l * 0.42, 0, 0, -l / 2);
-      canvas.drawPath(camino, p..color = color);
-      canvas.restore();
-    }
-
-    p.color = const Color(0x1F5ED38A);
-    canvas.drawCircle(Offset(size.width * 0.92, 40), 110, p);
-    p.color = const Color(0x1AFFB45C);
-    canvas.drawCircle(Offset(size.width * 0.05, size.height * 0.55), 90, p);
-    p.color = const Color(0x146AA8FF);
-    canvas.drawCircle(Offset(size.width * 0.98, size.height * 0.78), 70, p);
-    hoja(Offset(size.width * 0.80, 120), 70, math.pi / 5,
-        const Color(0x245ED38A));
-    hoja(Offset(size.width * 0.87, 150), 46, math.pi / 2.4,
-        const Color(0x1F178A4C));
-    hoja(Offset(size.width * 0.10, size.height * 0.92), 60, -math.pi / 6,
-        const Color(0x1F5ED38A));
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _BuscadorRapido extends StatelessWidget {
@@ -235,66 +234,12 @@ class _TarjetaGrande extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: carpeta.titulo,
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(26),
-        elevation: 3,
-        shadowColor: carpeta.colorOscuro.withValues(alpha: 0.35),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(26),
-          onTap: alPulsar,
-          child: Ink(
-            height: alto,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(26),
-              gradient: carpeta.degradadoVivo,
-              border: Border.all(color: carpeta.colorClaro.withValues(alpha: 0.95), width: 2),
-              boxShadow: [BoxShadow(color: carpeta.colorClaro.withValues(alpha: 0.55), blurRadius: 18, spreadRadius: 1)],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  IconoCarpeta(
-                      carpeta: carpeta, tamano: alto >= 200 ? 92 : 62),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        carpeta.titulo,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: carpeta.textoSobreColor,
-                          fontWeight: FontWeight.w900,
-                          fontSize: alto >= 200 ? 17 : 14,
-                          height: 1.12,
-                          shadows: _sombraTexto(carpeta),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        carpeta.descripcion,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            color: carpeta.textoSobreColor.withValues(alpha: 0.9),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+    return SizedBox(
+      height: alto,
+      child: _CarpetaLuminosa(
+        carpeta: carpeta,
+        alPulsar: alPulsar,
+        grande: true,
       ),
     );
   }
@@ -312,50 +257,32 @@ class _TarjetaDietaActual extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(28),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF408C13), Color(0xFF215E08), Color(0xFF123B0A)],
-        ),
-        border: Border.all(color: const Color(0xFFA9FF48), width: 2),
-        boxShadow: const [
-          BoxShadow(
-              color: Color(0x9979D51B), blurRadius: 20, offset: Offset(0, 4)),
-        ],
-      ),
+      decoration: marcoLuminoso(
+          context: context, acento: const Color(0xFFC4FF63), radio: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              const IconoCarpeta(carpeta: Carpeta.dietaActual, tamano: 64),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'DIETA ACTUAL',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 20,
-                          letterSpacing: 0.4),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      titulo,
-                      style: const TextStyle(
-                          color: Color(0xFFBFE8D2),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          const Center(
+              child: IconoCarpeta(carpeta: Carpeta.dietaActual, tamano: 94)),
+          const SizedBox(height: 8),
+          const Text(
+            'DIETA ACTUAL',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 25,
+              fontWeight: FontWeight.w900,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+          Text(
+            titulo,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Color(0xFFD0F7AF),
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+            ),
           ),
           const SizedBox(height: 14),
           FutureBuilder<PlanMensual?>(
@@ -377,7 +304,9 @@ class _TarjetaDietaActual extends StatelessWidget {
                           '${p.comidas.length} comidas'
                     );
               return Container(
-                key: Key(p == null ? 'estado_dieta_pendiente' : 'estado_dieta_vigente'),
+                key: Key(p == null
+                    ? 'estado_dieta_pendiente'
+                    : 'estado_dieta_vigente'),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 decoration: BoxDecoration(
@@ -444,57 +373,135 @@ class _TarjetaGestion extends StatelessWidget {
   final VoidCallback alPulsar;
 
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: carpeta.titulo,
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(22),
-        elevation: 3,
-        shadowColor: carpeta.colorOscuro.withValues(alpha: 0.40),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: alPulsar,
-          child: Ink(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(22),
-              gradient: carpeta.degradadoVivo,
-              border: Border.all(color: carpeta.colorClaro.withValues(alpha: 0.95), width: 2),
-              boxShadow: [BoxShadow(color: carpeta.colorClaro.withValues(alpha: 0.55), blurRadius: 18, spreadRadius: 1)],
-            ),
-            child: Padding(
-            padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconoCarpeta(carpeta: carpeta, tamano: 60),
-                const SizedBox(height: 10),
-                Text(
-                  carpeta.titulo,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    height: 1.2,
-                    fontWeight: FontWeight.w900,
-                    color: carpeta.textoSobreColor,
-                    shadows: _sombraTexto(carpeta),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          ),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) =>
+      _CarpetaLuminosa(carpeta: carpeta, alPulsar: alPulsar);
 }
 
-/// Sombra suave bajo el texto de los recuadros de color (legibilidad).
-List<Shadow> _sombraTexto(Carpeta c) => c.textoSobreColor == Colors.white
-    ? [Shadow(color: Colors.black.withValues(alpha: 0.30), blurRadius: 6, offset: const Offset(0, 1.5))]
-    : const [];
+class _CarpetaLuminosa extends StatelessWidget {
+  const _CarpetaLuminosa({
+    required this.carpeta,
+    required this.alPulsar,
+    this.grande = false,
+  });
+
+  final Carpeta carpeta;
+  final VoidCallback alPulsar;
+  final bool grande;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: carpeta.titulo,
+        onTap: alPulsar,
+        excludeSemantics: true,
+        child: CustomPaint(
+          painter: _MarcoCarpeta(carpeta.colorClaro, carpeta.colorOscuro,
+              intensidadLuminosidad(AmbienteVisual.de(context))),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(23),
+              onTap: alPulsar,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 20, 8, 10),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        child: IconoCarpeta(
+                            carpeta: carpeta, tamano: grande ? 92 : 62),
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    Text(
+                      carpeta.titulo,
+                      textAlign: TextAlign.center,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: grande ? 16 : 12,
+                        height: 1.1,
+                        shadows: const [
+                          Shadow(color: Colors.black, blurRadius: 6)
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+class _MarcoCarpeta extends CustomPainter {
+  const _MarcoCarpeta(this.acento, this.oscuro, this.brillo);
+  final Color acento;
+  final Color oscuro;
+  final double brillo;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+    final ruta = Path()
+      ..moveTo(2, h - 24)
+      ..lineTo(2, 35)
+      ..quadraticBezierTo(2, 20, 18, 15)
+      ..lineTo(w * .15, 4)
+      ..quadraticBezierTo(w * .17, 2, w * .22, 2)
+      ..lineTo(w * .34, 2)
+      ..quadraticBezierTo(w * .39, 2, w * .42, 10)
+      ..quadraticBezierTo(w * .45, 16, w * .50, 16)
+      ..lineTo(w - 25, 16)
+      ..quadraticBezierTo(w - 2, 16, w - 2, 39)
+      ..lineTo(w - 2, h - 24)
+      ..quadraticBezierTo(w - 2, h - 2, w - 25, h - 2)
+      ..lineTo(25, h - 2)
+      ..quadraticBezierTo(2, h - 2, 2, h - 24)
+      ..close();
+    final rect = Offset.zero & size;
+    final luz = LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Colors.white, acento, Colors.white, acento],
+    ).createShader(rect);
+    if (brillo > 0) {
+      canvas.drawPath(
+          ruta,
+          Paint()
+            ..color = acento.withValues(alpha: brillo)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 6
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
+    }
+    canvas.drawPath(
+        ruta,
+        Paint()
+          ..shader = RadialGradient(
+            center: const Alignment(0, -.45),
+            radius: .84,
+            colors: [
+              oscuro,
+              Color.lerp(oscuro, azulNutriapp, .69)!,
+              azulNutriapp
+            ],
+          ).createShader(rect));
+    canvas.drawPath(
+        ruta,
+        Paint()
+          ..shader = luz
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2);
+  }
+
+  @override
+  bool shouldRepaint(covariant _MarcoCarpeta oldDelegate) =>
+      oldDelegate.acento != acento ||
+      oldDelegate.oscuro != oscuro ||
+      oldDelegate.brillo != brillo;
+}

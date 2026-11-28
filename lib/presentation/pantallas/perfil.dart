@@ -2,16 +2,21 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../application/clinico/servicio_clinico.dart';
 import '../../application/informes/servicio_informes.dart';
+import '../../application/evolucion/servicio_evolucion.dart';
 import '../../application/perfil/repositorio_perfil.dart';
 import '../../domain/alimentos/alimento.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
 import '../../domain/dieta/plan.dart';
+import '../../domain/evolucion/medicion.dart';
 import '../../domain/motor/calculadora.dart';
 import '../../domain/motor/modelos.dart';
 import '../../domain/perfil/perfil.dart';
 import '../tema/carpetas.dart';
 import '../widgets/cabecera_carpeta.dart';
 import '../widgets/resumen_clinico.dart';
+import '../widgets/icono_carpeta.dart';
+import '../widgets/superficies.dart';
+import 'evolucion.dart';
 
 /// Carpeta 1 — PERFIL NUTRICIONAL: datos, objetivos y preferencias, con
 /// guardado explícito y cálculo visible mediante el motor autónomo.
@@ -23,9 +28,13 @@ class PantallaPerfil extends StatefulWidget {
     this.planVigente,
     this.reloj = DateTime.now,
     this.clinico,
+    this.evolucion,
+    this.alAbrir,
   });
 
   final RepositorioPerfil repositorio;
+  final ServicioEvolucion? evolucion;
+  final ValueChanged<Carpeta>? alAbrir;
 
   /// Resumen de los informes clínicos analizados por la IA.
   final ServicioClinico? clinico;
@@ -40,6 +49,7 @@ class PantallaPerfil extends StatefulWidget {
 }
 
 class _PantallaPerfilState extends State<PantallaPerfil> {
+  late final _mediciones = widget.evolucion?.listar();
   static const _calc = CalculadoraNutricional();
 
   final _peso = TextEditingController();
@@ -164,77 +174,198 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       return const Center(child: CircularProgressIndicator());
     }
     final error = _errorCarga;
-    return Column(
-      children: [
-        if (error != null)
-          MaterialBanner(
-            content: Text(error),
-            actions: [
-              TextButton(
-                  onPressed: () => setState(() => _errorCarga = null),
-                  child: const Text('Cerrar')),
-            ],
-          ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SegmentedButton<int>(
+    return FondoNutriapp(
+      child: LayoutBuilder(builder: (context, limites) {
+        final amplia = limites.maxWidth >= 700;
+        final contenido = _contenidoPerfil(amplia);
+        return Column(
+          children: [
+            if (error != null)
+              MaterialBanner(
+                content: Text(error),
+                actions: [
+                  TextButton(
+                    onPressed: () => setState(() => _errorCarga = null),
+                    child: const Text('Cerrar'),
+                  ),
+                ],
+              ),
+            if (!amplia) _navegacionPerfil(false),
+            Expanded(
+              child: amplia
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        SizedBox(width: 204, child: _navegacionPerfil(true)),
+                        Expanded(child: contenido),
+                      ],
+                    )
+                  : contenido,
+            ),
+            _barraGuardar(),
+            if (widget.informes != null) _botonInforme(),
+          ],
+        );
+      }),
+    );
+  }
+
+  static const _secciones = [
+    (Icons.person_outline, 'Datos'),
+    (Icons.flag_outlined, 'Objetivos'),
+    (Icons.restaurant_outlined, 'Preferencias'),
+    (Icons.health_and_safety_outlined, 'Alergias'),
+  ];
+
+  Widget _navegacionPerfil(bool amplia) {
+    if (!amplia) {
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SegmentedButton<int>(
             key: const Key('pestanas_perfil'),
-            segments: const [
-              ButtonSegment(value: 0, label: Text('Datos')),
-              ButtonSegment(value: 1, label: Text('Objetivos')),
-              ButtonSegment(value: 2, label: Text('Preferencias')),
-              ButtonSegment(value: 3, label: Text('Alergias')),
+            style: SegmentedButton.styleFrom(
+              backgroundColor: const Color(0xFFE3F5FE),
+              selectedBackgroundColor: const Color(0xFFB1E7FC),
+            ),
+            segments: [
+              for (var i = 0; i < _secciones.length; i++)
+                ButtonSegment(value: i, label: Text(_secciones[i].$2)),
             ],
             selected: {_pestana},
             showSelectedIcon: false,
             onSelectionChanged: (s) => setState(() => _pestana = s.first),
-            ),
           ),
         ),
-        Expanded(
-          child: GestureDetector(
-            key: const Key('deslizar_perfil'),
-            behavior: HitTestBehavior.translucent,
-            onHorizontalDragEnd: _deslizar,
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 260),
-              transitionBuilder: (child, a) => FadeTransition(
-                opacity: a,
-                child: SlideTransition(
-                  position: Tween(
-                          begin: const Offset(0.06, 0), end: Offset.zero)
-                      .animate(a),
-                  child: child,
-                ),
+      );
+    }
+    return ListView(
+      key: const Key('pestanas_perfil'),
+      padding: const EdgeInsets.fromLTRB(14, 14, 0, 14),
+      children: [
+        Container(
+          decoration: marcoLuminoso(
+            context: context,
+          ),
+          padding: const EdgeInsets.all(14),
+          child: const Center(
+              child: IconoCarpeta(carpeta: Carpeta.perfil, tamano: 112)),
+        ),
+        const SizedBox(height: 12),
+        for (var i = 0; i < _secciones.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: DecoratedBox(
+              decoration: marcoLuminoso(
+                  context: context, claro: i != _pestana, radio: 12),
+              child: ListTile(
+                dense: true,
+                selected: i == _pestana,
+                selectedColor: Colors.white,
+                leading: Icon(_secciones[i].$1),
+                title: Text(_secciones[i].$2),
+                onTap: () => setState(() => _pestana = i),
               ),
-              child: ListView(
+            ),
+          ),
+        if (widget.alAbrir != null)
+          FilledButton.tonalIcon(
+            onPressed: () => widget.alAbrir!(Carpeta.informes),
+            icon: const Icon(Icons.folder_open_outlined),
+            label: const Text('Documentos'),
+          ),
+      ],
+    );
+  }
+
+  Widget _contenidoPerfil(bool amplia) => GestureDetector(
+        key: const Key('deslizar_perfil'),
+        behavior: HitTestBehavior.translucent,
+        onHorizontalDragEnd: _deslizar,
+        child: AnimatedSwitcher(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
+          child: ListView(
             key: ValueKey(_pestana),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             children: [
               if (_pestana == 0) ...[
-                Aparicion(orden: 0, child: _cabeceraPerfil()),
-                const SizedBox(height: 14),
-              ],
-              if (_pestana == 0) ..._pestanaDatos(),
-              if (_pestana == 0 && widget.clinico != null) ...[
-                const SizedBox(height: 18),
-                _resumenClinico(widget.clinico!),
+                if (!amplia) ...[
+                  Aparicion(orden: 0, child: _cabeceraPerfil()),
+                  const SizedBox(height: 12),
+                ],
+                ..._pestanaDatos(),
+                if (widget.evolucion != null) ...[
+                  const SizedBox(height: 12),
+                  _panelEvolucion(),
+                ],
+                if (widget.clinico != null) ...[
+                  const SizedBox(height: 12),
+                  PanelClaro(
+                    titulo: 'DOCUMENTACIÓN CLÍNICA',
+                    icono: Icons.folder_open_outlined,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _resumenClinico(widget.clinico!),
+                        if (widget.alAbrir != null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: FilledButton.tonalIcon(
+                              onPressed: () =>
+                                  widget.alAbrir!(Carpeta.informes),
+                              icon: const Icon(Icons.folder_open_outlined),
+                              label: const Text('Abrir informes clínicos'),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ],
               if (_pestana == 1) ..._pestanaObjetivos(),
               if (_pestana == 2) ..._pestanaPreferencias(),
               if (_pestana == 3) ..._pestanaAlergias(),
             ],
           ),
-            ),
-          ),
         ),
-        _barraGuardar(),
-        if (widget.informes != null) _botonInforme(),
-      ],
-    );
-  }
+      );
+
+  Widget _panelEvolucion() => PanelClaro(
+        titulo: 'EVOLUCIÓN Y COMPOSICIÓN CORPORAL',
+        icono: Icons.show_chart_rounded,
+        child: FutureBuilder<List<Medicion>>(
+          future: _mediciones,
+          builder: (context, estado) {
+            if (estado.hasError) {
+              return const Text('No se pudieron cargar las mediciones.');
+            }
+            final mediciones = estado.data;
+            if (mediciones == null) return const LinearProgressIndicator();
+            final ultima = mediciones.firstOrNull;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (mediciones.isEmpty)
+                  const Text('Aún no hay mediciones registradas.'),
+                if (ultima != null) _ComposicionMedida(medicion: ultima),
+                if (mediciones.length > 1) GraficaPeso(mediciones: mediciones),
+                if (widget.alAbrir != null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.tonalIcon(
+                      onPressed: () => widget.alAbrir!(Carpeta.evolucion),
+                      icon: const Icon(Icons.insights_outlined),
+                      label: const Text('Ver evolución'),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      );
 
   Widget _barraGuardar() {
     return Container(
@@ -271,7 +402,8 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       if (d != null)
         ChipCabecera(
             icono: Icons.monitor_weight_rounded,
-            texto: 'IMC ${_calc.imc(d.pesoKg, d.alturaCm).toStringAsFixed(1).replaceAll('.', ',')}',
+            texto:
+                'IMC ${_calc.imc(d.pesoKg, d.alturaCm).toStringAsFixed(1).replaceAll('.', ',')}',
             carpeta: Carpeta.perfil),
       if (_perfil.objetivo != null)
         ChipCabecera(
@@ -289,7 +421,9 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       subtitulo: d == null
           ? 'Completa tus datos para calcular tu energía y tu dieta'
           : 'Desliza a los lados para cambiar de pestaña',
-      pie: chips.isEmpty ? null : Wrap(spacing: 8, runSpacing: 8, children: chips),
+      pie: chips.isEmpty
+          ? null
+          : Wrap(spacing: 8, runSpacing: 8, children: chips),
     );
   }
 
@@ -311,11 +445,15 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
               const Padding(
                 padding: EdgeInsets.only(left: 4, bottom: 8),
                 child: Text('🧬 RESUMEN DE TUS INFORMES CLÍNICOS',
-                    style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.0)),
+                    style: TextStyle(
+                        fontWeight: FontWeight.w900, letterSpacing: 1.0)),
               ),
-              if (pc.resultados.isEmpty && pc.ajustes.isEmpty && pc.diagnosticos.isEmpty)
+              if (pc.resultados.isEmpty &&
+                  pc.ajustes.isEmpty &&
+                  pc.diagnosticos.isEmpty)
                 const ResumenClinicoVacio(
-                    mensaje: 'Adjunta tus analíticas e informes en INFORMES CLÍNICOS: '
+                    mensaje:
+                        'Adjunta tus analíticas e informes en INFORMES CLÍNICOS: '
                         'la IA los analizará y verás aquí tu resumen, que también '
                         'personaliza tu dieta.')
               else
@@ -360,8 +498,8 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                   letterSpacing: 0.4)),
           style: TextButton.styleFrom(
             minimumSize: const Size.fromHeight(52),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
           ),
         ),
       ),
@@ -370,11 +508,10 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
 
   // ---------- Pestaña DATOS ----------
   List<Widget> _pestanaDatos() => [
-        _tarjeta(titulo: 'DATOS BÁSICOS', hijos: [
+        _tarjeta(titulo: 'DATOS PERSONALES Y CORPORALES', hijos: [
           Row(children: [
             Expanded(
-                child:
-                    _campo(_edad, 'Edad', 'años', const Key('campo_edad'))),
+                child: _campo(_edad, 'Edad', 'años', const Key('campo_edad'))),
             const SizedBox(width: 10),
             Expanded(
               child: DropdownButtonFormField<Sexo>(
@@ -392,8 +529,8 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           const SizedBox(height: 10),
           Row(children: [
             Expanded(
-                child: _campo(
-                    _altura, 'Altura', 'cm', const Key('campo_altura'))),
+                child:
+                    _campo(_altura, 'Altura', 'cm', const Key('campo_altura'))),
             const SizedBox(width: 10),
             Expanded(
                 child: _campo(_peso, 'Peso', 'kg', const Key('campo_peso'))),
@@ -608,7 +745,8 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
         _tarjeta(titulo: 'ALERGIAS CONFIRMADAS', hijos: [
           const Text(
               'Restricción estricta: estos alérgenos nunca aparecerán en tus planes.',
-              style: TextStyle(fontSize: 12.5, color: ColoresApp.textoSecundario)),
+              style:
+                  TextStyle(fontSize: 12.5, color: ColoresApp.textoSecundario)),
           const SizedBox(height: 8),
           _selectorAlergenos(
             prefijo: 'alergia',
@@ -620,7 +758,8 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
         _tarjeta(titulo: 'INTOLERANCIAS DIAGNOSTICADAS', hijos: [
           const Text(
               'También se excluyen del plan. Por ejemplo, la intolerancia a la lactosa se marca en «Leche».',
-              style: TextStyle(fontSize: 12.5, color: ColoresApp.textoSecundario)),
+              style:
+                  TextStyle(fontSize: 12.5, color: ColoresApp.textoSecundario)),
           const SizedBox(height: 8),
           _selectorAlergenos(
             prefijo: 'intolerancia',
@@ -697,25 +836,11 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
 
   // ---------- Utilidades de interfaz ----------
   Widget _tarjeta({required String titulo, required List<Widget> hijos}) {
-    return Card(
-      color: Colors.white,
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(titulo,
-                style: const TextStyle(
-                    fontSize: 11.5,
-                    letterSpacing: 1.4,
-                    fontWeight: FontWeight.w700,
-                    color: ColoresApp.textoSecundario)),
-            const SizedBox(height: 10),
-            ...hijos,
-          ],
-        ),
+    return PanelClaro(
+      titulo: titulo,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: hijos,
       ),
     );
   }
@@ -733,6 +858,63 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                   color: Carpeta.perfil.colorOscuro)),
         ],
       ),
+    );
+  }
+}
+
+class _ComposicionMedida extends StatelessWidget {
+  const _ComposicionMedida({required this.medicion});
+
+  final Medicion medicion;
+
+  @override
+  Widget build(BuildContext context) {
+    final grasa = medicion.grasaPct;
+    final muscular = medicion.masaMuscularKg;
+    final esqueletico = medicion.musculoEsqueleticoKg;
+    final visceral = medicion.indiceGrasaVisceral;
+    String numero(double valor) =>
+        valor.toStringAsFixed(1).replaceAll('.', ',');
+    return Wrap(
+      spacing: 16,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        if (grasa != null && grasa.isFinite && grasa >= 0 && grasa <= 100)
+          SizedBox.square(
+            dimension: 88,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Positioned.fill(
+                  child: CircularProgressIndicator(
+                    value: grasa / 100,
+                    strokeWidth: 8,
+                    backgroundColor: const Color(0xFF9ED7ED),
+                    color: const Color(0xFF7740BA),
+                    semanticsLabel: 'Porcentaje de grasa corporal',
+                  ),
+                ),
+                Text('${numero(grasa)} %',
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+              ],
+            ),
+          ),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Peso registrado · ${numero(medicion.pesoKg)} kg'),
+            if (grasa != null) Text('Grasa corporal · ${numero(grasa)} %'),
+            if (muscular != null)
+              Text('Masa muscular · ${numero(muscular)} kg'),
+            if (esqueletico != null)
+              Text('Músculo esquelético · ${numero(esqueletico)} kg'),
+            if (visceral != null)
+              Text('Grasa visceral · índice ${numero(visceral)}'),
+          ],
+        ),
+      ],
     );
   }
 }

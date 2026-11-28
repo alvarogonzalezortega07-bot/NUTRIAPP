@@ -108,7 +108,7 @@ jobs:
           pre-emulator-launch-script: adb start-server
           script: bash e2e/prueba_actualizacion.sh ${{ matrix.api }}
       - name: Publicar resultado
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         run: |
           git config user.name "nutriapp-ci"
           git config user.email "ci@nutriapp.local"
@@ -156,7 +156,7 @@ jobs:
           pre-emulator-launch-script: adb start-server
           script: bash e2e/prueba_modelo.sh 35
       - name: Publicar resultado
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         run: |
           git config user.name "nutriapp-ci"
           git config user.email "ci@nutriapp.local"
