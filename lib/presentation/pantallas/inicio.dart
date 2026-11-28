@@ -299,7 +299,7 @@ Widget _fundido({required bool arriba, required bool abajo, required Widget chil
         Colors.white,
         abajo ? const Color(0x00FFFFFF) : Colors.white,
       ],
-      stops: const [0, 0.12, 0.88, 1],
+      stops: [0, arriba ? 0.18 : 0, abajo ? 0.62 : 1, 1],
     ).createShader(b),
     child: child,
   );
