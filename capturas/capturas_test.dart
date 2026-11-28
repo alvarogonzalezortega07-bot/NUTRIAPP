@@ -84,10 +84,10 @@ void main() {
       await t.runAsync(() async {
         final ctx = t.element(find.byType(Scaffold).first);
         for (final a in [
-          'assets/portada/cabecera.jpg',
-          'assets/portada/tablero_a.jpg',
-          'assets/portada/tablero_b.jpg',
-          'assets/portada/suelo.jpg',
+          'assets/portada/fondo_arriba.jpg',
+          'assets/portada/fondo_resto.jpg',
+          for (final n in ['perfil', 'informes', 'suplementacion', 'dietaActual', 'misDietas', 'compra', 'evolucion', 'pedestal'])
+            'assets/portada/p_$n.png',
           'assets/portada/perfil_holograma.png',
           'assets/portada/ajustes_engranaje.png',
           'assets/portada/ajustes_holograma.png',

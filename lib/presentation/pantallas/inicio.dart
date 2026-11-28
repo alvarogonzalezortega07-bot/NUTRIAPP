@@ -17,17 +17,32 @@ const _meses = [
 String tituloDietaDelMes(DateTime fecha) =>
     'DIETA - ${_meses[fecha.month - 1]} ${fecha.year}';
 
-/// Zonas del diseño de referencia (1205 px de ancho): cabecera (marca y
-/// pulsadores), tablero en dos tramos (fila de Perfil e Informes; resto de
-/// carpetas y holograma IA) y suelo pulido. Son las imágenes del propio
-/// diseño; la app pone encima las zonas táctiles, el estado del plan y el
-/// aviso de la campana. En pantallas más altas que el diseño, el espacio
-/// sobrante se reparte entre la cabecera, las filas y el suelo, sin deformar.
+/// Portada hecha con las piezas del diseño de referencia (1205 px de ancho):
+/// fondo (con la marca y los pulsadores), cada carpeta y el holograma IA
+/// recortados de la imagen. Las carpetas mantienen su tamaño y proporción, y
+/// el espacio que sobra en pantallas altas se reparte entre las filas, de
+/// modo que no queda ningún hueco grande entre las carpetas y la barra.
 const double _anchoDiseno = 1205;
-const double _altoCabecera = 190;
-const double _altoA = 287; // y 190–477 del diseño
-const double _altoB = 585; // y 477–1062 del diseño
-const double _altoDiseno = _altoCabecera + _altoA + _altoB + 70;
+const double _altoArriba = 230; // marca, pulsadores y lema
+const double _altoDiseno = 1100; // hasta el estado del plan bajo el holograma
+
+class _Pieza {
+  const _Pieza(this.nombre, this.x0, this.y0, this.x1, this.y1, this.fila);
+  final String nombre;
+  final double x0, y0, x1, y1;
+  final int fila; // 1, 2, 3 o 4 (holograma)
+}
+
+const _piezas = [
+  _Pieza('perfil', 180, 195, 570, 470, 1),
+  _Pieza('informes', 627, 195, 1015, 473, 1),
+  _Pieza('suplementacion', 43, 483, 361, 725, 2),
+  _Pieza('dietaActual', 383, 478, 813, 860, 2),
+  _Pieza('misDietas', 833, 483, 1157, 725, 2),
+  _Pieza('compra', 53, 745, 373, 1005, 3),
+  _Pieza('evolucion', 827, 745, 1151, 1005, 3),
+  _Pieza('pedestal', 390, 855, 810, 1045, 4),
+];
 
 /// Portada: igual que el diseño de referencia (EVOLUCIÓN Y PROGRESO ocupa el
 /// lugar del antiguo escáner).
@@ -58,24 +73,20 @@ class PantallaInicio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, r) {
-      // En el móvil se recortan los 30 px decorativos de cada lado del
-      // diseño (las carpetas quedan enteras) para que todo se vea más grande.
+      // En el móvil se recortan 30 px decorativos de cada lado (las carpetas
+      // quedan enteras) para que todo se vea más grande.
       final f = math.min(r.maxWidth / (_anchoDiseno - 60), r.maxHeight / _altoDiseno);
       final ancho = _anchoDiseno * f;
       final alto = math.max(r.maxHeight, _altoDiseno * f);
-      // El diseño queda entero y compacto, como en la imagen; lo que sobra de
-      // alto en pantallas alargadas es suelo pulido bajo el holograma.
-      const g1 = 0.0, g2 = 0.0;
-      final yA = _altoCabecera + g1;
-      final yB = yA + _altoA + g2;
-      final yS = yB + _altoB;
-
-      Widget imagen(String a, double y, double h) => Positioned(
-          left: 0,
-          top: y * f,
-          width: ancho,
-          height: h * f + 0.5,
-          child: Image.asset('assets/portada/$a', fit: BoxFit.fill, excludeFromSemantics: true));
+      // Alto sobrante repartido entre las filas (en unidades del diseño).
+      final sobra = math.max(0.0, alto / f - _altoDiseno);
+      double desplazamiento(int fila) => switch (fila) {
+            1 => sobra * 0.16,
+            2 => sobra * 0.42,
+            3 => sobra * 0.64,
+            _ => sobra * 0.72,
+          };
+      final yEstado = 1050 + desplazamiento(4);
 
       Widget zona(Key clave, String etiqueta, double x0, double y0, double x1, double y1, VoidCallback al) {
         final w = math.max((x1 - x0) * f, 48.0), h = math.max((y1 - y0) * f, 48.0);
@@ -102,21 +113,47 @@ class PantallaInicio extends StatelessWidget {
         );
       }
 
-      // Coordenadas del diseño: fila superior (tramo A) y resto (tramo B).
-      Widget carpetaA(Carpeta c, double x0, double y0, double x1, double y1) =>
-          zona(Key('portada_${c.name}'), c.titulo, x0, yA + y0 - 190, x1, yA + y1 - 190, () => alAbrir(c));
-      Widget carpetaB(Carpeta c, double x0, double y0, double x1, double y1) =>
-          zona(Key('portada_${c.name}'), c.titulo, x0, yB + y0 - 477, x1, yB + y1 - 477, () => alAbrir(c));
+      // Pieza del diseño con su resplandor de neón.
+      Widget pieza(_Pieza p) {
+        final dy = desplazamiento(p.fila);
+        final img = Image.asset('assets/portada/p_${p.nombre}.png', fit: BoxFit.fill, excludeFromSemantics: true);
+        return Positioned(
+          left: p.x0 * f,
+          top: (p.y0 + dy) * f,
+          width: (p.x1 - p.x0) * f,
+          height: (p.y1 - p.y0) * f,
+          child: Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
+            if (estiloActual.resplandor)
+              Opacity(
+                opacity: 0.55 + 0.4 * estiloActual.intensidad,
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 14 * f + 3, sigmaY: 14 * f + 3),
+                  child: Transform.scale(scale: 1.04, child: img),
+                ),
+              ),
+            img,
+          ]),
+        );
+      }
+
+      Widget carpeta(Carpeta c) {
+        final p = _piezas.firstWhere((x) => x.nombre == c.name);
+        final dy = desplazamiento(p.fila);
+        return zona(Key('portada_${c.name}'), c.titulo, p.x0, p.y0 + dy, p.x1, p.y1 + dy, () => alAbrir(c));
+      }
+
+      final ped = _piezas.last;
+      final dyPed = desplazamiento(ped.fila);
 
       return Stack(children: [
-        // Fondo a los lados (tableta): el propio diseño difuminado.
+        // Fondo a los lados (tableta): el propio fondo del diseño difuminado.
         Positioned.fill(
           child: ImageFiltered(
             imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: Image.asset('assets/portada/tablero_b.jpg', fit: BoxFit.cover, excludeFromSemantics: true),
+            child: Image.asset('assets/portada/fondo_resto.jpg', fit: BoxFit.cover, excludeFromSemantics: true),
           ),
         ),
-        Positioned.fill(child: Container(color: const Color(0x66071A3A))),
+        Positioned.fill(child: Container(color: const Color(0x55071A3A))),
         ListView(
           padding: EdgeInsets.zero,
           physics: const ClampingScrollPhysics(),
@@ -129,72 +166,84 @@ class PantallaInicio extends StatelessWidget {
                   minWidth: ancho,
                   maxWidth: ancho,
                   child: SizedBox(
-                width: ancho,
-                height: alto,
-                child: Stack(children: [
-                  imagen('cabecera.jpg', 0, _altoCabecera),
-                  imagen('tablero_a.jpg', yA, _altoA),
-                  Positioned(
-                      left: 0,
-                      top: yS * f - 0.5,
-                      width: ancho,
-                      bottom: 0,
-                      child: Image.asset('assets/portada/suelo.jpg', fit: BoxFit.fill, excludeFromSemantics: true)),
-                  imagen('tablero_b.jpg', yB, _altoB),
-                  // Marca (accesible) y versión instalada.
-                  Positioned(
-                    left: 365 * f,
-                    top: 0,
-                    width: 470 * f,
-                    height: _altoCabecera * f,
-                    child: Semantics(container: true, label: 'NUTRIAPP IA', header: true, child: const SizedBox.expand()),
-                  ),
-                  Positioned(
-                    right: 40 * f,
-                    top: 158 * f,
-                    child: Text(version,
-                        key: const Key('version_portada'),
-                        style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.6),
-                            fontSize: math.max(8, 22 * f),
-                            fontWeight: FontWeight.w700)),
-                  ),
-                  if (hayAvisos)
-                    Positioned(
-                      left: (1004 - 13) * f,
-                      top: (66 - 13) * f,
-                      width: 26 * f,
-                      height: 26 * f,
-                      child: const DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: RadialGradient(colors: [Color(0xFFFF6B6B), Color(0xFFD10A12)]),
-                          boxShadow: [BoxShadow(color: Color(0x99FF2D3D), blurRadius: 6)],
-                        ),
+                    width: ancho,
+                    height: alto,
+                    child: Stack(children: [
+                      // Fondo: la parte de arriba (marca y pulsadores) a escala;
+                      // el resto se extiende hasta la barra inferior.
+                      Positioned(
+                          left: 0,
+                          top: 0,
+                          width: ancho,
+                          height: _altoArriba * f + 0.5,
+                          child: Image.asset('assets/portada/fondo_arriba.jpg',
+                              fit: BoxFit.fill, excludeFromSemantics: true)),
+                      Positioned(
+                          left: 0,
+                          top: _altoArriba * f,
+                          width: ancho,
+                          bottom: 0,
+                          child: Image.asset('assets/portada/fondo_resto.jpg',
+                              fit: BoxFit.fill, excludeFromSemantics: true)),
+                      for (final p in _piezas) pieza(p),
+                      // Marca (accesible) y versión instalada.
+                      Positioned(
+                        left: 365 * f,
+                        top: 0,
+                        width: 470 * f,
+                        height: 215 * f,
+                        child: Semantics(
+                            container: true, label: 'NUTRIAPP IA', header: true, child: const SizedBox.expand()),
                       ),
-                    ),
-                  // Mes vigente y estado del plan, bajo el holograma IA.
-                  Positioned(
-                    left: 300 * f,
-                    width: 605 * f,
-                    top: (yS + 4) * f,
-                    height: 40 * f + 18,
-                    child: _EstadoPlan(plan: planDelMes, titulo: tituloDietaDelMes(fecha), escala: f),
-                  ),
-                  // Zonas táctiles sobre el diseño.
-                  zona(const Key('boton_inicio'), 'Inicio', 48, 38, 172, 148, () {}),
-                  zona(const Key('boton_avisos'), 'Avisos', 918, 38, 1032, 148, alAvisos ?? () {}),
-                  zona(const Key('boton_ajustes'), 'Ajustes', 1043, 38, 1160, 148, alAjustes ?? () {}),
-                  carpetaA(Carpeta.perfil, 185, 200, 565, 465),
-                  carpetaA(Carpeta.informes, 632, 200, 1010, 468),
-                  carpetaB(Carpeta.suplementacion, 48, 488, 356, 720),
-                  carpetaB(Carpeta.dietaActual, 388, 483, 808, 855),
-                  carpetaB(Carpeta.misDietas, 838, 488, 1152, 720),
-                  carpetaB(Carpeta.compra, 58, 750, 368, 1000),
-                  carpetaB(Carpeta.evolucion, 832, 750, 1146, 1000),
-                  zona(const Key('boton_buscar_alimentos'), 'Buscar y analizar cualquier alimento con la IA', 430,
-                      yB + 870 - 477, 770, yB + 1030 - 477, alBuscarAlimentos),
-                ]),
+                      Positioned(
+                        right: 40 * f,
+                        top: 158 * f,
+                        child: Text(version,
+                            key: const Key('version_portada'),
+                            style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.6),
+                                fontSize: math.max(8, 22 * f),
+                                fontWeight: FontWeight.w700)),
+                      ),
+                      if (hayAvisos)
+                        Positioned(
+                          left: (1004 - 13) * f,
+                          top: (66 - 13) * f,
+                          width: 26 * f,
+                          height: 26 * f,
+                          child: const DecoratedBox(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: RadialGradient(colors: [Color(0xFFFF6B6B), Color(0xFFD10A12)]),
+                              boxShadow: [BoxShadow(color: Color(0x99FF2D3D), blurRadius: 6)],
+                            ),
+                          ),
+                        ),
+                      // Mes vigente y estado del plan, bajo el holograma IA.
+                      Positioned(
+                        left: 300 * f,
+                        width: 605 * f,
+                        top: yEstado * f,
+                        height: 40 * f + 18,
+                        child: _EstadoPlan(plan: planDelMes, titulo: tituloDietaDelMes(fecha), escala: f),
+                      ),
+                      // Zonas táctiles.
+                      zona(const Key('boton_inicio'), 'Inicio', 48, 38, 172, 148, () {}),
+                      zona(const Key('boton_avisos'), 'Avisos', 918, 38, 1032, 148, alAvisos ?? () {}),
+                      zona(const Key('boton_ajustes'), 'Ajustes', 1043, 38, 1160, 148, alAjustes ?? () {}),
+                      for (final c in [
+                        Carpeta.perfil,
+                        Carpeta.informes,
+                        Carpeta.suplementacion,
+                        Carpeta.dietaActual,
+                        Carpeta.misDietas,
+                        Carpeta.compra,
+                        Carpeta.evolucion,
+                      ])
+                        carpeta(c),
+                      zona(const Key('boton_buscar_alimentos'), 'Buscar y analizar cualquier alimento con la IA',
+                          ped.x0 + 40, ped.y0 + dyPed, ped.x1 - 40, ped.y1 + dyPed, alBuscarAlimentos),
+                    ]),
                   ),
                 ),
               ),
