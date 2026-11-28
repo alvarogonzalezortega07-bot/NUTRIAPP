@@ -32,6 +32,17 @@ B2=$(bytes_parte); echo "Bytes 30 s después de salir: ${B2:-0}" >> "$RES"
 [ "${B2:-0}" -gt "${B1:-0}" ] && paso "Sigue descargando con la app en segundo plano" ok \
   || paso "Sigue descargando con la app en segundo plano" ko
 
+# La app se actualiza (sin abrirla): la descarga debe continuar sola.
+adb install -r e2e-apk/nutriapp-modelo2.apk >> "$RES" 2>&1
+sleep 40
+B2b=$(bytes_parte); echo "Tras actualizarse sin abrir la app: ${B2:-0} → ${B2b:-0}" >> "$RES"
+V=$(adb shell dumpsys package $PKG | grep -m1 versionCode | sed -E 's/.*versionCode=([0-9]+).*/\1/')
+if [ "$V" = 2001 ] && { [ "${B2b:-0}" -gt "${B2:-0}" ] || estado | grep -q '^listo=true'; }; then
+  paso "Tras una actualización, Gemma sigue preparándose sin abrir la app" ok
+else
+  paso "Tras una actualización, Gemma sigue preparándose sin abrir la app" ko
+fi
+
 # Corte de red de 20 s y vuelta: debe reanudar sola.
 adb shell svc wifi disable; adb shell svc data disable
 sleep 20
