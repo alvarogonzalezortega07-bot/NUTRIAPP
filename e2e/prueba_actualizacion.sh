@@ -6,6 +6,10 @@ PKG=es.nutriapp.nutriapp
 OUT=e2e-salida
 mkdir -p "$OUT" srv
 RES="$OUT/RESULTADO.md"
+# Ninguna orden de adb puede quedarse colgada: si el emulador se cae, la
+# prueba termina con el motivo en lugar de esperar indefinidamente.
+adb() { timeout 240 command adb "$@"; }
+vivo() { timeout 20 command adb get-state 2>/dev/null | grep -q device; }
 echo "# E2E actualización · Android API $API" > "$RES"
 fallos=0
 
@@ -19,6 +23,7 @@ publicar() { # $1 = build publicado
 }
 esperar_version() { # $1 = esperado, $2 = segundos
   for _ in $(seq 1 "$2"); do
+    vivo || { echo "⚠️ El emulador dejó de responder (fallo de la máquina de pruebas)" >> "$RES"; return 1; }
     [ "$(version)" = "$1" ] && return 0
     sleep 1
   done

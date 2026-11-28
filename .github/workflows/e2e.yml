@@ -72,7 +72,7 @@ jobs:
   emulador:
     needs: construir
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -101,6 +101,7 @@ jobs:
           arch: x86_64
           target: google_apis
           ram-size: 4096M
+          disk-size: 8G
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           pre-emulator-launch-script: adb start-server
