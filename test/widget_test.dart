@@ -9,7 +9,6 @@ import 'package:nutriapp/application/informes/exportador_pdf.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
 import 'package:nutriapp/domain/dieta/plan.dart';
-import 'package:nutriapp/domain/perfil/perfil.dart';
 import 'package:nutriapp/presentation/pantallas/inicio.dart';
 import 'package:nutriapp/presentation/tema/carpetas.dart';
 
