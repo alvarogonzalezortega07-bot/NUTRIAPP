@@ -41,11 +41,11 @@ def escena_nueva():
     sc.render.image_settings.file_format = "PNG"
     sc.render.image_settings.color_mode = "RGBA"
     try:
-        sc.view_settings.view_transform = "AgX"
-        sc.view_settings.look = "AgX - High Contrast"
+        sc.view_settings.view_transform = "Standard"
+        sc.view_settings.look = "None"
     except Exception:
         sc.view_settings.view_transform = "Filmic"
-    sc.view_settings.exposure = 0.0
+    sc.view_settings.exposure = -0.35
     w = bpy.data.worlds.new("mundo")
     sc.world = w
     w.use_nodes = True
@@ -558,6 +558,303 @@ def compra():
                rot=(0.9, 0.3 * i, 0.5 * i))
     renderizar("compra")
 
+
+
+# ------------------------------------------------- escenas nuevas (estilo IA)
+
+def M(nombre, hexa, rug=0.3, **kw):
+    return material(nombre, hexa, rug, **kw)
+
+
+def tomate(pos, r=0.16):
+    esfera(r, pos, M("tomate", "#E8261C", 0.12, barniz=1.0, sss=0.1), escala=(1, 1, 0.88))
+    for k in range(5):
+        a = k * math.tau / 5
+        esfera(r * 0.35, (pos[0] + math.cos(a) * r * 0.25, pos[1] + math.sin(a) * r * 0.25, pos[2] + r * 0.86),
+               M("sepalo", "#2E9E2E", 0.4), escala=(1, 0.35, 0.15), rot=(0, 0, a))
+
+
+def baya(pos, col, r=0.07):
+    esfera(r, pos, M("baya" + col, col, 0.18, barniz=0.8, sss=0.1))
+
+
+def naranja_entera(pos, r=0.3):
+    esfera(r, pos, M("naranja", "#FF8A00", 0.35, barniz=0.4, sss=0.1))
+
+
+def naranja_mitad(pos, r=0.3, rot=(0, 0, 0)):
+    o = cilindro(r, r * 0.5, pos, M("piel_n", "#FF8A00", 0.35, barniz=0.4), rot=rot, bisel=0.06)
+    c = cilindro(r * 0.9, 0.02, (pos[0], pos[1], pos[2] + r * 0.26), M("pulpa", "#FFB21E", 0.2, sss=0.5, barniz=0.6),
+                 rot=rot, bisel=0.01)
+
+
+def aguacate(pos, rz=0.0):
+    esfera(0.34, pos, M("piel_ag", "#2F5A1C", 0.5), escala=(1, 0.72, 0.32), rot=(0, 0, rz))
+    esfera(0.3, (pos[0], pos[1], pos[2] + 0.05), M("carne_ag", "#C8E35A", 0.35, sss=0.3), escala=(1, 0.7, 0.2),
+           rot=(0, 0, rz))
+    esfera(0.12, (pos[0] - 0.05 * math.cos(rz), pos[1] - 0.05 * math.sin(rz), pos[2] + 0.11),
+           M("hueso_ag", "#8A4A22", 0.25, barniz=0.6))
+
+
+def salmon(pos, rz=0.0):
+    o = cubo((0.95, 0.42, 0.2), pos, M("salmon", "#FF6E4A", 0.25, sss=0.35, barniz=0.5), rot=(0, 0, rz), bisel=0.08,
+             subdiv=1)
+    for k in range(5):
+        dx = -0.36 + k * 0.18
+        cubo((0.03, 0.4, 0.012), (pos[0] + dx * math.cos(rz), pos[1] + dx * math.sin(rz), pos[2] + 0.1),
+             M("veta", "#FFE0D2", 0.4), rot=(0, 0, rz + 0.35), bisel=0)
+
+
+def brocoli(pos, s=1.0):
+    cilindro(0.06 * s, 0.3 * s, (pos[0], pos[1], pos[2] + 0.15 * s), M("tallo", "#8BCB57", 0.4), bisel=0.02)
+    random.seed(int(pos[0] * 100) + 7)
+    for k in range(9):
+        a = random.uniform(0, math.tau)
+        rr = random.uniform(0, 0.13 * s)
+        esfera(0.1 * s, (pos[0] + rr * math.cos(a), pos[1] + rr * math.sin(a), pos[2] + 0.36 * s + random.uniform(0, 0.08) * s),
+               M("brocoli", "#1F8F2A", 0.6, sss=0.1))
+
+
+def zanahoria(pos, rz=0.0, largo=0.9):
+    o = cono(0.09, 0.015, largo, pos, M("zanahoria", "#FF7A00", 0.4, sss=0.15), rot=(math.radians(90), 0, rz))
+    for k in range(3):
+        esfera(0.1, (pos[0] - math.cos(rz) * (largo / 2 + 0.08), pos[1] - math.sin(rz) * (largo / 2 + 0.08), pos[2] + 0.05 * k),
+               M("hoja_z", "#2FB03A", 0.4), escala=(1, 0.25, 0.1), rot=(0.4 * k, 0, rz))
+
+
+def hojas(pos, n=6, r=0.35, col="#3FBF3F"):
+    random.seed(n * 13 + int(pos[1] * 10))
+    for k in range(n):
+        a = random.uniform(0, math.tau)
+        esfera(r, (pos[0] + 0.15 * math.cos(a), pos[1] + 0.15 * math.sin(a), pos[2] + random.uniform(0, 0.1)),
+               M("hoja" + col, col, 0.35, sss=0.25), escala=(1, 0.5, 0.1), rot=(random.uniform(-0.5, 0.5), random.uniform(-0.5, 0.5), a))
+
+
+def cuenco(pos, r=0.55, col="#FFFFFF"):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=r, location=pos, segments=48, ring_count=24)
+    o = bpy.context.object
+    for f in o.data.polygons:
+        f.select = False
+    for e in o.data.edges:
+        e.select = False
+    for v in o.data.vertices:
+        v.select = v.co.z > -0.1 * r
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.delete(type="VERT")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    o.scale = (1, 1, 0.7)
+    sol = o.modifiers.new("g", "SOLIDIFY")
+    sol.thickness = 0.04
+    poner(suavizar(o, subdiv=1), M("cuenco", col, 0.12, barniz=0.9))
+    return Vector(pos)
+
+
+def holograma_cerebro(pos, r=0.55):
+    """Cerebro holográfico (IA) de cristal cian con anillos de luz."""
+    holo = material("holo", "#22E6FF", 0.05, transmision=0.6, emision="#22E6FF", fuerza=2.5)
+    for sgn in (1, -1):
+        for k in range(7):
+            random.seed(k * 31 + (sgn > 0))
+            esfera(r * 0.42, (pos[0] + sgn * r * 0.38 + random.uniform(-0.12, 0.12) * r,
+                              pos[1] + random.uniform(-0.35, 0.35) * r,
+                              pos[2] + random.uniform(-0.3, 0.35) * r), holo, escala=(0.9, 1.1, 0.8))
+    anillo = material("anillo_holo", "#FF8A2A", 0.3, emision="#FF8A2A", fuerza=6)
+    toro(r * 1.45, 0.018, pos, anillo, rot=(math.radians(75), 0, 0.3))
+    toro(r * 1.3, 0.014, pos, material("anillo2", "#22E6FF", 0.3, emision="#22E6FF", fuerza=6), rot=(math.radians(100), 0.5, 0))
+
+
+def haz(pos_alto, pos_bajo, r=0.18):
+    m = material("haz", "#7CF5FF", 0.1, transmision=0.9, emision="#7CF5FF", fuerza=3)
+    d = Vector(pos_bajo) - Vector(pos_alto)
+    o = cono(r * 0.3, r, d.length, (Vector(pos_alto) + Vector(pos_bajo)) / 2, m)
+    o.rotation_euler = (-d).to_track_quat("Z", "Y").to_euler()
+
+
+def panel_dato(pos, rz, ancho=0.9, alto=0.6, barras=(0.3, 0.55, 0.4, 0.7)):
+    vidrio = material("panel_d", "#9FF3FF", 0.03, transmision=0.95, emision="#0E6A8A", fuerza=0.8)
+    cian = material("dato_c", "#22E6FF", 0.3, emision="#22E6FF", fuerza=8)
+    nar = material("dato_n", "#FF8A2A", 0.3, emision="#FF8A2A", fuerza=8)
+    cubo((ancho, 0.015, alto), pos, vidrio, rot=(0, 0, rz), bisel=0.01)
+    for k, h in enumerate(barras):
+        dx = -ancho * 0.35 + k * ancho * 0.22
+        cubo((ancho * 0.1, 0.02, h * alto * 0.8), (pos[0] + dx * math.cos(rz), pos[1] + dx * math.sin(rz) - 0.01,
+                                                   pos[2] - alto * 0.42 + h * alto * 0.4), nar if k % 2 else cian,
+             rot=(0, 0, rz), bisel=0)
+    cubo((ancho, 0.02, 0.015), (pos[0], pos[1] - 0.01, pos[2] + alto / 2), cian, rot=(0, 0, rz), bisel=0)
+
+
+def inicio():
+    # Núcleo de IA nutricional: cerebro holográfico con haz sobre frutas.
+    holograma_cerebro((0, 0, 1.75), 0.5)
+    haz((0, 0, 1.4), (0, 0, 0.45), 0.35)
+    naranja_entera((-0.55, 0.2, 0.3))
+    tomate((0.5, -0.25, 0.16), 0.17)
+    tomate((0.25, -0.5, 0.15), 0.15)
+    aguacate((0.5, 0.35, 0.1), 0.6)
+    hojas((-0.3, -0.45, 0.05), 5, 0.3)
+    for k, c in enumerate(("#3B4CCA", "#C2185B", "#3B4CCA", "#7B1FA2")):
+        baya((-0.05 + k * 0.1, 0.55, 0.07), c)
+    renderizar("inicio")
+
+
+def perfil():
+    # Escáner corporal holográfico con anillos de medición y báscula.
+    holo = material("cuerpo_holo", "#4FD8FF", 0.05, transmision=0.5, emision="#22C8FF", fuerza=2.2)
+    esfera(0.2, (0, 0, 1.95), holo)
+    esfera(0.32, (0, 0, 1.4), holo, escala=(1, 0.7, 1.35))
+    esfera(0.27, (0, 0, 0.85), holo, escala=(1, 0.7, 0.9))
+    for x in (-0.45, 0.45):
+        esfera(0.09, (x, 0, 1.35), holo, escala=(1, 1, 3.4), rot=(0, x * 0.4, 0))
+    for x in (-0.15, 0.15):
+        esfera(0.11, (x, 0, 0.42), holo, escala=(1, 1, 3.6))
+    for z, col in ((0.6, "#FF8A2A"), (1.15, "#22E6FF"), (1.7, "#FF5C8A")):
+        toro(0.55, 0.016, (0, 0, z), material("medida" + col, col, 0.3, emision=col, fuerza=7))
+    cilindro(0.75, 0.08, (0, 0, 0.04), M("bascula", "#F4F7FB", 0.12, barniz=1.0), bisel=0.03)
+    cubo((0.3, 0.02, 0.12), (0, -0.74, 0.06), material("visor", "#7CFF8A", 0.2, emision="#7CFF8A", fuerza=6), bisel=0)
+    panel_dato((1.0, 0.3, 1.5), math.radians(-25), 0.7, 0.5, (0.4, 0.75, 0.55))
+    renderizar("perfil")
+
+
+def informes():
+    # Informe clínico holográfico + gota de sangre + tubo de ensayo.
+    hoja = material("hoja_inf", "#E9FBFF", 0.05, transmision=0.6, emision="#0FA3C8", fuerza=0.9)
+    linea = material("linea_inf", "#22E6FF", 0.3, emision="#22E6FF", fuerza=7)
+    alerta = material("alerta_inf", "#FF8A2A", 0.3, emision="#FF8A2A", fuerza=7)
+    cubo((1.1, 0.03, 1.45), (-0.15, 0.25, 0.95), hoja, rot=(math.radians(-10), 0, math.radians(15)), bisel=0.02)
+    for k in range(7):
+        w = 0.8 if k % 3 else 0.5
+        cubo((w, 0.035, 0.035), (-0.2 - (0.8 - w) / 2 * 0.9, 0.21, 1.45 - k * 0.15), alerta if k == 4 else linea,
+             rot=(math.radians(-10), 0, math.radians(15)), bisel=0)
+    # Gota de sangre (roja intensa, brillante).
+    sangre = M("sangre", "#D0101E", 0.08, barniz=1.0, sss=0.2)
+    esfera(0.3, (0.55, -0.35, 0.33), sangre, escala=(1, 1, 1.0))
+    cono(0.27, 0.0, 0.5, (0.55, -0.35, 0.72), sangre)
+    # Tubo de ensayo.
+    vidrio = material("tubo", "#EAF7FF", 0.0, transmision=1.0, ior=1.5)
+    cilindro(0.1, 0.9, (0.95, 0.15, 0.5), vidrio, bisel=0.03)
+    cilindro(0.085, 0.45, (0.95, 0.15, 0.3), M("muestra", "#B0101E", 0.1, sss=0.3), bisel=0.02)
+    cilindro(0.11, 0.1, (0.95, 0.15, 0.98), M("tapon_t", "#7B3FF2", 0.2, barniz=0.8), bisel=0.02)
+    renderizar("informes")
+
+
+def dieta():
+    # Bandeja de comida mediterránea muy colorida (como la referencia).
+    centro = cuenco((0, 0.15, 0.55), 0.6)
+    hojas((0, 0.15, 0.3), 9, 0.3, "#3FBF3F")
+    for (x, y) in ((0.2, 0.0), (-0.15, 0.3), (0.05, 0.4)):
+        tomate((x, y, 0.42), 0.12)
+    salmon((0.15, -0.75, 0.12), 0.25)
+    aguacate((-0.75, -0.35, 0.1), -0.4)
+    naranja_mitad((0.85, 0.05, 0.15), 0.26)
+    brocoli((-0.8, 0.45, 0.0), 1.0)
+    zanahoria((0.75, 0.6, 0.1), math.radians(200), 0.8)
+    for k in range(10):
+        random.seed(k)
+        baya((-0.35 + random.uniform(-0.2, 0.2), -0.85 + random.uniform(-0.15, 0.15), 0.07),
+             ("#3B4CCA", "#C2185B", "#7B1FA2")[k % 3])
+    renderizar("dietaActual")
+
+
+def mis_dietas():
+    # Tableta holográfica con el plan semanal y un plato encima.
+    vidrio = material("tablet", "#D9FBFF", 0.04, transmision=0.7, emision="#0E7A9A", fuerza=0.6)
+    cubo((1.9, 1.3, 0.06), (0, 0, 0.35), vidrio, rot=(math.radians(-22), 0, 0), bisel=0.04)
+    cols = ["#22E6FF", "#7CFF8A", "#FF8A2A", "#FF5C8A", "#FFD24A"]
+    for f in range(3):
+        for c in range(5):
+            m = material(f"celda{f}{c}", cols[(f + c) % 5], 0.3, emision=cols[(f + c) % 5], fuerza=5)
+            y = -0.35 + f * 0.3
+            cubo((0.26, 0.2, 0.02), (-0.66 + c * 0.33, y * math.cos(math.radians(22)), 0.39 + y * math.sin(math.radians(22))),
+                 m, rot=(math.radians(-22), 0, 0), bisel=0.02)
+    plato = cuenco((0.55, -0.55, 0.3), 0.32)
+    tomate((0.5, -0.55, 0.22), 0.1)
+    hojas((0.6, -0.5, 0.15), 4, 0.15)
+    naranja_entera((-0.75, -0.6, 0.22), 0.22)
+    renderizar("misDietas")
+
+
+def suplementos():
+    # Bote de suplementos con cápsulas y perlas de omega 3 brillantes.
+    vidrio = material("bote", "#FF9F3A", 0.05, transmision=0.85, ior=1.5)
+    cilindro(0.38, 0.95, (-0.3, 0.2, 0.48), vidrio, bisel=0.06)
+    cilindro(0.4, 0.22, (-0.3, 0.2, 1.06), M("tapa_b", "#F5F7FA", 0.2, barniz=1.0), bisel=0.05)
+    cubo((0.6, 0.02, 0.4), (-0.3, -0.18, 0.5), M("etiqueta_b", "#7B3FF2", 0.3, barniz=0.6), bisel=0.02)
+    oro = material("omega", "#FFB300", 0.02, transmision=0.85, ior=1.47, emision="#FF9F00", fuerza=0.5)
+    for (x, y) in ((0.45, -0.3), (0.7, 0.05), (0.3, 0.25), (0.6, -0.6)):
+        esfera(0.13, (x, y, 0.1), oro, escala=(1.5, 1, 1), rot=(0, 0, x * 3))
+    for (x, y, rz, a, b) in ((0.05, -0.55, 0.5, "#7B3FF2", "#FFFFFF"), (0.85, -0.3, -0.4, "#FF3D7F", "#FFFFFF"),
+                             (-0.75, -0.5, 1.2, "#22B8FF", "#FFFFFF")):
+        eje = Vector((math.cos(rz), math.sin(rz), 0))
+        for sgn, col in ((1, a), (-1, b)):
+            mm = M("caps" + col, col, 0.1, barniz=1.0)
+            cilindro(0.1, 0.2, Vector((x, y, 0.1)) + eje * (sgn * 0.1), mm, rot=(0, math.radians(90), rz), bisel=0)
+            esfera(0.1, Vector((x, y, 0.1)) + eje * (sgn * 0.2), mm)
+    renderizar("suplementacion")
+
+
+def evolucion():
+    # Gráfica holográfica ascendente + mancuerna realista.
+    cols = ["#22E6FF", "#3FF2A0", "#FFD24A", "#FF8A2A"]
+    for i, h in enumerate((0.5, 0.85, 1.25, 1.75)):
+        m = material(f"barra_h{i}", cols[i], 0.05, transmision=0.5, emision=cols[i], fuerza=3.5)
+        cubo((0.32, 0.32, h), (-0.7 + i * 0.45, 0.35, h / 2), m, bisel=0.05)
+    flecha = material("flecha_h", "#FFFFFF", 0.2, emision="#FFFFFF", fuerza=6)
+    pts = [Vector((-0.9, 0.0, 0.8)), Vector((-0.25, 0.0, 1.1)), Vector((0.2, 0.0, 1.0)), Vector((0.9, 0.0, 2.0))]
+    for p1, p2 in zip(pts, pts[1:]):
+        d = p2 - p1
+        o = cilindro(0.04, d.length, (p1 + p2) / 2, flecha, bisel=0)
+        o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+        esfera(0.04, p2, flecha)
+    d = pts[-1] - pts[-2]
+    o = cono(0.13, 0.0, 0.28, pts[-1] + d.normalized() * 0.1, flecha)
+    o.rotation_euler = d.to_track_quat("Z", "Y").to_euler()
+    metal = M("metal_m", "#C9D2DC", 0.18, metal=1.0)
+    disco = M("disco_m", "#1E2A3A", 0.3, barniz=0.6)
+    cilindro(0.04, 1.0, (0.1, -0.55, 0.16), metal, rot=(0, math.radians(90), 0.2), bisel=0)
+    for sgn in (1, -1):
+        cilindro(0.17, 0.14, (0.1 + sgn * 0.38 * math.cos(0.2), -0.55 + sgn * 0.38 * math.sin(0.2), 0.17), disco,
+                 rot=(0, math.radians(90), 0.2), bisel=0.03)
+    renderizar("evolucion")
+
+
+def escaner():
+    # Móvil escaneando una manzana con un haz láser.
+    cuerpo = M("movil", "#1B2233", 0.2, metal=0.6)
+    pantalla = material("pantalla", "#22E6FF", 0.1, emision="#0FB5E0", fuerza=2.5)
+    rot = (math.radians(65), 0, math.radians(-25))
+    cubo((0.75, 0.06, 1.45), (0.55, -0.35, 0.95), cuerpo, rot=rot, bisel=0.06)
+    cubo((0.66, 0.02, 1.3), (0.55 - 0.03 * math.sin(0.43), -0.38, 0.96), pantalla, rot=rot, bisel=0.03)
+    esfera(0.55, (-0.45, 0.35, 0.52), M("manzana_r", "#E3141C", 0.12, barniz=1.0, sss=0.15), escala=(1, 1, 0.92))
+    cilindro(0.03, 0.25, (-0.45, 0.35, 1.08), M("rabo_r", "#6B3A1E", 0.5), rot=(0.25, 0, 0), bisel=0)
+    esfera(0.18, (-0.32, 0.35, 1.12), M("hoja_r", "#2FB03A", 0.3, sss=0.2), escala=(1, 0.45, 0.1), rot=(0, -0.5, 0.3))
+    laser = material("laser", "#FF3D3D", 0.1, transmision=0.6, emision="#FF2A2A", fuerza=8)
+    haz((0.4, -0.25, 0.95), (-0.45, 0.35, 0.55), 0.22)
+    cubo((1.4, 0.015, 0.015), (-0.45, 0.0, 0.55), laser, rot=(0, 0, math.radians(35)), bisel=0)
+    renderizar("escaner")
+
+
+def compra():
+    # Carrito con productos frescos muy coloridos.
+    metal = M("carro", "#D9E2EC", 0.15, metal=1.0)
+    for z in (0.45, 0.65, 0.85, 1.05):
+        cubo((1.5, 0.95, 0.03), (0, 0, z), metal, bisel=0)
+    for x in (-0.75, -0.37, 0.0, 0.37, 0.75):
+        for y in (-0.47, 0.47):
+            cubo((0.03, 0.03, 0.65), (x, y, 0.75), metal, bisel=0)
+    for y in (-0.25, 0.0, 0.25):
+        for x in (-0.75, 0.75):
+            cubo((0.03, 0.03, 0.65), (x, y, 0.75), metal, bisel=0)
+    cubo((1.5, 0.95, 0.03), (0, 0, 0.42), metal, bisel=0)
+    cilindro(0.03, 1.0, (-0.95, 0, 1.3), M("asa_c", "#FF3D7F", 0.2, barniz=0.8), rot=(math.radians(90), 0, 0), bisel=0)
+    for (x, y) in ((-0.55, -0.35), (0.6, 0.35), (-0.55, 0.35), (0.6, -0.35)):
+        cilindro(0.1, 0.06, (x, y, 0.1), M("rueda", "#222831", 0.5), rot=(math.radians(90), 0, 0), bisel=0.02)
+    naranja_entera((0.35, -0.15, 1.15), 0.24)
+    tomate((-0.1, 0.25, 1.1), 0.15)
+    brocoli((-0.4, -0.15, 0.85), 1.1)
+    zanahoria((0.2, 0.3, 1.18), math.radians(160), 0.8)
+    hojas((0.0, -0.1, 1.05), 6, 0.3)
+    esfera(0.22, (0.55, 0.25, 1.1), M("manzana_v", "#7ED321", 0.15, barniz=1.0))
+    renderizar("compra")
 
 MODELOS = {
     "inicio": inicio, "perfil": perfil, "informes": informes, "dietaActual": dieta,
