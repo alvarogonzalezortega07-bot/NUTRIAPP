@@ -306,6 +306,9 @@ object DescargaModelo {
 
 /** Servicio en primer plano que hace la descarga (notificación discreta). */
 class ServicioDescargaModelo : Service() {
+    @Volatile
+    private var trabajando = false
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     private fun notificacion(pct: Int, verificando: Boolean): Notification {
@@ -340,11 +343,29 @@ class ServicioDescargaModelo : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
-        if (DescargaModelo.ocupado() || DescargaModelo.listoAhora(this)) {
+        // Ya hay una descarga en marcha en este mismo servicio: se deja seguir.
+        // (ANTES se paraba el servicio aquí y, al salir de la app, Android
+        // congelaba el proceso y la descarga quedaba detenida.)
+        if (trabajando) return START_NOT_STICKY
+        if (DescargaModelo.listoAhora(this)) {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return START_NOT_STICKY
         }
+        if (DescargaModelo.ocupado()) {
+            // La descarga la lleva un trabajo programado: el servicio la
+            // mantiene en primer plano hasta que termine.
+            trabajando = true
+            Thread {
+                while (DescargaModelo.ocupado()) Thread.sleep(2000)
+                trabajando = false
+                if (!DescargaModelo.listoAhora(applicationContext)) DescargaModelo.asegurar(applicationContext)
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+            }.start()
+            return START_NOT_STICKY
+        }
+        trabajando = true
         val nm = getSystemService(NotificationManager::class.java)
         Thread {
             val ok = DescargaModelo.ejecutar(applicationContext) { hechos, total ->
@@ -354,6 +375,7 @@ class ServicioDescargaModelo : Service() {
                 } catch (e: Exception) {
                 }
             }
+            trabajando = false
             if (!ok && !DescargaModelo.listoAhora(applicationContext)) DescargaModelo.programarTrabajo(applicationContext)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
