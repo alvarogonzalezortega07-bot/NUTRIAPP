@@ -51,7 +51,8 @@ object Actualizador {
 
     /** Solo https; http únicamente hacia el propio dispositivo (pruebas E2E). */
     private fun urlPermitida(u: String) =
-        u.startsWith("https://") || u.startsWith("http://127.0.0.1:") || u.startsWith("http://localhost:")
+        u.startsWith("https://") || u.startsWith("http://127.0.0.1:") || u.startsWith("http://localhost:") ||
+            u.startsWith("http://10.0.2.2:")
     private const val ID_PERIODICO = 7101
     private const val ID_INMEDIATO = 7102
     private const val PREFS = "actualizador"

@@ -17,7 +17,7 @@ version() { adb shell dumpsys package $PKG | grep -m1 versionCode | sed -E 's/.*
 publicar() { # $1 = build publicado
   local N=$1 F="srv/nutriapp-$1.apk"
   cp "e2e-apk/nutriapp-$N.apk" "$F"
-  printf '{"version":"0.1.%s","build":%s,"apk":"http://127.0.0.1:8765/nutriapp-%s.apk","tamano":%s,"sha256":"%s"}\n' \
+  printf '{"version":"0.1.%s","build":%s,"apk":"http://10.0.2.2:8765/nutriapp-%s.apk","tamano":%s,"sha256":"%s"}\n' \
     "$N" "$N" "$N" "$(stat -c%s "$F")" "$(sha256sum "$F" | cut -d' ' -f1)" > srv/version.json
   echo "Publicada: $(cat srv/version.json)" >> "$RES"
 }
@@ -33,12 +33,15 @@ captura() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 arriba() { adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | tr -s ' '; }
 paso() { if [ "$2" = ok ]; then echo "- ✅ $1" >> "$RES"; else echo "- ❌ $1" >> "$RES"; fallos=$((fallos+1)); fi; }
 
-python3 -m http.server 8765 --directory srv </dev/null >/dev/null 2>&1 &
+python3 -m http.server 8765 --bind 0.0.0.0 --directory srv </dev/null >/dev/null 2>&1 &
 SRV=$!
 # Sin esto el servidor mantiene abierta la salida y el paso nunca termina.
 trap 'kill $SRV 2>/dev/null; adb logcat -d > "$OUT/logcat_completo.txt" 2>/dev/null' EXIT
-adb reverse tcp:8765 tcp:8765
+# Sin «adb reverse»: el emulador descarga directamente del anfitrión
+# (10.0.2.2); mover 137 MB por adb tumbaba la conexión con el emulador.
 adb logcat -c
+# Registro continuo (se conserva aunque el emulador se caiga).
+( "$(type -P adb)" logcat -v time > "$OUT/logcat_vivo.txt" 2>&1 & )
 
 # 1) Instalar la versión 1000 (a mano, como el usuario).
 adb install -r e2e-apk/nutriapp-1000.apk >> "$RES" 2>&1

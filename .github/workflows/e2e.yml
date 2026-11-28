@@ -59,7 +59,7 @@ jobs:
             B=2000; [ "$V" = modelo2 ] && B=2001
             flutter build apk --release --build-name=0.1.$B --build-number=$B --dart-define=NUTRIAPP_VERSION=0.1.$B --dart-define=NUTRIAPP_E2E=true --dart-define=NUTRIAPP_E2E_MODELO=true 2>&1 | tail -n 30
           else
-            export NUTRIAPP_URL_ACTUALIZACIONES=http://127.0.0.1:8765/version.json
+            export NUTRIAPP_URL_ACTUALIZACIONES=http://10.0.2.2:8765/version.json
             flutter build apk --release --build-name=0.1.$V --build-number=$V --dart-define=NUTRIAPP_VERSION=0.1.$V --dart-define=NUTRIAPP_E2E=true --dart-define=NUTRIAPP_SIN_PREPARACION=true 2>&1 | tail -n 30
           fi
           cp build/app/outputs/flutter-apk/app-release.apk e2e-apk/nutriapp-$V.apk
