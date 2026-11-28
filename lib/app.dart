@@ -264,7 +264,10 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
             reloj: widget.reloj);
       case Carpeta.evolucion:
         return PantallaEvolucion(
-            servicio: widget.dependencias.evolucion, reloj: widget.reloj);
+            servicio: widget.dependencias.evolucion,
+            reloj: widget.reloj,
+            clinico: widget.dependencias.clinico,
+            abrirInformes: () => _abrir(Carpeta.informes));
       case Carpeta.escaner:
         return PantallaEscaner(
             servicio: widget.dependencias.escaner,

@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/evolucion/servicio_evolucion.dart';
+import '../../application/evolucion/mediciones_de_informes.dart';
+import '../../application/clinico/servicio_clinico.dart';
 import '../../domain/evolucion/medicion.dart';
 import '../../domain/motor/modelos.dart';
 import '../tema/carpetas.dart';
@@ -18,10 +20,16 @@ String _f(DateTime f) =>
 /// Carpeta EVOLUCIÓN Y PROGRESO (módulo 13, seguimiento básico).
 class PantallaEvolucion extends StatefulWidget {
   const PantallaEvolucion(
-      {super.key, required this.servicio, required this.reloj});
+      {super.key,
+      required this.servicio,
+      required this.reloj,
+      this.clinico,
+      this.abrirInformes});
 
   final ServicioEvolucion servicio;
   final DateTime Function() reloj;
+  final ServicioClinico? clinico;
+  final VoidCallback? abrirInformes;
 
   @override
   State<PantallaEvolucion> createState() => _PantallaEvolucionState();
@@ -62,20 +70,24 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
     if (guardado == true) await _cargar();
   }
 
-  Future<void> _importar() async {
+  Future<void> _importar({bool informes = false}) async {
     setState(() => _importando = true);
     try {
-      final importables =
-          await widget.servicio.buscarImportables(widget.reloj());
+      final importables = informes
+          ? medicionesDeInformes(await widget.clinico!.documentos())
+          : await widget.servicio.buscarImportables(widget.reloj());
       if (!mounted) return;
       if (importables.isEmpty) {
-        _avisar('No hay mediciones nuevas de peso de los últimos 30 días.');
+        _avisar(informes
+            ? 'No hay informes de composición analizados con un pesaje y fecha reconocibles.'
+            : 'No hay mediciones nuevas de peso de los últimos 30 días.');
         return;
       }
       final seleccionadas = await showModalBottomSheet<List<Medicion>>(
         context: context,
         showDragHandle: true,
-        builder: (_) => _SeleccionImportacion(mediciones: importables),
+        builder: (_) =>
+            _SeleccionImportacion(mediciones: importables, deInforme: informes),
       );
       if (seleccionadas == null || !mounted) return;
       final cantidad = await widget.servicio.importar(seleccionadas);
@@ -155,6 +167,31 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
             label: Text(_importando
                 ? 'Consultando Health Connect…'
                 : 'IMPORTAR PESO DE HEALTH CONNECT'),
+          ),
+        ],
+        if (widget.clinico != null) ...[
+          const SizedBox(height: 8),
+          PanelClaro(
+            titulo: 'INFORMES DE COMPOSICIÓN',
+            icono: Icons.picture_as_pdf_outlined,
+            child: Wrap(
+              spacing: 10,
+              runSpacing: 6,
+              children: [
+                if (widget.abrirInformes != null)
+                  OutlinedButton.icon(
+                    onPressed: widget.abrirInformes,
+                    icon: const Icon(Icons.file_upload_outlined),
+                    label: const Text('Adjuntar PDF o imagen'),
+                  ),
+                OutlinedButton.icon(
+                  onPressed:
+                      _importando ? null : () => _importar(informes: true),
+                  icon: const Icon(Icons.fact_check_outlined),
+                  label: const Text('Revisar mediciones propuestas'),
+                ),
+              ],
+            ),
           ),
         ],
         const SizedBox(height: 14),
@@ -827,8 +864,10 @@ class _HojaMedicionState extends State<_HojaMedicion> {
 }
 
 class _SeleccionImportacion extends StatefulWidget {
-  const _SeleccionImportacion({required this.mediciones});
+  const _SeleccionImportacion(
+      {required this.mediciones, required this.deInforme});
   final List<Medicion> mediciones;
+  final bool deInforme;
 
   @override
   State<_SeleccionImportacion> createState() => _SeleccionImportacionState();
@@ -854,7 +893,17 @@ class _SeleccionImportacionState extends State<_SeleccionImportacion> {
                     final m = widget.mediciones[i];
                     return CheckboxListTile(
                       title: Text('${_n(m.pesoKg)} kg · ${_f(m.fecha)}'),
-                      subtitle: Text(m.origen),
+                      subtitle: Text([
+                        m.origen,
+                        if (m.grasaPct case final valor?)
+                          'Grasa corporal: ${_n(valor)} %',
+                        if (m.masaMuscularKg case final valor?)
+                          'Masa muscular: ${_n(valor)} kg',
+                        if (m.musculoEsqueleticoKg case final valor?)
+                          'Músculo esquelético: ${_n(valor)} kg',
+                        if (m.indiceGrasaVisceral case final valor?)
+                          'Grasa visceral: índice ${_n(valor)}',
+                      ].join(' · ')),
                       value: _seleccionadas.contains(m),
                       onChanged: (activar) => setState(() {
                         if (activar == true) {

@@ -126,6 +126,9 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
               if (ok == true) await _s.borrar(d.id);
             },
             alReanalizar: (d) => _s.reanalizar(d.id),
+            alAbrir: (d) => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => _VisorDocumento(documento: d, servicio: _s),
+            )),
             iaLista: ia?.estado == EstadoIa.lista,
           ),
         ],
@@ -224,6 +227,7 @@ class _Documentos extends StatelessWidget {
     required this.preparando,
     required this.alBorrar,
     required this.alReanalizar,
+    required this.alAbrir,
     required this.iaLista,
   });
 
@@ -232,6 +236,7 @@ class _Documentos extends StatelessWidget {
   final int? preparando;
   final void Function(DocumentoClinico) alBorrar;
   final void Function(DocumentoClinico) alReanalizar;
+  final void Function(DocumentoClinico) alAbrir;
   final bool iaLista;
 
   static IconData _icono(TipoDocumento t) => switch (t) {
@@ -287,6 +292,12 @@ class _Documentos extends StatelessWidget {
                                         fontSize: 11,
                                         color: ColoresApp.textoSecundario)),
                               ]),
+                        ),
+                        IconButton(
+                          key: Key('ver_original_${d.id}'),
+                          tooltip: 'Ver documento original',
+                          icon: const Icon(Icons.visibility_outlined, size: 20),
+                          onPressed: () => alAbrir(d),
                         ),
                         if (d.estado == EstadoAnalisis.error && iaLista)
                           IconButton(
@@ -369,4 +380,96 @@ class _Documentos extends StatelessWidget {
       ],
     );
   }
+}
+
+class _VisorDocumento extends StatefulWidget {
+  const _VisorDocumento({required this.documento, required this.servicio});
+
+  final DocumentoClinico documento;
+  final ServicioClinico servicio;
+
+  @override
+  State<_VisorDocumento> createState() => _VisorDocumentoState();
+}
+
+class _VisorDocumentoState extends State<_VisorDocumento> {
+  late final _original = widget.servicio.abrirOriginal(widget.documento);
+  Future<PaginaDocumento>? _folio;
+  int _indice = 0;
+
+  void _ir(DocumentoAbierto documento, int indice) {
+    setState(() {
+      _indice = indice;
+      _folio = documento.pagina(indice);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(widget.documento.nombre)),
+        body: FutureBuilder<DocumentoAbierto?>(
+          future: _original,
+          builder: (context, estado) {
+            if (estado.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            final documento = estado.data;
+            if (estado.hasError || documento == null || documento.total == 0) {
+              return const Center(
+                  child: Text('No se pudo abrir el documento original.'));
+            }
+            _folio ??= documento.pagina(_indice);
+            return Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    IconButton(
+                      tooltip: 'Folio anterior',
+                      onPressed: _indice > 0
+                          ? () => _ir(documento, _indice - 1)
+                          : null,
+                      icon: const Icon(Icons.chevron_left),
+                    ),
+                    Text('Folio ${_indice + 1} de ${documento.total}'),
+                    IconButton(
+                      tooltip: 'Folio siguiente',
+                      onPressed: _indice + 1 < documento.total
+                          ? () => _ir(documento, _indice + 1)
+                          : null,
+                      icon: const Icon(Icons.chevron_right),
+                    ),
+                  ],
+                ),
+                Expanded(
+                  child: FutureBuilder<PaginaDocumento>(
+                    key: ValueKey(_indice),
+                    future: _folio,
+                    builder: (context, estadoFolio) {
+                      if (estadoFolio.connectionState != ConnectionState.done) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final folio = estadoFolio.data;
+                      if (folio == null) {
+                        return const Center(
+                            child: Text('No se pudo leer este folio.'));
+                      }
+                      if (folio.imagen case final imagen?) {
+                        return InteractiveViewer(
+                          child: Center(child: Image.memory(imagen)),
+                        );
+                      }
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.all(18),
+                        child: SelectableText(
+                            folio.texto ?? 'Folio sin contenido visible.'),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      );
 }

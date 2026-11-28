@@ -170,6 +170,13 @@ class ServicioClinico {
 
   Future<List<DocumentoClinico>> documentos() => repositorio.listar();
 
+  Future<DocumentoAbierto?> abrirOriginal(DocumentoClinico documento) async {
+    final original = await repositorio.original(documento.id);
+    if (original == null) return null;
+    return conversor.abrir(documento.nombre, original);
+  }
+
+
   Future<PerfilClinico> perfil() async => evaluarClinica(await repositorio.listar());
 
   Future<InfoIa> infoIa() => ia.info();

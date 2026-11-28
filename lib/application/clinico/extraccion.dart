@@ -21,6 +21,9 @@ Responde ÚNICAMENTE con un objeto JSON válido, sin texto adicional, con esta f
  "alergias":["..."],
  "intolerancias":["..."],
  "recomendaciones":["indicaciones dietéticas o de estilo de vida del profesional"]}
+Para composición corporal, incluye peso, grasa corporal, masa muscular, músculo esquelético e índice
+de grasa visceral en "resultados" únicamente si aparecen. Conserva la unidad tal cual. Expresa la
+grasa visceral como "indice" solo si el documento indica que es un índice o nivel, nunca si es un %.
 Usa punto decimal en los números. Si un dato no aparece, usa null o una lista vacía.''';
 
 String instruccionParaPagina(int pagina, int total) => instruccionPagina
@@ -42,6 +45,9 @@ Extrae SOLO lo que aparece. No inventes nada. Responde ÚNICAMENTE con un objeto
  "resultados":[{"pagina":n,"nombre":"analito tal cual","valor":número,"unidad":"unidad","ref_min":número o null,"ref_max":número o null}],
  "diagnosticos":["..."],"medicacion":["fármaco y pauta"],"alergias":["..."],"intolerancias":["..."],
  "recomendaciones":["indicaciones dietéticas del profesional"]}
+Para composición corporal, incluye peso, grasa corporal, masa muscular, músculo esquelético e índice
+de grasa visceral solo si aparecen, con unidades originales y número de folio. Usa unidad "indice"
+solo si la grasa visceral está expresada como nivel o índice. No conviertas un porcentaje en índice.
 Usa punto decimal. Si no hay datos clínicos, devuelve listas vacías.
 
 $texto''';
@@ -86,7 +92,10 @@ double? _numero(Object? o) {
 List<String> _textos(Object? o) => [
       if (o is List)
         for (final x in o)
-          if (x is String && x.trim().isNotEmpty && x.trim().toLowerCase() != 'null') x.trim(),
+          if (x is String &&
+              x.trim().isNotEmpty &&
+              x.trim().toLowerCase() != 'null')
+            x.trim(),
     ];
 
 /// Alérgenos del Reglamento (UE) 1169/2011 reconocidos en un texto.
@@ -153,10 +162,12 @@ AnalisisPagina? interpretarPagina(String respuesta, int pagina) {
     ));
   }
   for (final d in _textos(j['diagnosticos'])) {
-    hallazgos.add(Hallazgo(tipo: TipoHallazgo.diagnostico, texto: d, pagina: pagina));
+    hallazgos.add(
+        Hallazgo(tipo: TipoHallazgo.diagnostico, texto: d, pagina: pagina));
   }
   for (final m in _textos(j['medicacion'])) {
-    hallazgos.add(Hallazgo(tipo: TipoHallazgo.medicacion, texto: m, pagina: pagina));
+    hallazgos
+        .add(Hallazgo(tipo: TipoHallazgo.medicacion, texto: m, pagina: pagina));
   }
   for (final (clave, tipo) in [
     ('alergias', TipoHallazgo.alergia),
@@ -168,12 +179,14 @@ AnalisisPagina? interpretarPagina(String respuesta, int pagina) {
         hallazgos.add(Hallazgo(tipo: tipo, texto: a, pagina: pagina));
       }
       for (final x in al) {
-        hallazgos.add(Hallazgo(tipo: tipo, texto: a, pagina: pagina, alergeno: x));
+        hallazgos
+            .add(Hallazgo(tipo: tipo, texto: a, pagina: pagina, alergeno: x));
       }
     }
   }
   for (final r in _textos(j['recomendaciones'])) {
-    hallazgos.add(Hallazgo(tipo: TipoHallazgo.recomendacion, texto: r, pagina: pagina));
+    hallazgos.add(
+        Hallazgo(tipo: TipoHallazgo.recomendacion, texto: r, pagina: pagina));
   }
   final f = j['fecha'];
   return AnalisisPagina(
@@ -191,5 +204,7 @@ TipoDocumento tipoDominante(List<TipoDocumento> tipos) {
     if (t != TipoDocumento.otro) c[t] = (c[t] ?? 0) + 1;
   }
   if (c.isEmpty) return TipoDocumento.otro;
-  return (c.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key;
+  return (c.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+      .first
+      .key;
 }
