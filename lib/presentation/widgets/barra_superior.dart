@@ -110,13 +110,36 @@ class BarraSuperior extends StatelessWidget {
                 ),
               ),
               if (enInicio)
-                _BotonRedondo(
-                  key: const Key('boton_ajustes'),
-                  icono: Icons.settings_rounded,
-                  etiqueta: 'Ajustes',
-                  color: ColoresApp.texto,
-                  fondo: Colors.white,
-                  alPulsar: alAjustes,
+                Tooltip(
+                  message: 'Ajustes',
+                  child: Material(
+                    key: const Key('boton_ajustes'),
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: alAjustes,
+                      child: Container(
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFF22E6FF), width: 1.6),
+                          boxShadow: [
+                            BoxShadow(color: const Color(0xFF22E6FF).withValues(alpha: 0.45), blurRadius: 10),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: Image.asset('assets/iconos/ajustes.png',
+                              fit: BoxFit.cover,
+                              semanticLabel: 'Ajustes',
+                              errorBuilder: (context, error, pila) =>
+                                  const Icon(Icons.settings_rounded, color: ColoresApp.texto)),
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
             ],
           ),

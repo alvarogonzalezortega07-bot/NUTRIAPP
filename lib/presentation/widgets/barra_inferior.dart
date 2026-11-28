@@ -187,40 +187,17 @@ class _BotonInicio extends StatelessWidget {
                           offset: const Offset(3, 4)),
                     ],
                   ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(t * 0.26),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFFFFFFF), Color(0xFFF4F1EA), Color(0xFFE6EEFF)],
-                      ),
+                  // Casa 3D realista sobre plataforma holográfica (mismo estilo
+                  // que los iconos de los apartados), a sangre en el botón.
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(t * 0.26),
+                    child: Image.asset(
+                      Carpeta.inicio.imagen,
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.high,
+                      errorBuilder: (context, error, pila) =>
+                          Icon(Icons.home_rounded, size: t * 0.5, color: Carpeta.inicio.colorOscuro),
                     ),
-                    child: Stack(alignment: Alignment.center, children: [
-                      Positioned(
-                        top: 4,
-                        left: 6,
-                        child: Container(
-                          width: t * 0.42,
-                          height: t * 0.16,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            gradient: LinearGradient(colors: [
-                              Colors.white.withValues(alpha: 0.95),
-                              Colors.white.withValues(alpha: 0.0),
-                            ]),
-                          ),
-                        ),
-                      ),
-                      Image.asset(
-                        Carpeta.inicio.imagen,
-                        width: t * 0.62,
-                        height: t * 0.62,
-                        filterQuality: FilterQuality.high,
-                        errorBuilder: (context, error, pila) =>
-                            Icon(Icons.home_rounded, size: t * 0.5, color: Carpeta.inicio.colorOscuro),
-                      ),
-                    ]),
                   ),
                 ),
               ),
