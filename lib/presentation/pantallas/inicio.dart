@@ -82,16 +82,17 @@ class PantallaInicio extends StatelessWidget {
       // fila superior y la inferior (sin deformar) y el resto se reparte
       // como separación entre filas.
       final sobra = math.max(0.0, alto / f - _altoDiseno);
-      final k1 = (1 + sobra / 1100).clamp(1.0, 1.28);
+      final k1 = (1 + sobra / 1100).clamp(1.0, 1.30);
       final k3 = (1 + sobra / 2400).clamp(1.0, 1.12);
-      final extra1 = 275 * (k1 - 1), extra3 = 260 * (k3 - 1), extraPed = 190 * (k3 - 1);
+      final extra1 = 275 * (k1 - 1), extra3 = 260 * (k3 - 1);
+      const extraPed = 0.0;
       final resto = math.max(0.0, sobra - extra1 - extra3 - extraPed);
       final d1 = resto * 0.16;
       final d2 = d1 + extra1 + resto * 0.24;
       final d3 = d2 + resto * 0.20;
       final d4 = d2 + resto * 0.30 + (extra3 - extraPed).clamp(0.0, 999.0);
       double desplazamiento(int fila) => switch (fila) { 1 => d1, 2 => d2, 3 => d3, _ => d4 };
-      double escala(int fila) => switch (fila) { 1 => k1, 2 => 1.0, _ => k3 };
+      double escala(int fila) => switch (fila) { 1 => k1, 3 => k3, _ => 1.0 };
       final yEstado = 1050 + d4 + extraPed;
 
       Widget zona(Key clave, String etiqueta, double x0, double y0, double x1, double y1, VoidCallback al) {
@@ -120,12 +121,21 @@ class PantallaInicio extends StatelessWidget {
       }
 
       // Pieza del diseño con su resplandor de neón.
-      // Rectángulo final de una pieza: agrandada desde su centro horizontal.
+      // Rectángulo final de una pieza. Al agrandarse, las carpetas de los
+      // lados crecen hacia fuera (Perfil e Informes desde el centro; Compra y
+      // Evolución desde los bordes) para no tocarse ni tapar el holograma.
       Rect caja(_Pieza p) {
         final k = escala(p.fila);
         final w = (p.x1 - p.x0) * k, h = (p.y1 - p.y0) * k;
-        final cx = (p.x0 + p.x1) / 2;
-        return Rect.fromLTWH(cx - w / 2, p.y0 + desplazamiento(p.fila), w, h);
+        final top = p.y0 + desplazamiento(p.fila);
+        final izquierda = switch (p.nombre) {
+          'perfil' => 585 - w,
+          'informes' => 615.0,
+          'compra' => p.x0,
+          'evolucion' => p.x1 - w,
+          _ => (p.x0 + p.x1) / 2 - w / 2,
+        };
+        return Rect.fromLTWH(izquierda, top, w, h);
       }
 
       Widget pieza(_Pieza p) {
