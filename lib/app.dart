@@ -263,7 +263,15 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
             Expanded(
               child: KeyedSubtree(
                 key: ValueKey('$_activa-$_generacion'),
-                child: _contenido(),
+                child: _activa == Carpeta.inicio
+                    ? _contenido()
+                    : Theme(
+                        data: Theme.of(context).copyWith(
+                          colorScheme: ColorScheme.fromSeed(seedColor: _activa.colorOscuro),
+                          scaffoldBackgroundColor: _activa.fondoInterior,
+                        ),
+                        child: _contenido(),
+                      ),
               ),
             ),
           ],
