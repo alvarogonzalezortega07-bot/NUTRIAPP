@@ -58,15 +58,15 @@ echo "$A" | grep -qiE "ExternalSources|UnknownSources|settings" && paso "Sin per
 
 # Conceder el permiso (lo que hará el usuario una vez con el interruptor).
 adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow
-adb shell input keyevent 4
+adb shell input keyevent 3
 sleep 3
 
 # 3) Versión nueva con la app abierta → se instala sola al salir de la app.
 publicar 1001
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-sleep 25   # comprueba al abrir/volver y descarga
+sleep 8    # al abrir, Android comprueba la versión y empieza a descargar
 captura 02_abierta
-adb shell input keyevent 3   # botón Inicio: sale de la app
+adb shell input keyevent 3   # botón Inicio: sale de la app (la descarga sigue y se instala al salir)
 T0=$(date +%s)
 if esperar_version 1001 300; then paso "v1000 → v1001 sola al salir de la app (sin toques)" ok; else paso "v1000 → v1001 sola al salir de la app (sin toques)" ko; fi
 echo "Tiempo hasta v1001: $(( $(date +%s) - T0 )) s" >> "$RES"
