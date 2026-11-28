@@ -8,8 +8,8 @@ mkdir -p "$OUT" srv
 RES="$OUT/RESULTADO.md"
 # Ninguna orden de adb puede quedarse colgada: si el emulador se cae, la
 # prueba termina con el motivo en lugar de esperar indefinidamente.
-adb() { timeout 240 command adb "$@"; }
-vivo() { timeout 20 command adb get-state 2>/dev/null | grep -q device; }
+adb() { timeout 240 "$(type -P adb)" "$@"; }
+vivo() { timeout 20 "$(type -P adb)" get-state 2>/dev/null | grep -q device; }
 echo "# E2E actualización · Android API $API" > "$RES"
 fallos=0
 
