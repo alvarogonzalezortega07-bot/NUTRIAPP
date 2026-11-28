@@ -60,6 +60,10 @@ echo "$A" | grep -qiE "ExternalSources|UnknownSources|settings" && paso "Sin per
 adb shell appops set $PKG REQUEST_INSTALL_PACKAGES allow
 adb shell input keyevent 3
 sleep 3
+# Cierre completo antes de reabrir: el emulador por software se cae al
+# volver a enganchar la superficie gráfica de Flutter tras el segundo plano.
+adb shell am force-stop $PKG
+sleep 2
 
 # 3) Versión nueva con la app abierta → se instala sola al salir de la app.
 publicar 1001
