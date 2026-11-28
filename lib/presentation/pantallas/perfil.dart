@@ -393,6 +393,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
             Expanded(
               child: DropdownButtonFormField<Sexo>(
                 key: const Key('campo_sexo'),
+                isExpanded: true,
                 initialValue: _perfil.sexo,
                 decoration: const InputDecoration(labelText: 'Sexo'),
                 items: const [
@@ -680,6 +681,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           DropdownButtonFormField<TipoInstruccion>(
             key: const Key('tipo_instruccion'),
             initialValue: _tipoNueva,
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'Tipo'),
             items: [
               for (final t in TipoInstruccion.values)
