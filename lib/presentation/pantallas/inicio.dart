@@ -78,22 +78,13 @@ class PantallaInicio extends StatelessWidget {
       final f = math.min(r.maxWidth / (_anchoDiseno - 60), r.maxHeight / _altoDiseno);
       final ancho = _anchoDiseno * f;
       final alto = math.max(r.maxHeight, _altoDiseno * f);
-      // Alto sobrante (unidades del diseño): primero se agrandan un poco la
-      // fila superior y la inferior (sin deformar) y el resto se reparte
-      // como separación entre filas.
-      final sobra = math.max(0.0, alto / f - _altoDiseno);
-      final k1 = (1 + sobra / 1100).clamp(1.0, 1.30);
-      final k3 = (1 + sobra / 2400).clamp(1.0, 1.12);
-      final extra1 = 275 * (k1 - 1), extra3 = 260 * (k3 - 1);
-      const extraPed = 0.0;
-      final resto = math.max(0.0, sobra - extra1 - extra3 - extraPed);
-      final d1 = resto * 0.16;
-      final d2 = d1 + extra1 + resto * 0.24;
-      final d3 = d2 + resto * 0.20;
-      final d4 = d2 + resto * 0.30 + (extra3 - extraPed).clamp(0.0, 999.0);
-      double desplazamiento(int fila) => switch (fila) { 1 => d1, 2 => d2, 3 => d3, _ => d4 };
-      double escala(int fila) => switch (fila) { 1 => k1, 3 => k3, _ => 1.0 };
-      final yEstado = 1050 + d4 + extraPed;
+      // Diseño intacto: carpetas con el tamaño y la posición de la imagen,
+      // centradas en vertical; el alto sobrante se reparte por igual encima
+      // y debajo, con el fondo del diseño continuado (sin estirar).
+      final hueco = math.max(0.0, alto / f - _altoDiseno) / 2;
+      double desplazamiento(int fila) => hueco;
+      double escala(int fila) => 1.0;
+      final yEstado = 1050 + hueco;
 
       Widget zona(Key clave, String etiqueta, double x0, double y0, double x1, double y1, VoidCallback al) {
         final w = math.max((x1 - x0) * f, 48.0), h = math.max((y1 - y0) * f, 48.0);
@@ -121,21 +112,10 @@ class PantallaInicio extends StatelessWidget {
       }
 
       // Pieza del diseño con su resplandor de neón.
-      // Rectángulo final de una pieza. Al agrandarse, las carpetas de los
-      // lados crecen hacia fuera (Perfil e Informes desde el centro; Compra y
-      // Evolución desde los bordes) para no tocarse ni tapar el holograma.
+      // Rectángulo final de una pieza (posición del diseño + hueco superior).
       Rect caja(_Pieza p) {
         final k = escala(p.fila);
-        final w = (p.x1 - p.x0) * k, h = (p.y1 - p.y0) * k;
-        final top = p.y0 + desplazamiento(p.fila);
-        final izquierda = switch (p.nombre) {
-          'perfil' => 585 - w,
-          'informes' => 615.0,
-          'compra' => p.x0,
-          'evolucion' => p.x1 - w,
-          _ => (p.x0 + p.x1) / 2 - w / 2,
-        };
-        return Rect.fromLTWH(izquierda, top, w, h);
+        return Rect.fromLTWH(p.x0, p.y0 + desplazamiento(p.fila), (p.x1 - p.x0) * k, (p.y1 - p.y0) * k);
       }
 
       Widget pieza(_Pieza p) {
@@ -191,22 +171,66 @@ class PantallaInicio extends StatelessWidget {
                     width: ancho,
                     height: alto,
                     child: Stack(children: [
-                      // Fondo: la parte de arriba (marca y pulsadores) a escala;
-                      // el resto se extiende hasta la barra inferior.
+                      // Fondo nítido, sin estirar: debajo de las carpetas el del
+                      // diseño; en los huecos, su continuación reflejada.
                       Positioned(
                           left: 0,
-                          top: 0,
+                          top: (_altoArriba + hueco) * f,
                           width: ancho,
-                          height: _altoArriba * f + 0.5,
-                          child: Image.asset('assets/portada/fondo_arriba.jpg',
+                          height: (1306 - _altoArriba) * f,
+                          child: Image.asset('assets/portada/fondo_resto.jpg',
                               fit: BoxFit.fill, excludeFromSemantics: true)),
-                      Positioned(
+                      if (hueco > 0)
+                        Positioned(
                           left: 0,
                           top: _altoArriba * f,
                           width: ancho,
+                          height: hueco * f + 1,
+                          child: ClipRect(
+                            child: Image.asset('assets/portada/fondo_hueco_sup.jpg',
+                                fit: hueco <= 600 ? BoxFit.fitWidth : BoxFit.fill,
+                                alignment: Alignment.bottomCenter,
+                                excludeFromSemantics: true),
+                          ),
+                        ),
+                      if (hueco > 0)
+                        Positioned(
+                          left: 0,
+                          top: (1062 + hueco) * f,
+                          width: ancho,
                           bottom: 0,
-                          child: Image.asset('assets/portada/fondo_resto.jpg',
-                              fit: BoxFit.fill, excludeFromSemantics: true)),
+                          child: ClipRect(
+                            child: Image.asset('assets/portada/fondo_hueco_inf.jpg',
+                                fit: BoxFit.fitWidth, alignment: Alignment.topCenter, excludeFromSemantics: true),
+                          ),
+                        ),
+                      if (hueco > 0)
+                        Positioned(
+                          left: 0,
+                          top: (1062 + hueco + 502) * f,
+                          width: ancho,
+                          bottom: 0,
+                          child: Container(color: const Color(0xFF071A3A)),
+                        ),
+                      // Cabecera (marca, pulsadores y lema), con su borde
+                      // inferior fundido sobre el fondo.
+                      Positioned(
+                        left: 0,
+                        top: 0,
+                        width: ancho,
+                        height: _altoArriba * f + 0.5,
+                        child: ShaderMask(
+                          blendMode: BlendMode.dstIn,
+                          shaderCallback: (b) => LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: const [Colors.white, Colors.white, Color(0x00FFFFFF)],
+                            stops: [0, hueco > 0 ? 0.94 : 1.0, 1],
+                          ).createShader(b),
+                          child: Image.asset('assets/portada/fondo_arriba.jpg',
+                              fit: BoxFit.fill, excludeFromSemantics: true),
+                        ),
+                      ),
                       for (final p in _piezas) pieza(p),
                       // Marca (accesible) y versión instalada.
                       Positioned(

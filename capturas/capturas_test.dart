@@ -86,6 +86,8 @@ void main() {
         for (final a in [
           'assets/portada/fondo_arriba.jpg',
           'assets/portada/fondo_resto.jpg',
+          'assets/portada/fondo_hueco_sup.jpg',
+          'assets/portada/fondo_hueco_inf.jpg',
           for (final n in ['perfil', 'informes', 'suplementacion', 'dietaActual', 'misDietas', 'compra', 'evolucion', 'pedestal'])
             'assets/portada/p_$n.png',
           'assets/portada/perfil_holograma.png',

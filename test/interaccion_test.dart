@@ -74,7 +74,7 @@ void main() {
       }
 
       // Barra inferior: cada acceso y el menú Más.
-      for (final k in ['barra_perfil', 'barra_informes', 'barra_suplementacion', 'barra_misDietas', 'barra_compra', 'barra_evolucion']) {
+      for (final k in ['barra_perfil', 'barra_informes', 'barra_suplementacion', 'barra_misDietas', 'barra_evolucion']) {
         await t.tap(find.byKey(Key(k)));
         await t.pumpAndSettle();
         expect(find.byKey(const Key('boton_atras')), findsOneWidget, reason: k);

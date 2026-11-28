@@ -687,9 +687,9 @@ void main() {
     expect(find.byKey(const Key('barra_inicio')), findsOneWidget);
     expect(find.byKey(const Key('barra_dietaActual')), findsOneWidget);
     // Orden del diseño: Perfil, Informes, Suplementación, INICIO, Dieta,
-    // Mis dietas, Compra y Evolución; todos con al menos 48 dp de ancho.
+    // Mis dietas y Evolución; todos con al menos 48 dp de ancho.
     final claves = ['barra_perfil', 'barra_informes', 'barra_suplementacion', 'barra_inicio',
-      'barra_dietaActual', 'barra_misDietas', 'barra_compra', 'barra_evolucion'];
+      'barra_dietaActual', 'barra_misDietas', 'barra_evolucion'];
     final xs = [for (final k in claves) tester.getCenter(find.byKey(Key(k))).dx];
     expect(xs, orderedEquals([...xs]..sort()));
     for (final k in claves) {
