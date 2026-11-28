@@ -755,22 +755,24 @@ def dieta():
 
 
 def mis_dietas():
-    # Tableta holográfica con el plan semanal y un plato encima.
-    vidrio = material("tablet", "#D9FBFF", 0.04, transmision=0.7, emision="#0E7A9A", fuerza=0.6)
-    inc = math.radians(-35)
-    cubo((1.4, 1.0, 0.05), (0, 0.25, 0.75), vidrio, rot=(inc, 0, 0), bisel=0.04)
+    # Pantalla holográfica de pie con el plan semanal (cuadrícula de colores)
+    # y un plato saludable delante.
+    vidrio = material("tablet", "#D9FBFF", 0.04, transmision=0.7, emision="#0E7A9A", fuerza=0.7)
+    rz = math.radians(12)
+    cubo((1.35, 0.04, 1.0), (-0.1, 0.35, 0.95), vidrio, rot=(math.radians(-8), 0, rz), bisel=0.03)
     cols = ["#22E6FF", "#7CFF8A", "#FF8A2A", "#FF5C8A", "#FFD24A"]
     for f in range(3):
         for c in range(4):
             col = cols[(f + c) % 5]
             m = material(f"celda{f}{c}", col, 0.3, emision=col, fuerza=5)
-            y = -0.28 + f * 0.28
-            cubo((0.26, 0.2, 0.02), (-0.48 + c * 0.32, 0.25 + y * math.cos(inc), 0.78 + y * -math.sin(inc) * -1),
-                 m, rot=(inc, 0, 0), bisel=0.02)
-    cuenco((0.35, -0.45, 0.32), 0.42)
-    tomate((0.3, -0.45, 0.24), 0.13)
-    hojas((0.42, -0.42, 0.17), 4, 0.2)
-    naranja_entera((-0.5, -0.5, 0.3), 0.3)
+            dx = -0.45 + c * 0.3
+            cubo((0.24, 0.03, 0.2), (-0.1 + dx * math.cos(rz), 0.32 + dx * math.sin(rz), 1.22 - f * 0.27), m,
+                 rot=(math.radians(-8), 0, rz), bisel=0.02)
+    cuenco((0.3, -0.45, 0.32), 0.45)
+    tomate((0.22, -0.45, 0.25), 0.14)
+    tomate((0.42, -0.35, 0.25), 0.12)
+    hojas((0.35, -0.5, 0.18), 5, 0.2)
+    naranja_entera((-0.55, -0.45, 0.3), 0.3)
     renderizar("misDietas")
 
 
@@ -821,24 +823,22 @@ def evolucion():
 
 
 def escaner():
-    # Móvil escaneando una manzana con un haz láser.
+    # Móvil escaneando una manzana con un haz de luz.
     cuerpo = M("movil", "#2A3550", 0.2, metal=0.6)
     pantalla = material("pantalla", "#22E6FF", 0.1, emision="#0FB5E0", fuerza=2.5)
     marco = material("marco_scan", "#7CFF8A", 0.2, emision="#7CFF8A", fuerza=8)
-    rz = math.radians(30)
-    rot = (math.radians(-8), 0, rz)
-    c = Vector((0.45, -0.45, 0.8))
-    cubo((0.72, 0.07, 1.4), c, cuerpo, rot=rot, bisel=0.07)
-    frente = Vector((-math.sin(rz) * 0, -math.cos(rz), 0)) * 0.045
+    rz = math.radians(55)
+    rot = (math.radians(-10), 0, rz)
+    c = Vector((0.6, -0.15, 0.75))
+    cubo((0.65, 0.07, 1.3), c, cuerpo, rot=rot, bisel=0.07)
     frente = Vector((math.sin(rz) * 0.045, -math.cos(rz) * 0.045, 0))
-    cubo((0.62, 0.02, 1.25), c + frente, pantalla, rot=rot, bisel=0.03)
-    # Marco de escaneo en la pantalla.
-    for dz in (-0.25, 0.25):
-        cubo((0.42, 0.02, 0.025), c + frente * 1.6 + Vector((0, 0, dz)), marco, rot=rot, bisel=0)
-    esfera(0.5, (-0.45, 0.4, 0.48), M("manzana_r", "#E3141C", 0.12, barniz=1.0, sss=0.15), escala=(1, 1, 0.92))
-    cilindro(0.03, 0.25, (-0.45, 0.4, 0.98), M("rabo_r", "#6B3A1E", 0.5), rot=(0.25, 0, 0), bisel=0)
-    esfera(0.17, (-0.33, 0.4, 1.02), M("hoja_r", "#2FB03A", 0.3, sss=0.2), escala=(1, 0.45, 0.1), rot=(0, -0.5, 0.3))
-    haz((0.3, -0.25, 0.85), (-0.45, 0.4, 0.5), 0.3)
+    cubo((0.56, 0.02, 1.15), c + frente, pantalla, rot=rot, bisel=0.03)
+    for dz in (-0.22, 0.22):
+        cubo((0.38, 0.02, 0.025), c + frente * 1.6 + Vector((0, 0, dz)), marco, rot=rot, bisel=0)
+    esfera(0.5, (-0.4, -0.25, 0.48), M("manzana_r", "#E3141C", 0.12, barniz=1.0, sss=0.15), escala=(1, 1, 0.92))
+    cilindro(0.03, 0.25, (-0.4, -0.25, 0.98), M("rabo_r", "#6B3A1E", 0.5), rot=(0.25, 0, 0), bisel=0)
+    esfera(0.17, (-0.28, -0.25, 1.02), M("hoja_r", "#2FB03A", 0.3, sss=0.2), escala=(1, 0.45, 0.1), rot=(0, -0.5, 0.3))
+    haz((0.45, -0.1, 0.75), (-0.4, -0.25, 0.5), 0.3)
     renderizar("escaner")
 
 
