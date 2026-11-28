@@ -73,29 +73,51 @@ class PantallaInicio extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 18),
-              _TarjetaDietaActual(
-                titulo: tituloDietaDelMes(fecha),
-                plan: planDelMes,
-                alPulsar: () => alAbrir(Carpeta.dietaActual),
-              ),
-              const SizedBox(height: 18),
-              const _TituloZona('GESTIÓN Y SEGUIMIENTO'),
-              const SizedBox(height: 10),
-              GridView.count(
-                crossAxisCount: esTableta ? 5 : 3,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: esTableta ? 0.92 : 0.86,
-                children: [
-                  for (final c in Carpeta.gestion)
-                    _TarjetaGestion(
-                        key: Key('portada_${c.name}'),
-                        carpeta: c,
-                        alPulsar: () => alAbrir(c)),
-                ],
-              ),
+              if (esTableta)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(child: Column(children: [
+                      for (final carpeta in [Carpeta.suplementacion, Carpeta.compra])
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 18),
+                          child: SizedBox(height: 150, width: double.infinity,
+                            child: _TarjetaGestion(key: Key('portada_${carpeta.name}'), carpeta: carpeta, alPulsar: () => alAbrir(carpeta))),
+                        ),
+                    ])),
+                    const SizedBox(width: 18),
+                    Expanded(flex: 2, child: _TarjetaDietaActual(
+                      titulo: tituloDietaDelMes(fecha), plan: planDelMes,
+                      alPulsar: () => alAbrir(Carpeta.dietaActual))),
+                    const SizedBox(width: 18),
+                    Expanded(child: Column(children: [
+                      for (final carpeta in [Carpeta.misDietas, Carpeta.escaner])
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 18),
+                          child: SizedBox(height: 150, width: double.infinity,
+                            child: _TarjetaGestion(key: Key('portada_${carpeta.name}'), carpeta: carpeta, alPulsar: () => alAbrir(carpeta))),
+                        ),
+                    ])),
+                  ],
+                )
+              else ...[
+                _TarjetaDietaActual(titulo: tituloDietaDelMes(fecha), plan: planDelMes,
+                    alPulsar: () => alAbrir(Carpeta.dietaActual)),
+                const SizedBox(height: 18),
+                GridView.count(
+                  crossAxisCount: 2, shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 16, crossAxisSpacing: 16, childAspectRatio: 1.15,
+                  children: [
+                    for (final carpeta in [Carpeta.suplementacion, Carpeta.misDietas, Carpeta.compra, Carpeta.escaner])
+                      _TarjetaGestion(key: Key('portada_${carpeta.name}'), carpeta: carpeta, alPulsar: () => alAbrir(carpeta)),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 16),
+              SizedBox(height: 110, child: _TarjetaGestion(
+                key: const Key('portada_evolucion'), carpeta: Carpeta.evolucion,
+                alPulsar: () => alAbrir(Carpeta.evolucion))),
               const SizedBox(height: 18),
             ],
           ),
