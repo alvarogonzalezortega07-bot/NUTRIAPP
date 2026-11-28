@@ -4,35 +4,35 @@ import 'package:material_ui/material_ui.dart';
 /// Portada, barra inferior y cabeceras usan siempre esta misma fuente.
 enum Carpeta {
   inicio('INICIO', 'Inicio', 'Tu resumen nutricional', Icons.home_rounded,
-      Color(0xFF6FD08C), Color(0xFF2E7D4F)),
-  // Verde hoja: identidad y salud personal.
+      Color(0xFF3FE0FF), Color(0xFF1456C8)),
+  // Cian clínico: identidad y cuerpo (como en la portada de referencia).
   perfil('PERFIL NUTRICIONAL', 'Perfil', 'Datos, objetivos y preferencias',
-      Icons.person_rounded, Color(0xFF2BD47D), Color(0xFF0A8F5A)),
-  // Azul clínico: analíticas e informes.
+      Icons.person_rounded, Color(0xFF38C8FF), Color(0xFF1252C4)),
+  // Violeta: analíticas e informes.
   informes('INFORMES CLÍNICOS PERSONALES', 'Informes',
       'Analíticas, estudios y documentos', Icons.biotech_rounded,
-      Color(0xFF4FA3FF), Color(0xFF2F46D6)),
-  // Naranja mandarina: el plato del mes.
+      Color(0xFFC07BFF), Color(0xFF5B1BC4)),
+  // Verde lima: el plato del mes (carpeta central).
   dietaActual('DIETA ACTUAL', 'Dieta', 'Tu plan del mes en curso',
-      Icons.restaurant_menu_rounded, Color(0xFFFF9A3C), Color(0xFFF2462E)),
-  // Ámbar trigo: archivo de planes mensuales.
+      Icons.restaurant_menu_rounded, Color(0xFF8CF03C), Color(0xFF1E9E1A)),
+  // Magenta: archivo de planes mensuales.
   misDietas('MIS DIETAS', 'Mis dietas', 'Archivo mensual de planes',
-      Icons.menu_book_rounded, Color(0xFFF7B733), Color(0xFFD9661F)),
-  // Violeta arándano: cápsulas y suplementos.
+      Icons.menu_book_rounded, Color(0xFFFF5CC8), Color(0xFFB0127A)),
+  // Naranja: cápsulas y suplementos.
   suplementacion('SUPLEMENTACIÓN', 'Suplementos',
       'Evaluación mensual con evidencia', Icons.medication_rounded,
-      Color(0xFFB56CFF), Color(0xFF6B2FD1)),
-  // Turquesa agua: progreso y composición corporal.
+      Color(0xFFFFB627), Color(0xFFE2580B)),
+  // Turquesa agua: progreso y composición corporal (dentro de Perfil).
   evolucion('EVOLUCIÓN Y PROGRESO', 'Evolución',
       'Mediciones, tendencias y proyecciones', Icons.monitor_heart_rounded,
-      Color(0xFF1FD1C1), Color(0xFF0A7FA8)),
-  // Frambuesa: escáner de etiquetas.
+      Color(0xFF2FD8E8), Color(0xFF0A72A8)),
+  // Verde azulado: escáner de etiquetas.
   escaner('ESCÁNER DE ALIMENTOS', 'Escáner',
       'Etiquetas, ingredientes y aditivos', Icons.document_scanner_rounded,
-      Color(0xFFFF6FA3), Color(0xFFD61F69)),
-  // Limón: cesta de la compra.
+      Color(0xFF2EE6B8), Color(0xFF0B7F74)),
+  // Azul: cesta de la compra.
   compra('LISTA DE LA COMPRA', 'Compra', 'Cantidades del plan vigente',
-      Icons.shopping_basket_rounded, Color(0xFFFFD43B), Color(0xFFF08C00));
+      Icons.shopping_basket_rounded, Color(0xFF4DA6FF), Color(0xFF1A3FC4));
 
   const Carpeta(this.titulo, this.etiquetaCorta, this.descripcion, this.icono,
       this.colorClaro, this.colorOscuro);
@@ -51,8 +51,32 @@ enum Carpeta {
       );
 
   /// Color del texto sobre el degradado de la carpeta (contraste accesible).
-  Color get textoSobreColor =>
-      this == Carpeta.compra ? const Color(0xFF2A1E00) : Colors.white;
+  Color get textoSobreColor => Colors.white;
+
+  /// Nombre en la portada y en la barra inferior (como en el diseño).
+  String get tituloPortada => switch (this) {
+        inicio => 'INICIO',
+        perfil => 'PERFIL\nNUTRICIONAL',
+        informes => 'INFORMES\nCLÍNICOS\nPERSONALES',
+        dietaActual => 'DIETA\nACTUAL',
+        misDietas => 'MIS\nDIETAS',
+        suplementacion => 'SUPLEMENTACIÓN',
+        evolucion => 'EVOLUCIÓN',
+        escaner => 'ESCÁNER\nDE ALIMENTOS',
+        compra => 'LISTA DE\nLA COMPRA',
+      };
+
+  /// Etiqueta de dos líneas en la barra inferior.
+  String get etiquetaBarra => switch (this) {
+        perfil => 'PERFIL\nNUTRICIONAL',
+        informes => 'INFORMES\nCLÍNICOS',
+        suplementacion => 'SUPLEMEN-\nTACIÓN',
+        dietaActual => 'DIETA\nACTUAL',
+        misDietas => 'MIS\nDIETAS',
+        compra => 'LISTA\nCOMPRA',
+        escaner => 'ESCÁNER\nALIMENTOS',
+        _ => titulo,
+      };
 
   /// Carpetas de la zona inferior de la portada (gestión y seguimiento).
   static const List<Carpeta> gestion = [
@@ -63,13 +87,13 @@ enum Carpeta {
     compra,
   ];
 
-  /// Accesos de la barra inferior a izquierda y derecha del botón central.
-  /// Compra y Escáner no van en la barra: se abren desde la portada.
-  static const List<Carpeta> barraIzquierda = [perfil, informes];
-  static const List<Carpeta> barraDerecha = [dietaActual, misDietas];
+  /// Accesos de la barra inferior a izquierda y derecha del botón central
+  /// (los siete apartados de la portada; Evolución se abre desde Perfil).
+  static const List<Carpeta> barraIzquierda = [perfil, informes, suplementacion];
+  static const List<Carpeta> barraDerecha = [dietaActual, misDietas, compra, escaner];
 
   /// Fondo suave del interior de cada apartado, acorde con su tema.
-  Color get fondoInterior => Color.lerp(const Color(0xFFFBFAF7), colorClaro, 0.16)!;
+  Color get fondoInterior => Color.lerp(const Color(0xFFF2F8FF), colorClaro, 0.14)!;
 
   /// Ilustración 3D realista del apartado (render propio con Blender, ver
   /// herramientas/iconos3d).

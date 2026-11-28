@@ -1,12 +1,11 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
-import 'icono_carpeta.dart';
+import 'estilo.dart';
 
-/// Barra inferior con los mismos iconos 3D de la portada: Perfil, Informes,
-/// INICIO (botón central destacado con la casa), Dieta y Mis dietas. El resto
-/// de apartados (Suplementos, Evolución, Escáner, Compra) se abre desde la
-/// portada.
+/// Barra inferior de cristal con los siete apartados de la portada y el
+/// botón INICIO central (casa de neón), igual en la portada y en los
+/// interiores, como en el diseño de referencia.
 class BarraInferior extends StatelessWidget {
   const BarraInferior({
     super.key,
@@ -19,45 +18,48 @@ class BarraInferior extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      elevation: 16,
-      shadowColor: const Color(0x33000000),
+    Widget elemento(Carpeta c) => Expanded(
+          flex: 10,
+          child: _Elemento(
+            key: Key('barra_${c.name}'),
+            carpeta: c,
+            activa: c == activa || (c == Carpeta.perfil && activa == Carpeta.evolucion),
+            alPulsar: () => alSeleccionar(c),
+          ),
+        );
+    return Container(
+      color: azulNoche,
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 78,
-          child: Row(
-            children: [
-              for (final c in Carpeta.barraIzquierda)
-                Expanded(
-                  child: _Elemento(
-                    key: Key('barra_${c.name}'),
-                    etiqueta: c.etiquetaCorta,
-                    carpeta: c,
-                    color: c.colorOscuro,
-                    activa: c == activa,
-                    alPulsar: () => alSeleccionar(c),
-                  ),
-                ),
-              Expanded(
-                child: _BotonInicio(
-                  activa: activa == Carpeta.inicio,
-                  alPulsar: () => alSeleccionar(Carpeta.inicio),
-                ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+          child: Container(
+            height: 76,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(26),
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF1B4F9A), Color(0xFF0C2A5C), Color(0xFF0A1F45)],
               ),
-              for (final c in Carpeta.barraDerecha)
+              border: Border.all(color: neonCian.withValues(alpha: 0.85), width: 1.4),
+              boxShadow: [
+                BoxShadow(color: neonCian.withValues(alpha: 0.35), blurRadius: 14),
+                const BoxShadow(color: Color(0x55FF9A2E), blurRadius: 10, offset: Offset(-30, 6)),
+              ],
+            ),
+            child: Row(
+              children: [
+                for (final c in Carpeta.barraIzquierda) elemento(c),
                 Expanded(
-                  child: _Elemento(
-                    key: Key('barra_${c.name}'),
-                    etiqueta: c.etiquetaCorta,
-                    carpeta: c,
-                    color: c.colorOscuro,
-                    activa: c == activa,
-                    alPulsar: () => alSeleccionar(c),
-                  ),
+                  flex: 14,
+                  child: _BotonInicio(
+                      activa: activa == Carpeta.inicio,
+                      alPulsar: () => alSeleccionar(Carpeta.inicio)),
                 ),
-            ],
+                for (final c in Carpeta.barraDerecha) elemento(c),
+              ],
+            ),
           ),
         ),
       ),
@@ -68,17 +70,12 @@ class BarraInferior extends StatelessWidget {
 class _Elemento extends StatelessWidget {
   const _Elemento({
     super.key,
-    required this.etiqueta,
     required this.carpeta,
-    required this.color,
     required this.activa,
     required this.alPulsar,
   });
 
-  final String etiqueta;
-
   final Carpeta carpeta;
-  final Color color;
   final bool activa;
   final VoidCallback alPulsar;
 
@@ -88,69 +85,65 @@ class _Elemento extends StatelessWidget {
     return Semantics(
       button: true,
       selected: activa,
-      label: etiqueta,
+      label: c.etiquetaCorta,
       excludeSemantics: true,
       child: InkWell(
+        borderRadius: BorderRadius.circular(16),
         onTap: alPulsar,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOutBack,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-              decoration: BoxDecoration(
-                color: activa ? color.withValues(alpha: 0.14) : null,
-                borderRadius: BorderRadius.circular(14),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          margin: const EdgeInsets.symmetric(horizontal: 1, vertical: 4),
+          decoration: activa
+              ? BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  color: c.colorClaro.withValues(alpha: 0.18),
+                  border: Border.all(color: c.colorClaro, width: 1.4),
+                  boxShadow: [BoxShadow(color: c.colorClaro.withValues(alpha: 0.55), blurRadius: 10)],
+                )
+              : null,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                height: 30,
+                child: Image.asset(c.imagen,
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
+                    errorBuilder: (context, error, pila) => Icon(c.icono, color: Colors.white, size: 24)),
               ),
-              child: AnimatedScale(
-                duration: const Duration(milliseconds: 220),
-                curve: Curves.easeOutBack,
-                scale: activa ? 1.12 : 1.0,
-                child: IconoCarpeta(carpeta: c, tamano: 32),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  c.etiquetaBarra,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  style: const TextStyle(
+                    fontSize: 9,
+                    height: 1.05,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 3),
-            Text(
-              etiqueta,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: activa ? FontWeight.w800 : FontWeight.w500,
-                color: activa ? color : ColoresApp.textoSecundario,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// Botón INICIO central: casa 3D realista sobre un pulsador cuadrado con
-/// aro arcoíris que reúne los colores de todos los apartados, brillo de
-/// cristal y halo. Sobresale de la barra y late suavemente al estar activo.
+/// Botón INICIO central: casa de neón en un pulsador de cristal que
+/// sobresale de la barra.
 class _BotonInicio extends StatelessWidget {
   const _BotonInicio({required this.activa, required this.alPulsar});
 
   final bool activa;
   final VoidCallback alPulsar;
 
-  static final _arcoiris = SweepGradient(colors: [
-    Carpeta.perfil.colorClaro,
-    Carpeta.informes.colorClaro,
-    Carpeta.suplementacion.colorClaro,
-    Carpeta.escaner.colorClaro,
-    Carpeta.dietaActual.colorClaro,
-    Carpeta.compra.colorClaro,
-    Carpeta.evolucion.colorClaro,
-    Carpeta.perfil.colorClaro,
-  ]);
-
   @override
   Widget build(BuildContext context) {
-    const t = 54.0;
     return Semantics(
       button: true,
       selected: activa,
@@ -160,62 +153,39 @@ class _BotonInicio extends StatelessWidget {
         key: const Key('barra_inicio'),
         behavior: HitTestBehavior.opaque,
         onTap: alPulsar,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            Transform.translate(
-              offset: const Offset(0, -6),
-              child: AnimatedScale(
-                duration: const Duration(milliseconds: 260),
-                curve: Curves.easeOutBack,
-                scale: activa ? 1.08 : 1.0,
-                child: Container(
-                  width: t,
-                  height: t,
-                  padding: const EdgeInsets.all(3),
-                  decoration: BoxDecoration(
-                    gradient: _arcoiris,
-                    borderRadius: BorderRadius.circular(t * 0.30),
-                    boxShadow: [
-                      BoxShadow(
-                          color: Carpeta.informes.colorClaro.withValues(alpha: activa ? 0.55 : 0.35),
-                          blurRadius: activa ? 18 : 12,
-                          offset: const Offset(-3, 4)),
-                      BoxShadow(
-                          color: Carpeta.dietaActual.colorClaro.withValues(alpha: activa ? 0.55 : 0.35),
-                          blurRadius: activa ? 18 : 12,
-                          offset: const Offset(3, 4)),
-                    ],
-                  ),
-                  // Casa 3D realista sobre plataforma holográfica (mismo estilo
-                  // que los iconos de los apartados), a sangre en el botón.
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(t * 0.26),
-                    child: Image.asset(
-                      Carpeta.inicio.imagen,
-                      fit: BoxFit.cover,
-                      filterQuality: FilterQuality.high,
-                      errorBuilder: (context, error, pila) =>
-                          Icon(Icons.home_rounded, size: t * 0.5, color: Carpeta.inicio.colorOscuro),
-                    ),
-                  ),
+        child: Center(
+          child: AnimatedScale(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutBack,
+            scale: activa ? 1.06 : 1.0,
+            child: Container(
+              width: 64,
+              height: 70,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(18),
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF2A6FD0), Color(0xFF0E3478)],
                 ),
+                border: Border.all(color: neonCian, width: 2),
+                boxShadow: [BoxShadow(color: neonCian.withValues(alpha: activa ? 0.8 : 0.5), blurRadius: activa ? 18 : 12)],
+              ),
+              child: const Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.home_outlined,
+                      color: Colors.white, size: 34, shadows: [Shadow(color: neonCian, blurRadius: 10)]),
+                  Text('INICIO',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          shadows: [Shadow(color: neonCian, blurRadius: 6)])),
+                ],
               ),
             ),
-            ShaderMask(
-              shaderCallback: (r) => LinearGradient(colors: [
-                Carpeta.perfil.colorOscuro,
-                Carpeta.informes.colorOscuro,
-                Carpeta.dietaActual.colorOscuro,
-              ]).createShader(r),
-              child: Text('Inicio',
-                  style: TextStyle(
-                      fontSize: 11.5,
-                      color: Colors.white,
-                      fontWeight: activa ? FontWeight.w900 : FontWeight.w800)),
-            ),
-            const SizedBox(height: 6),
-          ],
+          ),
         ),
       ),
     );

@@ -10,12 +10,18 @@ import 'preparacion.dart';
 import '../../application/sistema/servicio_sistema.dart';
 import '../../application/ajustes/servicio_ajustes.dart';
 import '../../application/clinico/servicio_clinico.dart';
+import '../../application/perfil/repositorio_perfil.dart';
+import '../../domain/perfil/perfil.dart';
+import '../widgets/estilo.dart';
 
 /// Ajustes. Incluye las copias de seguridad cifradas (crear, verificar y
 /// restaurar). Devuelve `true` al cerrarse si se han restaurado datos.
 class PantallaAjustes extends StatefulWidget {
   const PantallaAjustes(
-      {super.key, required this.copias, this.actualizacion, this.ajustes, this.clinico, this.sistema});
+      {super.key, required this.copias, this.actualizacion, this.ajustes, this.clinico, this.sistema, this.perfiles});
+
+  /// Para el «Objetivo principal» de la configuración general.
+  final RepositorioPerfil? perfiles;
 
   final ServicioCopias copias;
   final ServicioAjustes? ajustes;
@@ -35,10 +41,73 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   bool _ocupado = false;
   bool _restaurado = false;
 
+  PerfilNutricional? _perfil;
+  final _nombre = TextEditingController();
+  final _correo = TextEditingController();
+  final _scroll = ScrollController();
+  final _secciones = {for (final s in _menu) s.$2: GlobalKey()};
+
+  static const _menu = [
+    (Icons.settings_rounded, 'GENERAL'),
+    (Icons.shield_rounded, 'CUENTA Y SEGURIDAD'),
+    (Icons.palette_rounded, 'APARIENCIA Y VISUALIZACIÓN'),
+    (Icons.memory_rounded, 'IA Y ANÁLISIS'),
+    (Icons.cloud_upload_rounded, 'COPIA DE SEGURIDAD'),
+    (Icons.link_rounded, 'INTEGRACIONES'),
+    (Icons.notifications_rounded, 'NOTIFICACIONES'),
+    (Icons.language_rounded, 'IDIOMA Y REGIÓN'),
+    (Icons.accessibility_new_rounded, 'ACCESIBILIDAD'),
+    (Icons.info_rounded, 'INFORMACIÓN'),
+  ];
+
   @override
   void initState() {
     super.initState();
     _cargar();
+    final g = widget.ajustes?.general.value;
+    _nombre.text = g?.nombre ?? '';
+    _correo.text = g?.correo ?? '';
+    widget.perfiles?.cargar().then((p) {
+      if (mounted) setState(() => _perfil = p);
+    }).catchError((Object _) {});
+  }
+
+  @override
+  void dispose() {
+    _nombre.dispose();
+    _correo.dispose();
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _irA(String seccion) {
+    final c = _secciones[seccion]?.currentContext;
+    if (c != null) {
+      Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+    }
+  }
+
+  Future<void> _guardarGeneral(PreferenciasGenerales Function(PreferenciasGenerales) cambio) async {
+    final a = widget.ajustes;
+    if (a == null) return;
+    await a.cambiarGeneral(cambio(a.general.value));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _guardarVisual(PreferenciasVisuales Function(PreferenciasVisuales) cambio) async {
+    final a = widget.ajustes;
+    if (a == null) return;
+    await a.cambiarVisual(cambio(a.visual.value));
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _cambiarObjetivo(Objetivo? o) async {
+    final repo = widget.perfiles;
+    final p = _perfil;
+    if (repo == null || p == null) return;
+    final nuevo = p.copiar(objetivo: () => o);
+    await repo.guardar(nuevo);
+    if (mounted) setState(() => _perfil = nuevo);
   }
 
   Future<void> _cargar() async {
@@ -180,188 +249,533 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     m.showSnackBar(SnackBar(content: Text('Restaurados $n documentos.')));
   }
 
+  Widget _seccion(String nombre, Widget panel) => KeyedSubtree(key: _secciones[nombre], child: panel);
+
+  Widget _fila(IconData icono, String texto, Widget derecha, {Key? key, VoidCallback? alPulsar}) => InkWell(
+        key: key,
+        onTap: alPulsar,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: decoracionCristal(neonCian, radio: 12),
+          child: Row(children: [
+            Icon(icono, color: const Color(0xFF1252C4), size: 20),
+            const SizedBox(width: 10),
+            Expanded(child: Text(texto, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5))),
+            derecha,
+          ]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
-    final c = Carpeta.perfil;
+    const azul = Color(0xFF1252C4);
+    final aj = widget.ajustes;
+    final g = aj?.general.value ?? const PreferenciasGenerales();
+    final v = aj?.visual.value ?? const PreferenciasVisuales();
+    final ancho = MediaQuery.sizeOf(context).width;
+    final doble = ancho >= 760;
+    Widget pareja(Widget a, Widget b) => doble
+        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: a),
+            const SizedBox(width: 12),
+            Expanded(child: b),
+          ])
+        : Column(children: [a, b]);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) Navigator.pop(context, _restaurado);
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('AJUSTES')),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Container(
-              key: const Key('seccion_copias'),
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(24),
-                gradient: c.degradado,
-                boxShadow: [
-                  BoxShadow(
-                      color: c.colorOscuro.withValues(alpha: 0.3),
-                      blurRadius: 16,
-                      offset: const Offset(0, 8)),
-                ],
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Row(children: [
-                    Icon(Icons.shield_rounded, color: Colors.white, size: 30),
-                    SizedBox(width: 10),
-                    Expanded(
-                      child: Text('COPIAS DE SEGURIDAD',
-                          style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 17)),
-                    ),
-                  ]),
-                  const SizedBox(height: 8),
-                  if (_automatica != null) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            _automatica!
-                                ? '☁️ Copia automática: ACTIVA'
-                                : '☁️ Copia automática: INACTIVA',
-                            key: const Key('estado_copia_auto'),
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w900,
-                                fontSize: 15),
-                          ),
-                          const SizedBox(height: 4),
-                          const Text(
-                            'No tienes que hacer nada: cada cambio guarda al '
-                            'instante una versión cifrada de tus datos en el '
-                            'dispositivo (se conservan las 10 últimas de cada '
-                            'apartado). Además, Android sube la carpeta cifrada '
-                            'a tu cuenta de Google automáticamente (con Wi-Fi y '
-                            'cargando) y, al instalar la app en una tablet nueva '
-                            'con la misma cuenta, tus datos vuelven solos.',
-                            style: TextStyle(color: Colors.white, fontSize: 12.5),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  Text(
-                    _ultima == null
-                        ? 'Aún no has hecho ninguna copia.'
-                        : 'Última copia: ${_fecha(_ultima!)}',
-                    key: const Key('estado_copia'),
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+        backgroundColor: const Color(0xFFEAF3FB),
+        body: Stack(children: [
+          const Positioned.fill(child: FondoConfort(carpeta: Carpeta.inicio)),
+          Column(children: [
+            _cabecera(),
+            MenuApartado(
+              key: const Key('menu_ajustes'),
+              color: azul,
+              opciones: _menu,
+              seleccion: -1,
+              alElegir: (i) => _irA(_menu[i].$2),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                controller: _scroll,
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
+                child: Column(children: [
+                  _seccion('GENERAL', _panelGeneral(g)),
+                  _seccion('APARIENCIA Y VISUALIZACIÓN', _panelApariencia(v)),
+                  pareja(
+                    _seccion('CUENTA Y SEGURIDAD', _panelCuenta()),
+                    _seccion('COPIA DE SEGURIDAD', _panelCopias()),
                   ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'Incluye todos tus datos: perfil, todas las versiones de tus '
-                    'dietas, marcas de la compra y lo que añadas en el futuro. Se '
-                    'cifra con tu contraseña (AES-256) y puedes guardarla en '
-                    'Google Drive, en Archivos o enviártela por correo.',
-                    style: TextStyle(color: Colors.white, fontSize: 12.5),
+                  pareja(
+                    _seccion('INTEGRACIONES', _panelIntegraciones()),
+                    _seccion('NOTIFICACIONES', _panelAvisos(g)),
                   ),
-                  const SizedBox(height: 12),
-                  if (kIsWeb)
-                    const Text('No disponible en la vista previa web (no guarda datos).',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700))
-                  else ...[
-                    FilledButton.icon(
-                      key: const Key('boton_crear_copia'),
-                      onPressed: _ocupado ? null : _crear,
-                      icon: const Icon(Icons.backup_rounded),
-                      label: const Text('CREAR COPIA CIFRADA'),
-                      style: FilledButton.styleFrom(
-                          backgroundColor: Colors.white,
-                          foregroundColor: c.colorOscuro,
-                          minimumSize: const Size.fromHeight(50)),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      key: const Key('boton_restaurar_copia'),
-                      onPressed: _ocupado ? null : _restaurar,
-                      icon: const Icon(Icons.restore_rounded),
-                      label: const Text('RESTAURAR UNA COPIA'),
-                      style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
-                          side: const BorderSide(color: Colors.white, width: 1.6),
-                          minimumSize: const Size.fromHeight(50)),
-                    ),
-                  ],
-                  if (_ocupado)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 12),
-                      child: LinearProgressIndicator(color: Colors.white),
-                    ),
-                ],
+                  pareja(
+                    _seccion('IDIOMA Y REGIÓN', _panelIdioma(g)),
+                    _seccion('ACCESIBILIDAD', _panelAccesibilidad(v)),
+                  ),
+                  _seccion('IA Y ANÁLISIS', _panelIa()),
+                  _seccion('INFORMACIÓN', _panelInformacion()),
+                ]),
               ),
             ),
-            const SizedBox(height: 14),
-            const ListTile(
-              key: Key('version_instalada'),
-              leading: Icon(Icons.info_rounded),
-              title: Text('Versión instalada'),
-              subtitle: Text('NUTRIAPP $versionApp · iconos 3D propios (Blender)'),
+          ]),
+        ]),
+      ),
+    );
+  }
+
+  Widget _cabecera() {
+    const azul = Color(0xFF1252C4);
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(colors: [Color(0xFFDDEBFF), Color(0xFFF2F8FF)]),
+        boxShadow: [BoxShadow(color: Color(0x1F0B2A5B), blurRadius: 10, offset: Offset(0, 3))],
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+          child: Row(children: [
+            BotonNeon(
+              key: const Key('ajustes_atras'),
+              etiqueta: 'Atrás',
+              icono: Icons.chevron_left_rounded,
+              tam: 42,
+              sobreOscuro: false,
+              alPulsar: () => Navigator.pop(context, _restaurado),
             ),
-            if (widget.actualizacion != null)
-              _DiagnosticoActualizacion(servicio: widget.actualizacion!),
-            if (widget.sistema != null && widget.ajustes != null)
-              ListTile(
-                key: const Key('ajuste_preparacion'),
-                leading: const Icon(Icons.rocket_launch_rounded),
-                title: const Text('Preparación automática'),
-                subtitle: const Text('Actualizarse sola y Gemma lista en segundo plano'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => PantallaPreparacion(
-                        sistema: widget.sistema!, ajustes: widget.ajustes!, clinico: widget.clinico))),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                height: 46,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(23),
+                  gradient: const LinearGradient(colors: [Color(0xFF0E3478), azul]),
+                  border: Border.all(color: neonCian, width: 1.6),
+                  boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.45), blurRadius: 10)],
+                ),
+                child: const Row(children: [
+                  Icon(Icons.settings_rounded, color: Colors.white),
+                  SizedBox(width: 8),
+                  Text('AJUSTES',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18, letterSpacing: 0.6)),
+                ]),
               ),
-            if (widget.ajustes != null)
-              ListTile(
-                key: const Key('ajuste_texto'),
-                leading: const Icon(Icons.text_fields_rounded),
-                title: const Text('Tamaño de texto'),
-                subtitle: const Text('Accesibilidad: se aplica en toda la app'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => PantallaTamanoTexto(ajustes: widget.ajustes!))),
-              ),
-            if (widget.clinico != null)
-              ListTile(
-                key: const Key('ajuste_ia'),
-                leading: const Icon(Icons.memory_rounded),
-                title: const Text('IA local (Gemma 4)'),
-                subtitle: const Text('Estado, descarga y prueba de rendimiento'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => PantallaIaLocal(clinico: widget.clinico!))),
-              ),
-            ListTile(
-              key: const Key('ajuste_diagnostico'),
-              leading: const Icon(Icons.bug_report_rounded),
-              title: const Text('Diagnóstico'),
-              subtitle: const Text('Informe técnico para copiar y enviar'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => PantallaDiagnostico(
-                      clinico: widget.clinico, actualizacion: widget.actualizacion))),
             ),
-          ],
+            if (MediaQuery.sizeOf(context).width >= 640) ...[
+              const SizedBox(width: 10),
+              const LogoNutriapp(escala: 0.8, sobreOscuro: false),
+            ],
+            const SizedBox(width: 8),
+            BotonNeon(
+              key: const Key('ajustes_inicio'),
+              etiqueta: 'Inicio',
+              icono: Icons.home_outlined,
+              color: const Color(0xFF2FD04A),
+              tam: 42,
+              sobreOscuro: false,
+              alPulsar: () => Navigator.pop(context, _restaurado),
+            ),
+          ]),
         ),
       ),
     );
   }
+
+  Widget _panelGeneral(PreferenciasGenerales g) => PanelConfort(
+        titulo: 'Configuración general',
+        icono: Icons.settings_rounded,
+        color: const Color(0xFF1252C4),
+        child: Column(children: [
+          TextField(
+            key: const Key('ajuste_nombre'),
+            controller: _nombre,
+            decoration: const InputDecoration(labelText: 'Nombre del usuario', prefixIcon: Icon(Icons.person_rounded)),
+            onSubmitted: (t) => _guardarGeneral((x) => x.copiar(nombre: t.trim())),
+            onTapOutside: (_) => _guardarGeneral((x) => x.copiar(nombre: _nombre.text.trim())),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            key: const Key('ajuste_correo'),
+            controller: _correo,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(
+                labelText: 'Correo vinculado',
+                helperText: 'Solo se guarda en este dispositivo (no se envía a ningún servidor).',
+                prefixIcon: Icon(Icons.mail_rounded)),
+            onSubmitted: (t) => _guardarGeneral((x) => x.copiar(correo: t.trim())),
+            onTapOutside: (_) => _guardarGeneral((x) => x.copiar(correo: _correo.text.trim())),
+          ),
+          const SizedBox(height: 10),
+          if (widget.perfiles != null)
+            DropdownButtonFormField<Objetivo>(
+              key: ValueKey('ajuste_objetivo_${_perfil?.objetivo}'),
+              initialValue: _perfil?.objetivo,
+              isExpanded: true,
+              decoration: const InputDecoration(labelText: 'Objetivo principal', prefixIcon: Icon(Icons.track_changes_rounded)),
+              items: [for (final o in Objetivo.values) DropdownMenuItem(value: o, child: Text(o.etiqueta))],
+              onChanged: _perfil == null ? null : _cambiarObjetivo,
+            ),
+        ]),
+      );
+
+  Widget _panelApariencia(PreferenciasVisuales v) {
+    Widget modo(ModoVisual m, List<Color> colores) {
+      final activo = v.modo == m;
+      return Expanded(
+        child: InkWell(
+          key: Key('modo_${m.name}'),
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _guardarVisual((x) => x.copiar(modo: m)),
+          child: Container(
+            height: 112,
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: colores),
+              border: Border.all(color: activo ? neonCian : Colors.white, width: activo ? 2.4 : 1.2),
+              boxShadow: [if (activo) BoxShadow(color: neonCian.withValues(alpha: 0.6), blurRadius: 12)],
+            ),
+            child: Stack(children: [
+              Column(children: [
+                Expanded(
+                  child: GridView.count(
+                    crossAxisCount: 3,
+                    physics: const NeverScrollableScrollPhysics(),
+                    mainAxisSpacing: 4,
+                    crossAxisSpacing: 4,
+                    children: [
+                      for (var i = 0; i < 6; i++)
+                        DecoratedBox(
+                            decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: m == ModoVisual.confort ? 0.75 : 0.35),
+                                borderRadius: BorderRadius.circular(4))),
+                    ],
+                  ),
+                ),
+                Text(m.etiqueta,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 10.5,
+                        height: 1.05,
+                        fontWeight: FontWeight.w900,
+                        color: m == ModoVisual.confort ? const Color(0xFF0B2A5B) : Colors.white)),
+              ]),
+              if (activo)
+                const Positioned(
+                    right: 0, top: 0, child: Icon(Icons.check_circle_rounded, color: Color(0xFF2FD04A), size: 22)),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return PanelConfort(
+      titulo: 'Apariencia y visualización',
+      icono: Icons.palette_rounded,
+      color: const Color(0xFF1252C4),
+      child: Column(children: [
+        Row(children: [
+          modo(ModoVisual.futurista, const [Color(0xFF1B4F9A), Color(0xFF0A1F45)]),
+          const SizedBox(width: 8),
+          modo(ModoVisual.confort, const [Color(0xFFE6F1FC), Color(0xFFB9D3EE)]),
+          const SizedBox(width: 8),
+          modo(ModoVisual.nocturno, const [Color(0xFF1A1F3D), Color(0xFF05070F)]),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          const Icon(Icons.wb_sunny_outlined, color: Color(0xFF1252C4)),
+          const SizedBox(width: 6),
+          const Expanded(child: Text('Intensidad de efectos luminosos', style: TextStyle(fontWeight: FontWeight.w700))),
+          Text('${(v.intensidad * 100).round()} %', style: const TextStyle(fontWeight: FontWeight.w900)),
+        ]),
+        Slider(
+          key: const Key('ajuste_intensidad'),
+          value: v.intensidad,
+          divisions: 20,
+          onChanged: (x) => _guardarVisual((p) => p.copiar(intensidad: x)),
+        ),
+        const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text('Suave', style: TextStyle(fontSize: 11.5)),
+          Text('Intenso', style: TextStyle(fontSize: 11.5)),
+        ]),
+        SwitchListTile(
+          key: const Key('ajuste_animaciones'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.play_arrow_rounded),
+          title: const Text('Animaciones y transiciones'),
+          value: v.animaciones,
+          onChanged: (x) => _guardarVisual((p) => p.copiar(animaciones: x)),
+        ),
+        SwitchListTile(
+          key: const Key('ajuste_resplandor'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.auto_awesome_rounded),
+          title: const Text('Efectos de resplandor'),
+          value: v.resplandor,
+          onChanged: (x) => _guardarVisual((p) => p.copiar(resplandor: x)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _panelCuenta() => PanelConfort(
+        titulo: 'Cuenta y seguridad',
+        icono: Icons.shield_rounded,
+        color: const Color(0xFF1252C4),
+        child: Column(children: [
+          _fila(Icons.lock_rounded, 'Datos cifrados en el dispositivo (AES-256)',
+              const Icon(Icons.verified_rounded, color: Color(0xFF1E9E1A))),
+          _fila(Icons.key_rounded, 'Contraseña de las copias: se pide al crear o restaurar',
+              const Icon(Icons.chevron_right_rounded),
+              alPulsar: () => _irA('COPIA DE SEGURIDAD')),
+          _fila(Icons.people_alt_rounded, 'Varios perfiles con PIN y cierre de sesión',
+              const Text('Próximamente', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFFE2580B)))),
+        ]),
+      );
+
+  Widget _panelCopias() {
+    return PanelConfort(
+      key: const Key('seccion_copias'),
+      titulo: 'Copia de seguridad',
+      icono: Icons.cloud_upload_rounded,
+      color: const Color(0xFF1252C4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (_automatica != null)
+          Text(
+            _automatica! ? '☁️ Copia automática: ACTIVA' : '☁️ Copia automática: INACTIVA',
+            key: const Key('estado_copia_auto'),
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
+          ),
+        if (_automatica != null)
+          const Text(
+            'Cada cambio guarda al instante una versión cifrada en el dispositivo (las 10 últimas de cada '
+            'apartado) y Android la sube a tu cuenta de Google con Wi-Fi y cargando.',
+            style: TextStyle(fontSize: 12),
+          ),
+        const SizedBox(height: 8),
+        Row(children: [
+          Icon(_ultima == null ? Icons.info_outline_rounded : Icons.check_circle_rounded,
+              color: _ultima == null ? Colors.blueGrey : const Color(0xFF1E9E1A)),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              _ultima == null ? 'Aún no has hecho ninguna copia.' : 'Última copia: ${_fecha(_ultima!)}',
+              key: const Key('estado_copia'),
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        if (kIsWeb)
+          const Text('No disponible en la vista previa web (no guarda datos).',
+              style: TextStyle(fontWeight: FontWeight.w700))
+        else ...[
+          FilledButton.icon(
+            key: const Key('boton_crear_copia'),
+            onPressed: _ocupado ? null : _crear,
+            icon: const Icon(Icons.cloud_upload_rounded),
+            label: const Text('REALIZAR COPIA AHORA'),
+            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFF1252C4)),
+          ),
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+            key: const Key('boton_restaurar_copia'),
+            onPressed: _ocupado ? null : _restaurar,
+            icon: const Icon(Icons.restore_rounded),
+            label: const Text('RESTAURAR UNA COPIA'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+          ),
+        ],
+        if (_ocupado) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
+      ]),
+    );
+  }
+
+  Widget _panelIntegraciones() {
+    Widget estado(String t, Color c) =>
+        Text(t, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: c));
+    return PanelConfort(
+      titulo: 'Integraciones',
+      icono: Icons.link_rounded,
+      color: const Color(0xFF1252C4),
+      child: Column(children: [
+        _fila(Icons.monitor_weight_rounded, 'Fitdays (Xiaomi y básculas)',
+            estado('Mediciones a mano en Evolución', const Color(0xFF4A5E78))),
+        _fila(Icons.favorite_rounded, 'Health Connect (Google Fit)', estado('Próximamente', const Color(0xFFE2580B))),
+        _fila(Icons.phone_iphone_rounded, 'Apple Salud', estado('Solo en iPhone', const Color(0xFF4A5E78))),
+        const Text(
+          'Google retira las API de Google Fit; la conexión se hará con Health Connect, que recibe los datos de Fitdays.',
+          style: TextStyle(fontSize: 11.5, color: Color(0xFF4A5E78)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _panelAvisos(PreferenciasGenerales g) => PanelConfort(
+        titulo: 'Notificaciones',
+        icono: Icons.notifications_rounded,
+        color: const Color(0xFF1252C4),
+        child: Column(children: [
+          SwitchListTile(
+            key: const Key('aviso_comidas'),
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.room_service_rounded),
+            title: const Text('Recordatorios de comidas'),
+            value: g.avisoComidas,
+            onChanged: (x) => _guardarGeneral((p) => p.copiar(avisoComidas: x)),
+          ),
+          SwitchListTile(
+            key: const Key('aviso_progreso'),
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.bar_chart_rounded),
+            title: const Text('Seguimiento y progreso'),
+            value: g.avisoProgreso,
+            onChanged: (x) => _guardarGeneral((p) => p.copiar(avisoProgreso: x)),
+          ),
+          SwitchListTile(
+            key: const Key('aviso_dietas'),
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.star_rounded, color: Color(0xFFFFB627)),
+            title: const Text('Nuevas dietas y recomendaciones'),
+            value: g.avisoDietas,
+            onChanged: (x) => _guardarGeneral((p) => p.copiar(avisoDietas: x)),
+          ),
+        ]),
+      );
+
+  Widget _panelIdioma(PreferenciasGenerales g) => PanelConfort(
+        titulo: 'Idioma y región',
+        icono: Icons.language_rounded,
+        color: const Color(0xFF1252C4),
+        child: Column(children: [
+          _fila(Icons.translate_rounded, 'Idioma', const Text('🇪🇸 Español', style: TextStyle(fontWeight: FontWeight.w800))),
+          DropdownButtonFormField<String>(
+            key: const Key('ajuste_region'),
+            initialValue: g.region,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Región', prefixIcon: Icon(Icons.place_rounded)),
+            items: [for (final r in PreferenciasGenerales.regiones) DropdownMenuItem(value: r, child: Text(r))],
+            onChanged: (r) {
+              if (r != null) _guardarGeneral((p) => p.copiar(region: r));
+            },
+          ),
+        ]),
+      );
+
+  Widget _panelAccesibilidad(PreferenciasVisuales v) {
+    final aj = widget.ajustes;
+    return PanelConfort(
+      titulo: 'Accesibilidad',
+      icono: Icons.accessibility_new_rounded,
+      color: const Color(0xFF1252C4),
+      child: Column(children: [
+        if (aj != null)
+          ValueListenableBuilder<double>(
+            valueListenable: aj.escalaTexto,
+            builder: (context, e, _) => Row(children: [
+              const Icon(Icons.text_fields_rounded, color: Color(0xFF1252C4)),
+              const SizedBox(width: 8),
+              const Expanded(child: Text('Tamaño de texto', style: TextStyle(fontWeight: FontWeight.w700))),
+              SegmentedButton<double>(
+                key: const Key('ajuste_texto_rapido'),
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: 0.9, label: Text('A', style: TextStyle(fontSize: 12))),
+                  ButtonSegment(value: 1.0, label: Text('A', style: TextStyle(fontSize: 15))),
+                  ButtonSegment(value: 1.3, label: Text('A', style: TextStyle(fontSize: 19))),
+                ],
+                selected: {e <= 0.95 ? 0.9 : (e >= 1.2 ? 1.3 : 1.0)},
+                onSelectionChanged: (s) => aj.cambiarEscala(s.first),
+              ),
+            ]),
+          ),
+        if (aj != null)
+          ListTile(
+            key: const Key('ajuste_texto'),
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.tune_rounded),
+            title: const Text('Más tamaños de texto'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context)
+                .push(MaterialPageRoute<void>(builder: (_) => PantallaTamanoTexto(ajustes: aj))),
+          ),
+        SwitchListTile(
+          key: const Key('ajuste_contraste'),
+          contentPadding: EdgeInsets.zero,
+          secondary: const Icon(Icons.contrast_rounded),
+          title: const Text('Alto contraste'),
+          value: v.altoContraste,
+          onChanged: (x) => _guardarVisual((p) => p.copiar(altoContraste: x)),
+        ),
+      ]),
+    );
+  }
+
+  Widget _panelIa() => PanelConfort(
+        titulo: 'IA y análisis',
+        icono: Icons.memory_rounded,
+        color: const Color(0xFF1252C4),
+        child: Column(children: [
+          if (widget.clinico != null)
+            ListTile(
+              key: const Key('ajuste_ia'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.memory_rounded),
+              title: const Text('IA local (Gemma 4)'),
+              subtitle: const Text('Estado, descarga y prueba de rendimiento'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context)
+                  .push(MaterialPageRoute<void>(builder: (_) => PantallaIaLocal(clinico: widget.clinico!))),
+            ),
+          if (widget.sistema != null && widget.ajustes != null)
+            ListTile(
+              key: const Key('ajuste_preparacion'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.rocket_launch_rounded),
+              title: const Text('Preparación automática'),
+              subtitle: const Text('Actualizarse sola y Gemma lista en segundo plano'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => PantallaPreparacion(
+                      sistema: widget.sistema!, ajustes: widget.ajustes!, clinico: widget.clinico))),
+            ),
+        ]),
+      );
+
+  Widget _panelInformacion() => PanelConfort(
+        titulo: 'Información',
+        icono: Icons.info_rounded,
+        color: const Color(0xFF1252C4),
+        child: Column(children: [
+          const ListTile(
+            key: Key('version_instalada'),
+            contentPadding: EdgeInsets.zero,
+            leading: Icon(Icons.info_rounded),
+            title: Text('Versión instalada'),
+            subtitle: Text('NUTRIAPP $versionApp'),
+          ),
+          if (widget.actualizacion != null) _DiagnosticoActualizacion(servicio: widget.actualizacion!),
+          ListTile(
+            key: const Key('ajuste_diagnostico'),
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.bug_report_rounded),
+            title: const Text('Diagnóstico'),
+            subtitle: const Text('Informe técnico para copiar y enviar'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => PantallaDiagnostico(clinico: widget.clinico, actualizacion: widget.actualizacion))),
+          ),
+        ]),
+      );
 }
 
 

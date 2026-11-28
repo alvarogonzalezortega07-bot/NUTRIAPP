@@ -11,6 +11,8 @@ class Medicion {
     this.cinturaCm,
     this.caderaCm,
     this.grasaPct,
+    this.masaMuscularKg,
+    this.grasaVisceral,
     this.nota,
     this.origen = 'manual',
   });
@@ -23,6 +25,11 @@ class Medicion {
   /// Porcentaje de grasa corporal (báscula de bioimpedancia u otro método):
   /// es una estimación del dispositivo.
   final double? grasaPct;
+
+  /// Masa muscular (kg) y nivel de grasa visceral (escala 1–59 de las
+  /// básculas de bioimpedancia): estimaciones del dispositivo.
+  final double? masaMuscularKg;
+  final int? grasaVisceral;
   final String? nota;
   final String origen;
 
@@ -34,6 +41,8 @@ class Medicion {
         'cintura_cm': cinturaCm,
         'cadera_cm': caderaCm,
         'grasa_pct': grasaPct,
+        'masa_muscular_kg': masaMuscularKg,
+        'grasa_visceral': grasaVisceral,
         'nota': nota,
         'origen': origen,
       };
@@ -44,14 +53,27 @@ class Medicion {
         cinturaCm: (j['cintura_cm'] as num?)?.toDouble(),
         caderaCm: (j['cadera_cm'] as num?)?.toDouble(),
         grasaPct: (j['grasa_pct'] as num?)?.toDouble(),
+        masaMuscularKg: (j['masa_muscular_kg'] as num?)?.toDouble(),
+        grasaVisceral: (j['grasa_visceral'] as num?)?.toInt(),
         nota: j['nota'] as String?,
         origen: (j['origen'] as String?) ?? 'manual',
       );
 
   /// Validación de rangos plausibles (evita errores de tecleo).
   static List<String> validar(
-      {required double? peso, double? cintura, double? cadera, double? grasa}) {
+      {required double? peso,
+      double? cintura,
+      double? cadera,
+      double? grasa,
+      double? musculo,
+      int? visceral}) {
     final e = <String>[];
+    if (musculo != null && peso != null && (musculo < 10 || musculo >= peso)) {
+      e.add('Masa muscular entre 10 kg y el peso total.');
+    }
+    if (visceral != null && (visceral < 1 || visceral > 59)) {
+      e.add('Grasa visceral entre 1 y 59 (nivel de la báscula).');
+    }
     if (peso == null || peso < 25 || peso > 350) {
       e.add('Peso entre 25 y 350 kg.');
     }
@@ -67,6 +89,10 @@ class Medicion {
     return e;
   }
 }
+
+/// Nivel de grasa visceral de las básculas de bioimpedancia (Tanita y
+/// similares): 1–12 saludable; 13–59 exceso. Es una escala del fabricante.
+String categoriaVisceral(int nivel) => nivel <= 12 ? 'Saludable' : 'Elevada';
 
 enum Riesgo {
   saludable('Saludable'),

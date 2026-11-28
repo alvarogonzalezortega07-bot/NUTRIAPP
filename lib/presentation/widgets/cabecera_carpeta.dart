@@ -94,12 +94,24 @@ class CabeceraCarpeta extends StatelessWidget {
         return Container(
           key: Key('estado_${carpeta.name}'),
           clipBehavior: Clip.antiAlias,
+          // Cristal del color del apartado con borde de neón (estilo
+          // futurista de los pulsadores, sobre el fondo «confort visual»).
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            gradient: carpeta.degradadoVivo,
+            borderRadius: BorderRadius.circular(22),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [
+                Color.lerp(carpeta.colorOscuro, const Color(0xFF071A3A), 0.30)!,
+                carpeta.colorOscuro,
+                Color.lerp(carpeta.colorOscuro, carpeta.colorClaro, 0.45)!,
+              ],
+            ),
+            border: Border.all(color: carpeta.colorClaro, width: 1.6),
             boxShadow: [
+              BoxShadow(color: carpeta.colorClaro.withValues(alpha: 0.40), blurRadius: 14),
               BoxShadow(
-                  color: carpeta.colorOscuro.withValues(alpha: 0.30),
+                  color: carpeta.colorOscuro.withValues(alpha: 0.20),
                   blurRadius: 18,
                   offset: const Offset(0, 8)),
             ],

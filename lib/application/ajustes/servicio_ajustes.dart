@@ -32,6 +32,24 @@ class ServicioAjustes {
   /// Última vez que se mostró la preparación automática (ms).
   int preparacionMostrada = 0;
 
+  /// Preferencias visuales y generales (pantalla Ajustes del diseño).
+  final visual = ValueNotifier<PreferenciasVisuales>(const PreferenciasVisuales());
+  final general = ValueNotifier<PreferenciasGenerales>(const PreferenciasGenerales());
+
+  Future<void> cambiarVisual(PreferenciasVisuales v) async {
+    visual.value = v;
+    final d = await _repo.cargar();
+    d['visual'] = v.aJson();
+    await _repo.guardar(d);
+  }
+
+  Future<void> cambiarGeneral(PreferenciasGenerales g) async {
+    general.value = g;
+    final d = await _repo.cargar();
+    d['general'] = g.aJson();
+    await _repo.guardar(d);
+  }
+
   Future<void> marcarInicioAutomatico() async {
     inicioAutomaticoHecho.value = true;
     final d = await _repo.cargar();
@@ -53,6 +71,10 @@ class ServicioAjustes {
       if (e != null && e >= 0.9 && e <= 1.4) escalaTexto.value = e;
       inicioAutomaticoHecho.value = d['inicio_automatico'] == true;
       preparacionMostrada = (d['preparacion_mostrada'] as num?)?.toInt() ?? 0;
+      final v = d['visual'];
+      if (v is Map) visual.value = PreferenciasVisuales.deJson(v.cast<String, Object?>());
+      final g = d['general'];
+      if (g is Map) general.value = PreferenciasGenerales.deJson(g.cast<String, Object?>());
     } on Object {
       // Sin ajustes guardados: valores por defecto.
     }
@@ -64,4 +86,114 @@ class ServicioAjustes {
     d['escala_texto'] = escalaTexto.value;
     await _repo.guardar(d);
   }
+}
+
+/// Modo visual de la app (Ajustes → Apariencia y visualización).
+enum ModoVisual {
+  futurista('MODO\nFUTURISTA'),
+  confort('MODO\nCONFORT VISUAL'),
+  nocturno('MODO\nNOCTURNO');
+
+  const ModoVisual(this.etiqueta);
+  final String etiqueta;
+}
+
+class PreferenciasVisuales {
+  const PreferenciasVisuales({
+    this.modo = ModoVisual.futurista,
+    this.intensidad = 0.75,
+    this.animaciones = true,
+    this.resplandor = true,
+    this.altoContraste = false,
+  });
+
+  final ModoVisual modo;
+
+  /// Intensidad de los efectos luminosos (0 suave – 1 intenso).
+  final double intensidad;
+  final bool animaciones;
+  final bool resplandor;
+  final bool altoContraste;
+
+  PreferenciasVisuales copiar(
+          {ModoVisual? modo, double? intensidad, bool? animaciones, bool? resplandor, bool? altoContraste}) =>
+      PreferenciasVisuales(
+        modo: modo ?? this.modo,
+        intensidad: intensidad ?? this.intensidad,
+        animaciones: animaciones ?? this.animaciones,
+        resplandor: resplandor ?? this.resplandor,
+        altoContraste: altoContraste ?? this.altoContraste,
+      );
+
+  Map<String, Object?> aJson() => {
+        'modo': modo.name,
+        'intensidad': intensidad,
+        'animaciones': animaciones,
+        'resplandor': resplandor,
+        'alto_contraste': altoContraste,
+      };
+
+  static PreferenciasVisuales deJson(Map<String, Object?> j) => PreferenciasVisuales(
+        modo: ModoVisual.values.where((m) => m.name == j['modo']).firstOrNull ?? ModoVisual.futurista,
+        intensidad: ((j['intensidad'] as num?)?.toDouble() ?? 0.75).clamp(0, 1).toDouble(),
+        animaciones: j['animaciones'] != false,
+        resplandor: j['resplandor'] != false,
+        altoContraste: j['alto_contraste'] == true,
+      );
+}
+
+/// Datos generales y avisos (Ajustes → General, Notificaciones, Región).
+class PreferenciasGenerales {
+  const PreferenciasGenerales({
+    this.nombre = '',
+    this.correo = '',
+    this.region = 'España (Península)',
+    this.avisoComidas = true,
+    this.avisoProgreso = true,
+    this.avisoDietas = true,
+  });
+
+  final String nombre;
+  final String correo;
+  final String region;
+  final bool avisoComidas;
+  final bool avisoProgreso;
+  final bool avisoDietas;
+
+  static const regiones = ['España (Península)', 'España (Canarias)', 'España (Baleares)', 'España (Ceuta y Melilla)'];
+
+  PreferenciasGenerales copiar({
+    String? nombre,
+    String? correo,
+    String? region,
+    bool? avisoComidas,
+    bool? avisoProgreso,
+    bool? avisoDietas,
+  }) =>
+      PreferenciasGenerales(
+        nombre: nombre ?? this.nombre,
+        correo: correo ?? this.correo,
+        region: region ?? this.region,
+        avisoComidas: avisoComidas ?? this.avisoComidas,
+        avisoProgreso: avisoProgreso ?? this.avisoProgreso,
+        avisoDietas: avisoDietas ?? this.avisoDietas,
+      );
+
+  Map<String, Object?> aJson() => {
+        'nombre': nombre,
+        'correo': correo,
+        'region': region,
+        'aviso_comidas': avisoComidas,
+        'aviso_progreso': avisoProgreso,
+        'aviso_dietas': avisoDietas,
+      };
+
+  static PreferenciasGenerales deJson(Map<String, Object?> j) => PreferenciasGenerales(
+        nombre: (j['nombre'] as String?) ?? '',
+        correo: (j['correo'] as String?) ?? '',
+        region: regiones.contains(j['region']) ? j['region']! as String : regiones.first,
+        avisoComidas: j['aviso_comidas'] != false,
+        avisoProgreso: j['aviso_progreso'] != false,
+        avisoDietas: j['aviso_dietas'] != false,
+      );
 }

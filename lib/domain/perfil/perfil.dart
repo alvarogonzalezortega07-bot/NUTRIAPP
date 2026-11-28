@@ -15,6 +15,19 @@ enum Objetivo {
   final String etiqueta;
 }
 
+/// Tipo de entrenamiento habitual (cuestionario del perfil).
+enum TipoEntrenamiento {
+  ninguno('Sin entrenamiento'),
+  fuerza('Fuerza / pesas'),
+  resistencia('Resistencia / cardio'),
+  mixto('Mixto (fuerza + cardio)'),
+  equipo('Deporte de equipo'),
+  operativo('Preparación física profesional');
+
+  const TipoEntrenamiento(this.etiqueta);
+  final String etiqueta;
+}
+
 /// Distingue gustos, exclusiones voluntarias y restricciones clínicas.
 enum TipoInstruccion {
   gusto('Gusto'),
@@ -66,6 +79,7 @@ class PerfilNutricional {
     this.objetivo,
     this.numeroComidas = 4,
     this.sesionesSemana = 3,
+    this.tipoEntrenamiento,
     this.turnosRotatorios = false,
     this.interesAyuno = false,
     this.instrucciones = const [],
@@ -84,6 +98,7 @@ class PerfilNutricional {
   final Objetivo? objetivo;
   final int numeroComidas;
   final int sesionesSemana;
+  final TipoEntrenamiento? tipoEntrenamiento;
   final bool turnosRotatorios;
   final bool interesAyuno;
   final List<InstruccionPersonal> instrucciones;
@@ -119,6 +134,7 @@ class PerfilNutricional {
     Objetivo? Function()? objetivo,
     int? numeroComidas,
     int? sesionesSemana,
+    TipoEntrenamiento? Function()? tipoEntrenamiento,
     bool? turnosRotatorios,
     bool? interesAyuno,
     List<InstruccionPersonal>? instrucciones,
@@ -136,6 +152,7 @@ class PerfilNutricional {
       objetivo: objetivo != null ? objetivo() : this.objetivo,
       numeroComidas: numeroComidas ?? this.numeroComidas,
       sesionesSemana: sesionesSemana ?? this.sesionesSemana,
+      tipoEntrenamiento: tipoEntrenamiento != null ? tipoEntrenamiento() : this.tipoEntrenamiento,
       turnosRotatorios: turnosRotatorios ?? this.turnosRotatorios,
       interesAyuno: interesAyuno ?? this.interesAyuno,
       instrucciones: instrucciones ?? this.instrucciones,
@@ -155,6 +172,7 @@ class PerfilNutricional {
         'objetivo': objetivo?.name,
         'numeroComidas': numeroComidas,
         'sesionesSemana': sesionesSemana,
+        'tipoEntrenamiento': tipoEntrenamiento?.name,
         'turnosRotatorios': turnosRotatorios,
         'interesAyuno': interesAyuno,
         'instrucciones': [for (final i in instrucciones) i.aJson()],
@@ -181,6 +199,9 @@ class PerfilNutricional {
       objetivo: objetivo == null ? null : Objetivo.values.byName(objetivo),
       numeroComidas: (j['numeroComidas'] as num?)?.toInt() ?? 4,
       sesionesSemana: (j['sesionesSemana'] as num?)?.toInt() ?? 3,
+      tipoEntrenamiento: TipoEntrenamiento.values
+          .where((t) => t.name == j['tipoEntrenamiento'])
+          .firstOrNull,
       turnosRotatorios: (j['turnosRotatorios'] as bool?) ?? false,
       interesAyuno: (j['interesAyuno'] as bool?) ?? false,
       instrucciones: [

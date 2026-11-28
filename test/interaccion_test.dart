@@ -52,7 +52,6 @@ void main() {
         Carpeta.dietaActual,
         Carpeta.misDietas,
         Carpeta.suplementacion,
-        Carpeta.evolucion,
         Carpeta.escaner,
         Carpeta.compra,
       ]) {
@@ -63,17 +62,17 @@ void main() {
         await _pautas(t, c.name);
         await t.tap(find.byKey(const Key('boton_atras')));
         await t.pumpAndSettle();
-        expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget,
+        expect(find.byKey(const Key('titulo_mes_portada')), findsOneWidget,
             reason: 'Atrás desde ${c.name}');
       }
 
       // Barra inferior: cada acceso y el menú Más.
-      for (final k in ['barra_perfil', 'barra_informes', 'barra_misDietas']) {
+      for (final k in ['barra_perfil', 'barra_informes', 'barra_suplementacion', 'barra_misDietas', 'barra_compra', 'barra_escaner']) {
         await t.tap(find.byKey(Key(k)));
         await t.pumpAndSettle();
         expect(find.byKey(const Key('boton_atras')), findsOneWidget, reason: k);
       }
-      await t.tap(find.text('Dieta').last);
+      await t.tap(find.byKey(const Key('barra_dietaActual')));
       await t.pumpAndSettle();
       expect(find.byKey(const Key('cabecera_dietaActual')), findsOneWidget);
       // La barra inferior solo tiene 4 accesos y ningún botón «Más».
@@ -119,7 +118,9 @@ void main() {
 
       // PERFIL: las cuatro pestañas y el desplegable de sexo.
       await _irA(t, Carpeta.perfil);
-      for (final p in ['Objetivos', 'Preferencias', 'Alergias', 'Datos']) {
+      for (final p in ['CUESTIONARIO IA', 'DOCUMENTOS', 'OBJETIVOS', 'PREFERENCIAS', 'OBSERVACIONES', 'DATOS GENERALES']) {
+        await t.ensureVisible(find.text(p));
+        await t.pumpAndSettle();
         await t.tap(find.text(p));
         await t.pumpAndSettle();
         expect(t.takeException(), isNull, reason: p);

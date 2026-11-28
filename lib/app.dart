@@ -24,6 +24,8 @@ import 'presentation/widgets/barra_inferior.dart';
 import 'presentation/widgets/comentario_ia.dart';
 import 'presentation/widgets/insignia_ia.dart';
 import 'presentation/widgets/barra_superior.dart';
+import 'presentation/widgets/estilo.dart';
+import 'presentation/pantallas/avisos.dart';
 
 class NutriApp extends StatelessWidget {
   const NutriApp(
@@ -49,9 +51,21 @@ class NutriApp extends StatelessWidget {
       // Tamaño de texto elegido en Ajustes (se aplica al instante).
       builder: (context, child) => ValueListenableBuilder<double>(
         valueListenable: dependencias.ajustes.escalaTexto,
-        builder: (context, escala, _) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(escala)),
-          child: AmbitoAsistente(servicio: dependencias.asistente, child: child!),
+        builder: (context, escala, _) => ValueListenableBuilder(
+          valueListenable: dependencias.ajustes.visual,
+          builder: (context, visual, _) {
+            // Apariencia elegida en Ajustes: modo, brillo, animaciones y contraste.
+            estiloActual = visual;
+            return MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(escala),
+                disableAnimations: !visual.animaciones || MediaQuery.of(context).disableAnimations,
+                highContrast: visual.altoContraste || MediaQuery.of(context).highContrast,
+                boldText: visual.altoContraste || MediaQuery.of(context).boldText,
+              ),
+              child: AmbitoAsistente(servicio: dependencias.asistente, child: child!),
+            );
+          },
         ),
       ),
       home: Arranque(
@@ -168,7 +182,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
               actualizacion: widget.dependencias.actualizacion,
               ajustes: widget.dependencias.ajustes,
               clinico: widget.dependencias.clinico,
-              sistema: widget.dependencias.sistema)),
+              sistema: widget.dependencias.sistema,
+              perfiles: widget.dependencias.perfiles)),
     );
     if (!mounted) return;
     if (restaurado == true) {
@@ -182,6 +197,24 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
       // Refresca avisos de la portada (p. ej. copia automática activada).
       setState(() => _generacion++);
     }
+  }
+
+  /// Hay algo que atender: versión lista para instalar o permiso pendiente.
+  bool get _hayAvisos {
+    final f = widget.dependencias.actualizacion.fase;
+    return f == FaseActualizacion.lista || f == FaseActualizacion.requiereToque;
+  }
+
+  Future<void> _abrirAvisos() async {
+    final d = widget.dependencias;
+    await mostrarAvisos(
+      context,
+      actualizacion: d.actualizacion,
+      clinico: d.clinico,
+      planDelMes: d.dietas.planDelMes(widget.reloj()),
+      alAbrir: _abrir,
+      alAjustes: _abrirAjustes,
+    );
   }
 
   void _abrirAlimentos() {
@@ -209,6 +242,9 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
             planVigente: () =>
                 widget.dependencias.dietas.planDelMes(widget.reloj()),
             clinico: widget.dependencias.clinico,
+            evolucion: widget.dependencias.evolucion,
+            alAbrirEvolucion: () => _abrir(Carpeta.evolucion),
+            alAbrirInformes: () => _abrir(Carpeta.informes),
             reloj: widget.reloj);
       case Carpeta.informes:
         return PantallaInformesClinicos(servicio: widget.dependencias.clinico);
@@ -247,24 +283,34 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
         if (!didPop) _atras();
       },
       child: Scaffold(
-        backgroundColor:
-            _activa == Carpeta.inicio ? ColoresApp.fondo : _activa.fondoInterior,
-        body: Column(
+        backgroundColor: _activa == Carpeta.inicio ? azulNoche : _activa.fondoInterior,
+        body: Stack(
           children: [
-            BarraSuperior(
-              carpeta: _activa,
-              alInicio: () => _abrir(Carpeta.inicio),
-              alAtras: _atras,
-              alAjustes: _abrirAjustes,
-              insignia: _activa == Carpeta.informes
-                  ? InsigniaIa(servicio: widget.dependencias.clinico)
-                  : null,
+            Positioned.fill(
+              child: _activa == Carpeta.inicio
+                  ? const FondoFuturista()
+                  : FondoConfort(carpeta: _activa),
             ),
-            Expanded(
-              child: KeyedSubtree(
-                key: ValueKey('$_activa-$_generacion'),
-                child: _contenido(),
-              ),
+            Column(
+              children: [
+                BarraSuperior(
+                  carpeta: _activa,
+                  alInicio: () => _abrir(Carpeta.inicio),
+                  alAtras: _atras,
+                  alAjustes: _abrirAjustes,
+                  alAvisos: _abrirAvisos,
+                  hayAvisos: _hayAvisos,
+                  insignia: _activa == Carpeta.informes
+                      ? InsigniaIa(servicio: widget.dependencias.clinico)
+                      : null,
+                ),
+                Expanded(
+                  child: KeyedSubtree(
+                    key: ValueKey('$_activa-$_generacion'),
+                    child: _contenido(),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

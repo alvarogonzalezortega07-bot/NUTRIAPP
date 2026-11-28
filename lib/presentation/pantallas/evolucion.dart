@@ -560,12 +560,14 @@ class _HojaMedicionState extends State<_HojaMedicion> {
   final _cintura = TextEditingController();
   final _cadera = TextEditingController();
   final _grasa = TextEditingController();
+  final _musculo = TextEditingController();
+  final _visceral = TextEditingController();
   bool _perfil = true;
   List<String> _errores = const [];
 
   @override
   void dispose() {
-    for (final c in [_peso, _cintura, _cadera, _grasa]) {
+    for (final c in [_peso, _cintura, _cadera, _grasa, _musculo, _visceral]) {
       c.dispose();
     }
     super.dispose();
@@ -577,7 +579,12 @@ class _HojaMedicionState extends State<_HojaMedicion> {
   Future<void> _guardar() async {
     final peso = _v(_peso);
     final e = Medicion.validar(
-        peso: peso, cintura: _v(_cintura), cadera: _v(_cadera), grasa: _v(_grasa));
+        peso: peso,
+        cintura: _v(_cintura),
+        cadera: _v(_cadera),
+        grasa: _v(_grasa),
+        musculo: _v(_musculo),
+        visceral: _v(_visceral)?.round());
     if (e.isNotEmpty) {
       setState(() => _errores = e);
       return;
@@ -588,7 +595,9 @@ class _HojaMedicionState extends State<_HojaMedicion> {
           pesoKg: peso!,
           cinturaCm: _v(_cintura),
           caderaCm: _v(_cadera),
-          grasaPct: _v(_grasa)),
+          grasaPct: _v(_grasa),
+          masaMuscularKg: _v(_musculo),
+          grasaVisceral: _v(_visceral)?.round()),
       actualizarPerfil: _perfil,
     );
     if (mounted) Navigator.pop(context, true);
@@ -621,6 +630,8 @@ class _HojaMedicionState extends State<_HojaMedicion> {
             _campo(_cintura, 'campo_cintura', 'Cintura (opcional)', 'cm'),
             _campo(_cadera, 'campo_cadera', 'Cadera (opcional)', 'cm'),
             _campo(_grasa, 'campo_grasa', 'Grasa corporal (opcional, báscula)', '%'),
+            _campo(_musculo, 'campo_musculo', 'Masa muscular (opcional, báscula)', 'kg'),
+            _campo(_visceral, 'campo_visceral', 'Grasa visceral (opcional, nivel 1–59)', ''),
             SwitchListTile(
               key: const Key('actualizar_perfil'),
               contentPadding: EdgeInsets.zero,

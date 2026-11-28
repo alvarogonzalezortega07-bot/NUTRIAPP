@@ -43,21 +43,18 @@ void main() {
         _app());
     await tester.pumpAndSettle();
 
-    expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
-    expect(find.text('GESTIÓN Y SEGUIMIENTO'), findsOneWidget);
+    expect(find.byKey(const Key('titulo_mes_portada')), findsOneWidget);
     expect(find.text('DIETA - NOVIEMBRE 2026'), findsOneWidget);
-    for (final c in Carpeta.gestion) {
-      expect(find.text(c.titulo), findsOneWidget, reason: c.titulo);
-    }
-    for (final t in ['Perfil', 'Informes', 'Dieta', 'Mis dietas']) {
-      expect(find.text(t), findsOneWidget, reason: t);
+    // Las siete carpetas de la portada y sus accesos en la barra inferior.
+    for (final c in [...Carpeta.barraIzquierda, ...Carpeta.barraDerecha]) {
+      expect(find.byKey(Key('portada_${c.name}')), findsOneWidget, reason: c.name);
+      expect(find.byKey(Key('barra_${c.name}')), findsOneWidget, reason: c.name);
     }
     // Sin botón «Más» en la barra inferior.
     expect(find.text('Más'), findsNothing);
     expect(find.byKey(const Key('barra_mas')), findsNothing);
-    // Compra y Escáner no están en la barra inferior (solo en la portada).
-    expect(find.byKey(const Key('barra_compra')), findsNothing);
-    expect(find.byKey(const Key('barra_escaner')), findsNothing);
+    // Evolución se abre desde Perfil (no está en la portada).
+    expect(find.byKey(const Key('portada_evolucion')), findsNothing);
     expect(find.byKey(const Key('portada_compra')), findsOneWidget);
     expect(find.byKey(const Key('portada_escaner')), findsOneWidget);
     expect(find.byKey(const Key('boton_inicio')), findsOneWidget);
@@ -85,7 +82,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('boton_atras')));
     await tester.pumpAndSettle();
-    expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
+    expect(find.byKey(const Key('titulo_mes_portada')), findsOneWidget);
 
     await tester.tap(find.text('Perfil'));
     await tester.pumpAndSettle();
@@ -98,7 +95,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('boton_inicio')));
     await tester.pumpAndSettle();
-    expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
+    expect(find.byKey(const Key('titulo_mes_portada')), findsOneWidget);
     expect(find.byKey(const Key('boton_atras')), findsNothing);
   });
 
@@ -106,7 +103,7 @@ void main() {
     await _tamano(tester, const Size(390, 844));
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Dieta'));
+    await tester.tap(find.byKey(const Key('barra_dietaActual')));
     await tester.pumpAndSettle();
     expect(find.text(Carpeta.dietaActual.titulo), findsWidgets);
     expect(tester.takeException(), isNull);
@@ -119,7 +116,7 @@ void main() {
         _app());
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
+    await tester.tap(find.byKey(const Key('barra_perfil')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('aviso_faltan_datos')), findsOneWidget);
 
@@ -142,7 +139,7 @@ void main() {
     await tester.pumpWidget(
         _app());
     await tester.pumpAndSettle();
-    await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
+    await tester.tap(find.byKey(const Key('barra_perfil')));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const Key('campo_edad')), '15');
@@ -164,7 +161,7 @@ void main() {
     await tester.pumpWidget(
         _app(perfil: repo));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
+    await tester.tap(find.byKey(const Key('barra_perfil')));
     await tester.pumpAndSettle();
 
     await tester.enterText(find.byKey(const Key('campo_edad')), '35');
@@ -181,7 +178,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('boton_inicio')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
+    await tester.tap(find.byKey(const Key('barra_perfil')));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, '35'), findsOneWidget);
   });
@@ -191,9 +188,11 @@ void main() {
     await _tamano(tester, const Size(1194, 1600));
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
+    await tester.tap(find.byKey(const Key('barra_perfil')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Preferencias'));
+    await tester.ensureVisible(find.text('OBSERVACIONES'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OBSERVACIONES'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('sin_instrucciones')), findsOneWidget);
 
@@ -216,7 +215,7 @@ void main() {
     await _tamano(tester, const Size(1194, 1600));
     await tester.pumpWidget(_app());
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Dieta'));
+    await tester.tap(find.byKey(const Key('barra_dietaActual')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('estado_pendiente')), findsOneWidget);
     expect(find.text('Perfil incompleto'), findsOneWidget);
@@ -232,7 +231,7 @@ void main() {
     await tester.pumpWidget(_app(
         perfil: RepositorioPerfilMemoria(_perfilCompleto), planes: planes));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Dieta'));
+    await tester.tap(find.byKey(const Key('barra_dietaActual')));
     await tester.pumpAndSettle();
     expect(find.text('Perfil con datos esenciales'), findsOneWidget);
 
@@ -311,9 +310,11 @@ void main() {
     final planes = RepositorioPlanesMemoria();
     await tester.pumpWidget(_app(perfil: perfiles, planes: planes));
     await tester.pumpAndSettle();
-    await tester.tap(find.text(Carpeta.perfil.etiquetaCorta));
+    await tester.tap(find.byKey(const Key('barra_perfil')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Alergias'));
+    await tester.ensureVisible(find.text('PREFERENCIAS'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('PREFERENCIAS'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('alergia_pescado')));
     await tester.pumpAndSettle();
@@ -321,7 +322,7 @@ void main() {
     await tester.pumpAndSettle();
     expect((await perfiles.cargar())!.alergias, {Alergeno.pescado});
 
-    await tester.tap(find.text('Dieta'));
+    await tester.tap(find.byKey(const Key('barra_dietaActual')));
     await tester.pumpAndSettle();
     expect(find.text('Se excluirán: Pescado'), findsOneWidget);
     await tester.tap(find.byKey(const Key('boton_generar')));
@@ -382,7 +383,7 @@ void main() {
     await tester.pumpWidget(
         _app(perfil: perfiles, planes: planes, exportador: exportador));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Dieta'));
+    await tester.tap(find.byKey(const Key('barra_dietaActual')));
     await tester.pumpAndSettle();
 
     await tester.runAsync(() async {
@@ -410,7 +411,7 @@ void main() {
     await _servicioDietas(perfiles, planes).generar(_noviembre2026());
     await tester.pumpWidget(_app(perfil: perfiles, planes: planes));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Dieta'));
+    await tester.tap(find.byKey(const Key('barra_dietaActual')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('boton_ver_pdf')), findsOneWidget);
     expect(find.byKey(const Key('boton_compartir_pdf')), findsOneWidget);
@@ -425,7 +426,7 @@ void main() {
     await _servicioDietas(perfiles, planes).generar(_noviembre2026());
     await tester.pumpWidget(_app(perfil: perfiles, planes: planes));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Dieta'));
+    await tester.tap(find.byKey(const Key('barra_dietaActual')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('panel_micronutrientes')), findsOneWidget);
     expect(find.byKey(const Key('cobertura_vitamina_c_mg')), findsOneWidget);
@@ -566,6 +567,8 @@ void main() {
     expect(find.byKey(const Key('seccion_copias')), findsOneWidget);
     expect(find.text('Aún no has hecho ninguna copia.'), findsOneWidget);
 
+    await tester.ensureVisible(find.byKey(const Key('boton_crear_copia')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('boton_crear_copia')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('contrasena_copia')), 'corta');
@@ -584,6 +587,8 @@ void main() {
     // Se pierde el perfil y se restaura desde la copia.
     almacen.documentos.remove('perfil');
     canal.paraImportar = canal.exportados.single.$2;
+    await tester.ensureVisible(find.byKey(const Key('boton_restaurar_copia')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('boton_restaurar_copia')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('contrasena_copia')), 'contraseña-segura');
@@ -604,7 +609,7 @@ void main() {
     await tester.pumpWidget(appPrueba(gestorClave: gestor));
     await tester.pumpAndSettle();
     expect(find.text('Recupera tus datos'), findsOneWidget);
-    expect(find.text('MI INFORMACIÓN PERSONAL'), findsNothing);
+    expect(find.byKey(const Key('titulo_mes_portada')), findsNothing);
     await tester.enterText(find.byKey(const Key('contrasena_recuperar')), 'mala');
     await tester.tap(find.byKey(const Key('boton_recuperar')));
     await tester.pumpAndSettle();
@@ -613,7 +618,7 @@ void main() {
         find.byKey(const Key('contrasena_recuperar')), 'contraseña-segura');
     await tester.tap(find.byKey(const Key('boton_recuperar')));
     await tester.pumpAndSettle();
-    expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
+    expect(find.byKey(const Key('titulo_mes_portada')), findsOneWidget);
   });
 
   testWidgets('AJUSTES: la copia automática está siempre activa sin acción',
@@ -642,7 +647,13 @@ void main() {
     final perfiles = RepositorioPerfilMemoria(_perfilCompleto);
     await tester.pumpWidget(_app(perfil: perfiles));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('portada_evolucion')));
+    await tester.tap(find.byKey(const Key('barra_perfil')));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.byKey(const Key('perfil_evolucion')), 300,
+        scrollable: find
+            .descendant(of: find.byKey(const Key('deslizar_perfil')), matching: find.byType(Scrollable))
+            .first);
+    await tester.tap(find.byKey(const Key('perfil_evolucion')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('evolucion_vacia')), findsOneWidget);
     await tester.tap(find.byKey(const Key('boton_anadir_medicion')));
@@ -731,7 +742,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('barra_inicio')));
     await tester.pumpAndSettle();
-    expect(find.text('MI INFORMACIÓN PERSONAL'), findsOneWidget);
+    expect(find.byKey(const Key('titulo_mes_portada')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
