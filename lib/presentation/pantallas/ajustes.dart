@@ -13,6 +13,8 @@ import 'preparacion.dart';
 import '../../application/sistema/servicio_sistema.dart';
 import '../../application/ajustes/servicio_ajustes.dart';
 import '../../application/clinico/servicio_clinico.dart';
+import '../../application/perfil/repositorio_perfil.dart';
+import '../../domain/perfil/perfil.dart';
 
 /// Ajustes. Incluye las copias de seguridad cifradas (crear, verificar y
 /// restaurar). Devuelve `true` al cerrarse si se han restaurado datos.
@@ -20,6 +22,7 @@ class PantallaAjustes extends StatefulWidget {
   const PantallaAjustes(
       {super.key,
       required this.copias,
+      this.perfiles,
       this.actualizacion,
       this.ajustes,
       this.clinico,
@@ -28,6 +31,7 @@ class PantallaAjustes extends StatefulWidget {
       this.alRecordatorios});
 
   final ServicioCopias copias;
+  final RepositorioPerfil? perfiles;
   final ValueChanged<Carpeta>? alNavegar;
   final VoidCallback? alRecordatorios;
   final ServicioAjustes? ajustes;
@@ -42,6 +46,7 @@ class PantallaAjustes extends StatefulWidget {
 }
 
 class _PantallaAjustesState extends State<PantallaAjustes> {
+  late final _perfilGuardado = widget.perfiles?.cargar();
   DateTime? _ultima;
   bool? _automatica;
   bool _ocupado = false;
@@ -220,10 +225,28 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
 
     final paneles = [
       _panel(0, [
-        const ListTile(
-          leading: Icon(Icons.person_outline),
-          title: Text('Perfil nutricional'),
-          subtitle: Text('Datos personales, objetivos y preferencias'),
+        FutureBuilder<PerfilNutricional?>(
+          future: _perfilGuardado,
+          builder: (context, estado) {
+            final perfil = estado.data;
+            if (estado.hasError) {
+              return const Text('No se pudo leer el perfil guardado.');
+            }
+            if (_perfilGuardado != null &&
+                estado.connectionState != ConnectionState.done) {
+              return const LinearProgressIndicator();
+            }
+            return RejillaAdaptable(
+              minimoPorColumna: 250,
+              children: [
+                _dato(Icons.person_outline, 'Nombre', perfil?.nombre),
+                _dato(Icons.email_outlined, 'Correo de contacto',
+                    perfil?.correoContacto),
+                _dato(Icons.flag_outlined, 'Objetivo principal',
+                    perfil?.objetivo?.etiqueta),
+              ],
+            );
+          },
         ),
         if (widget.alNavegar != null)
           Align(
@@ -235,10 +258,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
           ),
       ]),
       _panel(1, [
-        if (widget.ajustes != null) ...[
+        if (widget.ajustes != null)
           _ControlesVisuales(ajustes: widget.ajustes!),
-          const Divider(),
-        ],
       ]),
       KeyedSubtree(key: _anclas[2], child: _panelCopias()),
       _panel(3, [
@@ -521,6 +542,14 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     );
   }
 
+  Widget _dato(IconData icono, String etiqueta, String? valor) => ListTile(
+        dense: true,
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(icono),
+        title: Text(etiqueta),
+        subtitle: Text(valor == null || valor.isEmpty ? 'Sin indicar' : valor),
+      );
+
   Widget _panel(int i, List<Widget> hijos) => PanelClaro(
         key: _anclas[i],
         titulo: _apartados[i].$2.toUpperCase(),
@@ -683,71 +712,131 @@ class _ControlesVisualesState extends State<_ControlesVisuales> {
         valueListenable: widget.ajustes.aspecto,
         builder: (context, visual, _) {
           final intensidad = _intensidad ?? visual.intensidad;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          final modos = Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
+              for (final (i, modo) in ModoVisual.values.indexed) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: _OpcionVisual(
+                    key: Key('modo_visual_${modo.name}'),
+                    visual: visual.copiar(modo: modo),
+                    seleccionada: modo == visual.modo,
+                    alPulsar: () => _actualizar(visual.copiar(modo: modo)),
+                  ),
+                ),
+              ],
+            ],
+          );
+          return RejillaAdaptable(
+            minimoPorColumna: 325,
+            children: [
+              modos,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  for (final modo in ModoVisual.values)
-                    ChoiceChip(
-                      key: Key('modo_visual_${modo.name}'),
-                      avatar: Icon(switch (modo) {
-                        ModoVisual.futurista => Icons.auto_awesome_outlined,
-                        ModoVisual.confort => Icons.light_mode_outlined,
-                        ModoVisual.nocturno => Icons.dark_mode_outlined,
-                      }),
-                      label: Text(modo.etiqueta),
-                      selected: modo == visual.modo,
-                      onSelected: (seleccionado) {
-                        if (seleccionado) {
-                          _actualizar(visual.copiar(modo: modo));
-                        }
-                      },
-                    ),
+                  Text(
+                      'Intensidad de efectos luminosos · ${(intensidad * 100).round()} %'),
+                  Slider(
+                    value: intensidad,
+                    divisions: 20,
+                    label: '${(intensidad * 100).round()} %',
+                    onChanged: visual.resplandor
+                        ? (valor) => setState(() => _intensidad = valor)
+                        : null,
+                    onChangeEnd: (valor) {
+                      setState(() => _intensidad = null);
+                      _actualizar(visual.copiar(intensidad: valor));
+                    },
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Animaciones y transiciones'),
+                    value: visual.animaciones,
+                    onChanged: (valor) =>
+                        _actualizar(visual.copiar(animaciones: valor)),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Efectos de resplandor'),
+                    value: visual.resplandor,
+                    onChanged: (valor) =>
+                        _actualizar(visual.copiar(resplandor: valor)),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Alto contraste'),
+                    value: visual.altoContraste,
+                    onChanged: (valor) =>
+                        _actualizar(visual.copiar(altoContraste: valor)),
+                  ),
                 ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                  'Intensidad de efectos luminosos · ${(intensidad * 100).round()} %'),
-              Slider(
-                value: intensidad,
-                divisions: 20,
-                label: '${(intensidad * 100).round()} %',
-                onChanged: visual.resplandor
-                    ? (valor) => setState(() => _intensidad = valor)
-                    : null,
-                onChangeEnd: (valor) {
-                  setState(() => _intensidad = null);
-                  _actualizar(visual.copiar(intensidad: valor));
-                },
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Animaciones y transiciones'),
-                value: visual.animaciones,
-                onChanged: (valor) =>
-                    _actualizar(visual.copiar(animaciones: valor)),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Efectos de resplandor'),
-                value: visual.resplandor,
-                onChanged: (valor) =>
-                    _actualizar(visual.copiar(resplandor: valor)),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Alto contraste'),
-                value: visual.altoContraste,
-                onChanged: (valor) =>
-                    _actualizar(visual.copiar(altoContraste: valor)),
               ),
             ],
           );
         },
       );
+}
+
+class _OpcionVisual extends StatelessWidget {
+  const _OpcionVisual({
+    super.key,
+    required this.visual,
+    required this.seleccionada,
+    required this.alPulsar,
+  });
+
+  final AspectoVisual visual;
+  final bool seleccionada;
+  final VoidCallback alPulsar;
+
+  @override
+  Widget build(BuildContext context) {
+    final icono = switch (visual.modo) {
+      ModoVisual.futurista => Icons.auto_awesome_outlined,
+      ModoVisual.confort => Icons.light_mode_outlined,
+      ModoVisual.nocturno => Icons.dark_mode_outlined,
+    };
+    return Semantics(
+      button: true,
+      selected: seleccionada,
+      child: Material(
+        color: seleccionada ? const Color(0xFFB2DAEF) : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: alPulsar,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Column(
+              children: [
+                AmbienteVisual(
+                  aspecto: visual,
+                  child: Builder(
+                      builder: (context) => Container(
+                            height: 61,
+                            decoration:
+                                marcoLuminoso(context: context, radio: 10),
+                            child: Center(
+                                child:
+                                    Icon(icono, color: Colors.white, size: 27)),
+                          )),
+                ),
+                const SizedBox(height: 5),
+                Text(visual.modo.etiqueta,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 13)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Estado de las actualizaciones automáticas, en letra pequeña (solo aquí).

@@ -44,6 +44,8 @@ class NutriApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'NUTRIAPP',
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('es', 'ES')],
       debugShowCheckedModeBanner: false,
       theme: temaClaro(),
       darkTheme: temaOscuro(),
@@ -189,6 +191,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
       MaterialPageRoute(
           builder: (_) => PantallaAjustes(
               copias: widget.dependencias.copias,
+              perfiles: widget.dependencias.perfiles,
               actualizacion: widget.dependencias.actualizacion,
               ajustes: widget.dependencias.ajustes,
               clinico: widget.dependencias.clinico,
