@@ -989,3 +989,99 @@ class RejillaFichas extends StatelessWidget {
     });
   }
 }
+
+/// Disposición de un apartado como en el diseño: en tableta, columna
+/// izquierda con la ilustración holográfica y el menú vertical, y el
+/// contenido a la derecha; en el móvil, menú en fila deslizable arriba.
+class DisposicionApartado extends StatelessWidget {
+  const DisposicionApartado({
+    super.key,
+    required this.color,
+    required this.opciones,
+    required this.seleccion,
+    required this.alElegir,
+    required this.contenido,
+    this.imagen,
+    this.claveMenu,
+  });
+
+  final Color color;
+  final List<(IconData, String)> opciones;
+  final int seleccion;
+  final ValueChanged<int> alElegir;
+  final Widget contenido;
+
+  /// Ilustración de la columna izquierda (solo en tableta).
+  final String? imagen;
+  final Key? claveMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, r) {
+      if (r.maxWidth < 760) {
+        return Column(children: [
+          MenuApartado(key: claveMenu, color: color, opciones: opciones, seleccion: seleccion, alElegir: alElegir),
+          Expanded(child: contenido),
+        ]);
+      }
+      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          width: 250,
+          child: SingleChildScrollView(
+            key: claveMenu,
+            padding: const EdgeInsets.fromLTRB(14, 12, 6, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              if (imagen != null)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(6),
+                  decoration: decoracionCristal(color, radio: 22),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(18),
+                    child: Image.asset(imagen!, fit: BoxFit.contain, excludeFromSemantics: true),
+                  ),
+                ),
+              for (var i = 0; i < opciones.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Semantics(
+                    button: true,
+                    selected: i == seleccion,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () => alElegir(i),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        constraints: const BoxConstraints(minHeight: 52),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        decoration: i == seleccion
+                            ? BoxDecoration(
+                                borderRadius: BorderRadius.circular(16),
+                                gradient: LinearGradient(colors: [Color.lerp(color, azulNoche, 0.35)!, color]),
+                                border: Border.all(color: neonCian, width: 1.6),
+                                boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.5), blurRadius: 12)],
+                              )
+                            : decoracionCristal(color, radio: 16),
+                        child: Row(children: [
+                          Icon(opciones[i].$1, color: i == seleccion ? Colors.white : color, size: 26),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(opciones[i].$2,
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 13.5,
+                                    color: i == seleccion ? Colors.white : const Color(0xFF0B2A5B))),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        Expanded(child: contenido),
+      ]);
+    });
+  }
+}

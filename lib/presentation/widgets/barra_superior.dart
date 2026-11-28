@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
-import '../tema/version.dart';
 import 'estilo.dart';
 
 /// Barra superior.
@@ -47,51 +46,9 @@ class BarraSuperior extends StatelessWidget {
         insignia: insignia,
       );
     }
-    return SafeArea(
-      bottom: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            BotonNeon(
-              key: const Key('boton_inicio'),
-              etiqueta: 'Inicio',
-              icono: Icons.home_outlined,
-              color: neonVerde,
-              alPulsar: alInicio,
-            ),
-            Expanded(
-              child: Column(
-                children: [
-                  const LogoNutriapp(escala: 1.05, lema: true),
-                  Text(versionCorta,
-                      key: const Key('version_portada'),
-                      style: TextStyle(
-                          color: Colors.white.withValues(alpha: 0.55),
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700)),
-                ],
-              ),
-            ),
-            BotonNeon(
-              key: const Key('boton_avisos'),
-              etiqueta: 'Avisos',
-              icono: Icons.notifications_none_rounded,
-              punto: hayAvisos,
-              alPulsar: alAvisos ?? () {},
-            ),
-            const SizedBox(width: 8),
-            BotonNeon(
-              key: const Key('boton_ajustes'),
-              etiqueta: 'Ajustes',
-              icono: Icons.settings_rounded,
-              alPulsar: alAjustes,
-            ),
-          ],
-        ),
-      ),
-    );
+    // En la portada, la cabecera (marca, Inicio, avisos y Ajustes) forma
+    // parte del propio diseño: aquí solo se respeta la barra de estado.
+    return Container(height: MediaQuery.paddingOf(context).top, color: const Color(0xFF00598F));
   }
 }
 

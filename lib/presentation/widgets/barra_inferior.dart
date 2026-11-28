@@ -37,15 +37,18 @@ class BarraInferior extends StatelessWidget {
             height: 76,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(26),
+              // Cristal oscuro con borde de neón y brillo cálido en los
+              // extremos, como en el diseño de referencia.
               gradient: const LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [Color(0xFF1B4F9A), Color(0xFF0C2A5C), Color(0xFF0A1F45)],
+                colors: [Color(0xFF0F4C86), Color(0xFF082A55), Color(0xFF061B38)],
               ),
-              border: Border.all(color: neonCian.withValues(alpha: 0.85), width: 1.4),
+              border: Border.all(color: const Color(0xFF7FE8FF), width: 1.6),
               boxShadow: [
-                BoxShadow(color: neonCian.withValues(alpha: 0.35), blurRadius: 14),
-                const BoxShadow(color: Color(0x55FF9A2E), blurRadius: 10, offset: Offset(-30, 6)),
+                BoxShadow(color: neonCian.withValues(alpha: 0.45), blurRadius: 14),
+                const BoxShadow(color: Color(0x88FFB02E), blurRadius: 12, offset: Offset(-150, 6)),
+                const BoxShadow(color: Color(0x88FFB02E), blurRadius: 12, offset: Offset(150, 6)),
               ],
             ),
             child: Row(
@@ -106,7 +109,7 @@ class _Elemento extends StatelessWidget {
             children: [
               SizedBox(
                 height: 30,
-                child: Image.asset(c.imagen,
+                child: Image.asset('assets/barra/${c.name}.png',
                     fit: BoxFit.contain,
                     excludeFromSemantics: true,
                     errorBuilder: (context, error, pila) => Icon(c.icono, color: Colors.white, size: 24)),
@@ -171,11 +174,16 @@ class _BotonInicio extends StatelessWidget {
                 border: Border.all(color: neonCian, width: 2),
                 boxShadow: [BoxShadow(color: neonCian.withValues(alpha: activa ? 0.8 : 0.5), blurRadius: activa ? 18 : 12)],
               ),
-              child: const Column(
+              child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.home_outlined,
-                      color: Colors.white, size: 34, shadows: [Shadow(color: neonCian, blurRadius: 10)]),
+                  Image.asset('assets/barra/inicio.png',
+                      height: 38,
+                      fit: BoxFit.contain,
+                      excludeFromSemantics: true,
+                      errorBuilder: (context, error, pila) => const Icon(Icons.home_outlined,
+                          color: Colors.white, size: 34, shadows: [Shadow(color: neonCian, blurRadius: 10)])),
+                  const 
                   Text('INICIO',
                       style: TextStyle(
                           color: Colors.white,

@@ -42,6 +42,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   bool _restaurado = false;
 
   PerfilNutricional? _perfil;
+  int _seccionActiva = 0;
   final _nombre = TextEditingController();
   final _correo = TextEditingController();
   final _scroll = ScrollController();
@@ -295,15 +296,18 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
           const Positioned.fill(child: FondoConfort(carpeta: Carpeta.inicio)),
           Column(children: [
             _cabecera(),
-            MenuApartado(
-              key: const Key('menu_ajustes'),
+            Expanded(
+              child: DisposicionApartado(
+              claveMenu: const Key('menu_ajustes'),
               color: azul,
               opciones: _menu,
-              seleccion: -1,
-              alElegir: (i) => _irA(_menu[i].$2),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
+              seleccion: _seccionActiva,
+              imagen: 'assets/portada/ajustes_engranaje.png',
+              alElegir: (i) {
+                setState(() => _seccionActiva = i);
+                _irA(_menu[i].$2);
+              },
+              contenido: SingleChildScrollView(
                 controller: _scroll,
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
                 child: Column(children: [
@@ -324,6 +328,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                   _seccion('IA Y ANÁLISIS', _panelIa()),
                   _seccion('INFORMACIÓN', _panelInformacion()),
                 ]),
+              ),
               ),
             ),
           ]),
@@ -395,7 +400,21 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         titulo: 'Configuración general',
         icono: Icons.settings_rounded,
         color: const Color(0xFF1252C4),
-        child: Column(children: [
+        child: LayoutBuilder(
+            builder: (context, r) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: _datosGenerales()),
+                  if (r.maxWidth >= 560) ...[
+                    const SizedBox(width: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: Image.asset('assets/portada/ajustes_holograma.png',
+                          width: 220, fit: BoxFit.contain, excludeFromSemantics: true),
+                    ),
+                  ],
+                ])),
+      );
+
+  Widget _datosGenerales() => Column(children: [
           TextField(
             key: const Key('ajuste_nombre'),
             controller: _nombre,
@@ -425,8 +444,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               items: [for (final o in Objetivo.values) DropdownMenuItem(value: o, child: Text(o.etiqueta))],
               onChanged: _perfil == null ? null : _cambiarObjetivo,
             ),
-        ]),
-      );
+        ]);
 
   Widget _panelApariencia(PreferenciasVisuales v) {
     Widget modo(ModoVisual m, List<Color> colores) {

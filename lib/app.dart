@@ -20,6 +20,7 @@ import 'presentation/pantallas/recuperar_acceso.dart';
 import 'presentation/pantallas/suplementacion.dart';
 import 'presentation/tema/carpetas.dart';
 import 'presentation/tema/tema.dart';
+import 'presentation/tema/version.dart';
 import 'presentation/widgets/barra_inferior.dart';
 import 'presentation/widgets/comentario_ia.dart';
 import 'presentation/widgets/insignia_ia.dart';
@@ -234,6 +235,10 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
             fecha: widget.reloj(),
             alBuscarAlimentos: _abrirAlimentos,
             planDelMes: widget.dependencias.dietas.planDelMes(widget.reloj()),
+            alAjustes: _abrirAjustes,
+            alAvisos: _abrirAvisos,
+            hayAvisos: _hayAvisos,
+            version: versionCorta,
           );
       case Carpeta.perfil:
         return PantallaPerfil(

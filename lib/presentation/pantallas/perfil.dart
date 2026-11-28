@@ -214,15 +214,15 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                   child: const Text('Cerrar')),
             ],
           ),
-        MenuApartado(
-          key: const Key('pestanas_perfil'),
-          color: Carpeta.perfil.colorOscuro,
-          opciones: _menu,
-          seleccion: _pestana,
-          alElegir: (i) => setState(() => _pestana = i),
-        ),
         Expanded(
-          child: GestureDetector(
+          child: DisposicionApartado(
+            claveMenu: const Key('pestanas_perfil'),
+            color: Carpeta.perfil.colorOscuro,
+            opciones: _menu,
+            seleccion: _pestana,
+            alElegir: (i) => setState(() => _pestana = i),
+            imagen: 'assets/portada/perfil_holograma.png',
+            contenido: GestureDetector(
             key: const Key('deslizar_perfil'),
             behavior: HitTestBehavior.translucent,
             onHorizontalDragEnd: _deslizar,
@@ -254,6 +254,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
             ],
           ),
             ),
+          ),
           ),
         ),
         _barraGuardar(),
