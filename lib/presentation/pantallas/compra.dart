@@ -186,7 +186,8 @@ class _Cesta extends StatelessWidget {
                 ),
               ),
               Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('🛒', style: TextStyle(fontSize: 22)),
+                const Icon(Icons.shopping_cart_outlined,
+                    color: Colors.white, size: 24),
                 Text('${(x * 100).round()} %',
                     style: const TextStyle(
                         color: Colors.white, fontWeight: FontWeight.w900)),

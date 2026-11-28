@@ -201,7 +201,8 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Column(children: [
-                Text('📈', style: TextStyle(fontSize: 52)),
+                Icon(Icons.show_chart_rounded,
+                    color: Color(0xFF4146A0), size: 52),
                 SizedBox(height: 8),
                 Text(
                   'Añade tu primera medición para ver tu progreso.',

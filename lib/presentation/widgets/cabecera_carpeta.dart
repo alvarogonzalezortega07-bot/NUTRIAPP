@@ -196,13 +196,13 @@ class ChipCabecera extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = carpeta.textoSobreColor;
+    final c = carpeta.colorOscuro;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.20),
+        color: Colors.white.withValues(alpha: 0.68),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+        border: Border.all(color: c.withValues(alpha: 0.25)),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icono, size: 16, color: c),

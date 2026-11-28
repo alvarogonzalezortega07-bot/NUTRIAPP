@@ -137,7 +137,8 @@ class _TarjetaHidratacionState extends State<TarjetaHidratacion> {
                       child: Center(
                         child:
                             Column(mainAxisSize: MainAxisSize.min, children: [
-                          const Text('💧', style: TextStyle(fontSize: 22)),
+                          const Icon(Icons.water_drop_outlined,
+                              color: Colors.white, size: 24),
                           Text('${(v * 100).round()} %',
                               style: const TextStyle(
                                   color: Colors.white,
@@ -206,7 +207,10 @@ class _Boton extends StatelessWidget {
           foregroundColor: _agua2,
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 12),
-          textStyle: const TextStyle(fontWeight: FontWeight.w900),
+          textStyle: Theme.of(context)
+              .textTheme
+              .labelLarge
+              ?.copyWith(fontWeight: FontWeight.w900),
         ),
         child: Text(texto),
       );

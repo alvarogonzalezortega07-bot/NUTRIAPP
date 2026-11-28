@@ -45,7 +45,8 @@ class PantallaSuplementacion extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.all(32),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Text('💊', style: TextStyle(fontSize: 56)),
+                Icon(Icons.medication_outlined,
+                    color: Color(0xFF965000), size: 56),
                 SizedBox(height: 12),
                 Text(
                     'Genera la dieta del mes en DIETA ACTUAL para evaluar tu suplementación.',
