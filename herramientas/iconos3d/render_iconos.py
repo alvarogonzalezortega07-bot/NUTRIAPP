@@ -878,16 +878,12 @@ def inicio():
     piedra = M("piedra", "#B9C0C8", 0.6)
     cubo((1.8, 1.4, 1.15), (0, 0, 0.68), pared, bisel=0.05)
     cubo((1.9, 1.5, 0.12), (0, 0, 0.06), piedra, bisel=0.03)
+    # Hastial: prisma triangular (cubo girado 45°, la mitad inferior queda dentro).
+    cubo((1.78, 0.99, 0.99), (0, 0, 1.255), pared, rot=(math.radians(45), 0, 0), bisel=0.01)
+    # Tejado a dos aguas de pizarra con líneas de teja.
     for sgn in (1, -1):
-        for k in range(5):
-            cubo((2.1, 0.22, 0.05), (0, sgn * (0.12 + k * 0.17), 1.33 + (4 - k) * 0.13 - 0.05 * k),
-                 teja, rot=(sgn * math.radians(37), 0, 0), bisel=0.02)
-    # Hastiales (triángulos) como prismas.
-    for x in (-0.9, 0.9):
-        bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.82, depth=0.05, location=(x, 0, 1.47),
-                                        rotation=(0, math.radians(90), math.radians(90)))
-        poner(bpy.context.object, pared)
-    cubo((0.26, 0.26, 0.6), (0.5, 0.3, 1.8), M("chimenea", "#B6553A", 0.5), bisel=0.03)
+        cubo((2.05, 1.08, 0.13), (0, sgn * 0.36, 1.66), teja, rot=(-sgn * math.radians(45), 0, 0), bisel=0.03)
+    cubo((0.24, 0.24, 0.55), (0.5, 0.35, 1.85), M("chimenea", "#B6553A", 0.5), bisel=0.03)
     cubo((0.4, 0.06, 0.72), (-0.3, -0.72, 0.5), madera, bisel=0.04)
     esfera(0.035, (-0.17, -0.77, 0.5), M("pomo", "#FFD36B", 0.2, metal=1))
     for x in (0.4,):

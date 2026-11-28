@@ -27,7 +27,7 @@ jobs:
       - name: Renderizar
         run: |
           mkdir -p salida
-          ICONOS=inicio FONDO='#0B2D7A' FONDO_FUERZA=1.4 MUESTRAS=160 python herramientas/iconos3d/render_iconos.py salida 512 2>&1 | grep -vE "^Fra:|Sample|Rendered|Path Tracing" | tail -n 120 | tee salida/render.log
+          ICONOS=inicio FONDO='#0B2D7A' FONDO_FUERZA=2.6 MUESTRAS=160 python herramientas/iconos3d/render_iconos.py salida 512 2>&1 | grep -vE "^Fra:|Sample|Rendered|Path Tracing" | tail -n 120 | tee salida/render.log
       - name: Mosaico de revisión
         if: always()
         run: python herramientas/iconos3d/mosaico.py salida salida/00_mosaico.png || true
