@@ -87,8 +87,6 @@ void main() {
           'assets/portada/cabecera.jpg',
           'assets/portada/tablero_a.jpg',
           'assets/portada/tablero_b.jpg',
-          'assets/portada/hueco1.jpg',
-          'assets/portada/hueco2.jpg',
           'assets/portada/suelo.jpg',
           'assets/portada/perfil_holograma.png',
           'assets/portada/ajustes_engranaje.png',

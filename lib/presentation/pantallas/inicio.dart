@@ -27,7 +27,7 @@ const double _anchoDiseno = 1205;
 const double _altoCabecera = 190;
 const double _altoA = 287; // y 190–477 del diseño
 const double _altoB = 585; // y 477–1062 del diseño
-const double _altoDiseno = _altoCabecera + _altoA + _altoB + 40;
+const double _altoDiseno = _altoCabecera + _altoA + _altoB + 70;
 
 /// Portada: igual que el diseño de referencia (EVOLUCIÓN Y PROGRESO ocupa el
 /// lugar del antiguo escáner).
@@ -58,12 +58,14 @@ class PantallaInicio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, r) {
-      final f = math.min(r.maxWidth / _anchoDiseno, r.maxHeight / _altoDiseno);
+      // En el móvil se recortan los 30 px decorativos de cada lado del
+      // diseño (las carpetas quedan enteras) para que todo se vea más grande.
+      final f = math.min(r.maxWidth / (_anchoDiseno - 60), r.maxHeight / _altoDiseno);
       final ancho = _anchoDiseno * f;
       final alto = math.max(r.maxHeight, _altoDiseno * f);
-      // Espacio sobrante (en unidades del diseño), repartido sin deformar.
-      final sobra = math.max(0.0, alto / f - _altoDiseno);
-      final g1 = sobra * 0.22, g2 = sobra * 0.26;
+      // El diseño queda entero y compacto, como en la imagen; lo que sobra de
+      // alto en pantallas alargadas es suelo pulido bajo el holograma.
+      const g1 = 0.0, g2 = 0.0;
       final yA = _altoCabecera + g1;
       final yB = yA + _altoA + g2;
       final yS = yB + _altoB;
@@ -119,15 +121,19 @@ class PantallaInicio extends StatelessWidget {
           padding: EdgeInsets.zero,
           physics: const ClampingScrollPhysics(),
           children: [
-            Center(
-              child: SizedBox(
+            SizedBox(
+              width: r.maxWidth,
+              height: alto,
+              child: ClipRect(
+                child: OverflowBox(
+                  minWidth: ancho,
+                  maxWidth: ancho,
+                  child: SizedBox(
                 width: ancho,
                 height: alto,
                 child: Stack(children: [
                   imagen('cabecera.jpg', 0, _altoCabecera),
-                  if (g1 > 0) imagen('hueco1.jpg', _altoCabecera, g1),
                   imagen('tablero_a.jpg', yA, _altoA),
-                  if (g2 > 0) imagen('hueco2.jpg', yA + _altoA, g2),
                   Positioned(
                       left: 0,
                       top: yS * f - 0.5,
@@ -189,6 +195,8 @@ class PantallaInicio extends StatelessWidget {
                   zona(const Key('boton_buscar_alimentos'), 'Buscar y analizar cualquier alimento con la IA', 430,
                       yB + 870 - 477, 770, yB + 1030 - 477, alBuscarAlimentos),
                 ]),
+                  ),
+                ),
               ),
             ),
           ],
