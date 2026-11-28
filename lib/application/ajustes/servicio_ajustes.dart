@@ -26,11 +26,33 @@ class ServicioAjustes {
 
   static const escalas = [0.9, 1.0, 1.15, 1.3, 1.4];
 
+  /// El usuario abrió el «Inicio automático» de Xiaomi (no se puede leer).
+  final inicioAutomaticoHecho = ValueNotifier<bool>(false);
+
+  /// Última vez que se mostró la preparación automática (ms).
+  int preparacionMostrada = 0;
+
+  Future<void> marcarInicioAutomatico() async {
+    inicioAutomaticoHecho.value = true;
+    final d = await _repo.cargar();
+    d['inicio_automatico'] = true;
+    await _repo.guardar(d);
+  }
+
+  Future<void> marcarPreparacionMostrada(int ms) async {
+    preparacionMostrada = ms;
+    final d = await _repo.cargar();
+    d['preparacion_mostrada'] = ms;
+    await _repo.guardar(d);
+  }
+
   Future<void> cargar() async {
     try {
       final d = await _repo.cargar();
       final e = (d['escala_texto'] as num?)?.toDouble();
       if (e != null && e >= 0.9 && e <= 1.4) escalaTexto.value = e;
+      inicioAutomaticoHecho.value = d['inicio_automatico'] == true;
+      preparacionMostrada = (d['preparacion_mostrada'] as num?)?.toInt() ?? 0;
     } on Object {
       // Sin ajustes guardados: valores por defecto.
     }

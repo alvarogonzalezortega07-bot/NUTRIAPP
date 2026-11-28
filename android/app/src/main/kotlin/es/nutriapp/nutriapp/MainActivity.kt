@@ -32,6 +32,20 @@ class MainActivity : FlutterActivity() {
                     result.error("ACTUALIZADOR", e.message, null)
                 }
             }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/sistema")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "estado" -> result.success(Sistema.estado(this))
+                        "pedirInstalar" -> { Actualizador.abrirAjustePermiso(this); result.success(null) }
+                        "pedirBateria" -> { Sistema.pedirBateria(this); result.success(null) }
+                        "inicioAutomatico" -> { Sistema.abrirInicioAutomatico(this); result.success(null) }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("SISTEMA", e.message, null)
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/modelo")
             .setMethodCallHandler { call, result ->
                 try {

@@ -6,6 +6,8 @@ import '../../application/copias/servicio_copias.dart';
 import '../tema/carpetas.dart';
 import '../tema/version.dart';
 import 'ajustes_extra.dart';
+import 'preparacion.dart';
+import '../../application/sistema/servicio_sistema.dart';
 import '../../application/ajustes/servicio_ajustes.dart';
 import '../../application/clinico/servicio_clinico.dart';
 
@@ -13,11 +15,12 @@ import '../../application/clinico/servicio_clinico.dart';
 /// restaurar). Devuelve `true` al cerrarse si se han restaurado datos.
 class PantallaAjustes extends StatefulWidget {
   const PantallaAjustes(
-      {super.key, required this.copias, this.actualizacion, this.ajustes, this.clinico});
+      {super.key, required this.copias, this.actualizacion, this.ajustes, this.clinico, this.sistema});
 
   final ServicioCopias copias;
   final ServicioAjustes? ajustes;
   final ServicioClinico? clinico;
+  final ServicioSistema? sistema;
 
   /// Diagnóstico de las actualizaciones automáticas (sin avisos en la app).
   final ServicioActualizacion? actualizacion;
@@ -313,6 +316,17 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
             ),
             if (widget.actualizacion != null)
               _DiagnosticoActualizacion(servicio: widget.actualizacion!),
+            if (widget.sistema != null && widget.ajustes != null)
+              ListTile(
+                key: const Key('ajuste_preparacion'),
+                leading: const Icon(Icons.rocket_launch_rounded),
+                title: const Text('Preparación automática'),
+                subtitle: const Text('Actualizarse sola y Gemma lista en segundo plano'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                    builder: (_) => PantallaPreparacion(
+                        sistema: widget.sistema!, ajustes: widget.ajustes!, clinico: widget.clinico))),
+              ),
             if (widget.ajustes != null)
               ListTile(
                 key: const Key('ajuste_texto'),

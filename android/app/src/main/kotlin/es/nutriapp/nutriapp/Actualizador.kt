@@ -365,6 +365,7 @@ object Actualizador {
         return listOf(
             "Instalada: v${buildInstalado(c)} · publicada: v${p.getInt("ultima_publicada", 0)} (comprobado: $hora)",
             "Permiso «Instalar apps desconocidas»: ${if (c.packageManager.canRequestPackageInstalls()) "sí" else "NO"}",
+            "Batería sin restricciones: ${if (Sistema.bateriaLibre(c)) "sí" else "NO"} · fabricante: ${android.os.Build.MANUFACTURER}",
             "Instalada por: ${inst ?: "desconocido"}",
             "Último intento: ${p.getString("estado", "—")}",
         ).joinToString("\n")

@@ -15,6 +15,7 @@ import 'presentation/pantallas/informes_clinicos.dart';
 import 'presentation/pantallas/inicio.dart';
 import 'presentation/pantallas/mis_dietas.dart';
 import 'presentation/pantallas/perfil.dart';
+import 'presentation/pantallas/preparacion.dart';
 import 'presentation/pantallas/recuperar_acceso.dart';
 import 'presentation/pantallas/suplementacion.dart';
 import 'presentation/tema/carpetas.dart';
@@ -88,7 +89,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    unawaited(widget.dependencias.ajustes.cargar());
+    unawaited(_preparacionSiFalta());
     final a = widget.dependencias.actualizacion;
     unawaited(a.comprobar());
     // Mientras usas la app también busca versiones nuevas: así la nueva se
@@ -96,6 +97,22 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     if (a.fase != FaseActualizacion.desactivada) {
       _temporizador = Timer.periodic(const Duration(minutes: 5), (_) => a.comprobar());
     }
+  }
+
+  /// Al abrir: si falta algún requisito del sistema para actualizarse sola
+  /// y preparar Gemma en segundo plano, se muestra (como mucho una vez al día).
+  Future<void> _preparacionSiFalta() async {
+    final d = widget.dependencias;
+    await d.ajustes.cargar();
+    final s = d.sistema;
+    if (s == null || !mounted) return;
+    final ahora = DateTime.now().millisecondsSinceEpoch;
+    if (ahora - d.ajustes.preparacionMostrada < 20 * 3600 * 1000) return;
+    if (!await PantallaPreparacion.faltaAlgo(s, d.ajustes) || !mounted) return;
+    await d.ajustes.marcarPreparacionMostrada(ahora);
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => PantallaPreparacion(sistema: s, ajustes: d.ajustes, clinico: d.clinico)));
   }
 
   Timer? _temporizador;
@@ -150,7 +167,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
               copias: widget.dependencias.copias,
               actualizacion: widget.dependencias.actualizacion,
               ajustes: widget.dependencias.ajustes,
-              clinico: widget.dependencias.clinico)),
+              clinico: widget.dependencias.clinico,
+              sistema: widget.dependencias.sistema)),
     );
     if (!mounted) return;
     if (restaurado == true) {

@@ -1,5 +1,7 @@
 import 'application/ajustes/servicio_ajustes.dart';
 import 'data/ajustes/repositorio_ajustes_cifrado.dart';
+import 'application/sistema/servicio_sistema.dart';
+import 'data/sistema/sistema_android.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -61,11 +63,15 @@ class Dependencias {
     required this.asistente,
     required Future<BaseCompleta> Function() cargarBaseCompleta,
     ServicioAjustes? ajustes,
+    this.sistema,
   })  : _cargarBaseCompleta = cargarBaseCompleta,
         ajustes = ajustes ?? ServicioAjustes(RepositorioAjustesMemoria());
 
   /// Ajustes persistentes (tamaño de texto…).
   final ServicioAjustes ajustes;
+
+  /// Requisitos del sistema (permiso, batería, inicio automático). Solo Android.
+  final ServicioSistema? sistema;
 
   final RepositorioPerfil perfiles;
   final ServicioDietas dietas;
@@ -196,5 +202,6 @@ Dependencias crearDependencias() {
     ),
     cargarBaseCompleta: cargarBaseCompleta,
     ajustes: ServicioAjustes(repoAjustes),
+    sistema: kIsWeb ? null : const SistemaAndroid(),
   );
 }
