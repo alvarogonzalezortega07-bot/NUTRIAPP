@@ -36,14 +36,16 @@ paso() { if [ "$2" = ok ]; then echo "- ✅ $1" >> "$RES"; else echo "- ❌ $1" 
 python3 e2e/servidor_lento.py 8765 srv </dev/null >/dev/null 2>&1 &
 SRV=$!
 # Sin esto el servidor mantiene abierta la salida y el paso nunca termina.
-trap 'kill $SRV 2>/dev/null; adb logcat -d > "$OUT/logcat_completo.txt" 2>/dev/null' EXIT
+trap 'kill $SRV $VIG $LOGV 2>/dev/null; adb logcat -d > "$OUT/logcat_completo.txt" 2>/dev/null' EXIT
 # Sin «adb reverse»: el emulador descarga directamente del anfitrión
 # (10.0.2.2); mover 137 MB por adb tumbaba la conexión con el emulador.
 adb logcat -c
 # Vigilancia del anfitrión (memoria, disco, procesos) para diagnosticar caídas.
-( while true; do { date +%T; free -m | sed -n 2p; df -h / | tail -1; ps -eo rss,comm --sort=-rss | sed -n 2,4p; } >> "$OUT/anfitrion.txt" 2>&1; sleep 2; done & )
+while true; do { date +%T; free -m | sed -n 2p; df -h / | tail -1; ps -eo rss,comm --sort=-rss | sed -n 2,4p; } ; sleep 2; done >> "$OUT/anfitrion.txt" 2>&1 </dev/null &
+VIG=$!
 # Registro continuo (se conserva aunque el emulador se caiga).
-( "$(type -P adb)" logcat -v time > "$OUT/logcat_vivo.txt" 2>&1 & )
+"$(type -P adb)" logcat -v time > "$OUT/logcat_vivo.txt" 2>&1 </dev/null &
+LOGV=$!
 
 # 1) Instalar la versión 1000 (a mano, como el usuario).
 adb install -r e2e-apk/nutriapp-1000.apk >> "$RES" 2>&1
