@@ -33,7 +33,7 @@ captura() { adb exec-out screencap -p > "$OUT/$1.png" 2>/dev/null || true; }
 arriba() { adb shell dumpsys activity activities | grep -m1 -E "topResumedActivity|mResumedActivity" | tr -s ' '; }
 paso() { if [ "$2" = ok ]; then echo "- ✅ $1" >> "$RES"; else echo "- ❌ $1" >> "$RES"; fallos=$((fallos+1)); fi; }
 
-python3 -m http.server 8765 --bind 0.0.0.0 --directory srv </dev/null >/dev/null 2>&1 &
+python3 e2e/servidor_lento.py 8765 srv </dev/null >/dev/null 2>&1 &
 SRV=$!
 # Sin esto el servidor mantiene abierta la salida y el paso nunca termina.
 trap 'kill $SRV 2>/dev/null; adb logcat -d > "$OUT/logcat_completo.txt" 2>/dev/null' EXIT
