@@ -15,7 +15,7 @@ const _meses = [
 String tituloDietaDelMes(DateTime fecha) =>
     'DIETA - ${_meses[fecha.month - 1]} ${fecha.year}';
 
-/// Portada futurista: siete carpetas de neón alrededor de DIETA ACTUAL, con
+/// Portada futurista: las ocho carpetas de neón alrededor de DIETA ACTUAL, con
 /// el holograma IA (analizador de alimentos) bajo la carpeta central.
 class PantallaInicio extends StatelessWidget {
   const PantallaInicio({
@@ -68,12 +68,14 @@ class PantallaInicio extends StatelessWidget {
                       letterSpacing: 1.6,
                       fontWeight: FontWeight.w800)),
               SizedBox(height: 8 * h),
+              // Fila superior: Perfil, Evolución y progreso, e Informes.
               Row(
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  SizedBox(width: ancho * 0.43, child: carpeta(Carpeta.perfil, 150 * h)),
-                  SizedBox(width: 2 * hueco),
-                  SizedBox(width: ancho * 0.43, child: carpeta(Carpeta.informes, 150 * h)),
+                  SizedBox(width: lateral, child: carpeta(Carpeta.perfil, 140 * h)),
+                  SizedBox(width: hueco),
+                  SizedBox(width: central, child: carpeta(Carpeta.evolucion, 140 * h)),
+                  SizedBox(width: hueco),
+                  SizedBox(width: lateral, child: carpeta(Carpeta.informes, 140 * h)),
                 ],
               ),
               SizedBox(height: 14 * h),

@@ -53,8 +53,8 @@ void main() {
     // Sin botón «Más» en la barra inferior.
     expect(find.text('Más'), findsNothing);
     expect(find.byKey(const Key('barra_mas')), findsNothing);
-    // Evolución se abre desde Perfil (no está en la portada).
-    expect(find.byKey(const Key('portada_evolucion')), findsNothing);
+    // Evolución y progreso sigue en la portada.
+    expect(find.byKey(const Key('portada_evolucion')), findsOneWidget);
     expect(find.byKey(const Key('portada_compra')), findsOneWidget);
     expect(find.byKey(const Key('portada_escaner')), findsOneWidget);
     expect(find.byKey(const Key('boton_inicio')), findsOneWidget);

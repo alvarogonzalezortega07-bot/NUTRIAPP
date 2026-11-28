@@ -509,7 +509,23 @@ class PedestalIa extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: CustomPaint(
           painter: const _PintorPedestal(),
-          child: Align(
+          child: Stack(children: [
+            const Align(
+              alignment: Alignment.bottomCenter,
+              child: ExcludeSemantics(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text('ANALIZAR ALIMENTOS',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          letterSpacing: 1,
+                          fontWeight: FontWeight.w900,
+                          shadows: [Shadow(color: neonCian, blurRadius: 6)])),
+                ),
+              ),
+            ),
+            Align(
             alignment: const Alignment(0, -0.35),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -536,6 +552,7 @@ class PedestalIa extends StatelessWidget {
               ),
             ),
           ),
+          ]),
         ),
       ),
     );

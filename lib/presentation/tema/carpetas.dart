@@ -22,7 +22,7 @@ enum Carpeta {
   suplementacion('SUPLEMENTACIÓN', 'Suplementos',
       'Evaluación mensual con evidencia', Icons.medication_rounded,
       Color(0xFFFFB627), Color(0xFFE2580B)),
-  // Turquesa agua: progreso y composición corporal (dentro de Perfil).
+  // Turquesa agua: progreso y composición corporal.
   evolucion('EVOLUCIÓN Y PROGRESO', 'Evolución',
       'Mediciones, tendencias y proyecciones', Icons.monitor_heart_rounded,
       Color(0xFF2FD8E8), Color(0xFF0A72A8)),
@@ -61,7 +61,7 @@ enum Carpeta {
         dietaActual => 'DIETA\nACTUAL',
         misDietas => 'MIS\nDIETAS',
         suplementacion => 'SUPLEMENTACIÓN',
-        evolucion => 'EVOLUCIÓN',
+        evolucion => 'EVOLUCIÓN\nY PROGRESO',
         escaner => 'ESCÁNER\nDE ALIMENTOS',
         compra => 'LISTA DE\nLA COMPRA',
       };
@@ -88,7 +88,8 @@ enum Carpeta {
   ];
 
   /// Accesos de la barra inferior a izquierda y derecha del botón central
-  /// (los siete apartados de la portada; Evolución se abre desde Perfil).
+  /// (Evolución se abre desde la portada y desde Perfil: la barra mantiene
+  /// zonas táctiles de 48 dp con ocho botones).
   static const List<Carpeta> barraIzquierda = [perfil, informes, suplementacion];
   static const List<Carpeta> barraDerecha = [dietaActual, misDietas, compra, escaner];
 

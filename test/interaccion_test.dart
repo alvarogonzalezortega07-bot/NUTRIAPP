@@ -59,6 +59,7 @@ void main() {
         Carpeta.dietaActual,
         Carpeta.misDietas,
         Carpeta.suplementacion,
+        Carpeta.evolucion,
         Carpeta.escaner,
         Carpeta.compra,
       ]) {
