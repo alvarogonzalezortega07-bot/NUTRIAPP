@@ -35,7 +35,6 @@ ThemeData temaClaro() {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w800),
       ),
     ),
     chipTheme: ChipThemeData(
