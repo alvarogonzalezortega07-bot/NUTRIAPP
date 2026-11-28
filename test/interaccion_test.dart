@@ -34,6 +34,13 @@ void main() {
     ('tableta', const Size(1194, 834)),
   ]) {
     testWidgets('recorrido completo en $nombre', (t) async {
+      final original = FlutterError.onError;
+      FlutterError.onError = (d) {
+        // ignore: avoid_print
+        print('DETALLE_ERROR ${d.toString().replaceAll('\n', ' | ')}');
+        original?.call(d);
+      };
+      addTearDown(() => FlutterError.onError = original);
       await tamanoPrueba(t, tam);
       final perfiles = RepositorioPerfilMemoria(perfilCompletoPrueba);
       final planes = RepositorioPlanesMemoria();
@@ -141,6 +148,8 @@ void main() {
 
       // Buscador de la portada → análisis de salud.
       await t.tap(find.byKey(const Key('boton_inicio')));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.byKey(const Key('boton_buscar_alimentos')));
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('boton_buscar_alimentos')));
       await t.pumpAndSettle();

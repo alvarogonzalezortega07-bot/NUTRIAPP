@@ -36,9 +36,10 @@ class PantallaInicio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, r) {
-      // Ancho útil limitado para que en la tableta mantenga las proporciones.
-      final ancho = math.min(r.maxWidth, 760.0);
-      final h = ancho / 400; // unidad relativa al diseño de 400 px
+      // Escala del diseño (400 × 500 unidades): cabe entera en pantalla, en
+      // vertical y en horizontal, sin tener que desplazarse.
+      final h = math.max(0.75, math.min(r.maxWidth / 400, (r.maxHeight - 24) / 500));
+      final ancho = 400 * h;
       final hueco = 10 * h;
       final lateral = (ancho - 4 * hueco) * 0.29;
       final central = ancho - 4 * hueco - 2 * lateral - 1;
