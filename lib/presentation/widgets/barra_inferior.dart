@@ -20,7 +20,7 @@ class BarraInferior extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: const Color(0xFF082E50),
       elevation: 16,
       shadowColor: const Color(0x33000000),
       child: SafeArea(
@@ -118,7 +118,7 @@ class _Elemento extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: activa ? FontWeight.w800 : FontWeight.w500,
-                color: activa ? color : ColoresApp.textoSecundario,
+                color: activa ? const Color(0xFF75EFFF) : Colors.white,
               ),
             ),
           ],
@@ -204,9 +204,9 @@ class _BotonInicio extends StatelessWidget {
             ),
             ShaderMask(
               shaderCallback: (r) => LinearGradient(colors: [
-                Carpeta.perfil.colorOscuro,
-                Carpeta.informes.colorOscuro,
-                Carpeta.dietaActual.colorOscuro,
+                const Color(0xFF75EFFF),
+                Colors.white,
+                const Color(0xFFA9FF48),
               ]).createShader(r),
               child: Text('Inicio',
                   style: TextStyle(
