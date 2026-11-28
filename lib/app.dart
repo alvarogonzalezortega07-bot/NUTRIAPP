@@ -304,7 +304,9 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
                 Expanded(
                   child: KeyedSubtree(
                     key: ValueKey('$_activa-$_generacion'),
-                    child: _contenido(),
+                    child: _activa == Carpeta.inicio || _activa == Carpeta.perfil
+                        ? _contenido()
+                        : MarcoApartado(carpeta: _activa, child: _contenido()),
                   ),
                 ),
               ],

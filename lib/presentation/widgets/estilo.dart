@@ -1085,3 +1085,65 @@ class DisposicionApartado extends StatelessWidget {
     });
   }
 }
+
+/// Marco común de los interiores (como el diseño de Perfil y Ajustes): en
+/// tableta, columna izquierda con la ilustración de la carpeta y su
+/// descripción, y el contenido a la derecha; en el móvil, solo el contenido.
+class MarcoApartado extends StatelessWidget {
+  const MarcoApartado({super.key, required this.carpeta, required this.child});
+
+  final Carpeta carpeta;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, r) {
+      if (r.maxWidth < 900) return child;
+      final c = carpeta;
+      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        SizedBox(
+          width: 250,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(14, 12, 6, 16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: decoracionCristal(c.colorOscuro, radio: 22),
+                child: Image.asset('assets/portada/p_${c.name}.png',
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
+                    errorBuilder: (context, error, pila) => Image.asset(c.imagen, fit: BoxFit.contain)),
+              ),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: decoracionCristal(c.colorOscuro, radio: 18),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Container(
+                      width: 30,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(9),
+                        gradient: LinearGradient(colors: [c.colorClaro, c.colorOscuro]),
+                      ),
+                      child: Icon(c.icono, color: Colors.white, size: 18),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(c.etiquetaCorta.toUpperCase(),
+                          style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF0B2A5B))),
+                    ),
+                  ]),
+                  const SizedBox(height: 8),
+                  Text(c.descripcion, style: const TextStyle(fontSize: 13, color: Color(0xFF34506F))),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+        Expanded(child: child),
+      ]);
+    });
+  }
+}
