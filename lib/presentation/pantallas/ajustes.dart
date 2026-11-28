@@ -189,7 +189,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         if (!didPop) Navigator.pop(context, _restaurado);
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('AJUSTES')),
+        backgroundColor: const Color(0xFFEAF6FC),
+        appBar: AppBar(title: const Text('AJUSTES'), backgroundColor: const Color(0xFF082E50), foregroundColor: Colors.white),
         body: ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -198,7 +199,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(24),
-                gradient: c.degradado,
+                gradient: const LinearGradient(colors: [Color(0xFF176B91), Color(0xFF082E50)]),
+                border: Border.all(color: const Color(0xFF75EFFF), width: 1.5),
                 boxShadow: [
                   BoxShadow(
                       color: c.colorOscuro.withValues(alpha: 0.3),
