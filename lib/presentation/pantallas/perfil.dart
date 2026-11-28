@@ -233,22 +233,20 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     if (!amplia) {
       return Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: SegmentedButton<int>(
-            key: const Key('pestanas_perfil'),
-            style: SegmentedButton.styleFrom(
-              backgroundColor: const Color(0xFFE3F5FE),
-              selectedBackgroundColor: const Color(0xFFB1E7FC),
-            ),
-            segments: [
-              for (var i = 0; i < _secciones.length; i++)
-                ButtonSegment(value: i, label: Text(_secciones[i].$2)),
-            ],
-            selected: {_pestana},
-            showSelectedIcon: false,
-            onSelectionChanged: (s) => setState(() => _pestana = s.first),
-          ),
+        child: Wrap(
+          key: const Key('pestanas_perfil'),
+          spacing: 6,
+          children: [
+            for (final (i, seccion) in _secciones.indexed)
+              ChoiceChip(
+                label: Text(seccion.$2),
+                backgroundColor: const Color(0xFFE3F5FE),
+                selectedColor: const Color(0xFFB1E7FC),
+                selected: _pestana == i,
+                showCheckmark: false,
+                onSelected: (_) => setState(() => _pestana = i),
+              ),
+          ],
         ),
       );
     }
@@ -792,10 +790,13 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           DropdownButtonFormField<TipoInstruccion>(
             key: const Key('tipo_instruccion'),
             initialValue: _tipoNueva,
+            isExpanded: true,
             decoration: const InputDecoration(labelText: 'Tipo'),
             items: [
               for (final t in TipoInstruccion.values)
-                DropdownMenuItem(value: t, child: Text(t.etiqueta)),
+                DropdownMenuItem(
+                    value: t,
+                    child: Text(t.etiqueta, overflow: TextOverflow.ellipsis)),
             ],
             onChanged: (v) {
               if (v != null) setState(() => _tipoNueva = v);

@@ -52,7 +52,7 @@ void main() {
     final otro = ServicioAjustes(repo);
     await otro.cargar();
     expect(otro.escalaTexto.value, 1.3); // persiste al reabrir
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Atrás'));
     await tester.pumpAndSettle();
 
     // IA local: estado y prueba real de respuesta.
@@ -66,7 +66,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('resultado_prueba_gemma')), findsOneWidget);
     expect(find.textContaining('Sí, lista para analizar.'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Atrás'));
     await tester.pumpAndSettle();
 
     // Diagnóstico técnico.
