@@ -177,9 +177,9 @@ class PantallaInicio extends StatelessWidget {
                       if (hueco > 0)
                         Positioned(
                           left: 0,
-                          top: (_altoArriba - 30) * f,
+                          top: _altoArriba * 0.6 * f,
                           width: ancho,
-                          height: (hueco + 60) * f,
+                          height: (_altoArriba * 0.4 + hueco + 60) * f,
                           child: Image.asset('assets/portada/fondo_hueco_sup.jpg',
                               fit: BoxFit.fill, excludeFromSemantics: true),
                         ),
