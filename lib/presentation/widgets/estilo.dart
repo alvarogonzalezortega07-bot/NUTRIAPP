@@ -225,7 +225,7 @@ class _PintorFondo extends CustomPainter {
     halo(Offset(s.width * 0.5, s.height * 0.8), s.width * 0.5, const Color(0x2A3FE0FF).withValues(alpha: 0.16 * k));
     // Rejilla en perspectiva en la mitad inferior.
     final linea = Paint()
-      ..color = const Color(0x2242C8FF)
+      ..color = const Color(0x4442C8FF)
       ..strokeWidth = 1;
     final horizonte = s.height * 0.62;
     final centro = s.width / 2;
@@ -237,6 +237,86 @@ class _PintorFondo extends CustomPainter {
       final t = math.pow(k / 9, 1.8).toDouble();
       final y = horizonte + (s.height - horizonte) * t;
       canvas.drawLine(Offset(0, y), Offset(s.width, y), linea);
+    }
+    // Decoración temática (como en el diseño): silueta holográfica, gráfica,
+    // hojas y destellos, bien visibles pero sin competir con las carpetas.
+    final holo = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..color = const Color(0x9942D8FF);
+    final holoBrillo = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 4
+      ..color = const Color(0x3342D8FF)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
+    void silueta(Offset base, double alto) {
+      final u = alto / 10;
+      final p = Path()
+        ..addOval(Rect.fromCircle(center: base.translate(0, -9.2 * u), radius: 0.75 * u))
+        ..moveTo(base.dx - 1.6 * u, base.dy - 7.8 * u)
+        ..lineTo(base.dx + 1.6 * u, base.dy - 7.8 * u)
+        ..lineTo(base.dx + 2.4 * u, base.dy - 4.2 * u)
+        ..moveTo(base.dx + 1.3 * u, base.dy - 7.6 * u)
+        ..lineTo(base.dx + 1.0 * u, base.dy - 4.6 * u)
+        ..lineTo(base.dx + 1.0 * u, base.dy)
+        ..moveTo(base.dx - 1.3 * u, base.dy - 7.6 * u)
+        ..lineTo(base.dx - 1.0 * u, base.dy - 4.6 * u)
+        ..lineTo(base.dx - 1.0 * u, base.dy)
+        ..moveTo(base.dx - 1.6 * u, base.dy - 7.8 * u)
+        ..lineTo(base.dx - 2.4 * u, base.dy - 4.2 * u)
+        ..moveTo(base.dx, base.dy - 4.6 * u)
+        ..lineTo(base.dx, base.dy);
+      canvas.drawPath(p, holoBrillo);
+      canvas.drawPath(p, holo);
+      canvas.drawOval(Rect.fromCenter(center: base, width: 5 * u, height: 1.2 * u), holo);
+    }
+
+    silueta(Offset(s.width * 0.06, s.height * 0.42), s.height * 0.2);
+    // Gráfica de barras y línea de tendencia (arriba a la izquierda).
+    final barra = Paint()..color = const Color(0x5542D8FF);
+    for (var i = 0; i < 5; i++) {
+      final alto = s.height * (0.02 + i * 0.012);
+      canvas.drawRect(
+          Rect.fromLTWH(s.width * (0.03 + i * 0.022), s.height * 0.2 - alto, s.width * 0.014, alto), barra);
+    }
+    // Hojas verdes (derecha).
+    void hoja(Offset c, double l, double ang) {
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.rotate(ang);
+      final p = Path()
+        ..moveTo(0, 0)
+        ..quadraticBezierTo(l * 0.4, -l * 0.5, 0, -l)
+        ..quadraticBezierTo(-l * 0.4, -l * 0.5, 0, 0);
+      canvas.drawPath(
+          p,
+          Paint()
+            ..shader = const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xCC6CFF6A), Color(0xCC138A3A)])
+                .createShader(Rect.fromLTWH(-l, -l, 2 * l, l)));
+      canvas.restore();
+    }
+
+    final hx = s.width * 0.97, hy = s.height * 0.62;
+    for (final (a, l) in [(-0.9, 46.0), (-0.45, 58.0), (0.0, 64.0), (0.5, 50.0), (-1.3, 36.0)]) {
+      hoja(Offset(hx, hy), l, a);
+    }
+    final lx = s.width * 0.02, ly = s.height * 0.86;
+    for (final (a, l) in [(0.6, 40.0), (0.2, 52.0), (1.0, 34.0)]) {
+      hoja(Offset(lx, ly), l, a);
+    }
+    // Haces de luz verticales.
+    for (final x in [0.18, 0.82]) {
+      canvas.drawRect(
+          Rect.fromLTWH(s.width * x - 1, 0, 2, s.height * 0.6),
+          Paint()
+            ..shader = LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [const Color(0x0042D8FF), const Color(0x6642D8FF), const Color(0x0042D8FF)])
+                .createShader(Rect.fromLTWH(0, 0, s.width, s.height * 0.6)));
     }
     // Puntos de luz.
     final rnd = math.Random(7);
@@ -445,6 +525,17 @@ class _PintorCarpeta extends CustomPainter {
   void paint(Canvas canvas, Size s) {
     final forma = _forma(s);
     final r = Offset.zero & s;
+    // Sombra proyectada bajo la carpeta: parece flotar sobre el fondo.
+    canvas.drawOval(
+        Rect.fromCenter(center: Offset(s.width / 2, s.height + 7), width: s.width * 0.86, height: 14),
+        Paint()
+          ..color = const Color(0x99000814)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+    canvas.drawPath(
+        forma.shift(const Offset(0, 8)),
+        Paint()
+          ..color = const Color(0x8C000814)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
     // Resplandor exterior (según Ajustes → intensidad de efectos).
     if (brillo > 0) {
       canvas.drawPath(
@@ -461,9 +552,9 @@ class _PintorCarpeta extends CustomPainter {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color.lerp(claro, Colors.white, 0.25)!.withValues(alpha: 0.92),
-              claro.withValues(alpha: 0.88),
-              oscuro.withValues(alpha: 0.95),
+              Color.lerp(claro, Colors.white, 0.22)!,
+              claro,
+              oscuro,
             ],
             stops: const [0, 0.4, 1],
           ).createShader(r));
@@ -482,8 +573,8 @@ class _PintorCarpeta extends CustomPainter {
     // Borde de neón.
     final borde = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = destacada ? 2.6 : 2
-      ..color = Color.lerp(claro, Colors.white, 0.45)!;
+      ..strokeWidth = destacada ? 2.8 : 2.2
+      ..color = Color.lerp(claro, Colors.white, 0.55)!;
     canvas.drawPath(forma, borde..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
     canvas.drawPath(forma, borde..maskFilter = null);
   }
@@ -833,12 +924,13 @@ class MenuApartado extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       height: 64,
-      child: ListView.separated(
+      child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-        itemCount: opciones.length,
-        separatorBuilder: (context, i) => const SizedBox(width: 8),
-        itemBuilder: (context, i) {
+        child: Row(children: [
+          for (var i = 0; i < opciones.length; i++) ...[
+            if (i > 0) const SizedBox(width: 8),
+            Builder(builder: (context) {
           final (icono, texto) = opciones[i];
           final activa = i == seleccion;
           return Semantics(
@@ -870,7 +962,9 @@ class MenuApartado extends StatelessWidget {
               ),
             ),
           );
-        },
+            }),
+          ],
+        ]),
       ),
     );
   }

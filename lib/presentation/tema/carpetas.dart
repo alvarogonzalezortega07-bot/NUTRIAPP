@@ -7,32 +7,32 @@ enum Carpeta {
       Color(0xFF3FE0FF), Color(0xFF1456C8)),
   // Cian clínico: identidad y cuerpo (como en la portada de referencia).
   perfil('PERFIL NUTRICIONAL', 'Perfil', 'Datos, objetivos y preferencias',
-      Icons.person_rounded, Color(0xFF38C8FF), Color(0xFF1252C4)),
+      Icons.person_rounded, Color(0xFF2EC8FF), Color(0xFF0A6ED6)),
   // Violeta: analíticas e informes.
   informes('INFORMES CLÍNICOS PERSONALES', 'Informes',
       'Analíticas, estudios y documentos', Icons.biotech_rounded,
-      Color(0xFFC07BFF), Color(0xFF5B1BC4)),
+      Color(0xFFB86BFF), Color(0xFF5A1BC4)),
   // Verde lima: el plato del mes (carpeta central).
   dietaActual('DIETA ACTUAL', 'Dieta', 'Tu plan del mes en curso',
-      Icons.restaurant_menu_rounded, Color(0xFF8CF03C), Color(0xFF1E9E1A)),
+      Icons.restaurant_menu_rounded, Color(0xFF9BF23C), Color(0xFF1E9E1A)),
   // Magenta: archivo de planes mensuales.
   misDietas('MIS DIETAS', 'Mis dietas', 'Archivo mensual de planes',
-      Icons.menu_book_rounded, Color(0xFFFF5CC8), Color(0xFFB0127A)),
+      Icons.menu_book_rounded, Color(0xFFFF4FC3), Color(0xFFB0127A)),
   // Naranja: cápsulas y suplementos.
   suplementacion('SUPLEMENTACIÓN', 'Suplementos',
       'Evaluación mensual con evidencia', Icons.medication_rounded,
-      Color(0xFFFFB627), Color(0xFFE2580B)),
-  // Turquesa agua: progreso y composición corporal.
+      Color(0xFFFFB02E), Color(0xFFE2580B)),
+  // Coral: progreso y composición corporal (color propio, sin repetir).
   evolucion('EVOLUCIÓN Y PROGRESO', 'Evolución',
       'Mediciones, tendencias y proyecciones', Icons.monitor_heart_rounded,
-      Color(0xFF2FD8E8), Color(0xFF0A72A8)),
+      Color(0xFFFF6B5E), Color(0xFFC4231E)),
   // Verde azulado: escáner de etiquetas.
   escaner('ESCÁNER DE ALIMENTOS', 'Escáner',
       'Etiquetas, ingredientes y aditivos', Icons.document_scanner_rounded,
-      Color(0xFF2EE6B8), Color(0xFF0B7F74)),
-  // Azul: cesta de la compra.
+      Color(0xFF22E3C2), Color(0xFF07766E)),
+  // Azul índigo: cesta de la compra.
   compra('LISTA DE LA COMPRA', 'Compra', 'Cantidades del plan vigente',
-      Icons.shopping_basket_rounded, Color(0xFF4DA6FF), Color(0xFF1A3FC4));
+      Icons.shopping_basket_rounded, Color(0xFF6E86FF), Color(0xFF2430C4));
 
   const Carpeta(this.titulo, this.etiquetaCorta, this.descripcion, this.icono,
       this.colorClaro, this.colorOscuro);

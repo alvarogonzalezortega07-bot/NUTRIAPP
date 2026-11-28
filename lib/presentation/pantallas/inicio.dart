@@ -36,13 +36,14 @@ class PantallaInicio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, r) {
-      // Escala del diseño (400 × 500 unidades): cabe entera en pantalla, en
+      // Escala del diseño (400 × 530 unidades): cabe entera en pantalla, en
       // vertical y en horizontal, sin tener que desplazarse.
-      final h = math.max(0.75, math.min(r.maxWidth / 400, (r.maxHeight - 24) / 500));
+      final h = math.max(0.72, math.min(r.maxWidth / 400, (r.maxHeight - 24) / 530));
       final ancho = 400 * h;
-      final hueco = 10 * h;
-      final lateral = (ancho - 4 * hueco) * 0.29;
-      final central = ancho - 4 * hueco - 2 * lateral - 1;
+      final margen = 14 * h; // borde de la pantalla
+      final hueco = 16 * h; // separación entre carpetas
+      final lateral = (ancho - 2 * margen - 2 * hueco) * 0.29;
+      final central = ancho - 2 * margen - 2 * hueco - 2 * lateral - 1;
       Widget carpeta(Carpeta c, double alto, {bool destacada = false, Widget? extra}) => SizedBox(
             height: alto,
             child: CarpetaNeon(
@@ -57,7 +58,7 @@ class PantallaInicio extends StatelessWidget {
         child: SizedBox(
           width: ancho,
           child: ListView(
-            padding: EdgeInsets.fromLTRB(hueco, 4 * h, hueco, 16 * h),
+            padding: EdgeInsets.fromLTRB(margen, 4 * h, margen, 18 * h),
             children: [
               Text(tituloDietaDelMes(fecha),
                   key: const Key('titulo_mes_portada'),
@@ -67,7 +68,7 @@ class PantallaInicio extends StatelessWidget {
                       fontSize: 11.5,
                       letterSpacing: 1.6,
                       fontWeight: FontWeight.w800)),
-              SizedBox(height: 8 * h),
+              SizedBox(height: 12 * h),
               // Fila superior: Perfil, Evolución y progreso, e Informes.
               Row(
                 children: [
@@ -78,7 +79,7 @@ class PantallaInicio extends StatelessWidget {
                   SizedBox(width: lateral, child: carpeta(Carpeta.informes, 140 * h)),
                 ],
               ),
-              SizedBox(height: 14 * h),
+              SizedBox(height: hueco + 4 * h),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -86,7 +87,7 @@ class PantallaInicio extends StatelessWidget {
                     width: lateral,
                     child: Column(children: [
                       carpeta(Carpeta.suplementacion, 128 * h),
-                      SizedBox(height: 14 * h),
+                      SizedBox(height: hueco + 4 * h),
                       carpeta(Carpeta.compra, 140 * h),
                     ]),
                   ),
@@ -94,10 +95,10 @@ class PantallaInicio extends StatelessWidget {
                   SizedBox(
                     width: central,
                     child: Column(children: [
-                      carpeta(Carpeta.dietaActual, 200 * h,
+                      carpeta(Carpeta.dietaActual, 204 * h,
                           destacada: true, extra: _EstadoPlan(plan: planDelMes)),
                       SizedBox(
-                        height: 82 * h,
+                        height: 82 * h + 4 * h,
                         child: PedestalIa(
                             key: const Key('boton_buscar_alimentos'), alPulsar: alBuscarAlimentos),
                       ),
@@ -108,7 +109,7 @@ class PantallaInicio extends StatelessWidget {
                     width: lateral,
                     child: Column(children: [
                       carpeta(Carpeta.misDietas, 128 * h),
-                      SizedBox(height: 14 * h),
+                      SizedBox(height: hueco + 4 * h),
                       carpeta(Carpeta.escaner, 140 * h),
                     ]),
                   ),
