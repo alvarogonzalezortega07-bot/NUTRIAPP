@@ -37,6 +37,7 @@ referencia: lienzo «NUTRIAPP — Diseño smartphone y tablet».
 - HECHO: iconos 3D renderizados con Blender/Cycles en CI (herramientas/iconos3d, workflow iconos.yml → rama iconos-render); mismos en portada, barra inferior y cabeceras.
 - HECHO: Ajustes funcionales: tamaño de texto persistente, IA local (estado + prueba real de Gemma), diagnóstico copiable, botón de permiso de actualizaciones.
 - HECHO: modelo Gemma descargado por la propia app en un servicio en primer plano (DescargaModelo.kt; NO usar DownloadManager: HyperOS deja en espera descargas grandes por datos). Arranca al abrir la app y tras cada actualización (MY_PACKAGE_REPLACED), reanuda, verifica SHA-256 y persiste entre versiones. E2E con descarga real (job «modelo»). Lectura rápida del motor para analíticas (lectura_rapida.dart), Gemma solo para lo clínico.
+- Lección (v98): Android 15 congela el proceso al salir de la app; toda descarga que deba seguir en segundo plano va en un trabajo de JobScheduler o un servicio en primer plano, nunca en un hilo suelto. El E2E de actualización usa Skia (NUTRIAPP_IMPELLER=false) porque Impeller tumba la GPU por software del emulador; el APK publicado lleva Impeller.
 - HECHO: publicación sin correos: una sola release fija «actual» en NUTRIAPP-actualizaciones cuyos archivos se sustituyen (no crear releases nuevas).
 - HECHO: iconos de estilo IA/holográfico (referencia del usuario): escenas propias por apartado, colores vivos.
 - Siguientes: notificaciones (comidas, hidratación, nuevo mes), modo oscuro, multiperfil con PIN, sincronización cifrada, recetario.
