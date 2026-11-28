@@ -35,6 +35,8 @@ android {
         versionName = flutter.versionName
         // Solo la prueba E2E define otro manifiesto de actualizaciones.
         manifestPlaceholders["urlActualizaciones"] = System.getenv("NUTRIAPP_URL_ACTUALIZACIONES") ?: ""
+        // Solo las pruebas en emulador desactivan Impeller (su GPU por software se cae con él).
+        manifestPlaceholders["impeller"] = System.getenv("NUTRIAPP_IMPELLER") ?: "true"
     }
 
     signingConfigs {
