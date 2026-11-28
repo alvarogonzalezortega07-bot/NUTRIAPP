@@ -213,8 +213,8 @@ def escenario_holografico(acento="#22E6FF"):
     sc = bpy.context.scene
     sc.render.film_transparent = False
     w = sc.world.node_tree.nodes["Background"]
-    w.inputs[0].default_value = color("#050C22")
-    w.inputs[1].default_value = 0.6
+    w.inputs[0].default_value = color(os.environ.get("FONDO", "#050C22"))
+    w.inputs[1].default_value = float(os.environ.get("FONDO_FUERZA", "0.6"))
     cian = material("neon_cian", "#22E6FF", 0.3, emision="#22E6FF", fuerza=9)
     naranja = material("neon_naranja", "#FF8A2A", 0.3, emision="#FF8A2A", fuerza=8)
     acento_m = material("neon_acento", acento, 0.3, emision=acento, fuerza=7)
@@ -864,6 +864,43 @@ def compra():
     hojas((0.0, -0.1, 1.05), 6, 0.3)
     esfera(0.22, (0.55, 0.25, 1.1), M("manzana_v", "#7ED321", 0.15, barniz=1.0))
     renderizar("compra")
+
+
+def inicio():
+    # Casa 3D realista con ventanas encendidas sobre plataforma holográfica
+    # (botón INICIO de la barra inferior, estilo de los iconos del usuario).
+    pared = M("pared", "#F3EEE6", 0.55)
+    teja = M("tejado", "#3A4658", 0.35, barniz=0.4)
+    madera = M("madera", "#8A5A35", 0.45, barniz=0.5)
+    luz = material("ventana", "#FFD27A", 0.1, emision="#FFC24D", fuerza=7)
+    marco = M("marco", "#FFFFFF", 0.3, barniz=0.6)
+    cesped = M("cesped", "#3DBB4A", 0.6, sss=0.1)
+    piedra = M("piedra", "#B9C0C8", 0.6)
+    cubo((1.8, 1.4, 1.15), (0, 0, 0.68), pared, bisel=0.05)
+    cubo((1.9, 1.5, 0.12), (0, 0, 0.06), piedra, bisel=0.03)
+    for sgn in (1, -1):
+        for k in range(5):
+            cubo((2.1, 0.22, 0.05), (0, sgn * (0.12 + k * 0.17), 1.33 + (4 - k) * 0.13 - 0.05 * k),
+                 teja, rot=(sgn * math.radians(37), 0, 0), bisel=0.02)
+    # Hastiales (triángulos) como prismas.
+    for x in (-0.9, 0.9):
+        bpy.ops.mesh.primitive_cone_add(vertices=3, radius1=0.82, depth=0.05, location=(x, 0, 1.47),
+                                        rotation=(0, math.radians(90), math.radians(90)))
+        poner(bpy.context.object, pared)
+    cubo((0.26, 0.26, 0.6), (0.5, 0.3, 1.8), M("chimenea", "#B6553A", 0.5), bisel=0.03)
+    cubo((0.4, 0.06, 0.72), (-0.3, -0.72, 0.5), madera, bisel=0.04)
+    esfera(0.035, (-0.17, -0.77, 0.5), M("pomo", "#FFD36B", 0.2, metal=1))
+    for x in (0.4,):
+        cubo((0.46, 0.05, 0.42), (x, -0.71, 0.75), luz, bisel=0.02)
+        cubo((0.54, 0.06, 0.05), (x, -0.73, 0.75), marco, bisel=0.01)
+        cubo((0.05, 0.06, 0.5), (x, -0.73, 0.75), marco, bisel=0.01)
+    for y in (-0.25, 0.3):
+        cubo((0.05, 0.4, 0.38), (0.91, y, 0.78), luz, bisel=0.02)
+    cubo((0.3, 0.05, 0.28), (0, -0.0, 1.45), luz, rot=(0, 0, 0), bisel=0.02)
+    for (x, y) in ((-0.95, -0.8), (0.95, -0.85), (-1.0, 0.6)):
+        esfera(0.22, (x, y, 0.2), cesped, escala=(1, 1, 0.85))
+    cubo((0.4, 0.5, 0.02), (-0.3, -1.0, 0.01), piedra, bisel=0.01)
+    renderizar("inicio")
 
 MODELOS = {
     "inicio": inicio, "perfil": perfil, "informes": informes, "dietaActual": dieta,
