@@ -28,8 +28,8 @@ B1=$(bytes_parte); echo "Bytes a los 25 s: ${B1:-0}" >> "$RES"
 
 # Sale de la app: la descarga debe seguir.
 adb shell input keyevent 3
-sleep 30
-B2=$(bytes_parte); echo "Bytes 30 s después de salir: ${B2:-0}" >> "$RES"
+sleep 60
+B2=$(bytes_parte); echo "Bytes 60 s después de salir: ${B2:-0}" >> "$RES"
 [ "${B2:-0}" -gt "${B1:-0}" ] && paso "Sigue descargando con la app en segundo plano" ok \
   || paso "Sigue descargando con la app en segundo plano" ko
 

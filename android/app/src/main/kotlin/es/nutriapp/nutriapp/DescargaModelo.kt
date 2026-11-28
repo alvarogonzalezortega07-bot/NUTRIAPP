@@ -239,7 +239,7 @@ object DescargaModelo {
             con = url.openConnection() as HttpURLConnection
             con.instanceFollowRedirects = false
             con.connectTimeout = 30_000
-            con.readTimeout = 60_000
+            con.readTimeout = 20_000
             con.setRequestProperty("User-Agent", "NUTRIAPP")
             if (desde > 0) con.setRequestProperty("Range", "bytes=$desde-")
             val code = con.responseCode
