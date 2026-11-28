@@ -20,10 +20,11 @@ adb shell df -h /data >> "$RES"
 adb install -r e2e-apk/nutriapp-modelo.apk >> "$RES" 2>&1
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 25
-adb shell dumpsys activity services $PKG | grep -q ServicioDescargaModelo \
-  && paso "La descarga de Gemma arranca sola al abrir la app (servicio en primer plano)" ok \
-  || paso "La descarga de Gemma arranca sola al abrir la app (servicio en primer plano)" ko
 B1=$(bytes_parte); echo "Bytes a los 25 s: ${B1:-0}" >> "$RES"
+# Criterio: a los 25 s ya hay datos descargados (el servicio puede haber
+# pasado ya de un tramo a otro cuando se consulta dumpsys).
+[ "${B1:-0}" -gt 0 ] && paso "La descarga de Gemma arranca sola al abrir la app" ok \
+  || paso "La descarga de Gemma arranca sola al abrir la app" ko
 
 # Sale de la app: la descarga debe seguir.
 adb shell input keyevent 3
