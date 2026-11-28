@@ -39,11 +39,11 @@ class BarraSuperior extends StatelessWidget {
           alAtras: alAtras,
           insignia: insignia);
     }
-    final colorTexto = enInicio ? ColoresApp.texto : carpeta.textoSobreColor;
+    final colorTexto = enInicio ? Colors.white : carpeta.textoSobreColor;
     return Container(
       decoration: BoxDecoration(
         gradient: enInicio ? null : carpeta.degradado,
-        color: enInicio ? ColoresApp.fondo : null,
+        color: enInicio ? const Color(0xFF082E50) : null,
         borderRadius: enInicio
             ? null
             : const BorderRadius.vertical(bottom: Radius.circular(24)),
