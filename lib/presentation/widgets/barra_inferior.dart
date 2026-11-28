@@ -89,6 +89,7 @@ class _Elemento extends StatelessWidget {
       button: true,
       selected: activa,
       label: etiqueta,
+      onTap: alPulsar,
       excludeSemantics: true,
       child: InkWell(
         onTap: alPulsar,
@@ -159,6 +160,7 @@ class _BotonInicio extends StatelessWidget {
       button: true,
       selected: activa,
       label: 'Inicio',
+      onTap: alPulsar,
       excludeSemantics: true,
       child: GestureDetector(
         key: const Key('barra_inicio'),

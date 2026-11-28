@@ -52,6 +52,9 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   late final _mediciones = widget.evolucion?.listar();
   static const _calc = CalculadoraNutricional();
 
+  final _nombre = TextEditingController();
+  final _correo = TextEditingController();
+  final _deporte = TextEditingController();
   final _peso = TextEditingController();
   final _altura = TextEditingController();
   final _edad = TextEditingController();
@@ -78,6 +81,9 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       if (!mounted) return;
       setState(() {
         _perfil = p ?? const PerfilNutricional();
+        _nombre.text = _perfil.nombre;
+        _correo.text = _perfil.correoContacto;
+        _deporte.text = _perfil.deporte;
         _edad.text = _perfil.edad?.toString() ?? '';
         _altura.text = _texto(_perfil.alturaCm);
         _peso.text = _texto(_perfil.pesoKg);
@@ -100,6 +106,9 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
 
   @override
   void dispose() {
+    _nombre.dispose();
+    _correo.dispose();
+    _deporte.dispose();
     _peso.dispose();
     _altura.dispose();
     _edad.dispose();
@@ -118,6 +127,9 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
 
   void _sincronizarCampos() {
     _perfil = _perfil.copiar(
+      nombre: _nombre.text.trim(),
+      correoContacto: _correo.text.trim(),
+      deporte: _deporte.text.trim(),
       edad: () => int.tryParse(_edad.text.trim()),
       alturaCm: () => _num(_altura),
       pesoKg: () => _num(_peso),
@@ -296,11 +308,28 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                   Aparicion(orden: 0, child: _cabeceraPerfil()),
                   const SizedBox(height: 12),
                 ],
-                ..._pestanaDatos(),
-                if (widget.evolucion != null) ...[
-                  const SizedBox(height: 12),
-                  _panelEvolucion(),
-                ],
+                ..._pestanaDatos(amplia),
+                const SizedBox(height: 12),
+                PanelClaro(
+                  titulo: 'CUESTIONARIO NUTRICIONAL',
+                  icono: Icons.fact_check_outlined,
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final (i, seccion) in _secciones.indexed.skip(1))
+                        FilledButton.tonalIcon(
+                          onPressed: () => setState(() => _pestana = i),
+                          icon: Icon(seccion.$1),
+                          label: Text(switch (i) {
+                            1 => 'Entrenamiento y objetivos',
+                            2 => 'Preferencias y observaciones',
+                            _ => 'Alergias e intolerancias',
+                          }),
+                        ),
+                    ],
+                  ),
+                ),
                 if (widget.clinico != null) ...[
                   const SizedBox(height: 12),
                   PanelClaro(
@@ -507,55 +536,105 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   }
 
   // ---------- Pestaña DATOS ----------
-  List<Widget> _pestanaDatos() => [
-        _tarjeta(titulo: 'DATOS PERSONALES Y CORPORALES', hijos: [
-          Row(children: [
-            Expanded(
-                child: _campo(_edad, 'Edad', 'años', const Key('campo_edad'))),
-            const SizedBox(width: 10),
-            Expanded(
-              child: DropdownButtonFormField<Sexo>(
-                key: const Key('campo_sexo'),
-                initialValue: _perfil.sexo,
-                decoration: const InputDecoration(labelText: 'Sexo'),
-                items: const [
-                  DropdownMenuItem(value: Sexo.hombre, child: Text('Hombre')),
-                  DropdownMenuItem(value: Sexo.mujer, child: Text('Mujer')),
-                ],
-                onChanged: (v) => _modificar(_perfil.copiar(sexo: () => v)),
-              ),
-            ),
-          ]),
+  List<Widget> _pestanaDatos(bool amplia) {
+    final cuerpo = [
+      _campo(_edad, 'Edad', 'años', const Key('campo_edad')),
+      DropdownButtonFormField<Sexo>(
+        key: const Key('campo_sexo'),
+        initialValue: _perfil.sexo,
+        decoration: const InputDecoration(labelText: 'Sexo'),
+        items: const [
+          DropdownMenuItem(value: Sexo.hombre, child: Text('Hombre')),
+          DropdownMenuItem(value: Sexo.mujer, child: Text('Mujer')),
+        ],
+        onChanged: (v) => _modificar(_perfil.copiar(sexo: () => v)),
+      ),
+      _campo(_altura, 'Altura', 'cm', const Key('campo_altura')),
+      _campo(_peso, 'Peso', 'kg', const Key('campo_peso')),
+    ];
+    final actividad = DropdownButtonFormField<NivelActividad>(
+      key: const Key('campo_actividad'),
+      initialValue: _perfil.actividad,
+      isExpanded: true,
+      decoration: const InputDecoration(labelText: 'Actividad física'),
+      items: [
+        for (final a in NivelActividad.values)
+          DropdownMenuItem(value: a, child: Text(a.etiqueta)),
+      ],
+      onChanged: (v) {
+        if (v != null) _modificar(_perfil.copiar(actividad: v));
+      },
+    );
+    final masa = _campo(
+        _mlg, 'Masa libre de grasa (opcional)', 'kg', const Key('campo_mlg'));
+    return [
+      _tarjeta(titulo: 'DATOS PERSONALES Y CORPORALES', hijos: [
+        if (amplia)
+          _filaCampos(cuerpo)
+        else ...[
+          _filaCampos(cuerpo.take(2)),
           const SizedBox(height: 10),
-          Row(children: [
-            Expanded(
-                child:
-                    _campo(_altura, 'Altura', 'cm', const Key('campo_altura'))),
-            const SizedBox(width: 10),
-            Expanded(
-                child: _campo(_peso, 'Peso', 'kg', const Key('campo_peso'))),
-          ]),
-          const SizedBox(height: 10),
-          _campo(_mlg, 'Masa libre de grasa (opcional)', 'kg',
-              const Key('campo_mlg')),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<NivelActividad>(
-            key: const Key('campo_actividad'),
-            initialValue: _perfil.actividad,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Actividad física'),
-            items: [
-              for (final a in NivelActividad.values)
-                DropdownMenuItem(value: a, child: Text(a.etiqueta)),
-            ],
-            onChanged: (v) {
-              if (v != null) _modificar(_perfil.copiar(actividad: v));
-            },
-          ),
-        ]),
-        const SizedBox(height: 12),
+          _filaCampos(cuerpo.skip(2)),
+        ],
+        const SizedBox(height: 10),
+        if (amplia)
+          _filaCampos([masa, actividad])
+        else ...[masa, const SizedBox(height: 10), actividad],
+        const SizedBox(height: 6),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: const Text('Nombre y correo de contacto'),
+          children: [
+            _campoPersonal(_nombre, 'Nombre', Icons.person_outline),
+            const SizedBox(height: 8),
+            _campoPersonal(_correo, 'Correo de contacto', Icons.mail_outline,
+                teclado: TextInputType.emailAddress),
+          ],
+        ),
+      ]),
+      const SizedBox(height: 12),
+      if (amplia && widget.evolucion != null)
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: _resultados()),
+            const SizedBox(width: 12),
+            Expanded(child: _panelEvolucion()),
+          ],
+        )
+      else ...[
         _resultados(),
-      ];
+        if (widget.evolucion != null) ...[
+          const SizedBox(height: 12),
+          _panelEvolucion(),
+        ],
+      ],
+    ];
+  }
+
+  Widget _campoPersonal(
+    TextEditingController controlador,
+    String etiqueta,
+    IconData icono, {
+    TextInputType? teclado,
+  }) =>
+      TextField(
+        controller: controlador,
+        keyboardType: teclado,
+        maxLength: 120,
+        decoration: InputDecoration(
+            labelText: etiqueta, prefixIcon: Icon(icono), counterText: ''),
+        onChanged: (_) => setState(() => _cambios = true),
+      );
+
+  Widget _filaCampos(Iterable<Widget> campos) => Row(
+        children: [
+          for (final (i, campo) in campos.indexed) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(child: campo),
+          ],
+        ],
+      );
 
   Widget _campo(
       TextEditingController c, String etiqueta, String unidad, Key clave) {
@@ -629,7 +708,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           ),
         ]),
         const SizedBox(height: 12),
-        _tarjeta(titulo: 'HÁBITOS', hijos: [
+        _tarjeta(titulo: 'CUESTIONARIO NUTRICIONAL', hijos: [
           const Text('Número de comidas al día'),
           const SizedBox(height: 6),
           SegmentedButton<int>(
@@ -645,6 +724,9 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                 _modificar(_perfil.copiar(numeroComidas: s.first)),
           ),
           const SizedBox(height: 14),
+          _campoPersonal(_deporte, 'Deporte o tipo de entrenamiento',
+              Icons.sports_outlined),
+          const SizedBox(height: 10),
           Text('Entrenamiento: ${_perfil.sesionesSemana} sesiones/semana'),
           Slider(
             key: const Key('sesiones_semana'),

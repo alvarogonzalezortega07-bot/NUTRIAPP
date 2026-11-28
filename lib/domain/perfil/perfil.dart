@@ -57,6 +57,9 @@ class InstruccionPersonal {
 /// Todos los campos son opcionales: no se exigen todos para un plan básico.
 class PerfilNutricional {
   const PerfilNutricional({
+    this.nombre = '',
+    this.correoContacto = '',
+    this.deporte = '',
     this.edad,
     this.sexo,
     this.alturaCm,
@@ -75,6 +78,9 @@ class PerfilNutricional {
 
   static const versionEsquema = 2;
 
+  final String nombre;
+  final String correoContacto;
+  final String deporte;
   final int? edad;
   final Sexo? sexo;
   final double? alturaCm;
@@ -110,6 +116,9 @@ class PerfilNutricional {
   }
 
   PerfilNutricional copiar({
+    String? nombre,
+    String? correoContacto,
+    String? deporte,
     int? Function()? edad,
     Sexo? Function()? sexo,
     double? Function()? alturaCm,
@@ -126,6 +135,9 @@ class PerfilNutricional {
     Set<Alergeno>? intolerancias,
   }) {
     return PerfilNutricional(
+      nombre: nombre ?? this.nombre,
+      correoContacto: correoContacto ?? this.correoContacto,
+      deporte: deporte ?? this.deporte,
       edad: edad != null ? edad() : this.edad,
       sexo: sexo != null ? sexo() : this.sexo,
       alturaCm: alturaCm != null ? alturaCm() : this.alturaCm,
@@ -146,6 +158,9 @@ class PerfilNutricional {
 
   Map<String, Object?> aJson() => {
         'version': versionEsquema,
+        if (nombre.isNotEmpty) 'nombre': nombre,
+        if (correoContacto.isNotEmpty) 'correoContacto': correoContacto,
+        if (deporte.isNotEmpty) 'deporte': deporte,
         'edad': edad,
         'sexo': sexo?.name,
         'alturaCm': alturaCm,
@@ -171,6 +186,9 @@ class PerfilNutricional {
             Alergeno.values.byName(a! as String),
         };
     return PerfilNutricional(
+      nombre: (j['nombre'] as String?) ?? '',
+      correoContacto: (j['correoContacto'] as String?) ?? '',
+      deporte: (j['deporte'] as String?) ?? '',
       edad: (j['edad'] as num?)?.toInt(),
       sexo: sexo == null ? null : Sexo.values.byName(sexo),
       alturaCm: (j['alturaCm'] as num?)?.toDouble(),

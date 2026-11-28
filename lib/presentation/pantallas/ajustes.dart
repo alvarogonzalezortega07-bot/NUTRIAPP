@@ -324,7 +324,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
             onTap: () => cerrar(Carpeta.informes),
           ),
         const Text(
-            'Fitdays y básculas Xiaomi: importa un PDF exportado por la aplicación del fabricante.'),
+            'Fitdays y básculas Xiaomi: si su aplicación exporta el informe, puedes adjuntarlo en Informes clínicos.'),
         const SizedBox(height: 4),
         if (widget.alNavegar != null)
           ListTile(

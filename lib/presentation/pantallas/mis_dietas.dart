@@ -1,3 +1,5 @@
+import '../widgets/superficies.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/dieta/servicio_dietas.dart';
@@ -33,14 +35,16 @@ class _PantallaMisDietasState extends State<PantallaMisDietas> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snap.hasError) {
-          return Center(child: Text('No se pudo leer el archivo: ${snap.error}'));
+          return Center(
+              child: Text('No se pudo leer el archivo: ${snap.error}'));
         }
         final planes = snap.data ?? const [];
         if (planes.isEmpty) {
           return ListView(
             padding: const EdgeInsets.all(16),
             children: const [
-              Aparicion(orden: 0, child: CabeceraCarpeta(carpeta: Carpeta.misDietas)),
+              Aparicion(
+                  orden: 0, child: CabeceraCarpeta(carpeta: Carpeta.misDietas)),
               Padding(
                 padding: EdgeInsets.all(32),
                 child: Text(
@@ -82,41 +86,43 @@ class _PantallaMisDietasState extends State<PantallaMisDietas> {
                     style: const TextStyle(
                         fontSize: 18, fontWeight: FontWeight.w900)),
               ),
-              for (final p in planes.where((x) => x.anio == anio))
-                Card(
-                  color: Colors.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18)),
-                  child: ListTile(
-                    key: Key('archivo_${p.id}'),
-                    leading:
-                        const IconoCarpeta(carpeta: Carpeta.misDietas, tamano: 40),
-                    title: Text(tituloPlan(p),
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
-                    subtitle: Text(
-                        'Versión ${p.version} · ${p.kcalObjetivo} kcal/día'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute<void>(
-                        builder: (_) => Scaffold(
-                          backgroundColor: ColoresApp.fondo,
-                          appBar: AppBar(
-                            title: Text(tituloPlan(p)),
-                            backgroundColor: Carpeta.misDietas.colorClaro,
-                          ),
-                          body: ListView(
-                            padding: const EdgeInsets.all(16),
-                            children: [
-                              BotonesPdf(plan: p, informes: widget.informes),
-                              const SizedBox(height: 12),
-                              VistaPlan(plan: p),
-                            ],
+              RejillaAdaptable(children: [
+                for (final p in planes.where((x) => x.anio == anio))
+                  Card(
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(18)),
+                    child: ListTile(
+                      key: Key('archivo_${p.id}'),
+                      leading: const IconoCarpeta(
+                          carpeta: Carpeta.misDietas, tamano: 40),
+                      title: Text(tituloPlan(p),
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                      subtitle: Text(
+                          'Versión ${p.version} · ${p.kcalObjetivo} kcal/día'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => Scaffold(
+                            backgroundColor: ColoresApp.fondo,
+                            appBar: AppBar(
+                              title: Text(tituloPlan(p)),
+                              backgroundColor: Carpeta.misDietas.colorClaro,
+                            ),
+                            body: ListView(
+                              padding: const EdgeInsets.all(16),
+                              children: [
+                                BotonesPdf(plan: p, informes: widget.informes),
+                                const SizedBox(height: 12),
+                                VistaPlan(plan: p),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
+              ]),
             ],
           ],
         );

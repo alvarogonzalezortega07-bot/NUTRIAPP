@@ -37,7 +37,11 @@ class PantallaInicio extends StatelessWidget {
     return LayoutBuilder(builder: (context, r) {
       final esTableta = r.maxWidth >= 700;
       final relleno = esTableta ? 32.0 : 18.0;
+      final compacta = esTableta && r.maxHeight < 750;
+      final altoPersonal = esTableta ? (compacta ? 154.0 : 202.0) : 164.0;
+      final altoLateral = compacta ? 117.0 : 145.0;
       return FondoNutriapp(
+        textura: true,
         child: ListView(
           padding: EdgeInsets.fromLTRB(relleno, 8, relleno, 24),
           children: [
@@ -51,7 +55,7 @@ class PantallaInicio extends StatelessWidget {
                   child: _TarjetaGrande(
                     key: const Key('portada_perfil'),
                     carpeta: Carpeta.perfil,
-                    alto: esTableta ? 210 : 192,
+                    alto: altoPersonal,
                     alPulsar: () => alAbrir(Carpeta.perfil),
                   ),
                 ),
@@ -60,7 +64,7 @@ class PantallaInicio extends StatelessWidget {
                   child: _TarjetaGrande(
                     key: const Key('portada_informes'),
                     carpeta: Carpeta.informes,
-                    alto: esTableta ? 210 : 192,
+                    alto: altoPersonal,
                     alPulsar: () => alAbrir(Carpeta.informes),
                   ),
                 ),
@@ -82,7 +86,7 @@ class PantallaInicio extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 18),
                         child: SizedBox(
-                            height: 150,
+                            height: altoLateral,
                             width: double.infinity,
                             child: _TarjetaGestion(
                                 key: Key('portada_${carpeta.name}'),
@@ -98,6 +102,7 @@ class PantallaInicio extends StatelessWidget {
                         _TarjetaDietaActual(
                           titulo: tituloDietaDelMes(fecha),
                           plan: planDelMes,
+                          compacta: compacta,
                           alPulsar: () => alAbrir(Carpeta.dietaActual),
                         ),
                         const SizedBox(height: 12),
@@ -112,7 +117,7 @@ class PantallaInicio extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 18),
                         child: SizedBox(
-                            height: 150,
+                            height: altoLateral,
                             width: double.infinity,
                             child: _TarjetaGestion(
                                 key: Key('portada_${carpeta.name}'),
@@ -247,23 +252,28 @@ class _TarjetaGrande extends StatelessWidget {
 
 class _TarjetaDietaActual extends StatelessWidget {
   const _TarjetaDietaActual(
-      {required this.titulo, required this.alPulsar, this.plan});
+      {required this.titulo,
+      required this.alPulsar,
+      this.plan,
+      this.compacta = false});
 
   final String titulo;
   final VoidCallback alPulsar;
   final Future<PlanMensual?>? plan;
+  final bool compacta;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.all(compacta ? 12 : 16),
       decoration: marcoLuminoso(
           context: context, acento: const Color(0xFFC4FF63), radio: 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Center(
-              child: IconoCarpeta(carpeta: Carpeta.dietaActual, tamano: 94)),
+          Center(
+              child: IconoCarpeta(
+                  carpeta: Carpeta.dietaActual, tamano: compacta ? 66 : 86)),
           const SizedBox(height: 8),
           const Text(
             'DIETA ACTUAL',
@@ -284,7 +294,7 @@ class _TarjetaDietaActual extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: compacta ? 8 : 12),
           FutureBuilder<PlanMensual?>(
             future: plan,
             builder: (context, snap) {
@@ -327,7 +337,7 @@ class _TarjetaDietaActual extends StatelessWidget {
               );
             },
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: compacta ? 8 : 12),
           DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
@@ -345,7 +355,7 @@ class _TarjetaDietaActual extends StatelessWidget {
               key: const Key('portada_dietaActual'),
               onPressed: alPulsar,
               style: TextButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
+                minimumSize: Size.fromHeight(compacta ? 44 : 52),
                 foregroundColor: const Color(0xFF2A1200),
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18)),

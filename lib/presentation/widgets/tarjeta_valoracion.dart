@@ -1,3 +1,5 @@
+import 'superficies.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/alimentos/valoracion.dart';
@@ -38,11 +40,12 @@ class TarjetaValoracion extends StatelessWidget {
     final color = v.veredicto.color;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
-      duration: const Duration(milliseconds: 450),
+      duration: duracionVisual(context, 450),
       curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, 16 * (1 - t)), child: child),
+        child:
+            Transform.translate(offset: Offset(0, 16 * (1 - t)), child: child),
       ),
       child: Container(
         key: const Key('tarjeta_valoracion'),
@@ -74,7 +77,9 @@ class TarjetaValoracion extends StatelessWidget {
                 child: Text(v.resumen,
                     key: const Key('resumen_valoracion'),
                     style: TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 15.5, color: color)),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15.5,
+                        color: color)),
               ),
             ]),
             const SizedBox(height: 12),
@@ -111,7 +116,8 @@ class TarjetaValoracion extends StatelessWidget {
               ),
             const SizedBox(height: 6),
             const Text(ValoracionSalud.fuentes,
-                style: TextStyle(fontSize: 10.5, color: ColoresApp.textoSecundario)),
+                style: TextStyle(
+                    fontSize: 10.5, color: ColoresApp.textoSecundario)),
           ],
         ),
       ),

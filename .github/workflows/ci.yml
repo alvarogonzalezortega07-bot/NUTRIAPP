@@ -89,17 +89,21 @@ jobs:
 
       - name: Compilar APK
         id: build
-        if: contains(github.event.head_commit.message, '[apk]') || github.event_name == 'workflow_dispatch'
-        run: flutter build apk --release --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=NUTRIAPP_VERSION=0.1.${{ github.run_number }} 2>&1 | tail -n 200 | tee ci-logs/06-build.log
+        if: github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[apk]') || github.event_name == 'workflow_dispatch')
+        run: |
+          test "$(cat ci-logs/08-firma.log)" = fija
+          flutter build apk --release --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=NUTRIAPP_VERSION=0.1.${{ github.run_number }} 2>&1 | tail -n 200 | tee ci-logs/06-build.log
 
       - name: Huella del certificado de firma
+        id: verificar_firma
         if: steps.build.outcome == 'success'
         run: |
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk 2>&1 | grep -E "SHA-256|DN" | tee ci-logs/09-certificado.log
+          grep -Fx 'Signer #1 certificate SHA-256 digest: 265fc82d6e136dbe128da033e7ad0d511e38cd1a5e8abaeb60d4e3d00ddd818c' ci-logs/09-certificado.log
 
       - name: Subir APK
-        if: steps.build.outcome == 'success'
+        if: steps.verificar_firma.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: nutriapp-apk-${{ github.run_number }}
@@ -111,7 +115,7 @@ jobs:
       # código). Requiere el secreto ACTUALIZACIONES_TOKEN; sin él se omite.
       - name: Manifiesto de actualización
         id: manifiesto
-        if: steps.build.outcome == 'success' && env.HAY_TOKEN_ACTUALIZACIONES == 'si'
+        if: steps.verificar_firma.outcome == 'success' && github.ref == 'refs/heads/main' && env.HAY_TOKEN_ACTUALIZACIONES == 'si'
         run: |
           APK=build/app/outputs/flutter-apk/app-release.apk
           N=${{ github.run_number }}
@@ -130,9 +134,12 @@ jobs:
           GH_TOKEN: ${{ secrets.ACTUALIZACIONES_TOKEN }}
           REPO: ${{ github.repository_owner }}/NUTRIAPP-actualizaciones
         run: |
-          if ! gh release view actual -R "$REPO" >/dev/null 2>&1; then
-            gh release create actual -R "$REPO" --title "NUTRIAPP (versión vigente)" --notes "Se actualiza sola." --latest
-          fi
+          DIR_ACTUAL=$(mktemp -d)
+          trap 'rm -rf -- "$DIR_ACTUAL"' EXIT
+          gh release download actual -R "$REPO" --pattern version.json --dir "$DIR_ACTUAL"
+          VERSION_VIGENTE=$(jq -er '.build | numbers' "$DIR_ACTUAL/version.json")
+          VERSION_NUEVA=$(jq -er '.build | numbers' build/version.json)
+          test "$VERSION_NUEVA" -gt "$VERSION_VIGENTE"
           gh release upload actual -R "$REPO" --clobber build/app/outputs/flutter-apk/app-release.apk
           gh release upload actual -R "$REPO" --clobber build/version.json
           gh release edit actual -R "$REPO" --latest >/dev/null

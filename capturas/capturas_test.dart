@@ -81,6 +81,10 @@ void main() {
       final planes = RepositorioPlanesMemoria();
       await servicioDietasPrueba(perfiles, planes).generar(noviembre2026());
       await t.pumpWidget(appPrueba(perfil: perfiles, planes: planes));
+      await t.runAsync(() => precacheImage(
+            const AssetImage('assets/disenio/portada.webp'),
+            t.element(find.byType(MaterialApp).first),
+          ));
       await _captura(t, '${nombre}_01_inicio');
       for (final c in [
         Carpeta.perfil,
@@ -105,6 +109,10 @@ void main() {
       }
       await t.tap(find.byKey(const Key('boton_inicio')).hitTestable().first);
       await t.pumpAndSettle();
+      await t.runAsync(() => precacheImage(
+            const AssetImage('assets/iconos/ajustes.png'),
+            t.element(find.byType(MaterialApp).first),
+          ));
       await t.tap(find.byKey(const Key('boton_ajustes')));
       await _captura(t, '${nombre}_10_ajustes');
     });

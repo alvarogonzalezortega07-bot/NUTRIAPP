@@ -33,6 +33,11 @@ double intensidadLuminosidad(AspectoVisual visual) {
       };
 }
 
+Duration duracionVisual(BuildContext contexto, int ms) =>
+    MediaQuery.disableAnimationsOf(contexto)
+        ? Duration.zero
+        : Duration(milliseconds: ms);
+
 BoxDecoration marcoLuminoso({
   required BuildContext context,
   Color acento = cianNutriapp,
@@ -163,8 +168,9 @@ class MarcaNutriapp extends StatelessWidget {
 }
 
 class FondoNutriapp extends StatelessWidget {
-  const FondoNutriapp({super.key, required this.child});
+  const FondoNutriapp({super.key, required this.child, this.textura = false});
   final Widget child;
+  final bool textura;
 
   @override
   Widget build(BuildContext context) {
@@ -192,6 +198,15 @@ class FondoNutriapp extends StatelessWidget {
     };
     return DecoratedBox(
       decoration: BoxDecoration(
+        image: textura && modo == ModoVisual.futurista
+            ? const DecorationImage(
+                image: AssetImage('assets/disenio/portada.webp'),
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                colorFilter:
+                    ColorFilter.mode(Color(0x9A06192F), BlendMode.srcATop),
+              )
+            : null,
         gradient: RadialGradient(
             center: const Alignment(0, -.4), radius: 1.08, colors: fondo),
       ),
@@ -207,6 +222,7 @@ class _LineasLuz extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.height < 150) return;
     final linea = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1
@@ -280,5 +296,33 @@ class PanelClaro extends StatelessWidget {
             child,
           ],
         ),
+      );
+}
+
+class RejillaAdaptable extends StatelessWidget {
+  const RejillaAdaptable({
+    super.key,
+    required this.children,
+    this.minimoPorColumna = 320,
+  });
+
+  final List<Widget> children;
+  final double minimoPorColumna;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, limites) {
+          const hueco = 12.0;
+          final columnas =
+              limites.maxWidth >= minimoPorColumna * 2 + hueco ? 2 : 1;
+          final ancho = (limites.maxWidth - hueco * (columnas - 1)) / columnas;
+          return Wrap(
+            spacing: hueco,
+            runSpacing: hueco,
+            children: [
+              for (final hijo in children) SizedBox(width: ancho, child: hijo)
+            ],
+          );
+        },
       );
 }

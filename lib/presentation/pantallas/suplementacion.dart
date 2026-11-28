@@ -1,3 +1,5 @@
+import '../widgets/superficies.dart';
+
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -14,7 +16,8 @@ import '../widgets/vista_plan.dart';
 /// de color por suplemento (icono, estado, dato y barra) y el detalle
 /// completo al tocar cada una.
 class PantallaSuplementacion extends StatelessWidget {
-  const PantallaSuplementacion({super.key, required this.servicio, required this.reloj});
+  const PantallaSuplementacion(
+      {super.key, required this.servicio, required this.reloj});
 
   final ServicioSuplementacion servicio;
   final DateTime Function() reloj;
@@ -44,26 +47,37 @@ class PantallaSuplementacion extends StatelessWidget {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Text('💊', style: TextStyle(fontSize: 56)),
                 SizedBox(height: 12),
-                Text('Genera la dieta del mes en DIETA ACTUAL para evaluar tu suplementación.',
-                    key: Key('suplementos_sin_plan'), textAlign: TextAlign.center),
+                Text(
+                    'Genera la dieta del mes en DIETA ACTUAL para evaluar tu suplementación.',
+                    key: Key('suplementos_sin_plan'),
+                    textAlign: TextAlign.center),
               ]),
             ),
           );
         }
-        final valorar = r.evaluaciones.where((e) => e.estado == EstadoSuplemento.valorar).length;
+        final valorar = r.evaluaciones
+            .where((e) => e.estado == EstadoSuplemento.valorar)
+            .length;
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Aparicion(orden: 0, child: _Resumen(total: r.evaluaciones.length, valorar: valorar, titulo: tituloPlan(plan))),
+            Aparicion(
+                orden: 0,
+                child: _Resumen(
+                    total: r.evaluaciones.length,
+                    valorar: valorar,
+                    titulo: tituloPlan(plan))),
             if (r.ningunoAValorar)
               const Padding(
                 padding: EdgeInsets.only(top: 10),
                 child: _Globo(
                     key: Key('sin_suplementos'),
-                    texto: '✅ No se recomienda suplementación adicional: tu plan cubre lo evaluado.'),
+                    texto:
+                        '✅ No se recomienda suplementación adicional: tu plan cubre lo evaluado.'),
               ),
             Builder(builder: (context) {
-              final (clave, instruccion) = comentarioSuplementos(r.evaluaciones);
+              final (clave, instruccion) =
+                  comentarioSuplementos(r.evaluaciones);
               return ComentarioIa(clave: clave, instruccion: instruccion);
             }),
             const SizedBox(height: 8),
@@ -76,7 +90,9 @@ class PantallaSuplementacion extends StatelessWidget {
                     width: ancho,
                     child: Aparicion(
                         orden: i + 1,
-                        child: _Tarjeta(r.evaluaciones[i], icono: _iconos[r.evaluaciones[i].ficha.id] ?? '💊')),
+                        child: _Tarjeta(r.evaluaciones[i],
+                            icono:
+                                _iconos[r.evaluaciones[i].ficha.id] ?? '💊')),
                   ),
               ]);
             }),
@@ -85,7 +101,8 @@ class PantallaSuplementacion extends StatelessWidget {
               'NUTRIAPP no prescribe suplementos: señala cuáles conviene valorar con '
               'un profesional. Toca cada tarjeta para ver dosis estudiadas, '
               'precauciones y fuente oficial.',
-              style: TextStyle(fontSize: 10.5, color: ColoresApp.textoSecundario),
+              style:
+                  TextStyle(fontSize: 10.5, color: ColoresApp.textoSecundario),
             ),
           ],
         );
@@ -96,7 +113,8 @@ class PantallaSuplementacion extends StatelessWidget {
 
 /// Panel resumen con anillo animado: cuántos conviene valorar.
 class _Resumen extends StatelessWidget {
-  const _Resumen({required this.total, required this.valorar, required this.titulo});
+  const _Resumen(
+      {required this.total, required this.valorar, required this.titulo});
   final int total;
   final int valorar;
   final String titulo;
@@ -110,12 +128,17 @@ class _Resumen extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: c.degradadoVivo,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: c.colorOscuro.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 8))],
+        boxShadow: [
+          BoxShadow(
+              color: c.colorOscuro.withValues(alpha: 0.35),
+              blurRadius: 18,
+              offset: const Offset(0, 8))
+        ],
       ),
       child: Row(children: [
         TweenAnimationBuilder<double>(
           tween: Tween(begin: 0, end: total == 0 ? 0 : ok / total),
-          duration: const Duration(milliseconds: 1100),
+          duration: duracionVisual(context, 1100),
           curve: Curves.easeOutCubic,
           builder: (context, v, _) => SizedBox(
             width: 86,
@@ -125,8 +148,12 @@ class _Resumen extends StatelessWidget {
               child: Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text('$ok/$total',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 20)),
-                  const Text('cubiertos', style: TextStyle(color: Colors.white, fontSize: 10)),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 20)),
+                  const Text('cubiertos',
+                      style: TextStyle(color: Colors.white, fontSize: 10)),
                 ]),
               ),
             ),
@@ -134,9 +161,14 @@ class _Resumen extends StatelessWidget {
         ),
         const SizedBox(width: 14),
         Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(titulo.toUpperCase(),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: 0.8)),
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                    letterSpacing: 0.8)),
             const SizedBox(height: 8),
             Wrap(spacing: 6, runSpacing: 6, children: [
               _Pastilla('✅ $ok no necesarios'),
@@ -156,11 +188,18 @@ class _Anillo extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final r = size.shortestSide / 2 - 6;
-    canvas.drawCircle(c, r, Paint()
-      ..color = Colors.white.withValues(alpha: 0.25)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 9);
-    canvas.drawArc(Rect.fromCircle(center: c, radius: r), -math.pi / 2, 2 * math.pi * v, false,
+    canvas.drawCircle(
+        c,
+        r,
+        Paint()
+          ..color = Colors.white.withValues(alpha: 0.25)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 9);
+    canvas.drawArc(
+        Rect.fromCircle(center: c, radius: r),
+        -math.pi / 2,
+        2 * math.pi * v,
+        false,
         Paint()
           ..color = Colors.white
           ..style = PaintingStyle.stroke
@@ -178,8 +217,14 @@ class _Pastilla extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(20)),
-        child: Text(t, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12)),
+        decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.22),
+            borderRadius: BorderRadius.circular(20)),
+        child: Text(t,
+            style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 12)),
       );
 }
 
@@ -193,10 +238,14 @@ class _Globo extends StatelessWidget {
         decoration: const BoxDecoration(
           color: Color(0xFFE8F7EE),
           borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(18), topRight: Radius.circular(18),
-              bottomRight: Radius.circular(18), bottomLeft: Radius.circular(4)),
+              topLeft: Radius.circular(18),
+              topRight: Radius.circular(18),
+              bottomRight: Radius.circular(18),
+              bottomLeft: Radius.circular(4)),
         ),
-        child: Text(texto, style: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF14663C))),
+        child: Text(texto,
+            style: const TextStyle(
+                fontWeight: FontWeight.w700, color: Color(0xFF14663C))),
       );
 }
 
@@ -220,7 +269,8 @@ class _Tarjeta extends StatelessWidget {
         onTap: () => _detalle(context),
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Row(children: [
               Container(
                 width: 42,
@@ -229,7 +279,10 @@ class _Tarjeta extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(14),
-                  boxShadow: [BoxShadow(color: color.withValues(alpha: 0.25), blurRadius: 8)],
+                  boxShadow: [
+                    BoxShadow(
+                        color: color.withValues(alpha: 0.25), blurRadius: 8)
+                  ],
                 ),
                 child: Text(icono, style: const TextStyle(fontSize: 22)),
               ),
@@ -240,11 +293,16 @@ class _Tarjeta extends StatelessWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                          color: color,
+                          borderRadius: BorderRadius.circular(12)),
                       child: Text(valorar ? '⚠️ Valorar' : '✓ Cubierto',
                           style: const TextStyle(
-                              color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                              color: Colors.white,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800)),
                     ),
                   ),
                 ),
@@ -254,16 +312,19 @@ class _Tarjeta extends StatelessWidget {
             Text(e.ficha.nombre,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5)),
+                style: const TextStyle(
+                    fontWeight: FontWeight.w900, fontSize: 13.5)),
             if (e.dato != null) ...[
               const SizedBox(height: 4),
-              Text(e.dato!, style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12)),
+              Text(e.dato!,
+                  style: TextStyle(
+                      color: color, fontWeight: FontWeight.w800, fontSize: 12)),
             ],
             if (e.nivel != null) ...[
               const SizedBox(height: 6),
               TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: e.nivel!),
-                duration: const Duration(milliseconds: 900),
+                duration: duracionVisual(context, 900),
                 curve: Curves.easeOutCubic,
                 builder: (context, v, _) => LinearProgressIndicator(
                     value: v,
@@ -275,8 +336,11 @@ class _Tarjeta extends StatelessWidget {
             ],
             const SizedBox(height: 6),
             const Row(children: [
-              Text('Ver detalle', style: TextStyle(fontSize: 11, color: ColoresApp.textoSecundario)),
-              Icon(Icons.chevron_right_rounded, size: 16, color: ColoresApp.textoSecundario),
+              Text('Ver detalle',
+                  style: TextStyle(
+                      fontSize: 11, color: ColoresApp.textoSecundario)),
+              Icon(Icons.chevron_right_rounded,
+                  size: 16, color: ColoresApp.textoSecundario),
             ]),
           ]),
         ),
@@ -301,13 +365,17 @@ class _Tarjeta extends StatelessWidget {
             Row(children: [
               Text(icono, style: const TextStyle(fontSize: 34)),
               const SizedBox(width: 10),
-              Expanded(child: Text(f.nombre, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
+              Expanded(
+                  child: Text(f.nombre,
+                      style: const TextStyle(
+                          fontSize: 19, fontWeight: FontWeight.w900))),
             ]),
             const SizedBox(height: 10),
             _Globo(texto: '${e.estado.etiqueta}: ${e.motivo}'),
             _Apartado('🎯', 'Para qué sirve', f.utilidad),
             _Apartado('📏', 'Dosis estudiada', f.dosis),
-            _Apartado('⚠️', 'Precauciones e interacciones', f.precauciones.map((p) => '• $p').join('\n')),
+            _Apartado('⚠️', 'Precauciones e interacciones',
+                f.precauciones.map((p) => '• $p').join('\n')),
             _Apartado('📚', 'Fuente', f.fuente),
           ],
         ),
@@ -326,10 +394,16 @@ class _Apartado extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         margin: const EdgeInsets.only(top: 10),
         padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(color: const Color(0xFFF6F3FF), borderRadius: BorderRadius.circular(16)),
+        decoration: BoxDecoration(
+            color: const Color(0xFFF6F3FF),
+            borderRadius: BorderRadius.circular(16)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('$emoji ${titulo.toUpperCase()}',
-              style: const TextStyle(fontSize: 11, letterSpacing: 1.1, fontWeight: FontWeight.w800, color: Color(0xFF6B2FD1))),
+              style: const TextStyle(
+                  fontSize: 11,
+                  letterSpacing: 1.1,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF6B2FD1))),
           const SizedBox(height: 4),
           Text(texto),
         ]),

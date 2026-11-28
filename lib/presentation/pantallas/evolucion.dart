@@ -9,6 +9,7 @@ import '../tema/carpetas.dart';
 import '../../application/asistente/instrucciones.dart';
 import '../widgets/comentario_ia.dart';
 import '../widgets/cabecera_carpeta.dart';
+import '../widgets/superficies.dart';
 
 String _n(double v, [int d = 1]) => v.toStringAsFixed(d).replaceAll('.', ',');
 String _f(DateTime f) =>
@@ -174,10 +175,13 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
             ),
           )
         else ...[
-          Aparicion(orden: 1, child: GraficaPeso(mediciones: m)),
-          const SizedBox(height: 12),
-          if (r != null)
-            Aparicion(orden: 2, child: _Indicadores(r: r, sexo: _sexo)),
+          RejillaAdaptable(
+            children: [
+              Aparicion(orden: 1, child: GraficaPeso(mediciones: m)),
+              if (r != null)
+                Aparicion(orden: 2, child: _Indicadores(r: r, sexo: _sexo)),
+            ],
+          ),
           if (r != null)
             Builder(builder: (context) {
               final (clave, instruccion) = comentarioEvolucion(r);
@@ -435,7 +439,7 @@ class _Medidor extends StatelessWidget {
               ),
               TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: pos),
-                duration: const Duration(milliseconds: 900),
+                duration: duracionVisual(context, 900),
                 curve: Curves.easeOutBack,
                 builder: (context, v, _) => Positioned(
                   left: (w - 20) * v.clamp(0.0, 1.0),
@@ -574,7 +578,7 @@ class GraficaPeso extends StatelessWidget {
               height: 170,
               child: TweenAnimationBuilder<double>(
                 tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 700),
+                duration: duracionVisual(context, 700),
                 curve: Curves.easeOutCubic,
                 builder: (context, t, _) => CustomPaint(
                     painter: _PintorPeso(m, t), size: Size.infinite),
