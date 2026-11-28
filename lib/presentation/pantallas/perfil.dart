@@ -258,34 +258,48 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           ),
         ),
         _barraGuardar(),
-        if (widget.informes != null) _botonInforme(),
       ],
     );
   }
 
   Widget _barraGuardar() {
+    final c = Carpeta.perfil;
     return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      decoration: decoracionCristal(c.colorOscuro, radio: 18),
       child: Row(
         children: [
+          Icon(_cambios ? Icons.edit_note_rounded : Icons.cloud_done_rounded,
+              color: _cambios ? const Color(0xFFE2780B) : const Color(0xFF1E9E1A)),
+          const SizedBox(width: 6),
           Expanded(
             child: Text(
               _cambios ? 'Cambios sin guardar' : 'Todo guardado',
               key: const Key('estado_guardado'),
               style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: _cambios
-                    ? const Color(0xFF8A4A00)
-                    : Carpeta.perfil.colorOscuro,
+                fontWeight: FontWeight.w800,
+                color: _cambios ? const Color(0xFF8A4A00) : c.colorOscuro,
               ),
             ),
           ),
+          if (widget.informes != null) ...[
+            IconButton.filledTonal(
+              key: const Key('boton_informe_completo'),
+              tooltip: 'Descargar informe nutricional completo (PDF)',
+              onPressed: _generandoInforme ? null : _descargarInforme,
+              icon: _generandoInforme
+                  ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2.5))
+                  : const Icon(Icons.picture_as_pdf_rounded),
+            ),
+            const SizedBox(width: 6),
+          ],
           FilledButton.icon(
             key: const Key('boton_guardar'),
             onPressed: _guardar,
             icon: const Icon(Icons.save_rounded),
             label: const Text('Guardar'),
+            style: FilledButton.styleFrom(backgroundColor: c.colorOscuro),
           ),
         ],
       ),
@@ -324,48 +338,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
         },
       );
 
-  Widget _botonInforme() {
-    final c = Carpeta.perfil;
-    return Container(
-      color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(18),
-          gradient: c.degradado,
-          boxShadow: [
-            BoxShadow(
-                color: c.colorOscuro.withValues(alpha: 0.35),
-                blurRadius: 12,
-                offset: const Offset(0, 5)),
-          ],
-        ),
-        child: TextButton.icon(
-          key: const Key('boton_informe_completo'),
-          onPressed: _generandoInforme ? null : _descargarInforme,
-          icon: _generandoInforme
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2.5, color: Colors.white))
-              : const Icon(Icons.picture_as_pdf_rounded, color: Colors.white),
-          label: const Text('DESCARGAR INFORME NUTRICIONAL COMPLETO',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 13,
-                  letterSpacing: 0.4)),
-          style: TextButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(18)),
-          ),
-        ),
-      ),
-    );
-  }
+
 
   // ---------- Pestaña DATOS ----------
   List<Widget> _pestanaDatos() {
@@ -574,13 +547,25 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
         ]),
       ];
 
+  static const _iconosCampo = {
+    'Edad': Icons.calendar_month_rounded,
+    'Altura': Icons.straighten_rounded,
+    'Peso': Icons.monitor_weight_rounded,
+  };
+
   Widget _campo(
       TextEditingController c, String etiqueta, String unidad, Key clave) {
     return TextField(
       key: clave,
       controller: c,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: InputDecoration(labelText: etiqueta, suffixText: unidad),
+      style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0B2A5B)),
+      decoration: InputDecoration(
+        labelText: etiqueta,
+        suffixText: unidad,
+        isDense: true,
+        prefixIcon: Icon(_iconosCampo[etiqueta] ?? Icons.tune_rounded, color: Carpeta.perfil.colorOscuro, size: 20),
+      ),
       onChanged: (_) => setState(() {
         _sincronizarCampos();
         _cambios = true;

@@ -519,9 +519,9 @@ void main() {
     await tester.pumpAndSettle();
     final boton = find.byKey(const Key('boton_informe_completo'));
     expect(boton, findsOneWidget);
-    // Está en la parte inferior de la carpeta, bajo el botón Guardar.
-    expect(tester.getCenter(boton).dy,
-        greaterThan(tester.getCenter(find.byKey(const Key('boton_guardar'))).dy));
+    // Está en la barra inferior de la carpeta, junto al botón Guardar.
+    expect((tester.getCenter(boton).dy - tester.getCenter(find.byKey(const Key('boton_guardar'))).dy).abs(),
+        lessThan(30));
     await tester.runAsync(() async {
       await tester.tap(boton);
       await Future<void>.delayed(const Duration(seconds: 2));
