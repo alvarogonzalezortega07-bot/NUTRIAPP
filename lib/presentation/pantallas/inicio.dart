@@ -60,6 +60,13 @@ class PantallaInicio extends StatelessWidget {
       final f = math.min(r.maxWidth / _anchoDiseno, r.maxHeight / _altoTotal);
       final ancho = _anchoDiseno * f;
       final alto = math.max(r.maxHeight, _altoTotal * f);
+      // EVOLUCIÓN Y PROGRESO, centrada en el suelo que queda libre (en
+      // pantallas altas el suelo es mayor que en el diseño).
+      final finTablero = _altoCabecera + _altoTablero;
+      final libre = alto / f - finTablero;
+      final escalaEvo = math.min(1.25, math.max(1.0, libre / (_altoEvolucion + 160)));
+      final anchoEvo = 390 * escalaEvo, altoEvo = _altoEvolucion * escalaEvo;
+      final yEvo = math.max(_altoCabecera + _yEvolucion, finTablero + (libre - altoEvo) / 2);
       Widget zona(Key clave, String etiqueta, double x0, double y0, double x1, double y1, VoidCallback al,
               {double min = 48}) {
         final w = math.max((x1 - x0) * f, min), h = math.max((y1 - y0) * f, min);
@@ -128,10 +135,10 @@ class PantallaInicio extends StatelessWidget {
                       height: _altoTablero * f,
                       child: Image.asset('assets/portada/tablero.jpg', fit: BoxFit.fill, excludeFromSemantics: true)),
                   Positioned(
-                      left: (_anchoDiseno - 390) / 2 * f,
-                      top: (_altoCabecera + _yEvolucion) * f,
-                      width: 390 * f,
-                      height: _altoEvolucion * f,
+                      left: (_anchoDiseno - anchoEvo) / 2 * f,
+                      top: yEvo * f,
+                      width: anchoEvo * f,
+                      height: altoEvo * f,
                       child: Image.asset('assets/portada/evolucion_carpeta.png',
                           fit: BoxFit.fill, excludeFromSemantics: true)),
                   // Marca (accesible) y versión instalada.
@@ -187,8 +194,8 @@ class PantallaInicio extends StatelessWidget {
                   carpeta(Carpeta.escaner, 832, 560, 1146, 810),
                   zona(const Key('boton_buscar_alimentos'), 'Buscar y analizar cualquier alimento con la IA', 430,
                       _altoCabecera + 680, 770, _altoCabecera + 840, alBuscarAlimentos),
-                  carpeta(Carpeta.evolucion, (_anchoDiseno - 390) / 2, _yEvolucion,
-                      (_anchoDiseno + 390) / 2, _yEvolucion + _altoEvolucion),
+                  zona(const Key('portada_evolucion'), Carpeta.evolucion.titulo, (_anchoDiseno - anchoEvo) / 2, yEvo,
+                      (_anchoDiseno + anchoEvo) / 2, yEvo + altoEvo, () => alAbrir(Carpeta.evolucion)),
                 ]),
               ),
             ),
