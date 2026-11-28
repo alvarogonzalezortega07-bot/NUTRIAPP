@@ -197,7 +197,7 @@ class _PintorFondo extends CustomPainter {
     canvas.drawRect(
         r,
         Paint()
-          ..shader = const LinearGradient(
+          ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: switch (modo) {
