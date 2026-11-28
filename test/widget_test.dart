@@ -66,7 +66,7 @@ void main() {
     await tester.pumpWidget(
         _app());
     await tester.pumpAndSettle();
-    expect(find.text('NUTRIAPP'), findsOneWidget);
+    expect(find.bySemanticsLabel('NUTRIAPP IA'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -84,9 +84,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('titulo_mes_portada')), findsOneWidget);
 
-    await tester.tap(find.text('Perfil'));
+    await tester.tap(find.byKey(const Key('barra_perfil')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Informes'));
+    await tester.tap(find.byKey(const Key('barra_informes')));
     await tester.pumpAndSettle();
     expect(find.text(Carpeta.informes.titulo), findsWidgets);
     await tester.tap(find.byKey(const Key('boton_atras')));
@@ -731,13 +731,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('barra_inicio')), findsOneWidget);
     expect(find.byKey(const Key('barra_dietaActual')), findsOneWidget);
-    // Orden: Perfil, Informes, INICIO (centro), Dieta, Mis dietas.
-    final xs = [
-      for (final k in ['barra_perfil', 'barra_informes', 'barra_inicio', 'barra_dietaActual', 'barra_misDietas'])
-        tester.getCenter(find.byKey(Key(k))).dx
-    ];
+    // Orden del diseño: Perfil, Informes, Suplementación, INICIO, Dieta,
+    // Mis dietas, Compra y Escáner; todos con al menos 48 dp de ancho.
+    final claves = ['barra_perfil', 'barra_informes', 'barra_suplementacion', 'barra_inicio',
+      'barra_dietaActual', 'barra_misDietas', 'barra_compra', 'barra_escaner'];
+    final xs = [for (final k in claves) tester.getCenter(find.byKey(Key(k))).dx];
     expect(xs, orderedEquals([...xs]..sort()));
-    expect(xs[2], closeTo(195, 2)); // justo en el centro de la pantalla
+    for (final k in claves) {
+      expect(tester.getSize(find.byKey(Key(k))).width, greaterThanOrEqualTo(48), reason: k);
+    }
     await tester.tap(find.byKey(const Key('barra_misDietas')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('barra_inicio')));

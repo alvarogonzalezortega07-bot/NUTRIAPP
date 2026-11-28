@@ -32,7 +32,7 @@ class BarraInferior extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(6, 4, 6, 6),
+          padding: const EdgeInsets.fromLTRB(0, 4, 0, 6),
           child: Container(
             height: 76,
             decoration: BoxDecoration(
@@ -52,7 +52,7 @@ class BarraInferior extends StatelessWidget {
               children: [
                 for (final c in Carpeta.barraIzquierda) elemento(c),
                 Expanded(
-                  flex: 14,
+                  flex: 10,
                   child: _BotonInicio(
                       activa: activa == Carpeta.inicio,
                       alPulsar: () => alSeleccionar(Carpeta.inicio)),
@@ -92,7 +92,7 @@ class _Elemento extends StatelessWidget {
         onTap: alPulsar,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 220),
-          margin: const EdgeInsets.symmetric(horizontal: 1, vertical: 4),
+          margin: const EdgeInsets.symmetric(vertical: 4),
           decoration: activa
               ? BoxDecoration(
                   borderRadius: BorderRadius.circular(14),

@@ -261,7 +261,7 @@ class BotonNeon extends StatelessWidget {
     this.icono,
     this.color = neonCian,
     this.punto = false,
-    this.tam = 46,
+    this.tam = 48,
     this.sobreOscuro = true,
   });
 
