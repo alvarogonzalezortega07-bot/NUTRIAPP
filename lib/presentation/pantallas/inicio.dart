@@ -23,7 +23,7 @@ String tituloDietaDelMes(DateTime fecha) =>
 /// el espacio que sobra en pantallas altas se reparte entre las filas, de
 /// modo que no queda ningún hueco grande entre las carpetas y la barra.
 const double _anchoDiseno = 1205;
-const double _altoArriba = 230; // marca, pulsadores y lema
+const double _altoArriba = 480; // marca, pulsadores, lema y decoración superior
 const double _altoDiseno = 1100; // hasta el estado del plan bajo el holograma
 
 class _Pieza {
@@ -171,65 +171,48 @@ class PantallaInicio extends StatelessWidget {
                     width: ancho,
                     height: alto,
                     child: Stack(children: [
-                      // Fondo nítido, sin estirar: debajo de las carpetas el del
-                      // diseño; en los huecos, su continuación reflejada.
+                      // Fondo nítido, sin estirar: la parte de arriba (marca,
+                      // pulsadores y decoración) en su sitio, la de las carpetas
+                      // desplazada con ellas y, entre ambas, su continuación.
+                      if (hueco > 0)
+                        Positioned(
+                          left: 0,
+                          top: (_altoArriba - 30) * f,
+                          width: ancho,
+                          height: (hueco + 60) * f,
+                          child: Image.asset('assets/portada/fondo_hueco_sup.jpg',
+                              fit: BoxFit.fill, excludeFromSemantics: true),
+                        ),
+                      if (hueco > 0)
+                        Positioned(
+                          left: 0,
+                          top: (1062 + hueco - 2) * f,
+                          width: ancho,
+                          bottom: 0,
+                          child: Image.asset('assets/portada/fondo_hueco_inf.jpg',
+                              fit: BoxFit.fill, excludeFromSemantics: true),
+                        ),
                       Positioned(
-                          left: 0,
-                          top: (_altoArriba + hueco) * f,
-                          width: ancho,
-                          height: (1306 - _altoArriba) * f,
-                          child: Image.asset('assets/portada/fondo_resto.jpg',
-                              fit: BoxFit.fill, excludeFromSemantics: true)),
-                      if (hueco > 0)
-                        Positioned(
-                          left: 0,
-                          top: _altoArriba * f,
-                          width: ancho,
-                          height: hueco * f + 1,
-                          child: ClipRect(
-                            child: Image.asset('assets/portada/fondo_hueco_sup.jpg',
-                                fit: hueco <= 600 ? BoxFit.fitWidth : BoxFit.fill,
-                                alignment: Alignment.bottomCenter,
-                                excludeFromSemantics: true),
-                          ),
-                        ),
-                      if (hueco > 0)
-                        Positioned(
-                          left: 0,
-                          top: (1062 + hueco) * f,
-                          width: ancho,
-                          bottom: 0,
-                          child: ClipRect(
-                            child: Image.asset('assets/portada/fondo_hueco_inf.jpg',
-                                fit: BoxFit.fitWidth, alignment: Alignment.topCenter, excludeFromSemantics: true),
-                          ),
-                        ),
-                      if (hueco > 0)
-                        Positioned(
-                          left: 0,
-                          top: (1062 + hueco + 502) * f,
-                          width: ancho,
-                          bottom: 0,
-                          child: Container(color: const Color(0xFF071A3A)),
-                        ),
-                      // Cabecera (marca, pulsadores y lema), con su borde
-                      // inferior fundido sobre el fondo.
+                        left: 0,
+                        top: (_altoArriba + hueco) * f,
+                        width: ancho,
+                        height: (1062 - _altoArriba) * f,
+                        child: _fundido(
+                            arriba: hueco > 0,
+                            abajo: false,
+                            child: Image.asset('assets/portada/fondo_resto.jpg',
+                                fit: BoxFit.fill, excludeFromSemantics: true)),
+                      ),
                       Positioned(
                         left: 0,
                         top: 0,
                         width: ancho,
                         height: _altoArriba * f + 0.5,
-                        child: ShaderMask(
-                          blendMode: BlendMode.dstIn,
-                          shaderCallback: (b) => LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: const [Colors.white, Colors.white, Color(0x00FFFFFF)],
-                            stops: [0, hueco > 0 ? 0.94 : 1.0, 1],
-                          ).createShader(b),
-                          child: Image.asset('assets/portada/fondo_arriba.jpg',
-                              fit: BoxFit.fill, excludeFromSemantics: true),
-                        ),
+                        child: _fundido(
+                            arriba: false,
+                            abajo: hueco > 0,
+                            child: Image.asset('assets/portada/fondo_arriba.jpg',
+                                fit: BoxFit.fill, excludeFromSemantics: true)),
                       ),
                       for (final p in _piezas) pieza(p),
                       // Marca (accesible) y versión instalada.
@@ -299,6 +282,27 @@ class PantallaInicio extends StatelessWidget {
       ]);
     });
   }
+}
+
+/// Funde el borde superior o inferior de una parte del fondo con la
+/// continuación (sin cortes visibles).
+Widget _fundido({required bool arriba, required bool abajo, required Widget child}) {
+  if (!arriba && !abajo) return child;
+  return ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (b) => LinearGradient(
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      colors: [
+        arriba ? const Color(0x00FFFFFF) : Colors.white,
+        Colors.white,
+        Colors.white,
+        abajo ? const Color(0x00FFFFFF) : Colors.white,
+      ],
+      stops: const [0, 0.12, 0.88, 1],
+    ).createShader(b),
+    child: child,
+  );
 }
 
 /// Estado real del plan del mes (con el mes vigente) bajo el holograma IA.
