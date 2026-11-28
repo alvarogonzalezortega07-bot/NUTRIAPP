@@ -105,7 +105,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     final d = widget.dependencias;
     await d.ajustes.cargar();
     final s = d.sistema;
-    if (s == null || !mounted) return;
+    if (s == null || !mounted || const bool.fromEnvironment('NUTRIAPP_SIN_PREPARACION')) return;
     final ahora = DateTime.now().millisecondsSinceEpoch;
     if (ahora - d.ajustes.preparacionMostrada < 20 * 3600 * 1000) return;
     if (!await PantallaPreparacion.faltaAlgo(s, d.ajustes) || !mounted) return;
