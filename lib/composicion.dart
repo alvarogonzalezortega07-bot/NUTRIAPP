@@ -18,7 +18,6 @@ import 'application/copias/gestor_clave.dart';
 import 'application/copias/servicio_copias.dart';
 import 'application/dieta/repositorio_planes.dart';
 import 'application/dieta/servicio_dietas.dart';
-import 'application/escaner/servicio_escaner.dart';
 import 'application/evolucion/servicio_evolucion.dart';
 import 'application/hidratacion/servicio_hidratacion.dart';
 import 'application/informes/servicio_informes.dart';
@@ -34,7 +33,6 @@ import 'data/clinico/selector_documentos_sistema.dart';
 import 'data/compra/repositorio_marcas_cifrado.dart';
 import 'data/copias/cifrador_copias.dart';
 import 'data/dieta/repositorio_planes_cifrado.dart';
-import 'data/escaner/fuente_open_food_facts.dart';
 import 'data/evolucion/repositorio_mediciones_cifrado.dart';
 import 'data/hidratacion/repositorio_hidratacion_cifrado.dart';
 import 'data/informes/pdf_informe.dart';
@@ -53,7 +51,6 @@ class Dependencias {
     required this.dietas,
     required this.compra,
     required this.informes,
-    required this.escaner,
     required this.copias,
     required this.gestorClave,
     required this.evolucion,
@@ -77,7 +74,6 @@ class Dependencias {
   final ServicioDietas dietas;
   final ServicioCompra compra;
   final ServicioInformes informes;
-  final ServicioEscaner escaner;
   final ServicioCopias copias;
   final GestorClave gestorClave;
   final ServicioEvolucion evolucion;
@@ -184,7 +180,6 @@ Dependencias crearDependencias() {
         renderizar: generarPdfPlan,
         renderizarInforme: generarPdfInforme,
         exportador: const ExportadorPdfSistema()),
-    escaner: ServicioEscaner(fuente: FuenteOpenFoodFacts(), perfiles: perfiles),
     copias: ServicioCopias(
         almacen: documentos,
         cifrador: const CifradorCopiasArgon2(),

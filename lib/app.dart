@@ -9,7 +9,6 @@ import 'presentation/pantallas/ajustes.dart';
 import 'presentation/pantallas/alimentos.dart';
 import 'presentation/pantallas/compra.dart';
 import 'presentation/pantallas/dieta_actual.dart';
-import 'presentation/pantallas/escaner.dart';
 import 'presentation/pantallas/evolucion.dart';
 import 'presentation/pantallas/informes_clinicos.dart';
 import 'presentation/pantallas/inicio.dart';
@@ -30,12 +29,10 @@ import 'presentation/pantallas/avisos.dart';
 
 class NutriApp extends StatelessWidget {
   const NutriApp(
-      {super.key, required this.dependencias, this.reloj, this.abrirCamara});
+      {super.key, required this.dependencias, this.reloj});
 
   final Dependencias dependencias;
 
-  /// Sustituye la cámara en las pruebas.
-  final AbrirCamara? abrirCamara;
 
   /// Permite fijar la fecha en las pruebas. Por defecto, la fecha local.
   final DateTime Function()? reloj;
@@ -74,7 +71,7 @@ class NutriApp extends StatelessWidget {
         app: Armazon(
             reloj: reloj ?? DateTime.now,
             dependencias: dependencias,
-            abrirCamara: abrirCamara),
+),
       ),
     );
   }
@@ -87,11 +84,10 @@ class Armazon extends StatefulWidget {
       {super.key,
       required this.reloj,
       required this.dependencias,
-      this.abrirCamara});
+});
 
   final DateTime Function() reloj;
   final Dependencias dependencias;
-  final AbrirCamara? abrirCamara;
 
   @override
   State<Armazon> createState() => _ArmazonState();
@@ -270,10 +266,6 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
       case Carpeta.evolucion:
         return PantallaEvolucion(
             servicio: widget.dependencias.evolucion, reloj: widget.reloj);
-      case Carpeta.escaner:
-        return PantallaEscaner(
-            servicio: widget.dependencias.escaner,
-            abrirCamara: widget.abrirCamara ?? abrirCamaraEscaner);
       case Carpeta.compra:
         return PantallaCompra(
             servicio: widget.dependencias.compra, reloj: widget.reloj);

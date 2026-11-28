@@ -26,10 +26,6 @@ enum Carpeta {
   evolucion('EVOLUCIÓN Y PROGRESO', 'Evolución',
       'Mediciones, tendencias y proyecciones', Icons.monitor_heart_rounded,
       Color(0xFFFF6B5E), Color(0xFFC4231E)),
-  // Verde azulado: escáner de etiquetas.
-  escaner('ESCÁNER DE ALIMENTOS', 'Escáner',
-      'Etiquetas, ingredientes y aditivos', Icons.document_scanner_rounded,
-      Color(0xFF22E3C2), Color(0xFF07766E)),
   // Azul índigo: cesta de la compra.
   compra('LISTA DE LA COMPRA', 'Compra', 'Cantidades del plan vigente',
       Icons.shopping_basket_rounded, Color(0xFF6E86FF), Color(0xFF2430C4));
@@ -62,7 +58,6 @@ enum Carpeta {
         misDietas => 'MIS\nDIETAS',
         suplementacion => 'SUPLEMENTACIÓN',
         evolucion => 'EVOLUCIÓN\nY PROGRESO',
-        escaner => 'ESCÁNER\nDE ALIMENTOS',
         compra => 'LISTA DE\nLA COMPRA',
       };
 
@@ -74,7 +69,7 @@ enum Carpeta {
         dietaActual => 'DIETA\nACTUAL',
         misDietas => 'MIS\nDIETAS',
         compra => 'LISTA\nCOMPRA',
-        escaner => 'ESCÁNER\nALIMENTOS',
+        evolucion => 'EVOLUCIÓN\nPROGRESO',
         _ => titulo,
       };
 
@@ -83,15 +78,13 @@ enum Carpeta {
     misDietas,
     suplementacion,
     evolucion,
-    escaner,
     compra,
   ];
 
-  /// Accesos de la barra inferior a izquierda y derecha del botón central
-  /// (Evolución se abre desde la portada y desde Perfil: la barra mantiene
-  /// zonas táctiles de 48 dp con ocho botones).
+  /// Accesos de la barra inferior a izquierda y derecha del botón central:
+  /// los siete apartados de la portada.
   static const List<Carpeta> barraIzquierda = [perfil, informes, suplementacion];
-  static const List<Carpeta> barraDerecha = [dietaActual, misDietas, compra, escaner];
+  static const List<Carpeta> barraDerecha = [dietaActual, misDietas, compra, evolucion];
 
   /// Fondo suave del interior de cada apartado, acorde con su tema.
   Color get fondoInterior => Color.lerp(const Color(0xFFF2F8FF), colorClaro, 0.14)!;

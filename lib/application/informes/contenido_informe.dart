@@ -144,7 +144,7 @@ class ContenidoInforme {
     ], notas: [
       if (p.alergenosExcluidos.isNotEmpty)
         'Estos alérgenos se excluyen siempre del generador, las sustituciones '
-            'y el escáner. Revisa también la etiqueta de los envasados.',
+            'y el analizador de alimentos. Revisa también la etiqueta de los envasados.',
     ]));
     if (p.alergenosExcluidos.isNotEmpty) {
       resumen.add('Exclusiones activas: ${p.alergenosExcluidos.map((a) => a.etiqueta).join(', ')}.');

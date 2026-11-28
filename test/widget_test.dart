@@ -56,7 +56,7 @@ void main() {
     // Evolución y progreso sigue en la portada.
     expect(find.byKey(const Key('portada_evolucion')), findsOneWidget);
     expect(find.byKey(const Key('portada_compra')), findsOneWidget);
-    expect(find.byKey(const Key('portada_escaner')), findsOneWidget);
+    expect(find.byKey(const Key('portada_escaner')), findsNothing);
     expect(find.byKey(const Key('boton_inicio')), findsOneWidget);
     expect(find.byKey(const Key('boton_atras')), findsNothing);
   });
@@ -464,50 +464,6 @@ void main() {
         original.alimentoId);
   });
 
-  testWidgets('ESCÁNER: cámara → ficha, valoración y alerta de alérgenos',
-      (tester) async {
-    await _tamano(tester, const Size(390, 2400));
-    final perfiles = RepositorioPerfilMemoria(
-        const PerfilNutricional(alergias: {Alergeno.leche}));
-    var camaraAbierta = 0;
-    await tester.pumpWidget(appPrueba(
-      perfil: perfiles,
-      abrirCamara: (_) async {
-        camaraAbierta++;
-        return '8410000810004';
-      },
-    ));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('portada_escaner')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('cabecera_escaner')), findsOneWidget);
-    await tester.tap(find.byKey(const Key('boton_escanear')));
-    await tester.pumpAndSettle();
-    expect(camaraAbierta, 1);
-    expect(find.byKey(const Key('producto_escaneado')), findsOneWidget);
-    expect(find.text('Galletas con chocolate'), findsOneWidget);
-    expect(find.byKey(const Key('alerta_alergenos')), findsOneWidget);
-    expect(find.textContaining('LECHE'), findsOneWidget);
-    expect(find.byKey(const Key('tarjeta_valoracion')), findsOneWidget);
-    expect(find.textContaining('Consumo ocasional'), findsOneWidget);
-    expect(find.textContaining('Contiene 2 aditivos'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('ESCÁNER: código tecleado inválido muestra el motivo',
-      (tester) async {
-    await _tamano(tester, const Size(1194, 1600));
-    await tester.pumpWidget(_app());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('portada_escaner')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('campo_codigo')), '12345');
-    await tester.tap(find.byKey(const Key('boton_consultar_codigo')));
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('error_escaner')), findsOneWidget);
-    expect(find.textContaining('no válido'), findsOneWidget);
-  });
-
   testWidgets('PERFIL: botón inferior DESCARGAR INFORME NUTRICIONAL COMPLETO',
       (tester) async {
     await _tamano(tester, const Size(390, 844));
@@ -732,9 +688,9 @@ void main() {
     expect(find.byKey(const Key('barra_inicio')), findsOneWidget);
     expect(find.byKey(const Key('barra_dietaActual')), findsOneWidget);
     // Orden del diseño: Perfil, Informes, Suplementación, INICIO, Dieta,
-    // Mis dietas, Compra y Escáner; todos con al menos 48 dp de ancho.
+    // Mis dietas, Compra y Evolución; todos con al menos 48 dp de ancho.
     final claves = ['barra_perfil', 'barra_informes', 'barra_suplementacion', 'barra_inicio',
-      'barra_dietaActual', 'barra_misDietas', 'barra_compra', 'barra_escaner'];
+      'barra_dietaActual', 'barra_misDietas', 'barra_compra', 'barra_evolucion'];
     final xs = [for (final k in claves) tester.getCenter(find.byKey(Key(k))).dx];
     expect(xs, orderedEquals([...xs]..sort()));
     for (final k in claves) {

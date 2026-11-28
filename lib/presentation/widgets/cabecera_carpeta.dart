@@ -44,12 +44,6 @@ extension DecoracionCarpeta on Carpeta {
             Icons.monitor_weight_rounded,
             Icons.timeline_rounded,
           ],
-        Carpeta.escaner => const [
-            Icons.qr_code_2_rounded,
-            Icons.qr_code_scanner_rounded,
-            Icons.local_grocery_store_rounded,
-            Icons.fact_check_rounded,
-          ],
         Carpeta.compra => const [
             Icons.shopping_cart_rounded,
             Icons.local_grocery_store_rounded,

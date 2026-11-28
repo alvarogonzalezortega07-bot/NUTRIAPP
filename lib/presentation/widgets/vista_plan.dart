@@ -68,7 +68,7 @@ class _VistaPlanState extends State<VistaPlan> {
                               style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: Carpeta.escaner.colorOscuro)),
+                                  color: Carpeta.evolucion.colorOscuro)),
                       ],
                     ),
                   ),
@@ -79,7 +79,7 @@ class _VistaPlanState extends State<VistaPlan> {
                 Text(ContenidoPlan.avisoEtiquetas,
                     key: const Key('aviso_etiquetas'),
                     style: TextStyle(
-                        fontSize: 11.5, color: Carpeta.escaner.colorOscuro)),
+                        fontSize: 11.5, color: Carpeta.evolucion.colorOscuro)),
               ],
               const SizedBox(height: 12),
               Text('${p.kcalObjetivo} kcal/día',

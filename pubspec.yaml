@@ -15,7 +15,6 @@ dependencies:
   path_provider: ^2.1.5
   pdf: ^3.11.0
   printing: ^5.13.0
-  mobile_scanner: ^7.5.0
   http: ^1.2.2
   # share_plus 13.1+ y file_picker 13 exigen win32 6, incompatible con el
   # complemento Windows de flutter_secure_storage 9 (no se migra el almacén).

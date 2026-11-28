@@ -1,8 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Escáner: cámara para códigos de barras (se pide permiso al usarla). -->
-    <uses-permission android:name="android.permission.CAMERA"/>
-    <uses-feature android:name="android.hardware.camera" android:required="false"/>
-    <!-- Consulta del producto escaneado en Open Food Facts (solo el código). -->
+    <!-- Internet: actualizaciones automáticas y descarga del modelo Gemma. -->
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- Actualización automática: NUTRIAPP instala sus propias versiones nuevas
          (firmadas con el mismo certificado). -->

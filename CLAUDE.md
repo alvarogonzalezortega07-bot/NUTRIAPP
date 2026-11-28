@@ -27,7 +27,7 @@ referencia: lienzo «NUTRIAPP — Diseño smartphone y tablet».
 - HECHO: generador con 326 alimentos mediterráneos (USDA CC0), roles culinarios, raciones, frecuencia y pruebas.
 - HECHO: licencia BEDCA verificada — exige autorización expresa de AESAN/BEDCA para reproducción electrónica; no se incorpora sin ella.
 - HECHO: PDF mensual del plan; lista de la compra desde el plan vigente.
-- HECHO: sustitución inteligente, analizador de salud de alimentos (FSA 2016 + Reg. 1924/2006), escáner con cámara + Open Food Facts, informe nutricional completo (botón en PERFIL), carpetas 3D realistas, interiores animados, recorrido de interacción con pautas de accesibilidad.
+- HECHO: sustitución inteligente, analizador de salud de alimentos (FSA 2016 + Reg. 1924/2006), informe nutricional completo (botón en PERFIL), carpetas 3D realistas, interiores animados, recorrido de interacción con pautas de accesibilidad.
 - Calidad CI: bash con pipefail; capturas visuales en ci-status/capturas para revisar el diseño.
 - HECHO: suplementación, evolución, hidratación (dentro de DIETA ACTUAL), copia de seguridad 100 % automática (llave_auto.json + reglas clientSideEncryption).
 - HECHO: INFORMES CLÍNICOS con Gemma 4 E4B→E2B (flutter_edge_ai + LiteRT-LM, modelo descargado en el dispositivo): todos los folios, clasificación automática, motor clínico con umbrales verificados, resumen visual en Informes y Perfil, dieta personalizada.
@@ -40,4 +40,5 @@ referencia: lienzo «NUTRIAPP — Diseño smartphone y tablet».
 - Lección (v98): Android 15 congela el proceso al salir de la app; toda descarga que deba seguir en segundo plano va en un trabajo de JobScheduler o un servicio en primer plano, nunca en un hilo suelto. El E2E de actualización usa Skia (NUTRIAPP_IMPELLER=false) porque Impeller tumba la GPU por software del emulador; el APK publicado lleva Impeller.
 - HECHO: publicación sin correos: una sola release fija «actual» en NUTRIAPP-actualizaciones cuyos archivos se sustituyen (no crear releases nuevas).
 - HECHO: iconos de estilo IA/holográfico (referencia del usuario): escenas propias por apartado, colores vivos.
+- DECISIÓN (v140): el apartado ESCÁNER DE ALIMENTOS se eliminó a petición del usuario (pantalla, servicio, Open Food Facts, mobile_scanner y permiso de cámara). EVOLUCIÓN Y PROGRESO ocupa su lugar en la portada y en la barra inferior. La portada usa las imágenes del diseño de referencia (assets/portada) con zonas táctiles encima.
 - Siguientes: notificaciones (comidas, hidratación, nuevo mes), modo oscuro, multiperfil con PIN, sincronización cifrada, recetario.

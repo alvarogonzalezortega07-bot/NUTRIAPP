@@ -85,9 +85,11 @@ void main() {
         final ctx = t.element(find.byType(Scaffold).first);
         for (final a in [
           'assets/portada/cabecera.jpg',
-          'assets/portada/tablero.jpg',
+          'assets/portada/tablero_a.jpg',
+          'assets/portada/tablero_b.jpg',
+          'assets/portada/hueco1.jpg',
+          'assets/portada/hueco2.jpg',
           'assets/portada/suelo.jpg',
-          'assets/portada/evolucion_carpeta.png',
           'assets/portada/perfil_holograma.png',
           'assets/portada/ajustes_engranaje.png',
           'assets/portada/ajustes_holograma.png',
@@ -110,7 +112,6 @@ void main() {
         Carpeta.misDietas,
         Carpeta.suplementacion,
         Carpeta.evolucion,
-        Carpeta.escaner,
         Carpeta.compra,
       ]) {
         await t.tap(find.byKey(const Key('boton_inicio')).hitTestable().first,

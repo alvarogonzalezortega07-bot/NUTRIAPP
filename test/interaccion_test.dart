@@ -48,7 +48,7 @@ void main() {
       await t.pumpWidget(appPrueba(
           perfil: perfiles,
           planes: planes,
-          abrirCamara: (_) async => '8410000810004'));
+          ));
       await _pautas(t, 'portada');
       expect(find.byKey(const Key('estado_dieta_vigente')), findsOneWidget);
 
@@ -60,7 +60,6 @@ void main() {
         Carpeta.misDietas,
         Carpeta.suplementacion,
         Carpeta.evolucion,
-        Carpeta.escaner,
         Carpeta.compra,
       ]) {
         await _irA(t, c);
@@ -75,7 +74,7 @@ void main() {
       }
 
       // Barra inferior: cada acceso y el menú Más.
-      for (final k in ['barra_perfil', 'barra_informes', 'barra_suplementacion', 'barra_misDietas', 'barra_compra', 'barra_escaner']) {
+      for (final k in ['barra_perfil', 'barra_informes', 'barra_suplementacion', 'barra_misDietas', 'barra_compra', 'barra_evolucion']) {
         await t.tap(find.byKey(Key(k)));
         await t.pumpAndSettle();
         expect(find.byKey(const Key('boton_atras')), findsOneWidget, reason: k);
@@ -139,13 +138,6 @@ void main() {
       await t.tap(find.text('Mujer').last);
       await t.pumpAndSettle();
       expect(find.text('Cambios sin guardar'), findsOneWidget);
-
-      // ESCÁNER con cámara simulada.
-      await _irA(t, Carpeta.escaner);
-      await t.tap(find.byKey(const Key('boton_escanear')));
-      await t.pumpAndSettle();
-      expect(find.byKey(const Key('producto_escaneado')), findsOneWidget);
-      await _pautas(t, 'escáner con resultado');
 
       // Buscador de la portada → análisis de salud.
       await t.tap(find.byKey(const Key('boton_inicio')));

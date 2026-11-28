@@ -18,17 +18,19 @@ String tituloDietaDelMes(DateTime fecha) =>
     'DIETA - ${_meses[fecha.month - 1]} ${fecha.year}';
 
 /// Zonas del diseño de referencia (1205 px de ancho): cabecera (marca y
-/// pulsadores), tablero con las carpetas y el holograma IA, y suelo con
-/// EVOLUCIÓN Y PROGRESO. Las imágenes son las del propio diseño; la app pone
-/// encima las zonas táctiles, el estado del plan y el aviso de la campana.
+/// pulsadores), tablero en dos tramos (fila de Perfil e Informes; resto de
+/// carpetas y holograma IA) y suelo pulido. Son las imágenes del propio
+/// diseño; la app pone encima las zonas táctiles, el estado del plan y el
+/// aviso de la campana. En pantallas más altas que el diseño, el espacio
+/// sobrante se reparte entre la cabecera, las filas y el suelo, sin deformar.
 const double _anchoDiseno = 1205;
 const double _altoCabecera = 190;
-const double _altoTablero = 872;
-const double _altoEvolucion = 275;
-const double _yEvolucion = 892; // dentro del tablero + suelo
-const double _altoTotal = _altoCabecera + _yEvolucion + _altoEvolucion + 30;
+const double _altoA = 287; // y 190–477 del diseño
+const double _altoB = 585; // y 477–1062 del diseño
+const double _altoDiseno = _altoCabecera + _altoA + _altoB + 40;
 
-/// Portada: igual que el diseño de referencia, con las ocho carpetas.
+/// Portada: igual que el diseño de referencia (EVOLUCIÓN Y PROGRESO ocupa el
+/// lugar del antiguo escáner).
 class PantallaInicio extends StatelessWidget {
   const PantallaInicio({
     super.key,
@@ -56,20 +58,25 @@ class PantallaInicio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, r) {
-      // Escala: todo el diseño cabe en pantalla, sin deformarse.
-      final f = math.min(r.maxWidth / _anchoDiseno, r.maxHeight / _altoTotal);
+      final f = math.min(r.maxWidth / _anchoDiseno, r.maxHeight / _altoDiseno);
       final ancho = _anchoDiseno * f;
-      final alto = math.max(r.maxHeight, _altoTotal * f);
-      // EVOLUCIÓN Y PROGRESO, centrada en el suelo que queda libre (en
-      // pantallas altas el suelo es mayor que en el diseño).
-      final finTablero = _altoCabecera + _altoTablero;
-      final libre = alto / f - finTablero;
-      final escalaEvo = math.min(1.25, math.max(1.0, libre / (_altoEvolucion + 160)));
-      final anchoEvo = 390 * escalaEvo, altoEvo = _altoEvolucion * escalaEvo;
-      final yEvo = math.max(_altoCabecera + _yEvolucion, finTablero + (libre - altoEvo) / 2);
-      Widget zona(Key clave, String etiqueta, double x0, double y0, double x1, double y1, VoidCallback al,
-              {double min = 48}) {
-        final w = math.max((x1 - x0) * f, min), h = math.max((y1 - y0) * f, min);
+      final alto = math.max(r.maxHeight, _altoDiseno * f);
+      // Espacio sobrante (en unidades del diseño), repartido sin deformar.
+      final sobra = math.max(0.0, alto / f - _altoDiseno);
+      final g1 = sobra * 0.22, g2 = sobra * 0.26;
+      final yA = _altoCabecera + g1;
+      final yB = yA + _altoA + g2;
+      final yS = yB + _altoB;
+
+      Widget imagen(String a, double y, double h) => Positioned(
+          left: 0,
+          top: y * f,
+          width: ancho,
+          height: h * f + 0.5,
+          child: Image.asset('assets/portada/$a', fit: BoxFit.fill, excludeFromSemantics: true));
+
+      Widget zona(Key clave, String etiqueta, double x0, double y0, double x1, double y1, VoidCallback al) {
+        final w = math.max((x1 - x0) * f, 48.0), h = math.max((y1 - y0) * f, 48.0);
         final cx = (x0 + x1) / 2 * f, cy = (y0 + y1) / 2 * f;
         return Positioned(
           left: cx - w / 2,
@@ -93,15 +100,18 @@ class PantallaInicio extends StatelessWidget {
         );
       }
 
-      Widget carpeta(Carpeta c, double x0, double y0, double x1, double y1) => zona(
-          Key('portada_${c.name}'), c.titulo, x0, _altoCabecera + y0, x1, _altoCabecera + y1, () => alAbrir(c));
+      // Coordenadas del diseño: fila superior (tramo A) y resto (tramo B).
+      Widget carpetaA(Carpeta c, double x0, double y0, double x1, double y1) =>
+          zona(Key('portada_${c.name}'), c.titulo, x0, yA + y0 - 190, x1, yA + y1 - 190, () => alAbrir(c));
+      Widget carpetaB(Carpeta c, double x0, double y0, double x1, double y1) =>
+          zona(Key('portada_${c.name}'), c.titulo, x0, yB + y0 - 477, x1, yB + y1 - 477, () => alAbrir(c));
 
       return Stack(children: [
-        // Fondo a los lados (tableta): el propio tablero difuminado.
+        // Fondo a los lados (tableta): el propio diseño difuminado.
         Positioned.fill(
           child: ImageFiltered(
             imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: Image.asset('assets/portada/tablero.jpg', fit: BoxFit.cover, excludeFromSemantics: true),
+            child: Image.asset('assets/portada/tablero_b.jpg', fit: BoxFit.cover, excludeFromSemantics: true),
           ),
         ),
         Positioned.fill(child: Container(color: const Color(0x66071A3A))),
@@ -114,33 +124,17 @@ class PantallaInicio extends StatelessWidget {
                 width: ancho,
                 height: alto,
                 child: Stack(children: [
-                  // Imágenes del diseño.
+                  imagen('cabecera.jpg', 0, _altoCabecera),
+                  if (g1 > 0) imagen('hueco1.jpg', _altoCabecera, g1),
+                  imagen('tablero_a.jpg', yA, _altoA),
+                  if (g2 > 0) imagen('hueco2.jpg', yA + _altoA, g2),
                   Positioned(
                       left: 0,
-                      top: 0,
-                      width: ancho,
-                      height: _altoCabecera * f,
-                      child: Image.asset('assets/portada/cabecera.jpg', fit: BoxFit.fill, excludeFromSemantics: true)),
-                  Positioned(
-                      left: 0,
-                      top: (_altoCabecera + _altoTablero - 1) * f,
+                      top: yS * f - 0.5,
                       width: ancho,
                       bottom: 0,
-                      child: Image.asset('assets/portada/suelo.jpg',
-                          fit: BoxFit.fill, alignment: Alignment.topCenter, excludeFromSemantics: true)),
-                  Positioned(
-                      left: 0,
-                      top: _altoCabecera * f,
-                      width: ancho,
-                      height: _altoTablero * f,
-                      child: Image.asset('assets/portada/tablero.jpg', fit: BoxFit.fill, excludeFromSemantics: true)),
-                  Positioned(
-                      left: (_anchoDiseno - anchoEvo) / 2 * f,
-                      top: yEvo * f,
-                      width: anchoEvo * f,
-                      height: altoEvo * f,
-                      child: Image.asset('assets/portada/evolucion_carpeta.png',
-                          fit: BoxFit.fill, excludeFromSemantics: true)),
+                      child: Image.asset('assets/portada/suelo.jpg', fit: BoxFit.fill, excludeFromSemantics: true)),
+                  imagen('tablero_b.jpg', yB, _altoB),
                   // Marca (accesible) y versión instalada.
                   Positioned(
                     left: 365 * f,
@@ -173,29 +167,27 @@ class PantallaInicio extends StatelessWidget {
                         ),
                       ),
                     ),
-                  // Estado del plan del mes, bajo el holograma IA.
+                  // Mes vigente y estado del plan, bajo el holograma IA.
                   Positioned(
-                    left: 330 * f,
-                    width: 545 * f,
-                    top: (_altoCabecera + 850) * f,
-                    height: 44 * f + 18,
+                    left: 300 * f,
+                    width: 605 * f,
+                    top: (yS + 4) * f,
+                    height: 40 * f + 18,
                     child: _EstadoPlan(plan: planDelMes, titulo: tituloDietaDelMes(fecha), escala: f),
                   ),
                   // Zonas táctiles sobre el diseño.
                   zona(const Key('boton_inicio'), 'Inicio', 48, 38, 172, 148, () {}),
                   zona(const Key('boton_avisos'), 'Avisos', 918, 38, 1032, 148, alAvisos ?? () {}),
                   zona(const Key('boton_ajustes'), 'Ajustes', 1043, 38, 1160, 148, alAjustes ?? () {}),
-                  carpeta(Carpeta.perfil, 185, 10, 565, 275),
-                  carpeta(Carpeta.informes, 632, 10, 1010, 278),
-                  carpeta(Carpeta.suplementacion, 48, 298, 356, 530),
-                  carpeta(Carpeta.dietaActual, 388, 293, 808, 665),
-                  carpeta(Carpeta.misDietas, 838, 298, 1152, 530),
-                  carpeta(Carpeta.compra, 58, 560, 368, 810),
-                  carpeta(Carpeta.escaner, 832, 560, 1146, 810),
+                  carpetaA(Carpeta.perfil, 185, 200, 565, 465),
+                  carpetaA(Carpeta.informes, 632, 200, 1010, 468),
+                  carpetaB(Carpeta.suplementacion, 48, 488, 356, 720),
+                  carpetaB(Carpeta.dietaActual, 388, 483, 808, 855),
+                  carpetaB(Carpeta.misDietas, 838, 488, 1152, 720),
+                  carpetaB(Carpeta.compra, 58, 750, 368, 1000),
+                  carpetaB(Carpeta.evolucion, 832, 750, 1146, 1000),
                   zona(const Key('boton_buscar_alimentos'), 'Buscar y analizar cualquier alimento con la IA', 430,
-                      _altoCabecera + 680, 770, _altoCabecera + 840, alBuscarAlimentos),
-                  zona(const Key('portada_evolucion'), Carpeta.evolucion.titulo, (_anchoDiseno - anchoEvo) / 2, yEvo,
-                      (_anchoDiseno + anchoEvo) / 2, yEvo + altoEvo, () => alAbrir(Carpeta.evolucion)),
+                      yB + 870 - 477, 770, yB + 1030 - 477, alBuscarAlimentos),
                 ]),
               ),
             ),
