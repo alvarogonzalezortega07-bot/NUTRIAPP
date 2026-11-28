@@ -37,7 +37,9 @@ class PantallaInicio extends StatelessWidget {
     return LayoutBuilder(builder: (context, r) {
       final esTableta = r.maxWidth >= 700;
       final relleno = esTableta ? 32.0 : 18.0;
-      return Stack(
+      return DecoratedBox(
+        decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, -0.25), radius: 1.15, colors: [Color(0xFF176B91), Color(0xFF082E50), Color(0xFF04172B)])),
+        child: Stack(
         children: [
           const Positioned.fill(
             child: IgnorePointer(child: CustomPaint(painter: _FondoNutricional())),
@@ -98,7 +100,7 @@ class PantallaInicio extends StatelessWidget {
             ],
           ),
         ],
-      );
+      ));
     });
   }
 }
@@ -190,7 +192,7 @@ class _TituloZona extends StatelessWidget {
           fontSize: 12,
           letterSpacing: 1.4,
           fontWeight: FontWeight.w800,
-          color: ColoresApp.textoSecundario,
+          color: Color(0xFFD6F5FF),
         ),
       ),
     );
@@ -228,6 +230,8 @@ class _TarjetaGrande extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(26),
               gradient: carpeta.degradadoVivo,
+              border: Border.all(color: carpeta.colorClaro.withValues(alpha: 0.95), width: 2),
+              boxShadow: [BoxShadow(color: carpeta.colorClaro.withValues(alpha: 0.55), blurRadius: 18, spreadRadius: 1)],
             ),
             child: Padding(
               padding: const EdgeInsets.all(14),
@@ -291,11 +295,12 @@ class _TarjetaDietaActual extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1B5E45), Color(0xFF0E3B2C), Color(0xFF082A1F)],
+          colors: [Color(0xFF408C13), Color(0xFF215E08), Color(0xFF123B0A)],
         ),
+        border: Border.all(color: const Color(0xFFA9FF48), width: 2),
         boxShadow: const [
           BoxShadow(
-              color: Color(0x440E3B2C), blurRadius: 20, offset: Offset(0, 8)),
+              color: Color(0x9979D51B), blurRadius: 20, offset: Offset(0, 4)),
         ],
       ),
       child: Column(
@@ -434,6 +439,8 @@ class _TarjetaGestion extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(22),
               gradient: carpeta.degradadoVivo,
+              border: Border.all(color: carpeta.colorClaro.withValues(alpha: 0.95), width: 2),
+              boxShadow: [BoxShadow(color: carpeta.colorClaro.withValues(alpha: 0.55), blurRadius: 18, spreadRadius: 1)],
             ),
             child: Padding(
             padding: const EdgeInsets.fromLTRB(6, 10, 6, 8),
