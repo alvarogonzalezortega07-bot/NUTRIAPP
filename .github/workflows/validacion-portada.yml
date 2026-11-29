@@ -29,6 +29,8 @@ jobs:
           name: capturas-portada
           path: capturas/salida
       - name: Compilar APK con diagnóstico
+        env:
+          NUTRIAPP_PREVIEW: 'true'
         timeout-minutes: 25
         shell: bash
         run: |
