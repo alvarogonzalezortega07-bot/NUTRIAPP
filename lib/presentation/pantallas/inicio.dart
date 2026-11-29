@@ -72,29 +72,25 @@ class PantallaInicio extends StatelessWidget {
     // La portada se dibuja también bajo la barra de estado (hora y batería).
     final arriba = MediaQuery.paddingOf(context).top;
     return LayoutBuilder(builder: (context, r) {
-      // En el móvil se recortan 30 px decorativos de cada lado (las carpetas
-      // quedan enteras) para que todo se vea más grande.
-      final f = math.min(r.maxWidth / _anchoDiseno, math.max(1.0, r.maxHeight - arriba) / 1160);
+      // Distribución adaptativa: en pantallas anchas se amplía el espacio
+      // horizontal entre columnas, sin deformar las ilustraciones.
+      final disponibleAlto = math.max(1.0, r.maxHeight - arriba);
+      final f = math.min(r.maxWidth / _anchoDiseno,
+          math.max(0.29, disponibleAlto / 1130));
       final ancho = _anchoDiseno * f;
-      final alto = math.max(r.maxHeight, 1160 * f + arriba);
-      final y0 = arriba / f; // inicio del diseño (bajo la barra de estado)
-      final total = alto / f; // alto de la pantalla en unidades del diseño
-      // Las carpetas se alargan en vertical (marco y cristal; la ilustración y
-      // el rótulo conservan su proporción) para llenar la pantalla: las de
-      // arriba y las de los lados por igual, y DIETA ACTUAL, la principal, es
-      // la más alta. En la tableta conservan el tamaño de la imagen.
-      const sep = 28.0;
-      final inicioFilas = y0 + 222;
-      final disponible = math.max(0.0, total - 20 - 58 - inicioFilas);
-      final k = ((disponible - 2 * sep) / (275 + 502)).clamp(1.0, 1.35);
-      final kd = math.max(1.0, (502 * k + sep - 200) / 382);
-      final yFila1 = inicioFilas;
-      final yBloque = yFila1 + 278 * k + sep;
-      final ySup2 = yBloque + 242 * k + sep;
-      final yDieta = yBloque - 4;
-      final yPedestal = yDieta + 382 * kd + 10;
-      final yFin = math.max(ySup2 + 260 * k, yPedestal + 190);
+      final y0 = arriba / f;
+      final sep = (disponibleAlto / f - 1090).clamp(16.0, 52.0).toDouble();
+      const k = 1.0;
+      const kd = 1.0;
+      final yFila1 = y0 + 222;
+      final yBloque = yFila1 + 278 + sep;
+      final ySup2 = yBloque + 242 + sep;
+      final yDieta = yBloque;
+      final yPedestal = yDieta + 382 + 8;
+      final yFin = math.max(ySup2 + 260, yPedestal + 190);
       final yEstado = yFin + 8;
+      final alto = math.max(r.maxHeight, yEstado * f + 40 * f + 24);
+      final total = alto / f;
 
       final cajas = <_Pieza, Rect>{
         _perfil: Rect.fromLTWH(_perfil.x0, yFila1, _perfil.w, _perfil.h * k),
@@ -172,7 +168,7 @@ class PantallaInicio extends StatelessWidget {
               top: yContenido * f,
               width: p.cw * f,
               height: p.ch * f,
-              child: Image.asset('assets/portada/c_${p.nombre}.png', fit: BoxFit.fill, filterQuality: FilterQuality.high, excludeFromSemantics: true),
+              child: Image.asset('assets/portada/c_${p.nombre}.png', fit: BoxFit.contain, filterQuality: FilterQuality.high, excludeFromSemantics: true),
             ),
           ]),
         );
@@ -271,10 +267,10 @@ class PantallaInicio extends StatelessWidget {
                         ),
                       ),
                       // Decoración de los lados, a su escala.
-                      if (ancho > r.maxWidth + 2) capa('d_planta_izq.png', 0, y0 + 340, 140, 250),
-                      if (ancho > r.maxWidth + 2) capa('d_planta_der.png', 1120, yBloque + 120, 85, 180),
-                      if (ancho > r.maxWidth + 2) capa('d_lampara_izq.png', 0, ySup2 + 40, 70, 280),
-                      if (ancho > r.maxWidth + 2) capa('d_lampara_der.png', 1140, ySup2 + 120, 65, 170),
+                      capa('d_planta_izq.png', 0, y0 + 340, 140, 250),
+                      capa('d_planta_der.png', 1120, yBloque + 120, 85, 180),
+                      capa('d_lampara_izq.png', 0, ySup2 + 40, 70, 280),
+                      capa('d_lampara_der.png', 1140, ySup2 + 120, 65, 170),
                       for (final p in cajas.keys) carpetaAlta(p),
                       capa('p_pedestal.png', ped.left, ped.top, ped.width, ped.height),
                       // Marca (accesible) y versión instalada.
