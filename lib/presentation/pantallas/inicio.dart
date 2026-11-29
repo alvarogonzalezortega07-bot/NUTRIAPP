@@ -203,14 +203,10 @@ class PantallaInicio extends StatelessWidget {
         // Hora y batería en blanco sobre el fondo del diseño.
         value: SystemUiOverlayStyle.light,
         child: Stack(children: [
-        // Fondo a los lados (tableta): el propio fondo del diseño difuminado.
+        // Fondo nítido a los lados (tableta): la misma textura futurista.
         Positioned.fill(
-          child: ImageFiltered(
-            imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: Image.asset('assets/portada/fondo_medio.jpg', fit: BoxFit.cover, excludeFromSemantics: true),
-          ),
+          child: Image.asset('assets/portada/fondo_lados.jpg', fit: BoxFit.cover, excludeFromSemantics: true),
         ),
-        Positioned.fill(child: Container(color: const Color(0x55071A3A))),
         ListView(
           padding: EdgeInsets.zero,
           physics: const ClampingScrollPhysics(),
@@ -229,7 +225,16 @@ class PantallaInicio extends StatelessWidget {
                       // Fondo del diseño en toda la pantalla, sin estirar su
                       // decoración: neblina central, suelo pulido con luces,
                       // cabecera con la silueta, el batido y las mancuernas.
-                      capa('fondo_medio.jpg', 0, y0 + 300, _anchoDiseno, ySuelo - y0 - 260),
+                      Positioned(
+                        left: 0,
+                        top: (y0 + 300) * f,
+                        width: ancho,
+                        height: (ySuelo - y0 - 260) * f,
+                        child: _bordes(
+                            ancho > r.maxWidth + 2,
+                            Image.asset('assets/portada/fondo_medio.jpg',
+                                fit: BoxFit.cover, alignment: Alignment.topCenter, excludeFromSemantics: true)),
+                      ),
                       Positioned(
                         left: 0,
                         top: ySuelo * f,
@@ -238,8 +243,10 @@ class PantallaInicio extends StatelessWidget {
                         child: _fundido(
                             arriba: true,
                             abajo: false,
-                            child: Image.asset('assets/portada/fondo_suelo.jpg',
-                                fit: BoxFit.fill, excludeFromSemantics: true)),
+                            child: _bordes(
+                                ancho > r.maxWidth + 2,
+                                Image.asset('assets/portada/fondo_suelo.jpg',
+                                    fit: BoxFit.fill, excludeFromSemantics: true))),
                       ),
                       // Continuación bajo la barra de estado (reflejo del cielo).
                       if (y0 > 0)
@@ -262,8 +269,10 @@ class PantallaInicio extends StatelessWidget {
                         child: _fundido(
                             arriba: false,
                             abajo: true,
-                            child: Image.asset('assets/portada/fondo_arriba.jpg',
-                                fit: BoxFit.fill, excludeFromSemantics: true)),
+                            child: _bordes(
+                                ancho > r.maxWidth + 2,
+                                Image.asset('assets/portada/fondo_arriba.jpg',
+                                    fit: BoxFit.fill, excludeFromSemantics: true))),
                       ),
                       // Detalle futurista nítido sobre la neblina: haces de luz,
                       // partículas y rejilla del suelo en perspectiva.
@@ -407,6 +416,20 @@ class _Ambiente extends CustomPainter {
 
 /// Funde el borde superior o inferior de una parte del fondo con la
 /// continuación (sin cortes visibles).
+/// En pantallas más anchas que el diseño (tableta) funde los laterales del
+/// fondo con la textura de los lados para que no se vea ningún corte.
+Widget _bordes(bool lleno, Widget child) {
+  if (lleno) return child;
+  return ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (r) => const LinearGradient(
+      colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+      stops: [0, 0.07, 0.93, 1],
+    ).createShader(r),
+    child: child,
+  );
+}
+
 Widget _fundido({required bool arriba, required bool abajo, required Widget child}) {
   if (!arriba && !abajo) return child;
   return ShaderMask(

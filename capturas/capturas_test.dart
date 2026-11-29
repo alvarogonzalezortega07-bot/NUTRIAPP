@@ -87,6 +87,7 @@ void main() {
           'assets/portada/fondo_arriba.jpg',
           'assets/portada/fondo_medio.jpg',
           'assets/portada/fondo_suelo.jpg',
+          'assets/portada/fondo_lados.jpg',
           'assets/portada/d_planta_izq.png',
           'assets/portada/d_planta_der.png',
           'assets/portada/d_lampara_izq.png',
