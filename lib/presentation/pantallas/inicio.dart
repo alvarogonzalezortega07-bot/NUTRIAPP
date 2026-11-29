@@ -283,10 +283,10 @@ class PantallaInicio extends StatelessWidget {
                         ),
                       ),
                       // Decoración de los lados, a su escala.
-                      capa('d_planta_izq.png', 0, y0 + 340, 140, 250),
-                      capa('d_planta_der.png', 1120, yBloque + 120, 85, 180),
-                      capa('d_lampara_izq.png', 0, ySup2 + 40, 70, 280),
-                      capa('d_lampara_der.png', 1140, ySup2 + 120, 65, 170),
+                      if (ancho > r.maxWidth + 2) capa('d_planta_izq.png', 0, y0 + 340, 140, 250),
+                      if (ancho > r.maxWidth + 2) capa('d_planta_der.png', 1120, yBloque + 120, 85, 180),
+                      if (ancho > r.maxWidth + 2) capa('d_lampara_izq.png', 0, ySup2 + 40, 70, 280),
+                      if (ancho > r.maxWidth + 2) capa('d_lampara_der.png', 1140, ySup2 + 120, 65, 170),
                       for (final p in cajas.keys) carpetaAlta(p),
                       capa('p_pedestal.png', ped.left, ped.top, ped.width, ped.height),
                       // Marca (accesible) y versión instalada.
@@ -424,7 +424,7 @@ Widget _bordes(bool lleno, Widget child) {
     blendMode: BlendMode.dstIn,
     shaderCallback: (r) => const LinearGradient(
       colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
-      stops: [0, 0.07, 0.93, 1],
+      stops: [0, 0.13, 0.87, 1],
     ).createShader(r),
     child: child,
   );
