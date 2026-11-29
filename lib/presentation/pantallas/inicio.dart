@@ -72,37 +72,41 @@ class PantallaInicio extends StatelessWidget {
     // La portada se dibuja también bajo la barra de estado (hora y batería).
     final arriba = MediaQuery.paddingOf(context).top;
     return LayoutBuilder(builder: (context, r) {
-      // Distribución adaptativa: en pantallas anchas se amplía el espacio
-      // horizontal entre columnas, sin deformar las ilustraciones.
+      // El ancho de las carpetas y la separación vertical se calculan
+      // independientemente. En pantallas anchas las columnas se distribuyen
+      // por el espacio útil; las ilustraciones conservan su relación de aspecto.
       final disponibleAlto = math.max(1.0, r.maxHeight - arriba);
-      final horizontal = r.maxWidth > r.maxHeight;
       final f = math.min(r.maxWidth / _anchoDiseno,
-          math.max(horizontal ? 0.38 : 0.29, disponibleAlto / 1130));
-      final ancho = _anchoDiseno * f;
+          math.max(0.26, disponibleAlto / 1090));
+      final ancho = r.maxWidth;
+      final anchoLogico = ancho / f;
       final y0 = arriba / f;
-      final sep = (disponibleAlto / f - 1090).clamp(16.0, 80.0).toDouble();
-      const k = 1.0;
-      const kd = 1.0;
-      final yFila1 = y0 + 222;
+      final extra = math.max(0.0, disponibleAlto / f - 1100);
+      final sep = 22.0 + extra / 3;
+      final yFila1 = y0 + 215 + extra / 6;
       final yBloque = yFila1 + 278 + sep;
       final ySup2 = yBloque + 242 + sep;
       final yDieta = yBloque;
       final yPedestal = yDieta + 382 + 8;
       final yFin = math.max(ySup2 + 260, yPedestal + 190);
-      final yEstado = yFin + 8;
-      final alto = math.max(r.maxHeight, yEstado * f + 40 * f + 24);
+      final yEstado = yFin + 6;
+      final alto = math.max(r.maxHeight, yEstado * f + 40 * f + 18);
       final total = alto / f;
-
+      final centro = anchoLogico / 2;
+      final lateral = (anchoLogico - _anchoDiseno) / 2;
+      final expansion = lateral * 0.55;
+      Rect pieza(_Pieza p, double y, double desplazamiento) =>
+          Rect.fromLTWH(p.x0 + lateral + desplazamiento, y, p.w, p.h);
       final cajas = <_Pieza, Rect>{
-        _perfil: Rect.fromLTWH(_perfil.x0, yFila1, _perfil.w, _perfil.h * k),
-        _informes: Rect.fromLTWH(_informes.x0, yFila1, _informes.w, _informes.h * k),
-        _suplementacion: Rect.fromLTWH(_suplementacion.x0, yBloque, _suplementacion.w, _suplementacion.h * k),
-        _misDietas: Rect.fromLTWH(_misDietas.x0, yBloque, _misDietas.w, _misDietas.h * k),
-        _dieta: Rect.fromLTWH(_dieta.x0, yDieta, _dieta.w, _dieta.h * kd),
-        _compra: Rect.fromLTWH(_compra.x0, ySup2, _compra.w, _compra.h * k),
-        _evolucion: Rect.fromLTWH(_evolucion.x0, ySup2, _evolucion.w, _evolucion.h * k),
+        _perfil: pieza(_perfil, yFila1, -expansion),
+        _informes: pieza(_informes, yFila1, expansion),
+        _suplementacion: pieza(_suplementacion, yBloque, -expansion),
+        _misDietas: pieza(_misDietas, yBloque, expansion),
+        _dieta: pieza(_dieta, yDieta, 0),
+        _compra: pieza(_compra, ySup2, -expansion),
+        _evolucion: pieza(_evolucion, ySup2, expansion),
       };
-      final ped = Rect.fromLTWH(390, yPedestal, 420, 190);
+      final ped = Rect.fromLTWH(centro - 210, yPedestal, 420, 190);
 
       Widget capa(String a, double x, double y, double w, double h, {BoxFit fit = BoxFit.fill}) => Positioned(
           left: x * f,
@@ -256,7 +260,7 @@ class PantallaInicio extends StatelessWidget {
                             child: _bordes(
                                 ancho > r.maxWidth + 2,
                                 Image.asset('assets/portada/fondo_arriba.jpg',
-                                    fit: BoxFit.fill, filterQuality: FilterQuality.high, excludeFromSemantics: true),
+                                    fit: BoxFit.contain, filterQuality: FilterQuality.high, excludeFromSemantics: true),
                                 borde: 0.03)),
                       ),
                       // Detalle futurista nítido sobre la neblina: haces de luz,
@@ -276,7 +280,7 @@ class PantallaInicio extends StatelessWidget {
                       capa('p_pedestal.png', ped.left, ped.top, ped.width, ped.height),
                       // Marca (accesible) y versión instalada.
                       Positioned(
-                        left: 365 * f,
+                        left: (365 + lateral) * f,
                         top: arriba,
                         width: 470 * f,
                         height: 215 * f,
@@ -295,7 +299,7 @@ class PantallaInicio extends StatelessWidget {
                       ),
                       if (hayAvisos)
                         Positioned(
-                          left: (1004 - 13) * f,
+                          left: (1004 - 13 + lateral) * f,
                           top: arriba + (66 - 13) * f,
                           width: 26 * f,
                           height: 26 * f,
@@ -309,16 +313,16 @@ class PantallaInicio extends StatelessWidget {
                         ),
                       // Mes vigente y estado del plan, bajo el holograma IA.
                       Positioned(
-                        left: 300 * f,
+                        left: (300 + lateral) * f,
                         width: 605 * f,
                         top: yEstado * f,
                         height: 40 * f + 18,
                         child: _EstadoPlan(plan: planDelMes, titulo: tituloDietaDelMes(fecha), escala: f),
                       ),
                       // Zonas táctiles.
-                      zona(const Key('boton_inicio'), 'Inicio', 48, y0 + 38, 172, y0 + 148, () {}),
-                      zona(const Key('boton_avisos'), 'Avisos', 918, y0 + 38, 1032, y0 + 148, alAvisos ?? () {}),
-                      zona(const Key('boton_ajustes'), 'Ajustes', 1043, y0 + 38, 1160, y0 + 148, alAjustes ?? () {}),
+                      zona(const Key('boton_inicio'), 'Inicio', 48 + lateral, y0 + 38, 172 + lateral, y0 + 148, () {}),
+                      zona(const Key('boton_avisos'), 'Avisos', 918 + lateral, y0 + 38, 1032 + lateral, y0 + 148, alAvisos ?? () {}),
+                      zona(const Key('boton_ajustes'), 'Ajustes', 1043 + lateral, y0 + 38, 1160 + lateral, y0 + 148, alAjustes ?? () {}),
                       for (final c in [
                         Carpeta.perfil,
                         Carpeta.informes,
