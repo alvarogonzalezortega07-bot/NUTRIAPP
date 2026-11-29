@@ -272,7 +272,8 @@ class PantallaInicio extends StatelessWidget {
                             child: _bordes(
                                 ancho > r.maxWidth + 2,
                                 Image.asset('assets/portada/fondo_arriba.jpg',
-                                    fit: BoxFit.fill, excludeFromSemantics: true))),
+                                    fit: BoxFit.fill, excludeFromSemantics: true),
+                                borde: 0.03)),
                       ),
                       // Detalle futurista nítido sobre la neblina: haces de luz,
                       // partículas y rejilla del suelo en perspectiva.
@@ -418,13 +419,13 @@ class _Ambiente extends CustomPainter {
 /// continuación (sin cortes visibles).
 /// En pantallas más anchas que el diseño (tableta) funde los laterales del
 /// fondo con la textura de los lados para que no se vea ningún corte.
-Widget _bordes(bool lleno, Widget child) {
+Widget _bordes(bool lleno, Widget child, {double borde = 0.13}) {
   if (lleno) return child;
   return ShaderMask(
     blendMode: BlendMode.dstIn,
-    shaderCallback: (r) => const LinearGradient(
-      colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
-      stops: [0, 0.13, 0.87, 1],
+    shaderCallback: (r) => LinearGradient(
+      colors: const [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+      stops: [0, borde, 1 - borde, 1],
     ).createShader(r),
     child: child,
   );
