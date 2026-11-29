@@ -86,7 +86,7 @@ class PantallaInicio extends StatelessWidget {
       // alargadas se reparte en separaciones iguales entre las filas, y el
       // fondo del diseño ocupa toda la pantalla con su decoración a escala.
       final sobra = math.max(0.0, alto / f - y0 - _altoDiseno);
-      final g1 = sobra * 0.20, g2 = sobra * 0.24, g3 = sobra * 0.22;
+      final g1 = sobra * 0.25, g2 = sobra * 0.25, g3 = sobra * 0.25;
       final d1 = y0 + g1, d2 = d1 + g2, d3 = d2 + g3;
       double desplazamiento(int fila) => switch (fila) { 1 => d1, 2 => d2, _ => d3 };
       final yEstado = 1050 + d3;
@@ -223,6 +223,14 @@ class PantallaInicio extends StatelessWidget {
                             child: Image.asset('assets/portada/fondo_arriba.jpg',
                                 fit: BoxFit.fill, excludeFromSemantics: true)),
                       ),
+                      // Detalle futurista nítido sobre la neblina: haces de luz,
+                      // partículas y rejilla del suelo en perspectiva.
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: CustomPaint(
+                              painter: _Ambiente(escala: f, horizonte: (1062 + d3 - 140) * f, inicio: (y0 + 380) * f)),
+                        ),
+                      ),
                       // Decoración de los lados, a su escala.
                       capa('d_planta_izq.png', 0, y0 + 340, 140, 250),
                       capa('d_planta_der.png', 1120, d2 + 120, 85, 180),
@@ -297,6 +305,61 @@ class PantallaInicio extends StatelessWidget {
       );
     });
   }
+}
+
+/// Ambiente futurista del fondo en las zonas libres (sin tapar nada).
+class _Ambiente extends CustomPainter {
+  const _Ambiente({required this.escala, required this.horizonte, required this.inicio});
+
+  final double escala;
+  final double horizonte;
+  final double inicio;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final k = estiloActual.resplandor ? 0.5 + 0.5 * estiloActual.intensidad : 0.35;
+    // Haces de luz verticales suaves.
+    for (final (x, w) in [(0.30, 70.0), (0.70, 70.0), (0.5, 120.0)]) {
+      final r = Rect.fromLTWH(s.width * x - w * escala, inicio, 2 * w * escala, horizonte - inicio);
+      canvas.drawRect(
+          r,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                const Color(0x0042D8FF),
+                const Color(0x2242D8FF).withValues(alpha: 0.13 * k),
+                const Color(0x0042D8FF),
+              ],
+            ).createShader(r));
+    }
+    // Rejilla del suelo pulido en perspectiva.
+    final linea = Paint()
+      ..strokeWidth = 1
+      ..color = const Color(0xFF7FE8FF).withValues(alpha: 0.18 * k);
+    final cx = s.width / 2;
+    for (var i = -12; i <= 12; i++) {
+      canvas.drawLine(Offset(cx + i * s.width * 0.035, horizonte), Offset(cx + i * s.width * 0.20, s.height), linea);
+    }
+    for (var j = 1; j <= 10; j++) {
+      final t = math.pow(j / 10, 1.7).toDouble();
+      final y = horizonte + (s.height - horizonte) * t;
+      canvas.drawLine(Offset(0, y), Offset(s.width, y), linea);
+    }
+    // Partículas de luz.
+    final rnd = math.Random(11);
+    final p = Paint();
+    for (var i = 0; i < 70; i++) {
+      final y = inicio + rnd.nextDouble() * (s.height - inicio);
+      final x = rnd.nextDouble() * s.width;
+      p.color = Colors.white.withValues(alpha: (0.10 + rnd.nextDouble() * 0.35) * k);
+      canvas.drawCircle(Offset(x, y), (0.8 + rnd.nextDouble() * 1.8) * escala * 3, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _Ambiente o) => o.escala != escala || o.horizonte != horizonte || o.inicio != inicio;
 }
 
 /// Funde el borde superior o inferior de una parte del fondo con la
