@@ -84,7 +84,7 @@ enum Carpeta {
   /// Accesos de la barra inferior a izquierda y derecha del botón central:
   /// los siete apartados de la portada.
   static const List<Carpeta> barraIzquierda = [perfil, informes, suplementacion];
-  static const List<Carpeta> barraDerecha = [dietaActual, misDietas, evolucion];
+  static const List<Carpeta> barraDerecha = [dietaActual, misDietas, evolucion, compra];
 
   /// Fondo suave del interior de cada apartado, acorde con su tema.
   Color get fondoInterior => Color.lerp(const Color(0xFFF2F8FF), colorClaro, 0.14)!;
