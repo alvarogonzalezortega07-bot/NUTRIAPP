@@ -75,11 +75,12 @@ class PantallaInicio extends StatelessWidget {
       // Distribución adaptativa: en pantallas anchas se amplía el espacio
       // horizontal entre columnas, sin deformar las ilustraciones.
       final disponibleAlto = math.max(1.0, r.maxHeight - arriba);
+      final horizontal = r.maxWidth > r.maxHeight;
       final f = math.min(r.maxWidth / _anchoDiseno,
-          math.max(0.29, disponibleAlto / 1130));
+          math.max(horizontal ? 0.38 : 0.29, disponibleAlto / 1130));
       final ancho = _anchoDiseno * f;
       final y0 = arriba / f;
-      final sep = (disponibleAlto / f - 1090).clamp(16.0, 52.0).toDouble();
+      final sep = (disponibleAlto / f - 1090).clamp(16.0, 80.0).toDouble();
       const k = 1.0;
       const kd = 1.0;
       final yFila1 = y0 + 222;
@@ -229,7 +230,7 @@ class PantallaInicio extends StatelessWidget {
                             child: _bordes(
                                 ancho > r.maxWidth + 2,
                                 Image.asset('assets/portada/fondo_suelo.jpg',
-                                    fit: BoxFit.fill, filterQuality: FilterQuality.high, excludeFromSemantics: true))),
+                                    fit: BoxFit.cover, filterQuality: FilterQuality.high, excludeFromSemantics: true))),
                       ),
                       // Continuación bajo la barra de estado (reflejo del cielo).
                       if (y0 > 0)
