@@ -48,3 +48,10 @@ jobs:
           name: NUTRIAPP-vista-previa
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
+      - name: Compilar vista previa web
+        run: flutter build web --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NUTRIAPP-web-preview
+          path: build/web
+          if-no-files-found: error
