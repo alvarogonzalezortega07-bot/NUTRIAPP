@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'dart:ui' show ImageFilter;
 
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/dieta/plan.dart';
@@ -72,19 +73,31 @@ class PantallaInicio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // La portada se dibuja también bajo la barra de estado (hora y batería).
+    final arriba = MediaQuery.paddingOf(context).top;
     return LayoutBuilder(builder: (context, r) {
       // En el móvil se recortan 30 px decorativos de cada lado (las carpetas
       // quedan enteras) para que todo se vea más grande.
-      final f = math.min(r.maxWidth / (_anchoDiseno - 60), r.maxHeight / _altoDiseno);
+      final f = math.min(r.maxWidth / (_anchoDiseno - 60), (r.maxHeight - arriba) / _altoDiseno);
       final ancho = _anchoDiseno * f;
-      final alto = math.max(r.maxHeight, _altoDiseno * f);
-      // Diseño intacto: carpetas con el tamaño y la posición de la imagen,
-      // centradas en vertical; el alto sobrante se reparte por igual encima
-      // y debajo, con el fondo del diseño continuado (sin estirar).
-      final hueco = math.max(0.0, alto / f - _altoDiseno) / 2;
-      double desplazamiento(int fila) => hueco;
-      double escala(int fila) => 1.0;
-      final yEstado = 1050 + hueco;
+      final alto = math.max(r.maxHeight, _altoDiseno * f + arriba);
+      final y0 = arriba / f; // inicio del diseño (bajo la barra de estado)
+      // Carpetas con el tamaño de la imagen; el alto que sobra en pantallas
+      // alargadas se reparte en separaciones iguales entre las filas, y el
+      // fondo del diseño ocupa toda la pantalla con su decoración a escala.
+      final sobra = math.max(0.0, alto / f - y0 - _altoDiseno);
+      final g1 = sobra * 0.20, g2 = sobra * 0.24, g3 = sobra * 0.22;
+      final d1 = y0 + g1, d2 = d1 + g2, d3 = d2 + g3;
+      double desplazamiento(int fila) => switch (fila) { 1 => d1, 2 => d2, _ => d3 };
+      final yEstado = 1050 + d3;
+      final total = alto / f; // alto de la pantalla en unidades del diseño
+
+      Widget capa(String a, double x, double y, double w, double h, {BoxFit fit = BoxFit.fill}) => Positioned(
+          left: x * f,
+          top: y * f,
+          width: w * f,
+          height: h * f + 0.5,
+          child: Image.asset('assets/portada/$a', fit: fit, excludeFromSemantics: true));
 
       Widget zona(Key clave, String etiqueta, double x0, double y0, double x1, double y1, VoidCallback al) {
         final w = math.max((x1 - x0) * f, 48.0), h = math.max((y1 - y0) * f, 48.0);
@@ -111,13 +124,9 @@ class PantallaInicio extends StatelessWidget {
         );
       }
 
-      // Pieza del diseño con su resplandor de neón.
-      // Rectángulo final de una pieza (posición del diseño + hueco superior).
-      Rect caja(_Pieza p) {
-        final k = escala(p.fila);
-        return Rect.fromLTWH(p.x0, p.y0 + desplazamiento(p.fila), (p.x1 - p.x0) * k, (p.y1 - p.y0) * k);
-      }
+      Rect caja(_Pieza p) => Rect.fromLTWH(p.x0, p.y0 + desplazamiento(p.fila), p.x1 - p.x0, p.y1 - p.y0);
 
+      // Pieza del diseño con su resplandor de neón.
       Widget pieza(_Pieza p) {
         final c = caja(p);
         final img = Image.asset('assets/portada/p_${p.nombre}.png', fit: BoxFit.fill, excludeFromSemantics: true);
@@ -146,13 +155,17 @@ class PantallaInicio extends StatelessWidget {
       }
 
       final ped = caja(_piezas.last);
+      final ySuelo = math.max(1062 + d3 - 120, total - 180);
 
-      return Stack(children: [
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        // Hora y batería en blanco sobre el fondo del diseño.
+        value: SystemUiOverlayStyle.light,
+        child: Stack(children: [
         // Fondo a los lados (tableta): el propio fondo del diseño difuminado.
         Positioned.fill(
           child: ImageFiltered(
             imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-            child: Image.asset('assets/portada/fondo_resto.jpg', fit: BoxFit.cover, excludeFromSemantics: true),
+            child: Image.asset('assets/portada/fondo_medio.jpg', fit: BoxFit.cover, excludeFromSemantics: true),
           ),
         ),
         Positioned.fill(child: Container(color: const Color(0x55071A3A))),
@@ -171,54 +184,55 @@ class PantallaInicio extends StatelessWidget {
                     width: ancho,
                     height: alto,
                     child: Stack(children: [
-                      // Fondo nítido, sin estirar: la parte de arriba (marca,
-                      // pulsadores y decoración) en su sitio, la de las carpetas
-                      // desplazada con ellas y, entre ambas, su continuación.
-                      if (hueco > 0)
-                        Positioned(
-                          left: 0,
-                          top: _altoArriba * 0.6 * f,
-                          width: ancho,
-                          height: (_altoArriba * 0.4 + hueco + 60) * f,
-                          child: Image.asset('assets/portada/fondo_hueco_sup.jpg',
-                              fit: BoxFit.fill, excludeFromSemantics: true),
-                        ),
-                      if (hueco > 0)
-                        Positioned(
-                          left: 0,
-                          top: (1062 + hueco - 2) * f,
-                          width: ancho,
-                          bottom: 0,
-                          child: Image.asset('assets/portada/fondo_hueco_inf.jpg',
-                              fit: BoxFit.fill, excludeFromSemantics: true),
-                        ),
+                      // Fondo del diseño en toda la pantalla, sin estirar su
+                      // decoración: neblina central, suelo pulido con luces,
+                      // cabecera con la silueta, el batido y las mancuernas.
+                      capa('fondo_medio.jpg', 0, y0 + 300, _anchoDiseno, ySuelo - y0 - 260),
                       Positioned(
                         left: 0,
-                        top: (_altoArriba + hueco) * f,
+                        top: ySuelo * f,
                         width: ancho,
-                        height: (1062 - _altoArriba) * f,
+                        bottom: 0,
                         child: _fundido(
-                            arriba: hueco > 0,
+                            arriba: true,
                             abajo: false,
-                            child: Image.asset('assets/portada/fondo_resto.jpg',
+                            child: Image.asset('assets/portada/fondo_suelo.jpg',
                                 fit: BoxFit.fill, excludeFromSemantics: true)),
                       ),
+                      // Continuación bajo la barra de estado (reflejo del cielo).
+                      if (y0 > 0)
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          width: ancho,
+                          height: arriba + 1,
+                          child: Transform.flip(
+                            flipY: true,
+                            child: Image.asset('assets/portada/fondo_arriba.jpg',
+                                fit: BoxFit.fitWidth, alignment: Alignment.topCenter, excludeFromSemantics: true),
+                          ),
+                        ),
                       Positioned(
                         left: 0,
-                        top: 0,
+                        top: y0 * f,
                         width: ancho,
-                        height: _altoArriba * f + 0.5,
+                        height: _altoArriba * f,
                         child: _fundido(
                             arriba: false,
-                            abajo: hueco > 0,
+                            abajo: true,
                             child: Image.asset('assets/portada/fondo_arriba.jpg',
                                 fit: BoxFit.fill, excludeFromSemantics: true)),
                       ),
+                      // Decoración de los lados, a su escala.
+                      capa('d_planta_izq.png', 0, y0 + 340, 140, 250),
+                      capa('d_planta_der.png', 1120, d2 + 120, 85, 180),
+                      capa('d_lampara_izq.png', 0, d3 + 640, 70, 280),
+                      capa('d_lampara_der.png', 1140, d3 + 780, 65, 170),
                       for (final p in _piezas) pieza(p),
                       // Marca (accesible) y versión instalada.
                       Positioned(
                         left: 365 * f,
-                        top: 0,
+                        top: arriba,
                         width: 470 * f,
                         height: 215 * f,
                         child: Semantics(
@@ -226,7 +240,7 @@ class PantallaInicio extends StatelessWidget {
                       ),
                       Positioned(
                         right: 40 * f,
-                        top: 158 * f,
+                        top: arriba + 158 * f,
                         child: Text(version,
                             key: const Key('version_portada'),
                             style: TextStyle(
@@ -237,7 +251,7 @@ class PantallaInicio extends StatelessWidget {
                       if (hayAvisos)
                         Positioned(
                           left: (1004 - 13) * f,
-                          top: (66 - 13) * f,
+                          top: arriba + (66 - 13) * f,
                           width: 26 * f,
                           height: 26 * f,
                           child: const DecoratedBox(
@@ -257,9 +271,9 @@ class PantallaInicio extends StatelessWidget {
                         child: _EstadoPlan(plan: planDelMes, titulo: tituloDietaDelMes(fecha), escala: f),
                       ),
                       // Zonas táctiles.
-                      zona(const Key('boton_inicio'), 'Inicio', 48, 38, 172, 148, () {}),
-                      zona(const Key('boton_avisos'), 'Avisos', 918, 38, 1032, 148, alAvisos ?? () {}),
-                      zona(const Key('boton_ajustes'), 'Ajustes', 1043, 38, 1160, 148, alAjustes ?? () {}),
+                      zona(const Key('boton_inicio'), 'Inicio', 48, y0 + 38, 172, y0 + 148, () {}),
+                      zona(const Key('boton_avisos'), 'Avisos', 918, y0 + 38, 1032, y0 + 148, alAvisos ?? () {}),
+                      zona(const Key('boton_ajustes'), 'Ajustes', 1043, y0 + 38, 1160, y0 + 148, alAjustes ?? () {}),
                       for (final c in [
                         Carpeta.perfil,
                         Carpeta.informes,
@@ -279,7 +293,8 @@ class PantallaInicio extends StatelessWidget {
             ),
           ],
         ),
-      ]);
+      ]),
+      );
     });
   }
 }

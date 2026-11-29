@@ -47,8 +47,8 @@ class BarraSuperior extends StatelessWidget {
       );
     }
     // En la portada, la cabecera (marca, Inicio, avisos y Ajustes) forma
-    // parte del propio diseño: aquí solo se respeta la barra de estado.
-    return Container(height: MediaQuery.paddingOf(context).top, color: const Color(0xFF00598F));
+    // parte del propio diseño, que se dibuja también bajo la barra de estado.
+    return const SizedBox.shrink();
   }
 }
 

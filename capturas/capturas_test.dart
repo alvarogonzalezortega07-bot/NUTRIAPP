@@ -85,9 +85,12 @@ void main() {
         final ctx = t.element(find.byType(Scaffold).first);
         for (final a in [
           'assets/portada/fondo_arriba.jpg',
-          'assets/portada/fondo_resto.jpg',
-          'assets/portada/fondo_hueco_sup.jpg',
-          'assets/portada/fondo_hueco_inf.jpg',
+          'assets/portada/fondo_medio.jpg',
+          'assets/portada/fondo_suelo.jpg',
+          'assets/portada/d_planta_izq.png',
+          'assets/portada/d_planta_der.png',
+          'assets/portada/d_lampara_izq.png',
+          'assets/portada/d_lampara_der.png',
           for (final n in ['perfil', 'informes', 'suplementacion', 'dietaActual', 'misDietas', 'compra', 'evolucion', 'pedestal'])
             'assets/portada/p_$n.png',
           'assets/portada/perfil_holograma.png',
