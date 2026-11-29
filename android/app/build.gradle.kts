@@ -50,6 +50,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (System.getenv("NUTRIAPP_PREVIEW") == "true") {
+                applicationIdSuffix = ".preview"
+                versionNameSuffix = "-preview"
+                manifestPlaceholders["urlActualizaciones"] = "https://example.invalid/nutriapp-preview.json"
+            }
+        }
         release {
             signingConfig = if (archivoFirma.exists()) {
                 signingConfigs.getByName("release")
