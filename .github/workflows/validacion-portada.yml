@@ -28,7 +28,19 @@ jobs:
         with:
           name: capturas-portada
           path: capturas/salida
-      - run: flutter build apk --debug
+      - name: Compilar APK con diagnóstico
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter build apk --debug --verbose 2>&1 | tee compilacion-apk.log
+      - name: Conservar diagnóstico de Android
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostico-apk
+          path: compilacion-apk.log
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: NUTRIAPP-vista-previa
