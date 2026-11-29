@@ -23,7 +23,7 @@ class BarraInferior extends StatelessWidget {
           child: _Elemento(
             key: Key('barra_${c.name}'),
             carpeta: c,
-            activa: c == activa || (c == Carpeta.perfil && activa == Carpeta.evolucion),
+            activa: c == activa,
             alPulsar: () => alSeleccionar(c),
           ),
         );
@@ -54,6 +54,7 @@ class BarraInferior extends StatelessWidget {
             child: Row(
               children: [
                 for (final c in Carpeta.barraIzquierda) elemento(c),
+                
                 Expanded(
                   flex: 10,
                   child: _BotonInicio(
@@ -111,6 +112,7 @@ class _Elemento extends StatelessWidget {
                 height: 30,
                 child: Image.asset('assets/barra/${c.name}.png',
                     fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
                     excludeFromSemantics: true,
                     errorBuilder: (context, error, pila) => Icon(c.icono, color: Colors.white, size: 24)),
               ),
@@ -182,6 +184,7 @@ class _BotonInicio extends StatelessWidget {
                   Image.asset('assets/barra/inicio.png',
                       height: 38,
                       fit: BoxFit.contain,
+                    filterQuality: FilterQuality.high,
                       excludeFromSemantics: true,
                       errorBuilder: (context, error, pila) => const Icon(Icons.home_outlined,
                           color: Colors.white, size: 34, shadows: [Shadow(color: neonCian, blurRadius: 10)])),
