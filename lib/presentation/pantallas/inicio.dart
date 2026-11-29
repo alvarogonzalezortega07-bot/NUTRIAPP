@@ -27,23 +27,22 @@ const double _anchoDiseno = 1205;
 const double _altoArriba = 480; // marca, pulsadores, lema y decoración superior
 const double _altoDiseno = 1100; // hasta el estado del plan bajo el holograma
 
+/// Carpeta del diseño: posición horizontal en la imagen, tamaño original y
+/// cortes del marco (parte superior, centro estirable y base) y del contenido
+/// (ilustración y rótulo, que nunca se deforman).
 class _Pieza {
-  const _Pieza(this.nombre, this.x0, this.y0, this.x1, this.y1, this.fila);
+  const _Pieza(this.nombre, this.x0, this.w, this.h, this.corteSup, this.corteInf, this.cx, this.cw, this.ch);
   final String nombre;
-  final double x0, y0, x1, y1;
-  final int fila; // 1, 2, 3 o 4 (holograma)
+  final double x0, w, h, corteSup, corteInf, cx, cw, ch;
 }
 
-const _piezas = [
-  _Pieza('perfil', 180, 195, 570, 470, 1),
-  _Pieza('informes', 627, 195, 1015, 473, 1),
-  _Pieza('suplementacion', 43, 483, 361, 725, 2),
-  _Pieza('dietaActual', 383, 478, 813, 860, 2),
-  _Pieza('misDietas', 833, 483, 1157, 725, 2),
-  _Pieza('compra', 53, 745, 373, 1005, 3),
-  _Pieza('evolucion', 827, 745, 1151, 1005, 3),
-  _Pieza('pedestal', 390, 855, 810, 1045, 4),
-];
+const _perfil = _Pieza('perfil', 180, 390, 275, 82, 231, 10, 371, 221);
+const _informes = _Pieza('informes', 627, 388, 278, 82, 233, 11, 368, 222);
+const _suplementacion = _Pieza('suplementacion', 43, 318, 242, 74, 203, 10, 298, 191);
+const _dieta = _Pieza('dietaActual', 383, 430, 382, 92, 320, 10, 410, 329);
+const _misDietas = _Pieza('misDietas', 833, 324, 242, 73, 203, 11, 304, 192);
+const _compra = _Pieza('compra', 53, 320, 260, 73, 218, 10, 300, 212);
+const _evolucion = _Pieza('evolucion', 827, 324, 260, 74, 218, 10, 305, 211);
 
 /// Portada: igual que el diseño de referencia (EVOLUCIÓN Y PROGRESO ocupa el
 /// lugar del antiguo escáner).
@@ -82,15 +81,34 @@ class PantallaInicio extends StatelessWidget {
       final ancho = _anchoDiseno * f;
       final alto = math.max(r.maxHeight, _altoDiseno * f + arriba);
       final y0 = arriba / f; // inicio del diseño (bajo la barra de estado)
-      // Carpetas con el tamaño de la imagen; el alto que sobra en pantallas
-      // alargadas se reparte en separaciones iguales entre las filas, y el
-      // fondo del diseño ocupa toda la pantalla con su decoración a escala.
-      final sobra = math.max(0.0, alto / f - y0 - _altoDiseno);
-      final g1 = sobra * 0.25, g2 = sobra * 0.25, g3 = sobra * 0.25;
-      final d1 = y0 + g1, d2 = d1 + g2, d3 = d2 + g3;
-      double desplazamiento(int fila) => switch (fila) { 1 => d1, 2 => d2, _ => d3 };
-      final yEstado = 1050 + d3;
       final total = alto / f; // alto de la pantalla en unidades del diseño
+      // Las carpetas se alargan en vertical (marco y cristal; la ilustración y
+      // el rótulo conservan su proporción) para llenar la pantalla: las de
+      // arriba y las de los lados por igual, y DIETA ACTUAL, la principal, es
+      // la más alta. En la tableta conservan el tamaño de la imagen.
+      const sep = 28.0;
+      final inicioFilas = y0 + 222;
+      final disponible = math.max(0.0, total - 20 - 58 - inicioFilas);
+      final k = ((disponible - 2 * sep) / (275 + 502)).clamp(1.0, 2.6);
+      final kd = math.max(1.0, (502 * k + sep - 200) / 382);
+      final yFila1 = inicioFilas;
+      final yBloque = yFila1 + 278 * k + sep;
+      final ySup2 = yBloque + 242 * k + sep;
+      final yDieta = yBloque - 4;
+      final yPedestal = yDieta + 382 * kd + 10;
+      final yFin = math.max(ySup2 + 260 * k, yPedestal + 190);
+      final yEstado = yFin + 8;
+
+      final cajas = <_Pieza, Rect>{
+        _perfil: Rect.fromLTWH(_perfil.x0, yFila1, _perfil.w, _perfil.h * k),
+        _informes: Rect.fromLTWH(_informes.x0, yFila1, _informes.w, _informes.h * k),
+        _suplementacion: Rect.fromLTWH(_suplementacion.x0, yBloque, _suplementacion.w, _suplementacion.h * k),
+        _misDietas: Rect.fromLTWH(_misDietas.x0, yBloque, _misDietas.w, _misDietas.h * k),
+        _dieta: Rect.fromLTWH(_dieta.x0, yDieta, _dieta.w, _dieta.h * kd),
+        _compra: Rect.fromLTWH(_compra.x0, ySup2, _compra.w, _compra.h * k),
+        _evolucion: Rect.fromLTWH(_evolucion.x0, ySup2, _evolucion.w, _evolucion.h * k),
+      };
+      final ped = Rect.fromLTWH(390, yPedestal, 420, 190);
 
       Widget capa(String a, double x, double y, double w, double h, {BoxFit fit = BoxFit.fill}) => Positioned(
           left: x * f,
@@ -124,38 +142,62 @@ class PantallaInicio extends StatelessWidget {
         );
       }
 
-      Rect caja(_Pieza p) => Rect.fromLTWH(p.x0, p.y0 + desplazamiento(p.fila), p.x1 - p.x0, p.y1 - p.y0);
-
-      // Pieza del diseño con su resplandor de neón.
-      Widget pieza(_Pieza p) {
-        final c = caja(p);
-        final img = Image.asset('assets/portada/p_${p.nombre}.png', fit: BoxFit.fill, excludeFromSemantics: true);
+      // Carpeta alargada: marco en tres partes (la central se estira) con su
+      // resplandor de neón y el contenido centrado sin deformar.
+      Widget carpetaAlta(_Pieza p) {
+        final r = cajas[p]!;
+        final hSup = p.corteSup, hInf = p.h - p.corteInf;
+        final hMed = r.height - hSup - hInf;
+        Widget marco() => Column(children: [
+              SizedBox(
+                  height: hSup * f,
+                  child: Image.asset('assets/portada/m_${p.nombre}_sup.png',
+                      fit: BoxFit.fill, width: double.infinity, excludeFromSemantics: true)),
+              SizedBox(
+                  height: hMed * f,
+                  child: Image.asset('assets/portada/m_${p.nombre}_med.png',
+                      fit: BoxFit.fill, width: double.infinity, excludeFromSemantics: true)),
+              SizedBox(
+                  height: hInf * f,
+                  child: Image.asset('assets/portada/m_${p.nombre}_inf.png',
+                      fit: BoxFit.fill, width: double.infinity, excludeFromSemantics: true)),
+            ]);
+        final yContenido = (r.height - p.ch) / 2 + 6;
         return Positioned(
-          left: c.left * f,
-          top: c.top * f,
-          width: c.width * f,
-          height: c.height * f,
-          child: Stack(clipBehavior: Clip.none, fit: StackFit.expand, children: [
+          left: r.left * f,
+          top: r.top * f,
+          width: r.width * f,
+          height: r.height * f,
+          child: Stack(clipBehavior: Clip.none, children: [
             if (estiloActual.resplandor)
-              Opacity(
-                opacity: 0.55 + 0.4 * estiloActual.intensidad,
-                child: ImageFiltered(
-                  imageFilter: ImageFilter.blur(sigmaX: 14 * f + 3, sigmaY: 14 * f + 3),
-                  child: Transform.scale(scale: 1.04, child: img),
+              Positioned.fill(
+                child: Opacity(
+                  opacity: 0.55 + 0.4 * estiloActual.intensidad,
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(sigmaX: 14 * f + 3, sigmaY: 14 * f + 3),
+                    child: marco(),
+                  ),
                 ),
               ),
-            img,
+            Positioned.fill(child: marco()),
+            Positioned(
+              left: p.cx * f,
+              top: yContenido * f,
+              width: p.cw * f,
+              height: p.ch * f,
+              child: Image.asset('assets/portada/c_${p.nombre}.png', fit: BoxFit.fill, excludeFromSemantics: true),
+            ),
           ]),
         );
       }
 
       Widget carpeta(Carpeta c) {
-        final r = caja(_piezas.firstWhere((x) => x.nombre == c.name));
+        final p = cajas.keys.firstWhere((x) => x.nombre == c.name);
+        final r = cajas[p]!;
         return zona(Key('portada_${c.name}'), c.titulo, r.left, r.top, r.right, r.bottom, () => alAbrir(c));
       }
 
-      final ped = caja(_piezas.last);
-      final ySuelo = math.max(1062 + d3 - 120, total - 180);
+      final ySuelo = math.max(yFin - 100, total - 180);
 
       return AnnotatedRegion<SystemUiOverlayStyle>(
         // Hora y batería en blanco sobre el fondo del diseño.
@@ -228,15 +270,16 @@ class PantallaInicio extends StatelessWidget {
                       Positioned.fill(
                         child: IgnorePointer(
                           child: CustomPaint(
-                              painter: _Ambiente(escala: f, horizonte: (1062 + d3 - 140) * f, inicio: (y0 + 380) * f)),
+                              painter: _Ambiente(escala: f, horizonte: (yFin - 60) * f, inicio: (y0 + 380) * f)),
                         ),
                       ),
                       // Decoración de los lados, a su escala.
                       capa('d_planta_izq.png', 0, y0 + 340, 140, 250),
-                      capa('d_planta_der.png', 1120, d2 + 120, 85, 180),
-                      capa('d_lampara_izq.png', 0, d3 + 640, 70, 280),
-                      capa('d_lampara_der.png', 1140, d3 + 780, 65, 170),
-                      for (final p in _piezas) pieza(p),
+                      capa('d_planta_der.png', 1120, yBloque + 120, 85, 180),
+                      capa('d_lampara_izq.png', 0, ySup2 + 40, 70, 280),
+                      capa('d_lampara_der.png', 1140, ySup2 + 120, 65, 170),
+                      for (final p in cajas.keys) carpetaAlta(p),
+                      capa('p_pedestal.png', ped.left, ped.top, ped.width, ped.height),
                       // Marca (accesible) y versión instalada.
                       Positioned(
                         left: 365 * f,

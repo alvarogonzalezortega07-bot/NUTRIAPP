@@ -91,8 +91,9 @@ void main() {
           'assets/portada/d_planta_der.png',
           'assets/portada/d_lampara_izq.png',
           'assets/portada/d_lampara_der.png',
-          for (final n in ['perfil', 'informes', 'suplementacion', 'dietaActual', 'misDietas', 'compra', 'evolucion', 'pedestal'])
-            'assets/portada/p_$n.png',
+          'assets/portada/p_pedestal.png',
+          for (final n in ['perfil', 'informes', 'suplementacion', 'dietaActual', 'misDietas', 'compra', 'evolucion'])
+            for (final parte in ['m_${n}_sup', 'm_${n}_med', 'm_${n}_inf', 'c_$n']) 'assets/portada/$parte.png',
           'assets/portada/perfil_holograma.png',
           'assets/portada/ajustes_engranaje.png',
           'assets/portada/ajustes_holograma.png',
