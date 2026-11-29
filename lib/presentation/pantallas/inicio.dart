@@ -1,7 +1,5 @@
 import 'dart:math' as math;
 
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
@@ -25,7 +23,6 @@ String tituloDietaDelMes(DateTime fecha) =>
 /// modo que no queda ningún hueco grande entre las carpetas y la barra.
 const double _anchoDiseno = 1205;
 const double _altoArriba = 480; // marca, pulsadores, lema y decoración superior
-const double _altoDiseno = 1100; // hasta el estado del plan bajo el holograma
 
 /// Carpeta del diseño: posición horizontal en la imagen, tamaño original y
 /// cortes del marco (parte superior, centro estirable y base) y del contenido
@@ -77,9 +74,9 @@ class PantallaInicio extends StatelessWidget {
     return LayoutBuilder(builder: (context, r) {
       // En el móvil se recortan 30 px decorativos de cada lado (las carpetas
       // quedan enteras) para que todo se vea más grande.
-      final f = math.min(r.maxWidth / (_anchoDiseno - 60), (r.maxHeight - arriba) / _altoDiseno);
+      final f = math.min(r.maxWidth / _anchoDiseno, math.max(1.0, r.maxHeight - arriba) / 1160);
       final ancho = _anchoDiseno * f;
-      final alto = math.max(r.maxHeight, _altoDiseno * f + arriba);
+      final alto = math.max(r.maxHeight, 1160 * f + arriba);
       final y0 = arriba / f; // inicio del diseño (bajo la barra de estado)
       final total = alto / f; // alto de la pantalla en unidades del diseño
       // Las carpetas se alargan en vertical (marco y cristal; la ilustración y
@@ -89,7 +86,7 @@ class PantallaInicio extends StatelessWidget {
       const sep = 28.0;
       final inicioFilas = y0 + 222;
       final disponible = math.max(0.0, total - 20 - 58 - inicioFilas);
-      final k = ((disponible - 2 * sep) / (275 + 502)).clamp(1.0, 2.6);
+      final k = ((disponible - 2 * sep) / (275 + 502)).clamp(1.0, 1.35);
       final kd = math.max(1.0, (502 * k + sep - 200) / 382);
       final yFila1 = inicioFilas;
       final yBloque = yFila1 + 278 * k + sep;
@@ -115,7 +112,7 @@ class PantallaInicio extends StatelessWidget {
           top: y * f,
           width: w * f,
           height: h * f + 0.5,
-          child: Image.asset('assets/portada/$a', fit: fit, excludeFromSemantics: true));
+          child: Image.asset('assets/portada/$a', fit: fit, filterQuality: FilterQuality.high, excludeFromSemantics: true));
 
       Widget zona(Key clave, String etiqueta, double x0, double y0, double x1, double y1, VoidCallback al) {
         final w = math.max((x1 - x0) * f, 48.0), h = math.max((y1 - y0) * f, 48.0);
@@ -152,15 +149,15 @@ class PantallaInicio extends StatelessWidget {
               SizedBox(
                   height: hSup * f,
                   child: Image.asset('assets/portada/m_${p.nombre}_sup.png',
-                      fit: BoxFit.fill, width: double.infinity, excludeFromSemantics: true)),
+                      fit: BoxFit.fill, width: double.infinity, filterQuality: FilterQuality.high, excludeFromSemantics: true)),
               SizedBox(
                   height: hMed * f,
                   child: Image.asset('assets/portada/m_${p.nombre}_med.png',
-                      fit: BoxFit.fill, width: double.infinity, excludeFromSemantics: true)),
+                      fit: BoxFit.fill, width: double.infinity, filterQuality: FilterQuality.high, excludeFromSemantics: true)),
               SizedBox(
                   height: hInf * f,
                   child: Image.asset('assets/portada/m_${p.nombre}_inf.png',
-                      fit: BoxFit.fill, width: double.infinity, excludeFromSemantics: true)),
+                      fit: BoxFit.fill, width: double.infinity, filterQuality: FilterQuality.high, excludeFromSemantics: true)),
             ]);
         final yContenido = (r.height - p.ch) / 2 + 6;
         return Positioned(
@@ -169,23 +166,13 @@ class PantallaInicio extends StatelessWidget {
           width: r.width * f,
           height: r.height * f,
           child: Stack(clipBehavior: Clip.none, children: [
-            if (estiloActual.resplandor)
-              Positioned.fill(
-                child: Opacity(
-                  opacity: 0.55 + 0.4 * estiloActual.intensidad,
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: 14 * f + 3, sigmaY: 14 * f + 3),
-                    child: marco(),
-                  ),
-                ),
-              ),
             Positioned.fill(child: marco()),
             Positioned(
               left: p.cx * f,
               top: yContenido * f,
               width: p.cw * f,
               height: p.ch * f,
-              child: Image.asset('assets/portada/c_${p.nombre}.png', fit: BoxFit.fill, excludeFromSemantics: true),
+              child: Image.asset('assets/portada/c_${p.nombre}.png', fit: BoxFit.fill, filterQuality: FilterQuality.high, excludeFromSemantics: true),
             ),
           ]),
         );
@@ -205,7 +192,7 @@ class PantallaInicio extends StatelessWidget {
         child: Stack(children: [
         // Fondo nítido a los lados (tableta): la misma textura futurista.
         Positioned.fill(
-          child: Image.asset('assets/portada/fondo_lados.jpg', fit: BoxFit.cover, excludeFromSemantics: true),
+          child: Image.asset('assets/portada/fondo_lados.jpg', fit: BoxFit.cover, filterQuality: FilterQuality.high, excludeFromSemantics: true),
         ),
         ListView(
           padding: EdgeInsets.zero,
@@ -233,7 +220,7 @@ class PantallaInicio extends StatelessWidget {
                         child: _bordes(
                             ancho > r.maxWidth + 2,
                             Image.asset('assets/portada/fondo_medio.jpg',
-                                fit: BoxFit.cover, alignment: Alignment.topCenter, excludeFromSemantics: true)),
+                                fit: BoxFit.cover, alignment: Alignment.topCenter, filterQuality: FilterQuality.high, excludeFromSemantics: true)),
                       ),
                       Positioned(
                         left: 0,
@@ -246,7 +233,7 @@ class PantallaInicio extends StatelessWidget {
                             child: _bordes(
                                 ancho > r.maxWidth + 2,
                                 Image.asset('assets/portada/fondo_suelo.jpg',
-                                    fit: BoxFit.fill, excludeFromSemantics: true))),
+                                    fit: BoxFit.fill, filterQuality: FilterQuality.high, excludeFromSemantics: true))),
                       ),
                       // Continuación bajo la barra de estado (reflejo del cielo).
                       if (y0 > 0)
@@ -258,7 +245,7 @@ class PantallaInicio extends StatelessWidget {
                           child: Transform.flip(
                             flipY: true,
                             child: Image.asset('assets/portada/fondo_arriba.jpg',
-                                fit: BoxFit.fitWidth, alignment: Alignment.topCenter, excludeFromSemantics: true),
+                                fit: BoxFit.fitWidth, alignment: Alignment.topCenter, filterQuality: FilterQuality.high, excludeFromSemantics: true),
                           ),
                         ),
                       Positioned(
@@ -272,7 +259,7 @@ class PantallaInicio extends StatelessWidget {
                             child: _bordes(
                                 ancho > r.maxWidth + 2,
                                 Image.asset('assets/portada/fondo_arriba.jpg',
-                                    fit: BoxFit.fill, excludeFromSemantics: true),
+                                    fit: BoxFit.fill, filterQuality: FilterQuality.high, excludeFromSemantics: true),
                                 borde: 0.03)),
                       ),
                       // Detalle futurista nítido sobre la neblina: haces de luz,
