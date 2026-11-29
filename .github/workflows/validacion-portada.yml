@@ -1,0 +1,57 @@
+name: Validación portada
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: ['chatgpt/portada-*']
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create --platforms=android,web --org es.nutriapp --project-name nutriapp .
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+      - run: flutter test capturas --update-goldens
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capturas-portada
+          path: capturas/salida
+      - name: Compilar APK con diagnóstico
+        env:
+          NUTRIAPP_PREVIEW: 'true'
+        timeout-minutes: 25
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter build apk --debug --verbose 2>&1 | tee compilacion-apk.log
+      - name: Conservar diagnóstico de Android
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostico-apk
+          path: compilacion-apk.log
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NUTRIAPP-vista-previa
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+      - name: Compilar vista previa web
+        run: flutter build web --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NUTRIAPP-web-preview
+          path: build/web
+          if-no-files-found: error

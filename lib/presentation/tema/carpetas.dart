@@ -82,7 +82,7 @@ enum Carpeta {
   ];
 
   /// Accesos de la barra inferior a izquierda y derecha del botón central:
-  /// los siete apartados de la portada.
+  /// seis accesos; la lista de compra permanece únicamente en la portada.
   static const List<Carpeta> barraIzquierda = [perfil, informes, suplementacion];
   static const List<Carpeta> barraDerecha = [dietaActual, misDietas, evolucion];
 
