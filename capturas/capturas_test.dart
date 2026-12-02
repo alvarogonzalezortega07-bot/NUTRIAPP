@@ -167,4 +167,50 @@ void main() {
       await _captura(t, 'portada_$nombre');
     });
   }
+
+  // PERFIL y AJUSTES en móvil Android, móvil con muesca (áreas seguras como
+  // en iPhone) y tableta en vertical y horizontal.
+  for (final (nombre, tam, arriba, abajo) in [
+    ('movil', const Size(393, 873), 24.0, 16.0),
+    ('muesca', const Size(393, 852), 59.0, 34.0),
+    ('tableta_v', const Size(800, 1280), 24.0, 16.0),
+    ('tableta_h', const Size(1280, 800), 24.0, 0.0),
+  ]) {
+    testWidgets('interiores $nombre', (t) async {
+      await tamanoPrueba(t, tam);
+      t.view.padding = FakeViewPadding(top: arriba, bottom: abajo);
+      addTearDown(t.view.resetPadding);
+      final perfiles = RepositorioPerfilMemoria(perfilCompletoPrueba);
+      final planes = RepositorioPlanesMemoria();
+      await servicioDietasPrueba(perfiles, planes).generar(noviembre2026());
+      await t.pumpWidget(appPrueba(perfil: perfiles, planes: planes));
+      await t.runAsync(() async {
+        final ctx = t.element(find.byType(Scaffold).first);
+        for (final a in [
+          'assets/portada/perfil_holograma.png',
+          'assets/portada/ajustes_engranaje.png',
+          'assets/portada/ajustes_holograma.png',
+          for (final c in Carpeta.values) 'assets/barra/${c.name}.png',
+        ]) {
+          try {
+            await precacheImage(AssetImage(a), ctx);
+          } on Object {
+            // Recurso opcional.
+          }
+        }
+      });
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const Key('portada_perfil')));
+      await t.pumpAndSettle();
+      await _captura(t, 'interior_${nombre}_perfil');
+      await t.tap(find.byKey(const Key('boton_ajustes')));
+      await t.pumpAndSettle();
+      await _captura(t, 'interior_${nombre}_ajustes');
+      for (final k in ['seccion_copias', 'integracion_health_connect', 'aviso_comidas']) {
+        await t.ensureVisible(find.byKey(Key(k)));
+        await t.pumpAndSettle();
+        await _captura(t, 'interior_${nombre}_ajustes_$k');
+      }
+    });
+  }
 }

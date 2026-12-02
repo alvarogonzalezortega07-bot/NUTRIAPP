@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:cryptography/cryptography.dart';
 
 import '../../application/copias/gestor_clave.dart';
+import '../../application/copias/instantaneas.dart';
 import '../../application/copias/servicio_copias.dart';
 
 /// Guarda la clave de cifrado. En Android: Keystore (flutter_secure_storage).
@@ -57,7 +58,7 @@ class ClaveNoDisponible implements Exception {
 ///   la nube está cifrada de extremo a extremo con el bloqueo de pantalla
 ///   (reglas `clientSideEncryption`), y en un dispositivo nuevo se recupera
 ///   sola, sin contraseña ni ninguna acción del usuario.
-class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
+class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios {
   AlmacenCifrado({
     required this.clave,
     required this.directorio,
@@ -171,11 +172,68 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
       'datos': base64Encode(caja.cipherText),
     });
     final archivo = await _archivo(nombre);
-    if (await archivo.exists()) await _archivarVersion(nombre, archivo);
+    final existia = await archivo.exists();
+    final anterior = existia ? await _archivarVersion(nombre, archivo) : null;
     // Escritura atómica: archivo temporal y renombrado.
     final temporal = File('${archivo.path}.tmp');
     await temporal.writeAsString(contenido, flush: true);
     await temporal.rename(archivo.path);
+    await _anotar(nombre, existia ? 'modificado' : 'creado', anterior);
+  }
+
+  // ---------------- Registro de cambios (auditoría) ----------------
+
+  static const maxRegistro = 2000;
+  Future<void> _colaRegistro = Future.value();
+
+  Future<File> _archivoRegistro() async {
+    final d = await directorio();
+    final s = Platform.pathSeparator;
+    return File('${d.path}${s}registro${s}cambios.bin');
+  }
+
+  /// Anota cada cambio (fecha, documento, tipo, propietario y referencia a
+  /// la versión anterior conservada en el historial). Sin datos sanitarios:
+  /// solo nombres de documento.
+  Future<void> _anotar(String nombre, String tipo, String? versionAnterior) {
+    final siguiente = _colaRegistro.then((_) async {
+      try {
+        final f = await _archivoRegistro();
+        final previo = await leerBinarioDe(f);
+        final lista = previo == null ? <Object?>[] : (jsonDecode(utf8.decode(previo)) as List<Object?>);
+        lista.add({
+          'fecha': DateTime.now().toIso8601String(),
+          'documento': nombre,
+          'tipo': tipo,
+          'propietario': 'perfil_local',
+          if (versionAnterior != null) 'version_anterior': versionAnterior,
+        });
+        final recorte = lista.length > maxRegistro ? lista.sublist(lista.length - maxRegistro) : lista;
+        await escribirBinarioEn(f, Uint8List.fromList(utf8.encode(jsonEncode(recorte))));
+      } on Object {
+        // El registro nunca impide guardar los datos.
+      }
+    });
+    _colaRegistro = siguiente;
+    return siguiente;
+  }
+
+  /// Últimos cambios registrados, del más reciente al más antiguo.
+  @override
+  Future<List<Map<String, Object?>>> registroCambios({int maximo = 100}) async {
+    await _colaRegistro;
+    final b = await leerBinarioDe(await _archivoRegistro());
+    if (b == null) return const [];
+    final l = (jsonDecode(utf8.decode(b)) as List<Object?>).cast<Map<String, Object?>>();
+    return l.reversed.take(maximo).toList();
+  }
+
+  // ---------------- Instantáneas (snapshots inmutables) ----------------
+
+  Future<File> archivoEn(String carpeta, String nombre) async {
+    final d = await directorio();
+    final s = Platform.pathSeparator;
+    return File('${d.path}$s$carpeta$s$nombre');
   }
 
   Future<Directory> _dirHistorial(String nombre) async {
@@ -196,7 +254,7 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
     return lista;
   }
 
-  Future<void> _archivarVersion(String nombre, File actual) async {
+  Future<String> _archivarVersion(String nombre, File actual) async {
     final h = await _dirHistorial(nombre);
     await h.create(recursive: true);
     final marca = DateTime.now().microsecondsSinceEpoch.toString().padLeft(20, '0');
@@ -205,6 +263,7 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
     for (final f in todas.skip(versionesHistorial)) {
       await f.delete();
     }
+    return marca;
   }
 
   Future<Map<String, Object?>> _descifrarArchivo(File archivo) async {
@@ -263,11 +322,17 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
   /// Guarda un archivo grande (p. ej. el PDF original de un informe) cifrado
   /// con AES-256-GCM en un aislado, para no bloquear la interfaz. Formato:
   /// nonce (12 B) + mac (16 B) + datos cifrados.
-  Future<void> guardarBinario(String nombre, Uint8List datos) async {
+  Future<void> guardarBinario(String nombre, Uint8List datos) async =>
+      escribirBinarioEn(await _archivoBinario(nombre), datos);
+
+  Future<Uint8List?> leerBinario(String nombre) async => leerBinarioDe(await _archivoBinario(nombre));
+
+  /// Escribe [datos] cifrados (AES-256-GCM con la clave del dispositivo) en
+  /// [f] de forma atómica. Formato: nonce (12 B) + mac (16 B) + cifrado.
+  Future<void> escribirBinarioEn(File f, Uint8List datos) async {
     final clave = await (await _obtenerClave()).extractBytes();
     final caja = await Isolate.run(() =>
         AesGcm.with256bits().encrypt(datos, secretKey: SecretKeyData(clave)));
-    final f = await _archivoBinario(nombre);
     await f.parent.create(recursive: true);
     final b = BytesBuilder(copy: false)
       ..add(caja.nonce)
@@ -278,8 +343,7 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
     await tmp.rename(f.path);
   }
 
-  Future<Uint8List?> leerBinario(String nombre) async {
-    final f = await _archivoBinario(nombre);
+  Future<Uint8List?> leerBinarioDe(File f) async {
     if (!await f.exists()) return null;
     final todo = await f.readAsBytes();
     if (todo.length < 28) throw const ErrorDescifrado('El archivo está dañado.');
@@ -306,6 +370,7 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
     await borrar(nombre);
     final h = await _dirHistorial(nombre);
     if (await h.exists()) await h.delete(recursive: true);
+    await _anotar(nombre, 'eliminado', null);
   }
 
   // ---------------- GestorClave ----------------
@@ -378,7 +443,8 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave {
       if (e is File &&
           (nombre.endsWith(_ext) || nombre == _respaldo || nombre == _auto)) {
         await e.rename('${destino.path}$s$nombre');
-      } else if (e is Directory && (nombre == 'historial' || nombre == 'originales')) {
+      } else if (e is Directory &&
+          (nombre == 'historial' || nombre == 'originales' || nombre == 'instantaneas' || nombre == 'registro')) {
         await e.rename('${destino.path}$s$nombre');
       }
     }

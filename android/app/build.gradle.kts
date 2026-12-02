@@ -72,6 +72,12 @@ flutter {
     source = "../.."
 }
 
+dependencies {
+    // Health Connect (lectura de peso y composición corporal de Fitdays y otras apps).
+    implementation("androidx.health.connect:connect-client:1.1.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+}
+
 // El lint interno de AGP se bloquea al analizar el Javadoc de algunos
 // complementos (p. ej. file_selector_android). «lintVital» solo analiza; no
 // cambia el APK. La app no tiene código Java/Kotlin propio que revisar.

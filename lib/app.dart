@@ -115,6 +115,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   Future<void> _preparacionSiFalta() async {
     final d = widget.dependencias;
     await d.ajustes.cargar();
+    unawaited(_mantenimiento());
     final s = d.sistema;
     if (s == null || !mounted || const bool.fromEnvironment('NUTRIAPP_SIN_PREPARACION')) return;
     final ahora = DateTime.now().millisecondsSinceEpoch;
@@ -124,6 +125,28 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => PantallaPreparacion(sistema: s, ajustes: d.ajustes, clinico: d.clinico)));
+  }
+
+  /// Al abrir y al volver a la app: copia diaria (instantánea verificada) si
+  /// hoy aún no hay, avisos reprogramados según Ajustes y el plan vigente, e
+  /// importación de Health Connect si está conectada. Nunca bloquea la app.
+  Future<void> _mantenimiento() async {
+    final d = widget.dependencias;
+    try {
+      await d.instantaneas.diariaSiToca();
+    } on Object {
+      // El estado (error y reintento) queda visible en Ajustes → Copia.
+    }
+    try {
+      await d.avisos.sincronizar();
+    } on Object {
+      // Sin permiso o sin plataforma: Ajustes → Notificaciones lo muestra.
+    }
+    try {
+      if ((await d.salud.estado()).conectada) await d.salud.importar();
+    } on Object {
+      // Health Connect no disponible en este momento.
+    }
   }
 
   Timer? _temporizador;
@@ -144,6 +167,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     if (estado == AppLifecycleState.resumed) {
       a.alVolver();
       unawaited(a.comprobar());
+      unawaited(_mantenimiento());
     }
   }
 
@@ -180,7 +204,12 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
               ajustes: widget.dependencias.ajustes,
               clinico: widget.dependencias.clinico,
               sistema: widget.dependencias.sistema,
-              perfiles: widget.dependencias.perfiles)),
+              perfiles: widget.dependencias.perfiles,
+              instantaneas: widget.dependencias.instantaneas,
+              registro: widget.dependencias.registro,
+              avisos: widget.dependencias.avisos,
+              salud: widget.dependencias.salud,
+              alGestionarCuenta: () => _abrir(Carpeta.perfil))),
     );
     if (!mounted) return;
     if (restaurado == true) {

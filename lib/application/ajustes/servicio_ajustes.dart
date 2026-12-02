@@ -148,52 +148,116 @@ class PreferenciasGenerales {
     this.nombre = '',
     this.correo = '',
     this.region = 'España (Península)',
-    this.avisoComidas = true,
-    this.avisoProgreso = true,
-    this.avisoDietas = true,
+    this.idioma = 'es',
+    this.avisoComidas = false,
+    this.avisoProgreso = false,
+    this.avisoDietas = false,
+    this.horasComidas = const {},
+    this.horaProgreso = '09:00',
+    this.diaProgreso = 1,
   });
 
   final String nombre;
   final String correo;
   final String region;
+
+  /// Idioma de la app (hoy solo castellano).
+  final String idioma;
+
+  /// Notificaciones (desactivadas hasta que el usuario las active y Android
+  /// conceda el permiso).
   final bool avisoComidas;
   final bool avisoProgreso;
   final bool avisoDietas;
 
+  /// Hora de cada comida («HH:mm») por tipo (desayuno, almuerzo…).
+  final Map<String, String> horasComidas;
+
+  /// Recordatorio semanal de seguimiento: hora y día (1 lunes … 7 domingo).
+  final String horaProgreso;
+  final int diaProgreso;
+
   static const regiones = ['España (Península)', 'España (Canarias)', 'España (Baleares)', 'España (Ceuta y Melilla)'];
+  static const idiomas = {'es': 'Español'};
+
+  static const horasPorDefecto = {
+    'desayuno': '08:00',
+    'mediaManana': '11:00',
+    'almuerzo': '14:00',
+    'merienda': '17:30',
+    'cena': '21:00',
+  };
+
+  static (int, int) horaDe(String t) {
+    final p = t.split(':');
+    final h = int.tryParse(p.first) ?? 9;
+    final m = p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0;
+    return (h.clamp(0, 23), m.clamp(0, 59));
+  }
+
+  String horaComida(String tipo) => horasComidas[tipo] ?? horasPorDefecto[tipo] ?? '09:00';
 
   PreferenciasGenerales copiar({
     String? nombre,
     String? correo,
     String? region,
+    String? idioma,
     bool? avisoComidas,
     bool? avisoProgreso,
     bool? avisoDietas,
+    Map<String, String>? horasComidas,
+    String? horaProgreso,
+    int? diaProgreso,
   }) =>
       PreferenciasGenerales(
         nombre: nombre ?? this.nombre,
         correo: correo ?? this.correo,
         region: region ?? this.region,
+        idioma: idioma ?? this.idioma,
         avisoComidas: avisoComidas ?? this.avisoComidas,
         avisoProgreso: avisoProgreso ?? this.avisoProgreso,
         avisoDietas: avisoDietas ?? this.avisoDietas,
+        horasComidas: horasComidas ?? this.horasComidas,
+        horaProgreso: horaProgreso ?? this.horaProgreso,
+        diaProgreso: diaProgreso ?? this.diaProgreso,
       );
 
   Map<String, Object?> aJson() => {
         'nombre': nombre,
         'correo': correo,
         'region': region,
+        'idioma': idioma,
         'aviso_comidas': avisoComidas,
         'aviso_progreso': avisoProgreso,
         'aviso_dietas': avisoDietas,
+        'horas_comidas': horasComidas,
+        'hora_progreso': horaProgreso,
+        'dia_progreso': diaProgreso,
       };
 
-  static PreferenciasGenerales deJson(Map<String, Object?> j) => PreferenciasGenerales(
-        nombre: (j['nombre'] as String?) ?? '',
-        correo: (j['correo'] as String?) ?? '',
-        region: regiones.contains(j['region']) ? j['region']! as String : regiones.first,
-        avisoComidas: j['aviso_comidas'] != false,
-        avisoProgreso: j['aviso_progreso'] != false,
-        avisoDietas: j['aviso_dietas'] != false,
-      );
+  /// Compatibilidad: los ajustes guardados por versiones anteriores (con los
+  /// avisos «activos» sin que existieran) se leen como desactivados para no
+  /// enviar notificaciones que el usuario nunca autorizó.
+  static PreferenciasGenerales deJson(Map<String, Object?> j) {
+    final reales = j.containsKey('horas_comidas');
+    final horas = <String, String>{};
+    final h = j['horas_comidas'];
+    if (h is Map) {
+      for (final e in h.entries) {
+        if (e.value is String && horasPorDefecto.containsKey(e.key)) horas[e.key as String] = e.value as String;
+      }
+    }
+    return PreferenciasGenerales(
+      nombre: (j['nombre'] as String?) ?? '',
+      correo: (j['correo'] as String?) ?? '',
+      region: regiones.contains(j['region']) ? j['region']! as String : regiones.first,
+      idioma: idiomas.containsKey(j['idioma']) ? j['idioma']! as String : 'es',
+      avisoComidas: reales && j['aviso_comidas'] == true,
+      avisoProgreso: reales && j['aviso_progreso'] == true,
+      avisoDietas: reales && j['aviso_dietas'] == true,
+      horasComidas: horas,
+      horaProgreso: (j['hora_progreso'] as String?) ?? '09:00',
+      diaProgreso: ((j['dia_progreso'] as num?)?.toInt() ?? 1).clamp(1, 7),
+    );
+  }
 }

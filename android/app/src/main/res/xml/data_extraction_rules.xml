@@ -8,6 +8,7 @@
         <include domain="file" path="." />
         <exclude domain="file" path="modelos/" />
         <exclude domain="file" path="historial/" />
+        <exclude domain="file" path="instantaneas/" />
         <exclude domain="file" path="originales/" />
     </cloud-backup>
     <device-transfer>

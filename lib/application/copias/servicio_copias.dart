@@ -91,7 +91,7 @@ class ServicioCopias {
   }
 
   Future<List<String>> _datos() async =>
-      (await almacen.nombres()).where((n) => n != _meta).toList();
+      (await almacen.nombres()).where((n) => n != _meta && n != 'estado_instantaneas').toList();
 
   /// Hay datos del usuario sin protección: copia automática inactiva o, sin
   /// ella, ninguna copia manual en los últimos 30 días.

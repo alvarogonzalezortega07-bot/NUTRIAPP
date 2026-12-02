@@ -15,6 +15,13 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <!-- Pedir batería «sin restricciones» (diálogo del sistema). -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
+    <!-- Notificaciones locales (recordatorios de comidas, seguimiento y nuevo
+         plan del mes). Android 13+ pide el permiso al usuario. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Health Connect: solo LECTURA de peso, grasa corporal y altura. -->
+    <uses-permission android:name="android.permission.health.READ_WEIGHT"/>
+    <uses-permission android:name="android.permission.health.READ_BODY_FAT"/>
+    <uses-permission android:name="android.permission.health.READ_HEIGHT"/>
     <!-- Copia automática de Android (Google Drive): solo la carpeta de datos
          cifrados, con la clave respaldada mediante la contraseña del usuario
          (nunca el Keystore). Ver res/xml/*_rules.xml. -->
@@ -55,7 +62,22 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Health Connect (Android 13 o anterior): explicación de los permisos. -->
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE"/>
+            </intent-filter>
         </activity>
+        <!-- Health Connect (Android 14+): uso de los permisos de salud. -->
+        <activity-alias
+            android:name="UsoPermisosSalud"
+            android:exported="true"
+            android:targetActivity=".MainActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/>
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS"/>
+            </intent-filter>
+        </activity-alias>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
@@ -66,6 +88,17 @@
             android:exported="false" />
         <receiver
             android:name=".ReceptorArranque"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+            </intent-filter>
+        </receiver>
+        <receiver
+            android:name=".ReceptorAviso"
+            android:exported="false" />
+        <receiver
+            android:name=".ReceptorArranqueAvisos"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
@@ -91,6 +124,7 @@
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
+        <package android:name="com.google.android.apps.healthdata"/>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

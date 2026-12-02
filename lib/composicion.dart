@@ -15,7 +15,10 @@ import 'application/asistente/servicio_asistente.dart';
 import 'application/clinico/servicio_clinico.dart';
 import 'application/compra/servicio_compra.dart';
 import 'application/copias/gestor_clave.dart';
+import 'application/avisos/servicio_avisos.dart';
+import 'application/copias/instantaneas.dart';
 import 'application/copias/servicio_copias.dart';
+import 'application/salud/servicio_salud.dart';
 import 'application/dieta/repositorio_planes.dart';
 import 'application/dieta/servicio_dietas.dart';
 import 'application/evolucion/servicio_evolucion.dart';
@@ -31,6 +34,7 @@ import 'data/clinico/repositorio_clinico_cifrado.dart';
 import 'presentation/tema/version.dart';
 import 'data/clinico/selector_documentos_sistema.dart';
 import 'data/compra/repositorio_marcas_cifrado.dart';
+import 'data/copias/almacen_instantaneas_cifrado.dart';
 import 'data/copias/cifrador_copias.dart';
 import 'data/dieta/repositorio_planes_cifrado.dart';
 import 'data/evolucion/repositorio_mediciones_cifrado.dart';
@@ -40,6 +44,7 @@ import 'data/informes/pdf_plan.dart';
 import 'data/perfil/repositorio_perfil_cifrado.dart';
 import 'data/plataforma/almacen_clave_seguro.dart';
 import 'data/plataforma/canal_copias_sistema.dart';
+import 'data/plataforma/plataforma_avisos_salud.dart';
 import 'data/plataforma/exportador_pdf_sistema.dart';
 import 'domain/alimentos/alimento.dart';
 import 'domain/alimentos/base_completa.dart';
@@ -61,8 +66,33 @@ class Dependencias {
     required Future<BaseCompleta> Function() cargarBaseCompleta,
     ServicioAjustes? ajustes,
     this.sistema,
+    ServicioInstantaneas? instantaneas,
+    this.registro = const RegistroCambiosNulo(),
+    PlanificadorAvisos? planificadorAvisos,
+    FuenteSalud fuenteSalud = const FuenteSaludNula(),
   })  : _cargarBaseCompleta = cargarBaseCompleta,
-        ajustes = ajustes ?? ServicioAjustes(RepositorioAjustesMemoria());
+        ajustes = ajustes ?? ServicioAjustes(RepositorioAjustesMemoria()),
+        instantaneas = instantaneas ??
+            ServicioInstantaneas(datos: copias.almacen, destino: AlmacenInstantaneasMemoria()) {
+    avisos = ServicioAvisos(
+      planificador: planificadorAvisos ?? PlanificadorAvisosMemoria(),
+      ajustes: this.ajustes,
+      planVigente: () => dietas.planDelMes(DateTime.now()),
+    );
+    salud = ServicioSalud(fuente: fuenteSalud, evolucion: evolucion, perfiles: perfiles);
+  }
+
+  /// Copias diarias en instantáneas fechadas, verificadas e inmutables.
+  final ServicioInstantaneas instantaneas;
+
+  /// Registro de auditoría de cambios.
+  final RegistroCambios registro;
+
+  /// Notificaciones locales reales.
+  late final ServicioAvisos avisos;
+
+  /// Health Connect (lectura de peso y grasa corporal).
+  late final ServicioSalud salud;
 
   /// Ajustes persistentes (tamaño de texto…).
   final ServicioAjustes ajustes;
@@ -122,6 +152,8 @@ Dependencias crearDependencias() {
   final RepositorioClinico clinicoRepo;
   final CacheAsistente cacheAsistente;
   final RepositorioAjustes repoAjustes;
+  AlmacenInstantaneas instantaneas = AlmacenInstantaneasMemoria();
+  RegistroCambios registro = const RegistroCambiosNulo();
   if (kIsWeb) {
     repoAjustes = RepositorioAjustesMemoria();
     cacheAsistente = CacheAsistenteMemoria();
@@ -142,6 +174,8 @@ Dependencias crearDependencias() {
     );
     documentos = almacen;
     gestor = almacen;
+    instantaneas = AlmacenInstantaneasCifrado(almacen);
+    registro = almacen;
     repoAjustes = RepositorioAjustesCifrado(almacen);
     mediciones = RepositorioMedicionesCifrado(almacen);
     agua = RepositorioHidratacionCifrado(almacen);
@@ -198,5 +232,9 @@ Dependencias crearDependencias() {
     cargarBaseCompleta: cargarBaseCompleta,
     ajustes: ServicioAjustes(repoAjustes),
     sistema: kIsWeb ? null : const SistemaAndroid(),
+    instantaneas: ServicioInstantaneas(datos: documentos, destino: instantaneas),
+    registro: registro,
+    planificadorAvisos: kIsWeb ? PlanificadorAvisosMemoria(concedido: false) : const PlanificadorAvisosAndroid(),
+    fuenteSalud: kIsWeb ? const FuenteSaludNula() : const FuenteSaludAndroid(),
   );
 }

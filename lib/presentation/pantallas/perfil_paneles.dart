@@ -136,7 +136,7 @@ class PanelEvolucionMini extends StatelessWidget {
             child: Column(children: [
               Text(t, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
               Text(
-                  v == null ? '—' : '${v > 0 ? '↑ +' : (v < 0 ? '↓ −' : '')}${_n(v.abs())} $u',
+                  v == null ? 'Sin datos' : '${v > 0 ? '↑ +' : (v < 0 ? '↓ −' : '')}${_n(v.abs())} $u',
                   style: TextStyle(
                       fontWeight: FontWeight.w900,
                       color: v == null ? Colors.blueGrey : (v <= 0 ? const Color(0xFF1E9E1A) : const Color(0xFFE2580B)))),

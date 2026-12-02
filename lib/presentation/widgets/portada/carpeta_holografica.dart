@@ -70,13 +70,7 @@ class CarpetaHolografica extends StatelessWidget {
           ),
           Positioned.fromRect(
             rect: interior,
-            child: apaisada
-                ? Row(children: [
-                    Expanded(flex: 10, child: _ilustracion()),
-                    SizedBox(width: pad * 0.6),
-                    Expanded(flex: 11, child: Center(child: _Rotulo(carpeta, col, principal, interior.height * 0.30))),
-                  ])
-                : _vertical(interior.size, col),
+            child: _vertical(interior.size, col, unaLinea: apaisada),
           ),
           Positioned.fill(
             child: Material(
@@ -95,20 +89,27 @@ class CarpetaHolografica extends StatelessWidget {
     });
   }
 
-  Widget _vertical(Size s, ColoresCarpeta col) {
-    final lineas = carpeta.tituloPortada.split('\n').length;
+  Widget _vertical(Size s, ColoresCarpeta col, {bool unaLinea = false}) {
+    // En carpetas muy apaisadas (móvil en horizontal) el rótulo va en una
+    // sola línea para que la ilustración conserve su espacio.
+    final texto = unaLinea ? carpeta.tituloPortada.replaceAll('\n', ' ') : carpeta.tituloPortada;
+    final lineas = texto.split('\n').length;
     // Tamaño de letra según el ancho disponible (rótulos centrados y
     // legibles); la ilustración ocupa el resto, sin estirarse.
-    final base = principal ? s.width * 0.17 : s.width * (lineas >= 3 ? 0.105 : 0.115);
+    final base = unaLinea
+        ? s.height * 0.24
+        : principal
+            ? s.width * 0.17
+            : s.width * (lineas >= 3 ? 0.105 : 0.115);
     final fs = base.clamp(9.0, principal ? 46.0 : 30.0);
     final altoRotulo = math.min(fs * 1.06 * lineas + 2, s.height * 0.5);
-    final altoIlus = math.min(s.height - altoRotulo - 2, s.width * 0.82);
+    // Ilustración completa (contain) en la parte superior y rótulo anclado
+    // en la zona inferior de la carpeta, centrado.
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        SizedBox(height: math.max(0, altoIlus), width: s.width, child: _ilustracion()),
+        Expanded(child: Center(child: _ilustracion())),
         const SizedBox(height: 2),
-        SizedBox(height: altoRotulo, width: s.width, child: Center(child: _Rotulo(carpeta, col, principal, fs))),
+        SizedBox(height: altoRotulo, width: s.width, child: Center(child: _Rotulo(texto, col, principal, fs))),
       ],
     );
   }
@@ -125,15 +126,14 @@ class CarpetaHolografica extends StatelessWidget {
 /// Rótulo de la carpeta: letra Montserrat gruesa, blanca, con contorno
 /// oscuro y brillo del color de la carpeta (como en el diseño).
 class _Rotulo extends StatelessWidget {
-  const _Rotulo(this.carpeta, this.col, this.principal, this.tam);
-  final Carpeta carpeta;
+  const _Rotulo(this.texto, this.col, this.principal, this.tam);
+  final String texto;
   final ColoresCarpeta col;
   final bool principal;
   final double tam;
 
   @override
   Widget build(BuildContext context) {
-    final texto = carpeta.tituloPortada;
     final estilo = TextStyle(
       fontFamily: 'Montserrat',
       fontWeight: FontWeight.w900,

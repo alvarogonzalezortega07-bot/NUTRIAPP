@@ -1,0 +1,319 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cryptography/cryptography.dart';
+
+import 'servicio_copias.dart';
+
+/// Instantánea (snapshot) de todos los datos del usuario en un momento dado.
+///
+/// Es inmutable: una vez creada no se modifica nunca. Seguir usando la app
+/// cambia los datos activos, no las instantáneas ya cerradas. Solo la
+/// política de retención retira las antiguas.
+class Instantanea {
+  const Instantanea({
+    required this.id,
+    required this.creada,
+    required this.sha256,
+    required this.documentos,
+    required this.bytes,
+    required this.motivo,
+    required this.verificada,
+    this.propietario = propietarioLocal,
+  });
+
+  /// Perfil dueño de los datos. Hoy NUTRIAPP tiene un único perfil local
+  /// por dispositivo; el campo separa los datos cuando haya varios.
+  static const propietarioLocal = 'perfil_local';
+
+  final String id;
+  final DateTime creada;
+
+  /// Huella SHA-256 del contenido en claro (comprobación de integridad).
+  final String sha256;
+
+  /// Documentos incluidos.
+  final List<String> documentos;
+
+  /// Tamaño del contenido guardado (se cifra al escribirlo).
+  final int bytes;
+
+  /// diaria · manual · antes_restaurar.
+  final String motivo;
+
+  /// Se volvió a leer, descifrar y comprobar la huella tras escribirla.
+  final bool verificada;
+  final String propietario;
+
+  Map<String, Object?> aJson() => {
+        'id': id,
+        'creada': creada.toIso8601String(),
+        'sha256': sha256,
+        'documentos': documentos,
+        'bytes': bytes,
+        'motivo': motivo,
+        'verificada': verificada,
+        'propietario': propietario,
+      };
+
+  static Instantanea deJson(Map<String, Object?> j) => Instantanea(
+        id: j['id']! as String,
+        creada: DateTime.parse(j['creada']! as String),
+        sha256: j['sha256']! as String,
+        documentos: [for (final d in (j['documentos'] as List<Object?>? ?? const [])) d! as String],
+        bytes: (j['bytes'] as num? ?? 0).toInt(),
+        motivo: (j['motivo'] as String?) ?? 'manual',
+        verificada: j['verificada'] == true,
+        propietario: (j['propietario'] as String?) ?? propietarioLocal,
+      );
+}
+
+/// Dónde se guardan las instantáneas (cifradas con la clave del
+/// dispositivo). Sin operación de modificación: solo crear, leer y retirar
+/// por retención.
+abstract interface class AlmacenInstantaneas {
+  Future<List<Instantanea>> indice();
+  Future<void> guardarIndice(List<Instantanea> lista);
+
+  /// Crea el archivo de la instantánea; falla si ya existe (inmutable).
+  Future<void> crear(String id, Uint8List contenido);
+  Future<Uint8List?> leer(String id);
+
+  /// Solo la usa la política de retención.
+  Future<void> retirar(String id);
+}
+
+class AlmacenInstantaneasMemoria implements AlmacenInstantaneas {
+  final archivos = <String, Uint8List>{};
+  List<Instantanea> _indice = [];
+
+  @override
+  Future<List<Instantanea>> indice() async => List.of(_indice);
+  @override
+  Future<void> guardarIndice(List<Instantanea> lista) async => _indice = List.of(lista);
+  @override
+  Future<void> crear(String id, Uint8List contenido) async {
+    if (archivos.containsKey(id)) throw StateError('La instantánea $id ya existe y no se puede sobrescribir.');
+    archivos[id] = Uint8List.fromList(contenido);
+  }
+
+  @override
+  Future<Uint8List?> leer(String id) async => archivos[id];
+  @override
+  Future<void> retirar(String id) async => archivos.remove(id);
+}
+
+/// Registro de auditoría de cambios (fecha, documento, tipo, propietario
+/// y referencia a la versión anterior conservada).
+abstract interface class RegistroCambios {
+  Future<List<Map<String, Object?>>> registroCambios({int maximo = 100});
+}
+
+class RegistroCambiosNulo implements RegistroCambios {
+  const RegistroCambiosNulo();
+  @override
+  Future<List<Map<String, Object?>>> registroCambios({int maximo = 100}) async => const [];
+}
+
+/// Resultado del último intento de copia (para mostrarlo en Ajustes).
+class EstadoInstantaneas {
+  const EstadoInstantaneas({this.ultimoIntento, this.ok = true, this.error});
+  final DateTime? ultimoIntento;
+  final bool ok;
+  final String? error;
+
+  Map<String, Object?> aJson() => {
+        'ultimo_intento': ultimoIntento?.toIso8601String(),
+        'ok': ok,
+        'error': error,
+      };
+
+  static EstadoInstantaneas deJson(Map<String, Object?>? j) => j == null
+      ? const EstadoInstantaneas()
+      : EstadoInstantaneas(
+          ultimoIntento: j['ultimo_intento'] == null ? null : DateTime.parse(j['ultimo_intento']! as String),
+          ok: j['ok'] != false,
+          error: j['error'] as String?,
+        );
+}
+
+/// Copias automáticas diarias en forma de instantáneas fechadas,
+/// verificadas y con retención (30 días completos + una por mes durante
+/// 12 meses). «Realizar copia ahora» crea una al momento.
+class ServicioInstantaneas {
+  ServicioInstantaneas({required this.datos, required this.destino, this.reloj = DateTime.now});
+
+  final AlmacenDocumentos datos;
+  final AlmacenInstantaneas destino;
+  final DateTime Function() reloj;
+
+  static const diasCompletos = 30;
+  static const mesesMensuales = 12;
+  static const _estado = 'estado_instantaneas';
+
+  /// Documentos internos que no forman parte de los datos del usuario.
+  static const internos = {'meta_copias', _estado};
+
+  final _sha = Sha256();
+
+  Future<EstadoInstantaneas> estado() async => EstadoInstantaneas.deJson(await datos.leer(_estado));
+
+  Future<List<Instantanea>> lista() async =>
+      (await destino.indice())..sort((a, b) => b.creada.compareTo(a.creada));
+
+  Future<Instantanea?> ultima() async {
+    final l = await lista();
+    return l.isEmpty ? null : l.first;
+  }
+
+  String _id(DateTime f) {
+    String d(int n, [int w = 2]) => n.toString().padLeft(w, '0');
+    return '${d(f.year, 4)}${d(f.month)}${d(f.day)}-${d(f.hour)}${d(f.minute)}${d(f.second)}${d(f.millisecond, 3)}';
+  }
+
+  Future<String> _huella(List<int> b) async =>
+      (await _sha.hash(b)).bytes.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+
+  /// Contenido canónico (claves ordenadas) para que la huella sea estable.
+  static Object? _canonico(Object? v) {
+    if (v is Map) {
+      final k = v.keys.map((e) => e.toString()).toList()..sort();
+      return {for (final x in k) x: _canonico(v[x])};
+    }
+    if (v is List) return [for (final x in v) _canonico(x)];
+    return v;
+  }
+
+  /// Crea una instantánea con todos los documentos del usuario, la
+  /// verifica (lectura, descifrado y huella) y aplica la retención.
+  Future<Instantanea> crear({String motivo = 'manual'}) async {
+    final ahora = reloj();
+    try {
+      final docs = <String, Object?>{};
+      for (final n in await datos.nombres()) {
+        if (internos.contains(n)) continue;
+        docs[n] = await datos.leer(n);
+      }
+      final claro = utf8.encode(jsonEncode(_canonico({
+        'app': 'NUTRIAPP',
+        'formato': 1,
+        'creada': ahora.toIso8601String(),
+        'propietario': Instantanea.propietarioLocal,
+        'documentos': docs,
+      })));
+      final huella = await _huella(claro);
+      final comprimido = Uint8List.fromList(claro);
+      var id = _id(ahora);
+      final existentes = {for (final i in await destino.indice()) i.id};
+      var n = 1;
+      while (existentes.contains(id)) {
+        id = '${_id(ahora)}-${n++}';
+      }
+      await destino.crear(id, comprimido);
+      final verificada = await _comprobar(id, huella);
+      final inst = Instantanea(
+        id: id,
+        creada: ahora,
+        sha256: huella,
+        documentos: docs.keys.toList()..sort(),
+        bytes: comprimido.length,
+        motivo: motivo,
+        verificada: verificada,
+      );
+      await destino.guardarIndice([...await destino.indice(), inst]);
+      await _retencion();
+      await datos.guardar(_estado,
+          EstadoInstantaneas(ultimoIntento: ahora, ok: verificada, error: verificada ? null : 'La verificación ha fallado.')
+              .aJson());
+      if (!verificada) throw StateError('La copia se creó pero no superó la verificación.');
+      return inst;
+    } on Object catch (e) {
+      await datos.guardar(_estado, EstadoInstantaneas(ultimoIntento: ahora, ok: false, error: '$e').aJson());
+      rethrow;
+    }
+  }
+
+  /// Crea la copia diaria si hoy todavía no hay ninguna.
+  Future<Instantanea?> diariaSiToca() async {
+    final hoy = reloj();
+    final u = await ultima();
+    if (u != null && u.creada.year == hoy.year && u.creada.month == hoy.month && u.creada.day == hoy.day) {
+      return null;
+    }
+    if ((await datos.nombres()).where((n) => !internos.contains(n)).isEmpty) return null;
+    return crear(motivo: 'diaria');
+  }
+
+  Future<Map<String, Map<String, Object?>>?> _abrir(String id, String huella) async {
+    final b = await destino.leer(id);
+    if (b == null) return null;
+    final claro = b;
+    if (await _huella(claro) != huella) return null;
+    final j = jsonDecode(utf8.decode(claro)) as Map<String, Object?>;
+    final d = j['documentos'];
+    if (d is! Map) return null;
+    return {
+      for (final e in d.entries)
+        if (e.value is Map) e.key as String: (e.value as Map).cast<String, Object?>(),
+    };
+  }
+
+  Future<bool> _comprobar(String id, String huella) async {
+    try {
+      return await _abrir(id, huella) != null;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Comprueba que la instantánea sigue íntegra y se puede restaurar.
+  Future<bool> verificar(String id) async {
+    final i = (await destino.indice()).where((x) => x.id == id).firstOrNull;
+    return i != null && await _comprobar(id, i.sha256);
+  }
+
+  /// Contenido de una instantánea (solo lectura).
+  Future<Map<String, Map<String, Object?>>?> contenido(String id) async {
+    final i = (await destino.indice()).where((x) => x.id == id).firstOrNull;
+    if (i == null) return null;
+    return _abrir(id, i.sha256);
+  }
+
+  /// Restaura una instantánea sin perder nada: antes guarda el estado actual
+  /// en otra instantánea («antes_restaurar»). Devuelve los documentos
+  /// restaurados.
+  Future<int> restaurar(String id) async {
+    final docs = await contenido(id);
+    if (docs == null) throw StateError('La instantánea no existe o está dañada.');
+    await crear(motivo: 'antes_restaurar');
+    for (final e in docs.entries) {
+      await datos.guardar(e.key, e.value);
+    }
+    return docs.length;
+  }
+
+  /// Retención: todo lo de los últimos 30 días; después, la más reciente de
+  /// cada mes durante 12 meses. Las anteriores se retiran.
+  Future<void> _retencion() async {
+    final ahora = reloj();
+    final todas = await lista();
+    final conservar = <String>{};
+    final meses = <String>{};
+    for (final i in todas) {
+      final dias = ahora.difference(i.creada).inDays;
+      if (dias < diasCompletos) {
+        conservar.add(i.id);
+        continue;
+      }
+      final mes = '${i.creada.year}-${i.creada.month}';
+      final mesesAtras = (ahora.year - i.creada.year) * 12 + ahora.month - i.creada.month;
+      if (mesesAtras <= mesesMensuales && meses.add(mes)) conservar.add(i.id);
+    }
+    final retirar = todas.where((i) => !conservar.contains(i.id)).toList();
+    if (retirar.isEmpty) return;
+    for (final i in retirar) {
+      await destino.retirar(i.id);
+    }
+    await destino.guardarIndice(todas.where((i) => conservar.contains(i.id)).toList());
+  }
+}

@@ -6,6 +6,11 @@ import '../../application/copias/servicio_copias.dart';
 import '../tema/carpetas.dart';
 import '../tema/version.dart';
 import 'ajustes_extra.dart';
+import 'ajustes_servicios.dart';
+import '../../application/avisos/servicio_avisos.dart';
+import '../../application/copias/instantaneas.dart';
+import '../../application/salud/servicio_salud.dart';
+import '../../application/evolucion/servicio_evolucion.dart';
 import 'preparacion.dart';
 import '../../application/sistema/servicio_sistema.dart';
 import '../../application/ajustes/servicio_ajustes.dart';
@@ -17,8 +22,33 @@ import '../widgets/estilo.dart';
 /// Ajustes. Incluye las copias de seguridad cifradas (crear, verificar y
 /// restaurar). Devuelve `true` al cerrarse si se han restaurado datos.
 class PantallaAjustes extends StatefulWidget {
-  const PantallaAjustes(
-      {super.key, required this.copias, this.actualizacion, this.ajustes, this.clinico, this.sistema, this.perfiles});
+  const PantallaAjustes({
+    super.key,
+    required this.copias,
+    this.actualizacion,
+    this.ajustes,
+    this.clinico,
+    this.sistema,
+    this.perfiles,
+    this.instantaneas,
+    this.registro = const RegistroCambiosNulo(),
+    this.avisos,
+    this.salud,
+    this.alGestionarCuenta,
+  });
+
+  /// Copias diarias (instantáneas verificadas e inmutables).
+  final ServicioInstantaneas? instantaneas;
+  final RegistroCambios registro;
+
+  /// Notificaciones locales reales.
+  final ServicioAvisos? avisos;
+
+  /// Health Connect.
+  final ServicioSalud? salud;
+
+  /// «Gestionar cuenta» y el avatar abren PERFIL NUTRICIONAL.
+  final VoidCallback? alGestionarCuenta;
 
   /// Para el «Objetivo principal» de la configuración general.
   final RepositorioPerfil? perfiles;
@@ -390,6 +420,10 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               sobreOscuro: false,
               alPulsar: () => Navigator.pop(context, _restaurado),
             ),
+            if (widget.alGestionarCuenta != null) ...[
+              const SizedBox(width: 6),
+              _Avatar(nombre: widget.ajustes?.general.value.nombre ?? '', alPulsar: _gestionarCuenta),
+            ],
           ]),
         ),
       ),
@@ -551,15 +585,51 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         icono: Icons.shield_rounded,
         color: const Color(0xFF1252C4),
         child: Column(children: [
-          _fila(Icons.lock_rounded, 'Datos cifrados en el dispositivo (AES-256)',
+          _fila(Icons.person_rounded, 'Gestionar cuenta (perfil nutricional)', const Icon(Icons.chevron_right_rounded),
+              key: const Key('gestionar_cuenta'), alPulsar: _gestionarCuenta),
+          _fila(Icons.lock_rounded, 'Cambiar contraseña de las copias', const Icon(Icons.chevron_right_rounded),
+              key: const Key('cambiar_contrasena'), alPulsar: _cambiarContrasena),
+          _fila(Icons.verified_user_rounded, 'Datos cifrados en el dispositivo (AES-256)',
               const Icon(Icons.verified_rounded, color: Color(0xFF1E9E1A))),
-          _fila(Icons.key_rounded, 'Contraseña de las copias: se pide al crear o restaurar',
-              const Icon(Icons.chevron_right_rounded),
-              alPulsar: () => _irA('COPIA DE SEGURIDAD')),
-          _fila(Icons.people_alt_rounded, 'Varios perfiles con PIN y cierre de sesión',
-              const Text('Próximamente', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFFE2580B)))),
+          _fila(
+              Icons.logout_rounded,
+              'Cerrar sesión',
+              const Text('Sin cuenta en la nube',
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF4A5E78))),
+              key: const Key('cerrar_sesion'),
+              alPulsar: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                  content: Text('NUTRIAPP no usa cuentas en la nube: tus datos están solo en este dispositivo, '
+                      'cifrados. No hay ninguna sesión que cerrar.')))),
         ]),
       );
+
+  void _gestionarCuenta() {
+    final f = widget.alGestionarCuenta;
+    if (f == null) return;
+    Navigator.pop(context, _restaurado);
+    f();
+  }
+
+  /// La contraseña protege la clave de las copias automáticas (y es la que
+  /// se pide al recuperar los datos en un móvil nuevo).
+  Future<void> _cambiarContrasena() async {
+    final g = widget.copias.gestor;
+    final m = ScaffoldMessenger.of(context);
+    if (g == null) {
+      m.showSnackBar(const SnackBar(content: Text('No disponible en la vista previa web.')));
+      return;
+    }
+    final pw = await _pedirContrasena(nueva: true);
+    if (pw == null || !mounted) return;
+    try {
+      await g.proteger(pw);
+      m.showSnackBar(const SnackBar(content: Text('Contraseña de las copias actualizada.')));
+      await _cargar();
+    } on Object catch (e) {
+      m.showSnackBar(SnackBar(content: Text('No se pudo cambiar la contraseña: $e')));
+    }
+  }
 
   Widget _panelCopias() {
     return PanelConfort(
@@ -580,6 +650,17 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
             'apartado) y Android la sube a tu cuenta de Google con Wi-Fi y cargando.',
             style: TextStyle(fontSize: 12),
           ),
+        if (widget.instantaneas != null) ...[
+          const SizedBox(height: 8),
+          PanelInstantaneas(
+            servicio: widget.instantaneas!,
+            registro: widget.registro,
+            alRestaurado: () => _restaurado = true,
+          ),
+          const Divider(height: 18),
+          const Text('Copia cifrada para guardar fuera del móvil',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+        ],
         const SizedBox(height: 8),
         Row(children: [
           Icon(_ultima == null ? Icons.info_outline_rounded : Icons.check_circle_rounded,
@@ -601,8 +682,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
           FilledButton.icon(
             key: const Key('boton_crear_copia'),
             onPressed: _ocupado ? null : _crear,
-            icon: const Icon(Icons.cloud_upload_rounded),
-            label: const Text('REALIZAR COPIA AHORA'),
+            icon: const Icon(Icons.ios_share_rounded),
+            label: Text(widget.instantaneas == null ? 'REALIZAR COPIA AHORA' : 'EXPORTAR COPIA CIFRADA'),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFF1252C4)),
           ),
           const SizedBox(height: 6),
@@ -619,56 +700,26 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     );
   }
 
-  Widget _panelIntegraciones() {
-    Widget estado(String t, Color c) =>
-        Text(t, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: c));
-    return PanelConfort(
-      titulo: 'Integraciones',
-      icono: Icons.link_rounded,
-      color: const Color(0xFF1252C4),
-      child: Column(children: [
-        _fila(Icons.monitor_weight_rounded, 'Fitdays (Xiaomi y básculas)',
-            estado('Mediciones a mano en Evolución', const Color(0xFF4A5E78))),
-        _fila(Icons.favorite_rounded, 'Health Connect (Google Fit)', estado('Próximamente', const Color(0xFFE2580B))),
-        _fila(Icons.phone_iphone_rounded, 'Apple Salud', estado('Solo en iPhone', const Color(0xFF4A5E78))),
-        const Text(
-          'Google retira las API de Google Fit; la conexión se hará con Health Connect, que recibe los datos de Fitdays.',
-          style: TextStyle(fontSize: 11.5, color: Color(0xFF4A5E78)),
-        ),
-      ]),
-    );
-  }
+  Widget _panelIntegraciones() => PanelConfort(
+        titulo: 'Integraciones',
+        icono: Icons.link_rounded,
+        color: const Color(0xFF1252C4),
+        child: PanelSalud(servicio: widget.salud ?? _saludNula),
+      );
+
+  static final _saludNula = ServicioSalud(
+    fuente: const FuenteSaludNula(),
+    evolucion: ServicioEvolucion(mediciones: RepositorioMedicionesMemoria(), perfiles: RepositorioPerfilMemoria()),
+    perfiles: RepositorioPerfilMemoria(),
+  );
 
   Widget _panelAvisos(PreferenciasGenerales g) => PanelConfort(
         titulo: 'Notificaciones',
         icono: Icons.notifications_rounded,
         color: const Color(0xFF1252C4),
-        child: Column(children: [
-          SwitchListTile(
-            key: const Key('aviso_comidas'),
-            contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.room_service_rounded),
-            title: const Text('Recordatorios de comidas'),
-            value: g.avisoComidas,
-            onChanged: (x) => _guardarGeneral((p) => p.copiar(avisoComidas: x)),
-          ),
-          SwitchListTile(
-            key: const Key('aviso_progreso'),
-            contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.bar_chart_rounded),
-            title: const Text('Seguimiento y progreso'),
-            value: g.avisoProgreso,
-            onChanged: (x) => _guardarGeneral((p) => p.copiar(avisoProgreso: x)),
-          ),
-          SwitchListTile(
-            key: const Key('aviso_dietas'),
-            contentPadding: EdgeInsets.zero,
-            secondary: const Icon(Icons.star_rounded, color: Color(0xFFFFB627)),
-            title: const Text('Nuevas dietas y recomendaciones'),
-            value: g.avisoDietas,
-            onChanged: (x) => _guardarGeneral((p) => p.copiar(avisoDietas: x)),
-          ),
-        ]),
+        child: widget.avisos != null && widget.ajustes != null
+            ? PanelNotificaciones(avisos: widget.avisos!, ajustes: widget.ajustes!)
+            : const Text('No disponibles en esta vista.'),
       );
 
   Widget _panelIdioma(PreferenciasGenerales g) => PanelConfort(
@@ -676,7 +727,21 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         icono: Icons.language_rounded,
         color: const Color(0xFF1252C4),
         child: Column(children: [
-          _fila(Icons.translate_rounded, 'Idioma', const Text('🇪🇸 Español', style: TextStyle(fontWeight: FontWeight.w800))),
+          DropdownButtonFormField<String>(
+            key: const Key('ajuste_idioma'),
+            initialValue: g.idioma,
+            isExpanded: true,
+            decoration: const InputDecoration(
+                labelText: 'Idioma', prefixIcon: Icon(Icons.translate_rounded), helperText: 'Por ahora, solo castellano'),
+            items: [
+              for (final e in PreferenciasGenerales.idiomas.entries)
+                DropdownMenuItem(value: e.key, child: Text('🇪🇸 ${e.value}')),
+            ],
+            onChanged: (i) {
+              if (i != null) _guardarGeneral((p) => p.copiar(idioma: i));
+            },
+          ),
+          const SizedBox(height: 8),
           DropdownButtonFormField<String>(
             key: const Key('ajuste_region'),
             initialValue: g.region,
@@ -888,5 +953,44 @@ class _DiagnosticoActualizacionState extends State<_DiagnosticoActualizacion>
           ),
         ),
     ]);
+  }
+}
+
+/// Avatar de la cuenta (iniciales del nombre de Ajustes → General): abre
+/// PERFIL NUTRICIONAL.
+class _Avatar extends StatelessWidget {
+  const _Avatar({required this.nombre, required this.alPulsar});
+  final String nombre;
+  final VoidCallback alPulsar;
+
+  @override
+  Widget build(BuildContext context) {
+    final partes = nombre.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
+    final ini = partes.isEmpty ? '' : partes.take(2).map((x) => x[0].toUpperCase()).join();
+    return Semantics(
+      button: true,
+      label: 'Perfil de la cuenta',
+      excludeSemantics: true,
+      onTap: alPulsar,
+      child: InkWell(
+        key: const Key('boton_cuenta'),
+        onTap: alPulsar,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 48,
+          height: 48,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const LinearGradient(colors: [Color(0xFF0E3478), Color(0xFF1252C4)]),
+            border: Border.all(color: neonCian, width: 2),
+            boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.5), blurRadius: 10)],
+          ),
+          child: ini.isEmpty
+              ? const Icon(Icons.person_rounded, color: Colors.white)
+              : Text(ini, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
+        ),
+      ),
+    );
   }
 }

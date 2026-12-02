@@ -10,5 +10,6 @@
     <include domain="file" path="." requireFlags="clientSideEncryption" />
     <exclude domain="file" path="modelos/" />
     <exclude domain="file" path="historial/" />
+        <exclude domain="file" path="instantaneas/" />
     <exclude domain="file" path="originales/" />
 </full-backup-content>

@@ -1,5 +1,8 @@
 package es.nutriapp.nutriapp
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -12,6 +15,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        canalesNuevos(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/actualizador")
             .setMethodCallHandler { call, result ->
                 try {
@@ -67,6 +71,72 @@ class MainActivity : FlutterActivity() {
                     result.error("MODELO", e.message, null)
                 }
             }
+    }
+
+    /** Respuesta pendiente de la petición del permiso de notificaciones. */
+    private var permisoAvisos: MethodChannel.Result? = null
+
+    private fun canalesNuevos(flutterEngine: FlutterEngine) {
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/avisos")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "permiso" -> result.success(Avisos.permiso(this))
+                        "pedirPermiso" -> {
+                            if (Avisos.permiso(this)) {
+                                result.success(true)
+                            } else if (Build.VERSION.SDK_INT >= 33 &&
+                                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                                (permisoAvisos == null)
+                            ) {
+                                permisoAvisos = result
+                                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4712)
+                            } else {
+                                // Desactivadas en Ajustes de Android: se abre su pantalla.
+                                Avisos.abrirAjustesNotificaciones(this)
+                                result.success(false)
+                            }
+                        }
+                        "programar" -> {
+                            Avisos.programar(this, call.argument<String>("lista")!!)
+                            result.success(Avisos.programados(this))
+                        }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("AVISOS", e.message, null)
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/salud")
+            .setMethodCallHandler { call, result ->
+                try {
+                    when (call.method) {
+                        "estado" -> Salud.estado(this, result)
+                        "pedirPermisos" -> Salud.pedirPermisos(this, result)
+                        "leer" -> Salud.leer(this, (call.argument<Number>("desde")!!).toLong(), result)
+                        "instalar" -> { Salud.instalar(this); result.success(null) }
+                        "abrirAjustes" -> { Salud.abrirAjustes(this); result.success(null) }
+                        else -> result.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    result.error("SALUD", e.message, null)
+                }
+            }
+    }
+
+    // Health Connect devuelve aquí el resultado de su pantalla de permisos.
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == Salud.PETICION) Salud.resultadoPermisos(data, resultCode)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 4712) {
+            val r = permisoAvisos
+            permisoAvisos = null
+            r?.success(Avisos.permiso(this))
+        }
     }
 
     override fun onResume() {

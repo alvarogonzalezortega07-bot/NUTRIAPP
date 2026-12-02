@@ -853,7 +853,14 @@ class FichaDato extends StatelessWidget {
     required this.color,
     this.estado,
     this.colorEstado,
+    this.alCompletar,
   });
+
+  /// Texto para los datos que la app no tiene (nunca cifras inventadas).
+  static const sinDatos = 'Sin datos';
+
+  /// Acción para completar un dato ausente (p. ej. abrir Evolución).
+  final VoidCallback? alCompletar;
 
   final IconData icono;
   final String etiqueta;
@@ -888,6 +895,16 @@ class FichaDato extends StatelessWidget {
             child: Text(valor,
                 style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF0B2A5B))),
           ),
+          if (valor == sinDatos && alCompletar != null)
+            TextButton.icon(
+              onPressed: alCompletar,
+              style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  minimumSize: const Size(48, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded),
+              icon: Icon(Icons.add_circle_outline_rounded, size: 16, color: color),
+              label: Text('Añadir', style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12)),
+            ),
           if (estado != null) ...[
             const SizedBox(height: 4),
             Container(
