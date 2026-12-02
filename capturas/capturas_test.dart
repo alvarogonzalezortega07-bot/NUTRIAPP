@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
+import 'package:nutriapp/presentation/pantallas/inicio.dart' show recursosPortada;
 import 'package:nutriapp/presentation/tema/carpetas.dart';
 import 'package:nutriapp/presentation/widgets/icono_carpeta.dart';
 
@@ -26,6 +27,13 @@ Future<void> _fuentes() async {
     }
   }
   await roboto.load();
+  // Montserrat (rótulos y marca de la portada), incluida en la aplicación.
+  final montserrat = FontLoader('Montserrat');
+  for (final n in ['Bold', 'ExtraBold', 'Black', 'BlackItalic']) {
+    final f = File('assets/fonts/Montserrat-$n.ttf');
+    if (f.existsSync()) montserrat.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
+  }
+  await montserrat.load();
   final iconos = File('${dir.path}/MaterialIcons-Regular.otf');
   if (iconos.existsSync()) {
     await (FontLoader('MaterialIcons')
@@ -84,17 +92,7 @@ void main() {
       await t.runAsync(() async {
         final ctx = t.element(find.byType(Scaffold).first);
         for (final a in [
-          'assets/portada/fondo_arriba.jpg',
-          'assets/portada/fondo_medio.jpg',
-          'assets/portada/fondo_suelo.jpg',
-          'assets/portada/fondo_lados.jpg',
-          'assets/portada/d_planta_izq.png',
-          'assets/portada/d_planta_der.png',
-          'assets/portada/d_lampara_izq.png',
-          'assets/portada/d_lampara_der.png',
-          'assets/portada/p_pedestal.png',
-          for (final n in ['perfil', 'informes', 'suplementacion', 'dietaActual', 'misDietas', 'compra', 'evolucion'])
-            for (final parte in ['m_${n}_sup', 'm_${n}_med', 'm_${n}_inf', 'c_$n']) 'assets/portada/$parte.png',
+          ...recursosPortada,
           'assets/portada/perfil_holograma.png',
           'assets/portada/ajustes_engranaje.png',
           'assets/portada/ajustes_holograma.png',
@@ -123,12 +121,50 @@ void main() {
             warnIfMissed: false);
         await t.pumpAndSettle();
         final k = find.byKey(Key('portada_${c.name}'));
-        await t.dragUntilVisible(k, find.byType(ListView).first, const Offset(0, -250));
-  await t.ensureVisible(k);
         await t.pumpAndSettle();
         await t.tap(k);
         await _captura(t, '${nombre}_${c.index + 1}_${c.name}');
       }
+    });
+  }
+
+  // Portada en todas las relaciones de aspecto, vertical y horizontal, con
+  // barra de estado y zona de gestos simuladas.
+  for (final (nombre, tam) in [
+    ('16x9', const Size(360, 640)),
+    ('18x9', const Size(360, 720)),
+    ('19-5x9', const Size(390, 844)),
+    ('20x9_xiaomi14', const Size(393, 873)),
+    ('4x3', const Size(768, 1024)),
+    ('3x2', const Size(800, 1200)),
+    ('16x10', const Size(800, 1280)),
+    ('h_16x9', const Size(640, 360)),
+    ('h_18x9', const Size(720, 360)),
+    ('h_20x9', const Size(873, 393)),
+    ('h_4x3', const Size(1024, 768)),
+    ('h_3x2_pad6s', const Size(1200, 800)),
+    ('h_16x10', const Size(1280, 800)),
+  ]) {
+    testWidgets('portada $nombre', (t) async {
+      await tamanoPrueba(t, tam);
+      t.view.padding = FakeViewPadding(top: 24, bottom: tam.height > tam.width ? 16 : 0);
+      addTearDown(t.view.resetPadding);
+      final perfiles = RepositorioPerfilMemoria(perfilCompletoPrueba);
+      final planes = RepositorioPlanesMemoria();
+      await servicioDietasPrueba(perfiles, planes).generar(noviembre2026());
+      await t.pumpWidget(appPrueba(perfil: perfiles, planes: planes));
+      await t.runAsync(() async {
+        final ctx = t.element(find.byType(Scaffold).first);
+        for (final a in [...recursosPortada, 'assets/barra/inicio.png', for (final c in Carpeta.values) 'assets/barra/${c.name}.png']) {
+          try {
+            await precacheImage(AssetImage(a), ctx);
+          } on Object {
+            // Sin imagen en la barra para INICIO genérico.
+          }
+        }
+      });
+      await t.pumpAndSettle();
+      await _captura(t, 'portada_$nombre');
     });
   }
 }

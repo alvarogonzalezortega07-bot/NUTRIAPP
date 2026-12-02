@@ -1,0 +1,91 @@
+// Distribución adaptable de la portada: sin solapes, sin carpetas cortadas
+// ni deformadas, DIETA ACTUAL la mayor y composición centrada en todas las
+// relaciones de aspecto habituales (vertical y horizontal).
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nutriapp/presentation/tema/carpetas.dart';
+import 'package:nutriapp/presentation/widgets/portada/distribucion_portada.dart';
+
+const formatos = <String, Size>{
+  '16:9': Size(360, 640),
+  '18:9': Size(360, 720),
+  '19.5:9': Size(390, 844),
+  '20:9 (Xiaomi 14)': Size(393, 873),
+  '4:3': Size(768, 1024),
+  '3:2': Size(800, 1200),
+  '16:10': Size(800, 1280),
+  '16:9 horizontal': Size(640, 360),
+  '18:9 horizontal': Size(720, 360),
+  '20:9 horizontal': Size(873, 393),
+  '4:3 horizontal': Size(1024, 768),
+  '3:2 horizontal (Pad 6S Pro)': Size(1200, 800),
+  '16:10 horizontal': Size(1280, 800),
+};
+
+/// Alto de la barra inferior (igual que BarraInferior.altoPara) más el
+/// relleno y la zona de gestos del sistema.
+double abajoPara(Size s) {
+  final barra = s.height < 520 ? 56.0 : (s.shortestSide * 0.17).clamp(66.0, 92.0);
+  return barra * 1.10 + 6 + (s.height > s.width ? 16 : 0);
+}
+
+void main() {
+  for (final e in formatos.entries) {
+    test('distribución ${e.key}', () {
+      final s = e.value;
+      final abajo = abajoPara(s);
+      final d = DistribucionPortada.calcular(s, arriba: 24, abajo: abajo);
+      expect(d.modo, s.height > s.width ? ModoPortada.vertical : ModoPortada.horizontal);
+      // Sin desplazamiento: todo cabe en la pantalla.
+      expect(d.alto, s.height, reason: 'no debe hacer falta desplazar');
+      final cajas = d.carpetas.values.toList();
+      expect(d.carpetas.length, 7);
+      for (final c in d.carpetas.entries) {
+        final r = c.value;
+        expect(r.left, greaterThanOrEqualTo(0), reason: '${c.key} cortada a la izquierda');
+        expect(r.right, lessThanOrEqualTo(s.width), reason: '${c.key} cortada a la derecha');
+        expect(r.top, greaterThanOrEqualTo(d.cabecera.bottom - 0.5), reason: '${c.key} sobre la cabecera');
+        expect(r.bottom, lessThanOrEqualTo(s.height - abajo), reason: '${c.key} bajo la barra');
+        expect(r.width, greaterThanOrEqualTo(80), reason: '${c.key} demasiado estrecha');
+        expect(r.height, greaterThanOrEqualTo(54), reason: '${c.key} demasiado baja');
+        // Proporción razonable: ni torres ni tiras.
+        expect(r.height / r.width, lessThanOrEqualTo(2.5), reason: '${c.key} deformada');
+        expect(r.width / r.height, lessThanOrEqualTo(3.6), reason: '${c.key} deformada');
+      }
+      for (var i = 0; i < cajas.length; i++) {
+        for (var j = i + 1; j < cajas.length; j++) {
+          final x = cajas[i].intersect(cajas[j]);
+          expect(x.width <= 0.5 || x.height <= 0.5, isTrue, reason: 'carpetas solapadas');
+        }
+      }
+      // DIETA ACTUAL: la de mayor tamaño.
+      final dieta = d.carpetas[Carpeta.dietaActual]!;
+      for (final c in d.carpetas.entries) {
+        if (c.key == Carpeta.dietaActual) continue;
+        expect(dieta.height, greaterThan(c.value.height), reason: 'DIETA ACTUAL debe ser la más alta');
+      }
+      // Centrada en horizontal y con el holograma justo debajo.
+      expect((dieta.center.dx - s.width / 2).abs(), lessThan(1));
+      expect(d.holograma.top, greaterThanOrEqualTo(dieta.bottom - d.holograma.height * 0.1));
+      expect(d.holograma.bottom, lessThanOrEqualTo(d.estado.top + 2));
+      expect(d.estado.bottom, lessThanOrEqualTo(s.height - abajo + 0.5));
+      // Simetría: el borde izquierdo de la columna izquierda refleja el
+      // derecho de la derecha.
+      final izq = d.carpetas[Carpeta.suplementacion]!;
+      final der = d.carpetas[Carpeta.misDietas]!;
+      expect((izq.left - (s.width - der.right)).abs(), lessThan(1));
+      // Pulsadores accesibles (≥ 44 dp) y marca entre ellos.
+      expect(d.boton, greaterThanOrEqualTo(44));
+      expect(d.logo.width, greaterThan(100));
+    });
+  }
+
+  test('recortes laterales (cámara en horizontal) se respetan', () {
+    const s = Size(873, 393);
+    final d = DistribucionPortada.calcular(s, arriba: 0, abajo: 62, izquierdaSegura: 32, derechaSegura: 0);
+    for (final r in d.carpetas.values) {
+      expect(r.left, greaterThanOrEqualTo(32));
+    }
+  });
+}

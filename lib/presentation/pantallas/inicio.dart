@@ -1,13 +1,14 @@
 import 'dart:math' as math;
 
-import 'dart:ui' show ImageFilter;
-
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
 import '../widgets/estilo.dart';
+import '../widgets/portada/carpeta_holografica.dart';
+import '../widgets/portada/distribucion_portada.dart';
+import '../widgets/portada/holograma_ia.dart';
 
 const _meses = [
   'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', //
@@ -18,34 +19,30 @@ const _meses = [
 String tituloDietaDelMes(DateTime fecha) =>
     'DIETA - ${_meses[fecha.month - 1]} ${fecha.year}';
 
-/// Portada hecha con las piezas del diseño de referencia (1205 px de ancho):
-/// fondo (con la marca y los pulsadores), cada carpeta y el holograma IA
-/// recortados de la imagen. Las carpetas mantienen su tamaño y proporción, y
-/// el espacio que sobra en pantallas altas se reparte entre las filas, de
-/// modo que no queda ningún hueco grande entre las carpetas y la barra.
-const double _anchoDiseno = 1205;
-const double _altoArriba = 480; // marca, pulsadores, lema y decoración superior
-const double _altoDiseno = 1100; // hasta el estado del plan bajo el holograma
+/// Recursos gráficos de la portada (para precargarlos en pruebas y capturas).
+const recursosPortada = [
+  'assets/portada/fondo_cabecera.jpg',
+  'assets/portada/fondo_medio.jpg',
+  'assets/portada/logo_hojas.png',
+  'assets/portada/d_planta_izq.png',
+  'assets/portada/d_planta_der.png',
+  'assets/portada/d_lampara_izq.png',
+  'assets/portada/d_lampara_der.png',
+  'assets/portada/ilu_perfil.png',
+  'assets/portada/ilu_informes.png',
+  'assets/portada/ilu_suplementacion.png',
+  'assets/portada/ilu_dietaActual.png',
+  'assets/portada/ilu_misDietas.png',
+  'assets/portada/ilu_compra.png',
+  'assets/portada/ilu_evolucion.png',
+];
 
-/// Carpeta del diseño: posición horizontal en la imagen, tamaño original y
-/// cortes del marco (parte superior, centro estirable y base) y del contenido
-/// (ilustración y rótulo, que nunca se deforman).
-class _Pieza {
-  const _Pieza(this.nombre, this.x0, this.w, this.h, this.corteSup, this.corteInf, this.cx, this.cw, this.ch);
-  final String nombre;
-  final double x0, w, h, corteSup, corteInf, cx, cw, ch;
-}
-
-const _perfil = _Pieza('perfil', 180, 390, 275, 82, 231, 10, 371, 221);
-const _informes = _Pieza('informes', 627, 388, 278, 82, 233, 11, 368, 222);
-const _suplementacion = _Pieza('suplementacion', 43, 318, 242, 74, 203, 10, 298, 191);
-const _dieta = _Pieza('dietaActual', 383, 430, 382, 92, 320, 10, 410, 329);
-const _misDietas = _Pieza('misDietas', 833, 324, 242, 73, 203, 11, 304, 192);
-const _compra = _Pieza('compra', 53, 320, 260, 73, 218, 10, 300, 212);
-const _evolucion = _Pieza('evolucion', 827, 324, 260, 74, 218, 10, 305, 211);
-
-/// Portada: igual que el diseño de referencia (EVOLUCIÓN Y PROGRESO ocupa el
-/// lugar del antiguo escáner).
+/// Portada de NUTRIAPP según el diseño de referencia, montada con piezas
+/// separadas: fondo y decoración, carpetas dibujadas con Flutter,
+/// ilustraciones en alta resolución, rótulos de texto real, marca, pulsadores
+/// y holograma IA. La distribución se calcula para cada pantalla
+/// ([DistribucionPortada]): vertical u horizontal, respetando las áreas
+/// seguras y sin carpetas cortadas ni deformadas.
 class PantallaInicio extends StatelessWidget {
   const PantallaInicio({
     super.key,
@@ -72,308 +69,471 @@ class PantallaInicio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // La portada se dibuja también bajo la barra de estado (hora y batería).
-    final arriba = MediaQuery.paddingOf(context).top;
+    final pad = MediaQuery.paddingOf(context);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: LayoutBuilder(builder: (context, r) {
+        final d = DistribucionPortada.calcular(
+          Size(r.maxWidth, r.maxHeight),
+          arriba: pad.top,
+          abajo: pad.bottom,
+          izquierdaSegura: pad.left,
+          derechaSegura: pad.right,
+        );
+        final w = r.maxWidth;
+        return Stack(children: [
+          Positioned.fill(child: _Fondo(d: d)),
+          ListView(
+            padding: EdgeInsets.zero,
+            physics: d.alto > r.maxHeight + 1 ? const ClampingScrollPhysics() : const NeverScrollableScrollPhysics(),
+            children: [
+              SizedBox(
+                width: w,
+                height: d.alto,
+                child: Stack(clipBehavior: Clip.none, children: [
+                  ..._cabecera(d, w),
+                  Positioned.fromRect(rect: d.holograma, child: HologramaIa(alPulsar: alBuscarAlimentos)),
+                  for (final e in d.carpetas.entries)
+                    Positioned.fromRect(
+                      rect: e.value,
+                      child: CarpetaHolografica(
+                        carpeta: e.key,
+                        principal: e.key == Carpeta.dietaActual,
+                        pestanaIzquierda: e.key == Carpeta.perfil,
+                        alPulsar: () => alAbrir(e.key),
+                      ),
+                    ),
+                  Positioned.fromRect(
+                    rect: d.estado,
+                    child: _EstadoPlan(plan: planDelMes, titulo: tituloDietaDelMes(fecha)),
+                  ),
+                ]),
+              ),
+            ],
+          ),
+        ]);
+      }),
+    );
+  }
+
+  List<Widget> _cabecera(DistribucionPortada d, double ancho) {
+    final c = d.cabecera;
+    final der = ancho - c.right;
+    final b = d.boton;
+    final m = d.margenBotones;
+    final y = c.top + math.min(c.height * 0.10, 14);
+    return [
+      Positioned.fromRect(
+        rect: d.logo,
+        child: Semantics(header: true, label: 'NUTRIAPP IA', excludeSemantics: true, child: const _Marca()),
+      ),
+      Positioned(
+        left: c.left + m,
+        top: y,
+        width: b,
+        height: b,
+        child: _BotonCabecera(
+          clave: const Key('boton_inicio'),
+          etiqueta: 'Inicio',
+          icono: Icons.home_outlined,
+          neon: const Color(0xFF4DFF7A),
+          alPulsar: () => alAbrir(Carpeta.inicio),
+        ),
+      ),
+      Positioned(
+        right: der + m + b + b * 0.18,
+        top: y,
+        width: b,
+        height: b,
+        child: _BotonCabecera(
+          clave: const Key('boton_avisos'),
+          etiqueta: hayAvisos ? 'Avisos pendientes' : 'Avisos',
+          icono: Icons.notifications_none_rounded,
+          neon: const Color(0xFFFFB347),
+          punto: hayAvisos,
+          alPulsar: alAvisos,
+        ),
+      ),
+      Positioned(
+        right: der + m,
+        top: y,
+        width: b,
+        height: b,
+        child: _BotonCabecera(
+          clave: const Key('boton_ajustes'),
+          etiqueta: 'Ajustes',
+          icono: Icons.settings_rounded,
+          neon: const Color(0xFFFFC857),
+          alPulsar: alAjustes,
+        ),
+      ),
+      if (version.isNotEmpty)
+        Positioned(
+          right: der + m,
+          top: y + b + 3,
+          child: Text(version,
+              key: const Key('version_portada'),
+              style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.75),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  shadows: const [Shadow(color: Colors.black54, blurRadius: 3)])),
+        ),
+    ];
+  }
+}
+
+/// Pulsador cuadrado de cristal con borde de neón (cabecera).
+class _BotonCabecera extends StatelessWidget {
+  const _BotonCabecera({
+    required this.clave,
+    required this.etiqueta,
+    required this.icono,
+    required this.neon,
+    required this.alPulsar,
+    this.punto = false,
+  });
+
+  final Key clave;
+  final String etiqueta;
+  final IconData icono;
+  final Color neon;
+  final VoidCallback? alPulsar;
+  final bool punto;
+
+  @override
+  Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, r) {
-      // En el móvil se recortan 30 px decorativos de cada lado (las carpetas
-      // quedan enteras) para que todo se vea más grande.
-      final f = math.min(r.maxWidth / (_anchoDiseno - 60), (r.maxHeight - arriba) / _altoDiseno);
-      final ancho = _anchoDiseno * f;
-      final alto = math.max(r.maxHeight, _altoDiseno * f + arriba);
-      final y0 = arriba / f; // inicio del diseño (bajo la barra de estado)
-      final total = alto / f; // alto de la pantalla en unidades del diseño
-      // Las carpetas se alargan en vertical (marco y cristal; la ilustración y
-      // el rótulo conservan su proporción) para llenar la pantalla: las de
-      // arriba y las de los lados por igual, y DIETA ACTUAL, la principal, es
-      // la más alta. En la tableta conservan el tamaño de la imagen.
-      const sep = 28.0;
-      final inicioFilas = y0 + 222;
-      final disponible = math.max(0.0, total - 20 - 58 - inicioFilas);
-      final k = ((disponible - 2 * sep) / (275 + 502)).clamp(1.0, 2.6);
-      final kd = math.max(1.0, (502 * k + sep - 200) / 382);
-      final yFila1 = inicioFilas;
-      final yBloque = yFila1 + 278 * k + sep;
-      final ySup2 = yBloque + 242 * k + sep;
-      final yDieta = yBloque - 4;
-      final yPedestal = yDieta + 382 * kd + 10;
-      final yFin = math.max(ySup2 + 260 * k, yPedestal + 190);
-      final yEstado = yFin + 8;
-
-      final cajas = <_Pieza, Rect>{
-        _perfil: Rect.fromLTWH(_perfil.x0, yFila1, _perfil.w, _perfil.h * k),
-        _informes: Rect.fromLTWH(_informes.x0, yFila1, _informes.w, _informes.h * k),
-        _suplementacion: Rect.fromLTWH(_suplementacion.x0, yBloque, _suplementacion.w, _suplementacion.h * k),
-        _misDietas: Rect.fromLTWH(_misDietas.x0, yBloque, _misDietas.w, _misDietas.h * k),
-        _dieta: Rect.fromLTWH(_dieta.x0, yDieta, _dieta.w, _dieta.h * kd),
-        _compra: Rect.fromLTWH(_compra.x0, ySup2, _compra.w, _compra.h * k),
-        _evolucion: Rect.fromLTWH(_evolucion.x0, ySup2, _evolucion.w, _evolucion.h * k),
-      };
-      final ped = Rect.fromLTWH(390, yPedestal, 420, 190);
-
-      Widget capa(String a, double x, double y, double w, double h, {BoxFit fit = BoxFit.fill}) => Positioned(
-          left: x * f,
-          top: y * f,
-          width: w * f,
-          height: h * f + 0.5,
-          child: Image.asset('assets/portada/$a', fit: fit, excludeFromSemantics: true));
-
-      Widget zona(Key clave, String etiqueta, double x0, double y0, double x1, double y1, VoidCallback al) {
-        final w = math.max((x1 - x0) * f, 48.0), h = math.max((y1 - y0) * f, 48.0);
-        final cx = (x0 + x1) / 2 * f, cy = (y0 + y1) / 2 * f;
-        return Positioned(
-          left: cx - w / 2,
-          top: cy - h / 2,
-          width: w,
-          height: h,
-          child: Semantics(
-            button: true,
-            label: etiqueta,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                key: clave,
-                onTap: al,
-                borderRadius: BorderRadius.circular(18 * f + 6),
-                splashColor: Colors.white24,
-                highlightColor: Colors.white10,
+      final s = r.maxWidth;
+      final radio = BorderRadius.circular(s * 0.24);
+      return Semantics(
+        button: true,
+        label: etiqueta,
+        onTap: alPulsar,
+        excludeSemantics: true,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: radio,
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xCC17457E), Color(0xE6061A3A)],
+                ),
+                border: Border.all(color: Color.lerp(neon, Colors.white, 0.25)!, width: math.max(1.4, s * 0.035)),
+                boxShadow: [
+                  BoxShadow(color: neon.withValues(alpha: 0.65), blurRadius: s * 0.28),
+                  BoxShadow(color: neon.withValues(alpha: 0.25), blurRadius: s * 0.05, spreadRadius: s * 0.02),
+                ],
+              ),
+              child: Center(
+                child: Icon(icono, size: s * 0.56, color: Colors.white, shadows: [Shadow(color: neon, blurRadius: s * 0.18)]),
               ),
             ),
           ),
-        );
-      }
-
-      // Carpeta alargada: marco en tres partes (la central se estira) con su
-      // resplandor de neón y el contenido centrado sin deformar.
-      Widget carpetaAlta(_Pieza p) {
-        final r = cajas[p]!;
-        final hSup = p.corteSup, hInf = p.h - p.corteInf;
-        final hMed = r.height - hSup - hInf;
-        Widget marco() => Column(children: [
-              SizedBox(
-                  height: hSup * f,
-                  child: Image.asset('assets/portada/m_${p.nombre}_sup.png',
-                      fit: BoxFit.fill, width: double.infinity, excludeFromSemantics: true)),
-              SizedBox(
-                  height: hMed * f,
-                  child: Image.asset('assets/portada/m_${p.nombre}_med.png',
-                      fit: BoxFit.fill, width: double.infinity, excludeFromSemantics: true)),
-              SizedBox(
-                  height: hInf * f,
-                  child: Image.asset('assets/portada/m_${p.nombre}_inf.png',
-                      fit: BoxFit.fill, width: double.infinity, excludeFromSemantics: true)),
-            ]);
-        final yContenido = (r.height - p.ch) / 2 + 6;
-        return Positioned(
-          left: r.left * f,
-          top: r.top * f,
-          width: r.width * f,
-          height: r.height * f,
-          child: Stack(clipBehavior: Clip.none, children: [
-            if (estiloActual.resplandor)
-              Positioned.fill(
-                child: Opacity(
-                  opacity: 0.55 + 0.4 * estiloActual.intensidad,
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(sigmaX: 14 * f + 3, sigmaY: 14 * f + 3),
-                    child: marco(),
-                  ),
-                ),
-              ),
-            Positioned.fill(child: marco()),
+          if (punto)
             Positioned(
-              left: p.cx * f,
-              top: yContenido * f,
-              width: p.cw * f,
-              height: p.ch * f,
-              child: Image.asset('assets/portada/c_${p.nombre}.png', fit: BoxFit.fill, excludeFromSemantics: true),
-            ),
-          ]),
-        );
-      }
-
-      Widget carpeta(Carpeta c) {
-        final p = cajas.keys.firstWhere((x) => x.nombre == c.name);
-        final r = cajas[p]!;
-        return zona(Key('portada_${c.name}'), c.titulo, r.left, r.top, r.right, r.bottom, () => alAbrir(c));
-      }
-
-      final ySuelo = math.max(yFin - 100, total - 180);
-
-      return AnnotatedRegion<SystemUiOverlayStyle>(
-        // Hora y batería en blanco sobre el fondo del diseño.
-        value: SystemUiOverlayStyle.light,
-        child: Stack(children: [
-        // Fondo nítido a los lados (tableta): la misma textura futurista.
-        Positioned.fill(
-          child: Image.asset('assets/portada/fondo_lados.jpg', fit: BoxFit.cover, excludeFromSemantics: true),
-        ),
-        ListView(
-          padding: EdgeInsets.zero,
-          physics: const ClampingScrollPhysics(),
-          children: [
-            SizedBox(
-              width: r.maxWidth,
-              height: alto,
-              child: ClipRect(
-                child: OverflowBox(
-                  minWidth: ancho,
-                  maxWidth: ancho,
-                  child: SizedBox(
-                    width: ancho,
-                    height: alto,
-                    child: Stack(children: [
-                      // Fondo del diseño en toda la pantalla, sin estirar su
-                      // decoración: neblina central, suelo pulido con luces,
-                      // cabecera con la silueta, el batido y las mancuernas.
-                      Positioned(
-                        left: 0,
-                        top: (y0 + 300) * f,
-                        width: ancho,
-                        height: (ySuelo - y0 - 260) * f,
-                        child: _bordes(
-                            ancho > r.maxWidth + 2,
-                            Image.asset('assets/portada/fondo_medio.jpg',
-                                fit: BoxFit.cover, alignment: Alignment.topCenter, excludeFromSemantics: true)),
-                      ),
-                      Positioned(
-                        left: 0,
-                        top: ySuelo * f,
-                        width: ancho,
-                        bottom: 0,
-                        child: _fundido(
-                            arriba: true,
-                            abajo: false,
-                            child: _bordes(
-                                ancho > r.maxWidth + 2,
-                                Image.asset('assets/portada/fondo_suelo.jpg',
-                                    fit: BoxFit.fill, excludeFromSemantics: true))),
-                      ),
-                      // Continuación bajo la barra de estado (reflejo del cielo).
-                      if (y0 > 0)
-                        Positioned(
-                          left: 0,
-                          top: 0,
-                          width: ancho,
-                          height: arriba + 1,
-                          child: Transform.flip(
-                            flipY: true,
-                            child: Image.asset('assets/portada/fondo_arriba.jpg',
-                                fit: BoxFit.fitWidth, alignment: Alignment.topCenter, excludeFromSemantics: true),
-                          ),
-                        ),
-                      Positioned(
-                        left: 0,
-                        top: y0 * f,
-                        width: ancho,
-                        height: _altoArriba * f,
-                        child: _fundido(
-                            arriba: false,
-                            abajo: true,
-                            child: _bordes(
-                                ancho > r.maxWidth + 2,
-                                Image.asset('assets/portada/fondo_arriba.jpg',
-                                    fit: BoxFit.fill, excludeFromSemantics: true),
-                                borde: 0.03)),
-                      ),
-                      // Detalle futurista nítido sobre la neblina: haces de luz,
-                      // partículas y rejilla del suelo en perspectiva.
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: CustomPaint(
-                              painter: _Ambiente(escala: f, horizonte: (yFin - 60) * f, inicio: (y0 + 380) * f)),
-                        ),
-                      ),
-                      // Decoración de los lados, a su escala.
-                      if (ancho > r.maxWidth + 2) capa('d_planta_izq.png', 0, y0 + 340, 140, 250),
-                      if (ancho > r.maxWidth + 2) capa('d_planta_der.png', 1120, yBloque + 120, 85, 180),
-                      if (ancho > r.maxWidth + 2) capa('d_lampara_izq.png', 0, ySup2 + 40, 70, 280),
-                      if (ancho > r.maxWidth + 2) capa('d_lampara_der.png', 1140, ySup2 + 120, 65, 170),
-                      for (final p in cajas.keys) carpetaAlta(p),
-                      capa('p_pedestal.png', ped.left, ped.top, ped.width, ped.height),
-                      // Marca (accesible) y versión instalada.
-                      Positioned(
-                        left: 365 * f,
-                        top: arriba,
-                        width: 470 * f,
-                        height: 215 * f,
-                        child: Semantics(
-                            container: true, label: 'NUTRIAPP IA', header: true, child: const SizedBox.expand()),
-                      ),
-                      Positioned(
-                        right: 40 * f,
-                        top: arriba + 158 * f,
-                        child: Text(version,
-                            key: const Key('version_portada'),
-                            style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.6),
-                                fontSize: math.max(8, 22 * f),
-                                fontWeight: FontWeight.w700)),
-                      ),
-                      if (hayAvisos)
-                        Positioned(
-                          left: (1004 - 13) * f,
-                          top: arriba + (66 - 13) * f,
-                          width: 26 * f,
-                          height: 26 * f,
-                          child: const DecoratedBox(
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: RadialGradient(colors: [Color(0xFFFF6B6B), Color(0xFFD10A12)]),
-                              boxShadow: [BoxShadow(color: Color(0x99FF2D3D), blurRadius: 6)],
-                            ),
-                          ),
-                        ),
-                      // Mes vigente y estado del plan, bajo el holograma IA.
-                      Positioned(
-                        left: 300 * f,
-                        width: 605 * f,
-                        top: yEstado * f,
-                        height: 40 * f + 18,
-                        child: _EstadoPlan(plan: planDelMes, titulo: tituloDietaDelMes(fecha), escala: f),
-                      ),
-                      // Zonas táctiles.
-                      zona(const Key('boton_inicio'), 'Inicio', 48, y0 + 38, 172, y0 + 148, () {}),
-                      zona(const Key('boton_avisos'), 'Avisos', 918, y0 + 38, 1032, y0 + 148, alAvisos ?? () {}),
-                      zona(const Key('boton_ajustes'), 'Ajustes', 1043, y0 + 38, 1160, y0 + 148, alAjustes ?? () {}),
-                      for (final c in [
-                        Carpeta.perfil,
-                        Carpeta.informes,
-                        Carpeta.suplementacion,
-                        Carpeta.dietaActual,
-                        Carpeta.misDietas,
-                        Carpeta.compra,
-                        Carpeta.evolucion,
-                      ])
-                        carpeta(c),
-                      zona(const Key('boton_buscar_alimentos'), 'Buscar y analizar cualquier alimento con la IA',
-                          ped.left + 40, ped.top, ped.right - 40, ped.bottom, alBuscarAlimentos),
-                    ]),
-                  ),
+              right: s * 0.14,
+              top: s * 0.12,
+              child: Container(
+                width: s * 0.2,
+                height: s * 0.2,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: const Color(0xFFFF2D3A),
+                  border: Border.all(color: Colors.white, width: 1),
+                  boxShadow: const [BoxShadow(color: Color(0xAAFF2D3A), blurRadius: 6)],
                 ),
               ),
             ),
-          ],
-        ),
-      ]),
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(key: clave, onTap: alPulsar, borderRadius: radio, splashColor: neon.withValues(alpha: 0.3)),
+            ),
+          ),
+        ]),
       );
     });
   }
 }
 
-/// Ambiente futurista del fondo en las zonas libres (sin tapar nada).
-class _Ambiente extends CustomPainter {
-  const _Ambiente({required this.escala, required this.horizonte, required this.inicio});
+/// Marca: hojas verdes, NUTRIAPP en relieve, línea de pulso con «IA» y lema.
+class _Marca extends StatelessWidget {
+  const _Marca();
 
-  final double escala;
+  @override
+  Widget build(BuildContext context) {
+    // Composición de tamaño fijo (300 × 172) que se ajusta a su caja sin
+    // deformarse: todo es texto y dibujo vectorial salvo las hojas.
+    return MediaQuery.withNoTextScaling(
+      child: FittedBox(
+        fit: BoxFit.contain,
+        child: SizedBox(
+          width: 300,
+          height: 172,
+          child: Stack(alignment: Alignment.topCenter, children: [
+            Positioned(
+              top: 0,
+              height: 46,
+              child: Image.asset('assets/portada/logo_hojas.png',
+                  fit: BoxFit.contain, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+            ),
+            Positioned(
+              top: 34,
+              left: 0,
+              right: 0,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Stack(children: [
+                  // Contorno oscuro para el relieve.
+                  Row(mainAxisSize: MainAxisSize.min, children: [_contorno('NUTRI'), _contorno('APP')]),
+                  Row(mainAxisSize: MainAxisSize.min, children: [
+                    _degradado('NUTRI', const [Color(0xFFFFFFFF), Color(0xFFDCE8F5), Color(0xFF8FA6C0)]),
+                    _degradado('APP', const [Color(0xFFE8FF6A), Color(0xFF8BE81E), Color(0xFF2FA80A)]),
+                  ]),
+                ]),
+              ),
+            ),
+            const Positioned(top: 98, left: 4, right: 4, height: 30, child: _Pulso()),
+            const Positioned(
+              top: 140,
+              left: 0,
+              right: 0,
+              child: Text(
+                'Nutrición Inteligente y Personalizada',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Montserrat',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15.5,
+                  color: Colors.white,
+                  shadows: [
+                    Shadow(color: Color(0xFF020A1C), blurRadius: 4),
+                    Shadow(color: Color(0x8842D8FF), blurRadius: 10),
+                  ],
+                ),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  static const _estiloMarca = TextStyle(
+    fontFamily: 'Montserrat',
+    fontWeight: FontWeight.w900,
+    fontStyle: FontStyle.italic,
+    fontSize: 52,
+    letterSpacing: -0.5,
+    height: 1.1,
+  );
+
+  static Widget _contorno(String t) => Text(t,
+      style: _estiloMarca.copyWith(
+          foreground: Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 5
+            ..strokeJoin = StrokeJoin.round
+            ..color = const Color(0xFF04122C)));
+
+  static Widget _degradado(String t, List<Color> colores) => ShaderMask(
+        blendMode: BlendMode.srcIn,
+        shaderCallback: (r) => LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: colores,
+        ).createShader(r),
+        child: Text(t, style: _estiloMarca.copyWith(color: Colors.white)),
+      );
+}
+
+/// Línea de pulso verde a ambos lados del distintivo «IA».
+class _Pulso extends StatelessWidget {
+  const _Pulso();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(children: [
+      const Expanded(child: CustomPaint(painter: _PintorPulso(false))),
+      Container(
+        width: 40,
+        height: 28,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: const Color(0xE6061A3A),
+          borderRadius: BorderRadius.circular(7),
+          border: Border.all(color: const Color(0xFF7CFF4F), width: 1.6),
+          boxShadow: const [BoxShadow(color: Color(0x997CFF4F), blurRadius: 8)],
+        ),
+        child: const Text('IA',
+            style: TextStyle(
+                fontFamily: 'Montserrat', fontWeight: FontWeight.w900, fontSize: 17, color: Colors.white)),
+      ),
+      const Expanded(child: CustomPaint(painter: _PintorPulso(true))),
+    ]);
+  }
+}
+
+class _PintorPulso extends CustomPainter {
+  const _PintorPulso(this.espejo);
+  final bool espejo;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final y = s.height / 2;
+    // Trazado de electrocardiograma (de fuera hacia el distintivo).
+    final pts = <Offset>[
+      Offset(0, y),
+      Offset(s.width * 0.38, y),
+      Offset(s.width * 0.46, y - s.height * 0.42),
+      Offset(s.width * 0.53, y + s.height * 0.40),
+      Offset(s.width * 0.60, y - s.height * 0.20),
+      Offset(s.width * 0.66, y),
+      Offset(s.width, y),
+    ];
+    final p = Path();
+    for (var i = 0; i < pts.length; i++) {
+      final o = espejo ? Offset(s.width - pts[i].dx, pts[i].dy) : pts[i];
+      if (i == 0) {
+        p.moveTo(o.dx, o.dy);
+      } else {
+        p.lineTo(o.dx, o.dy);
+      }
+    }
+    final grad = LinearGradient(
+      colors: espejo
+          ? const [Color(0xFF7CFF4F), Color(0x007CFF4F)]
+          : const [Color(0x007CFF4F), Color(0xFF7CFF4F)],
+    ).createShader(Offset.zero & s);
+    canvas.drawPath(
+        p,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 4
+          ..shader = grad
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawPath(
+        p,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.8
+          ..strokeJoin = StrokeJoin.round
+          ..shader = grad);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PintorPulso o) => o.espejo != espejo;
+}
+
+/// Fondo de la portada: cabecera del diseño (silueta anatómica, mancuernas,
+/// batido y plantas) sin la marca ni los pulsadores, textura holográfica
+/// nítida, arcos de luz, suelo en perspectiva y decoración en los bordes.
+class _Fondo extends StatelessWidget {
+  const _Fondo({required this.d});
+  final DistribucionPortada d;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, r) {
+      final w = r.maxWidth, h = r.maxHeight;
+      final altoCab = w * 640 / 1205; // proporción original, sin estirar
+      final ref = d.modo == ModoPortada.vertical ? w : h * 0.9;
+      final horizonte = d.holograma.top + d.holograma.height * 0.55;
+      return IgnorePointer(
+        child: Stack(children: [
+          const Positioned.fill(child: FondoFuturista()),
+          Positioned.fill(
+            child: Image.asset('assets/portada/fondo_medio.jpg',
+                fit: BoxFit.cover, alignment: Alignment.topCenter, excludeFromSemantics: true),
+          ),
+          Positioned(
+            left: 0,
+            top: 0,
+            width: w,
+            height: altoCab,
+            child: ShaderMask(
+              blendMode: BlendMode.dstIn,
+              shaderCallback: (b) => const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.white, Colors.white, Colors.transparent],
+                stops: [0, 0.62, 1],
+              ).createShader(b),
+              child: Image.asset('assets/portada/fondo_cabecera.jpg',
+                  fit: BoxFit.fill, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+            ),
+          ),
+          Positioned.fill(
+            child: CustomPaint(painter: _Ambiente(horizonte: math.min(horizonte, h - 40), arriba: d.cabecera.top)),
+          ),
+          // Decoración en los bordes, con su proporción original.
+          Positioned(
+              left: 0,
+              top: d.cabecera.bottom + ref * 0.02,
+              width: ref * 0.11,
+              height: ref * 0.11 * 250 / 140,
+              child: _deco('d_planta_izq.png')),
+          Positioned(
+              right: 0,
+              top: d.cabecera.bottom + ref * 0.30,
+              width: ref * 0.07,
+              height: ref * 0.07 * 180 / 85,
+              child: _deco('d_planta_der.png')),
+          Positioned(
+              left: 0,
+              bottom: h - horizonte - ref * 0.05,
+              width: ref * 0.055,
+              height: ref * 0.055 * 280 / 70,
+              child: _deco('d_lampara_izq.png')),
+          Positioned(
+              right: 0,
+              bottom: h - horizonte - ref * 0.07,
+              width: ref * 0.052,
+              height: ref * 0.052 * 170 / 65,
+              child: _deco('d_lampara_der.png')),
+        ]),
+      );
+    });
+  }
+
+  Widget _deco(String a) => Opacity(
+        opacity: 0.9,
+        child: Image.asset('assets/portada/$a', fit: BoxFit.contain, excludeFromSemantics: true),
+      );
+}
+
+/// Arcos de luz del techo, haces verticales, suelo pulido en perspectiva con
+/// reflejos de colores y partículas: todo vectorial y nítido.
+class _Ambiente extends CustomPainter {
+  const _Ambiente({required this.horizonte, required this.arriba});
+
   final double horizonte;
-  final double inicio;
+  final double arriba;
 
   @override
   void paint(Canvas canvas, Size s) {
     final k = estiloActual.resplandor ? 0.5 + 0.5 * estiloActual.intensidad : 0.35;
+    final w = s.width, h = s.height;
+    // Arcos luminosos del techo (túnel holográfico).
+    for (final (f, a) in [(0.78, 0.55), (0.96, 0.35)]) {
+      final rect = Rect.fromCenter(center: Offset(w / 2, arriba + w * 0.30), width: w * f * 1.6, height: w * f * 0.9);
+      canvas.drawArc(
+          rect,
+          math.pi * 1.06,
+          math.pi * 0.88,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.2
+            ..color = const Color(0xFF8CEBFF).withValues(alpha: a * k)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5));
+    }
     // Haces de luz verticales suaves.
-    for (final (x, w) in [(0.30, 70.0), (0.70, 70.0), (0.5, 120.0)]) {
-      final r = Rect.fromLTWH(s.width * x - w * escala, inicio, 2 * w * escala, horizonte - inicio);
+    for (final (x, ancho) in [(0.30, 0.07), (0.70, 0.07), (0.5, 0.12)]) {
+      final r = Rect.fromLTWH(w * (x - ancho), arriba, 2 * ancho * w, horizonte - arriba);
       canvas.drawRect(
           r,
           Paint()
@@ -382,81 +542,58 @@ class _Ambiente extends CustomPainter {
               end: Alignment.bottomCenter,
               colors: [
                 const Color(0x0042D8FF),
-                const Color(0x2242D8FF).withValues(alpha: 0.13 * k),
+                const Color(0xFF42D8FF).withValues(alpha: 0.10 * k),
                 const Color(0x0042D8FF),
               ],
             ).createShader(r));
     }
-    // Rejilla del suelo pulido en perspectiva.
+    // Suelo pulido: rejilla en perspectiva.
     final linea = Paint()
       ..strokeWidth = 1
-      ..color = const Color(0xFF7FE8FF).withValues(alpha: 0.18 * k);
-    final cx = s.width / 2;
+      ..color = const Color(0xFF7FE8FF).withValues(alpha: 0.16 * k);
+    final cx = w / 2;
     for (var i = -12; i <= 12; i++) {
-      canvas.drawLine(Offset(cx + i * s.width * 0.035, horizonte), Offset(cx + i * s.width * 0.20, s.height), linea);
+      canvas.drawLine(Offset(cx + i * w * 0.035, horizonte), Offset(cx + i * w * 0.20, h), linea);
     }
     for (var j = 1; j <= 10; j++) {
       final t = math.pow(j / 10, 1.7).toDouble();
-      final y = horizonte + (s.height - horizonte) * t;
-      canvas.drawLine(Offset(0, y), Offset(s.width, y), linea);
+      final y = horizonte + (h - horizonte) * t;
+      canvas.drawLine(Offset(0, y), Offset(w, y), linea);
+    }
+    // Reflejos de colores en el suelo (como las luces del diseño).
+    for (final (x, color) in [
+      (0.08, const Color(0xFFFFA63D)),
+      (0.30, const Color(0xFF3FD8FF)),
+      (0.70, const Color(0xFF3FD8FF)),
+      (0.92, const Color(0xFF7CFF4F)),
+    ]) {
+      final r = Rect.fromCenter(center: Offset(w * x, h - 6), width: w * 0.26, height: 46);
+      canvas.drawOval(
+          r,
+          Paint()
+            ..shader = RadialGradient(colors: [color.withValues(alpha: 0.42 * k), color.withValues(alpha: 0)])
+                .createShader(r));
     }
     // Partículas de luz.
     final rnd = math.Random(11);
     final p = Paint();
-    for (var i = 0; i < 70; i++) {
-      final y = inicio + rnd.nextDouble() * (s.height - inicio);
-      final x = rnd.nextDouble() * s.width;
+    for (var i = 0; i < 80; i++) {
+      final y = arriba + rnd.nextDouble() * (h - arriba);
+      final x = rnd.nextDouble() * w;
       p.color = Colors.white.withValues(alpha: (0.10 + rnd.nextDouble() * 0.35) * k);
-      canvas.drawCircle(Offset(x, y), (0.8 + rnd.nextDouble() * 1.8) * escala * 3, p);
+      canvas.drawCircle(Offset(x, y), 0.6 + rnd.nextDouble() * 1.4, p);
     }
   }
 
   @override
-  bool shouldRepaint(covariant _Ambiente o) => o.escala != escala || o.horizonte != horizonte || o.inicio != inicio;
+  bool shouldRepaint(covariant _Ambiente o) => o.horizonte != horizonte || o.arriba != arriba;
 }
 
-/// Funde el borde superior o inferior de una parte del fondo con la
-/// continuación (sin cortes visibles).
-/// En pantallas más anchas que el diseño (tableta) funde los laterales del
-/// fondo con la textura de los lados para que no se vea ningún corte.
-Widget _bordes(bool lleno, Widget child, {double borde = 0.13}) {
-  if (lleno) return child;
-  return ShaderMask(
-    blendMode: BlendMode.dstIn,
-    shaderCallback: (r) => LinearGradient(
-      colors: const [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
-      stops: [0, borde, 1 - borde, 1],
-    ).createShader(r),
-    child: child,
-  );
-}
-
-Widget _fundido({required bool arriba, required bool abajo, required Widget child}) {
-  if (!arriba && !abajo) return child;
-  return ShaderMask(
-    blendMode: BlendMode.dstIn,
-    shaderCallback: (b) => LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [
-        arriba ? const Color(0x00FFFFFF) : Colors.white,
-        Colors.white,
-        Colors.white,
-        abajo ? const Color(0x00FFFFFF) : Colors.white,
-      ],
-      stops: [0, arriba ? 0.18 : 0, abajo ? 0.62 : 1, 1],
-    ).createShader(b),
-    child: child,
-  );
-}
-
-/// Estado real del plan del mes (con el mes vigente) bajo el holograma IA.
 class _EstadoPlan extends StatelessWidget {
-  const _EstadoPlan({this.plan, required this.titulo, required this.escala});
+  const _EstadoPlan({this.plan, required this.titulo});
 
   final Future<PlanMensual?>? plan;
   final String titulo;
-  final double escala;
 
   @override
   Widget build(BuildContext context) {
@@ -468,9 +605,9 @@ class _EstadoPlan extends StatelessWidget {
         return Center(
           child: Container(
             key: Key(p == null ? 'estado_dieta_pendiente' : 'estado_dieta_vigente'),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(
-              color: const Color(0xAA06213F),
+              color: const Color(0xCC06213F),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: neonCian.withValues(alpha: 0.8)),
               boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.35), blurRadius: 8)],
@@ -481,13 +618,18 @@ class _EstadoPlan extends StatelessWidget {
                 Text(titulo,
                     key: const Key('titulo_mes_portada'),
                     style: const TextStyle(
-                        color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900, letterSpacing: 0.6)),
+                        fontFamily: 'Montserrat',
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.6)),
                 const SizedBox(width: 8),
                 Icon(p == null ? Icons.schedule_rounded : Icons.event_available_rounded,
-                    color: p == null ? const Color(0xFFFFC94D) : const Color(0xFF7CFF4F), size: 14),
+                    color: p == null ? const Color(0xFFFFC94D) : const Color(0xFF7CFF4F), size: 15),
                 const SizedBox(width: 4),
                 Text(estado,
-                    style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700)),
+                    style: const TextStyle(
+                        fontFamily: 'Montserrat', color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
               ]),
             ),
           ),

@@ -16,53 +16,59 @@ class BarraInferior extends StatelessWidget {
   final Carpeta activa;
   final ValueChanged<Carpeta> alSeleccionar;
 
+  /// Alto de la barra según la pantalla: más compacta en móviles en
+  /// horizontal y mayor en tabletas.
+  static double altoPara(Size s) =>
+      s.height < 520 ? 56 : (s.shortestSide * 0.17).clamp(66.0, 92.0);
+
   @override
   Widget build(BuildContext context) {
+    final alto = altoPara(MediaQuery.sizeOf(context));
+    final portada = activa == Carpeta.inicio;
     Widget elemento(Carpeta c) => Expanded(
           flex: 10,
           child: _Elemento(
             key: Key('barra_${c.name}'),
             carpeta: c,
+            alto: alto,
             activa: c == activa || (c == Carpeta.perfil && activa == Carpeta.evolucion),
             alPulsar: () => alSeleccionar(c),
           ),
         );
-    return Container(
-      color: azulNoche,
+    return DecoratedBox(
+      // En la portada la barra flota sobre el fondo holográfico.
+      decoration: BoxDecoration(
+        color: portada ? null : azulNoche,
+        gradient: portada
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x00040E24), Color(0xCC040E24)],
+              )
+            : null,
+      ),
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(0, 4, 0, 6),
-          child: Container(
-            height: 76,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(26),
-              // Cristal oscuro con borde de neón y brillo cálido en los
-              // extremos, como en el diseño de referencia.
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0xFF0F4C86), Color(0xFF082A55), Color(0xFF061B38)],
+          padding: EdgeInsets.fromLTRB(6, alto * 0.10, 6, 6),
+          child: SizedBox(
+            height: alto,
+            child: Stack(clipBehavior: Clip.none, children: [
+              Positioned.fill(child: CustomPaint(painter: _PintorBarra(alto))),
+              Row(
+                children: [
+                  for (final c in Carpeta.barraIzquierda) elemento(c),
+                  Expanded(
+                    flex: 13,
+                    child: _BotonInicio(
+                        alto: alto,
+                        activa: portada,
+                        alPulsar: () => alSeleccionar(Carpeta.inicio)),
+                  ),
+                  for (final c in Carpeta.barraDerecha) elemento(c),
+                ],
               ),
-              border: Border.all(color: const Color(0xFF7FE8FF), width: 1.6),
-              boxShadow: [
-                BoxShadow(color: neonCian.withValues(alpha: 0.45), blurRadius: 14),
-                const BoxShadow(color: Color(0x88FFB02E), blurRadius: 12, offset: Offset(-150, 6)),
-                const BoxShadow(color: Color(0x88FFB02E), blurRadius: 12, offset: Offset(150, 6)),
-              ],
-            ),
-            child: Row(
-              children: [
-                for (final c in Carpeta.barraIzquierda) elemento(c),
-                Expanded(
-                  flex: 10,
-                  child: _BotonInicio(
-                      activa: activa == Carpeta.inicio,
-                      alPulsar: () => alSeleccionar(Carpeta.inicio)),
-                ),
-                for (final c in Carpeta.barraDerecha) elemento(c),
-              ],
-            ),
+            ]),
           ),
         ),
       ),
@@ -70,15 +76,82 @@ class BarraInferior extends StatelessWidget {
   }
 }
 
+/// Cristal de la barra con borde de neón en degradado (naranja, cian y
+/// verde) y resplandor, como la barra holográfica del diseño.
+class _PintorBarra extends CustomPainter {
+  _PintorBarra(this.alto);
+  final double alto;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final r = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(alto * 0.36));
+    const neon = SweepGradient(
+      center: Alignment.center,
+      colors: [
+        Color(0xFF3FE6FF),
+        Color(0xFF7CFF4F),
+        Color(0xFF3FE6FF),
+        Color(0xFFFFA63D),
+        Color(0xFF3FE6FF),
+      ],
+      stops: [0.0, 0.12, 0.5, 0.62, 1.0],
+    );
+    final rect = Offset.zero & s;
+    canvas.drawRRect(
+        r,
+        Paint()
+          ..shader = neon.createShader(rect)
+          ..maskFilter = MaskFilter.blur(BlurStyle.outer, alto * 0.14));
+    canvas.drawRRect(
+        r,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xE6145A9E), Color(0xF00A2D5E), Color(0xF5061B3B)],
+          ).createShader(rect));
+    // Brillo superior del cristal.
+    canvas.save();
+    canvas.clipRRect(r);
+    final banda = Rect.fromLTWH(0, 0, s.width, s.height * 0.42);
+    canvas.drawRect(
+        banda,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Colors.white.withValues(alpha: 0.18), Colors.white.withValues(alpha: 0)],
+          ).createShader(banda));
+    canvas.restore();
+    canvas.drawRRect(
+        r,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..shader = neon.createShader(rect));
+    canvas.drawRRect(
+        r.deflate(2.2),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 0.8
+          ..color = Colors.white.withValues(alpha: 0.45));
+  }
+
+  @override
+  bool shouldRepaint(covariant _PintorBarra o) => o.alto != alto;
+}
+
 class _Elemento extends StatelessWidget {
   const _Elemento({
     super.key,
     required this.carpeta,
+    required this.alto,
     required this.activa,
     required this.alPulsar,
   });
 
   final Carpeta carpeta;
+  final double alto;
   final bool activa;
   final VoidCallback alPulsar;
 
@@ -108,26 +181,31 @@ class _Elemento extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               SizedBox(
-                height: 30,
+                height: alto * 0.42,
                 child: Image.asset('assets/barra/${c.name}.png',
+                    filterQuality: FilterQuality.medium,
                     fit: BoxFit.contain,
                     excludeFromSemantics: true,
                     errorBuilder: (context, error, pila) => Icon(c.icono, color: Colors.white, size: 24)),
               ),
               const SizedBox(height: 2),
-              FittedBox(
+              Flexible(
+                child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  c.etiquetaBarra,
+                  alto < 60 ? c.etiquetaCorta : c.etiquetaBarra,
                   textAlign: TextAlign.center,
-                  maxLines: 2,
-                  style: const TextStyle(
-                    fontSize: 9,
+                  maxLines: alto < 60 ? 1 : 2,
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: (alto * 0.118).clamp(8.0, 11.5),
                     height: 1.05,
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
+                    shadows: const [Shadow(color: Color(0xCC000814), blurRadius: 3)],
                   ),
                 ),
+              ),
               ),
             ],
           ),
@@ -140,8 +218,9 @@ class _Elemento extends StatelessWidget {
 /// Botón INICIO central: casa de neón en un pulsador de cristal que
 /// sobresale de la barra.
 class _BotonInicio extends StatelessWidget {
-  const _BotonInicio({required this.activa, required this.alPulsar});
+  const _BotonInicio({required this.alto, required this.activa, required this.alPulsar});
 
+  final double alto;
   final bool activa;
   final VoidCallback alPulsar;
 
@@ -156,38 +235,45 @@ class _BotonInicio extends StatelessWidget {
         key: const Key('barra_inicio'),
         behavior: HitTestBehavior.opaque,
         onTap: alPulsar,
-        child: Center(
+        child: OverflowBox(
+          maxHeight: alto * 1.32,
+          alignment: Alignment.bottomCenter,
           child: AnimatedScale(
             duration: const Duration(milliseconds: 260),
             curve: Curves.easeOutBack,
             scale: activa ? 1.06 : 1.0,
             child: Container(
-              width: 64,
-              height: 70,
+              width: alto * 1.08,
+              height: alto * 1.22,
+              margin: EdgeInsets.only(bottom: alto * 0.04),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
+                borderRadius: BorderRadius.circular(alto * 0.26),
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [Color(0xFF2A6FD0), Color(0xFF0E3478)],
                 ),
-                border: Border.all(color: neonCian, width: 2),
-                boxShadow: [BoxShadow(color: neonCian.withValues(alpha: activa ? 0.8 : 0.5), blurRadius: activa ? 18 : 12)],
+                border: Border.all(color: const Color(0xFF9FF4FF), width: 2.2),
+                boxShadow: [
+                  BoxShadow(color: neonCian.withValues(alpha: activa ? 0.9 : 0.55), blurRadius: activa ? 22 : 14),
+                  BoxShadow(color: neonCian.withValues(alpha: 0.35), blurRadius: 3, spreadRadius: 1),
+                ],
               ),
-              padding: const EdgeInsets.all(3),
+              padding: EdgeInsets.all(alto * 0.08),
               child: FittedBox(
                 child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Image.asset('assets/barra/inicio.png',
                       height: 38,
+                      filterQuality: FilterQuality.medium,
                       fit: BoxFit.contain,
                       excludeFromSemantics: true,
                       errorBuilder: (context, error, pila) => const Icon(Icons.home_outlined,
                           color: Colors.white, size: 34, shadows: [Shadow(color: neonCian, blurRadius: 10)])),
-                  const 
-                  Text('INICIO',
+                  const Text('INICIO',
                       style: TextStyle(
+                          fontFamily: 'Montserrat',
                           color: Colors.white,
                           fontSize: 11,
                           fontWeight: FontWeight.w900,

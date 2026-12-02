@@ -281,6 +281,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
       },
       child: Scaffold(
         backgroundColor: _activa == Carpeta.inicio ? azulNoche : _activa.fondoInterior,
+        // En la portada el fondo holográfico continúa bajo la barra inferior.
+        extendBody: _activa == Carpeta.inicio,
         body: Stack(
           children: [
             Positioned.fill(
