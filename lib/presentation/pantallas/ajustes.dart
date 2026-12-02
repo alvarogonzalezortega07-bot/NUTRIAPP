@@ -401,8 +401,15 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                 child: const Row(children: [
                   Icon(Icons.settings_rounded, color: Colors.white),
                   SizedBox(width: 8),
-                  Text('AJUSTES',
-                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18, letterSpacing: 0.6)),
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text('AJUSTES',
+                          maxLines: 1,
+                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18, letterSpacing: 0.6)),
+                    ),
+                  ),
                 ]),
               ),
             ),

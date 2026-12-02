@@ -31,7 +31,7 @@ Widget _filaCristal({required IconData icono, required Widget titulo, Widget? de
           Icon(icono, color: _azul, size: 20),
           const SizedBox(width: 10),
           Expanded(child: titulo),
-          if (derecha != null) ...[const SizedBox(width: 6), derecha],
+          if (derecha != null) ...[const SizedBox(width: 6), Flexible(child: Align(alignment: Alignment.centerRight, child: derecha))],
         ]),
       ),
     );
@@ -327,10 +327,15 @@ class _PanelSaludState extends State<PanelSalud> {
     }
   }
 
-  Widget _estadoTexto(String t, Color c, {IconData? icono}) => Row(mainAxisSize: MainAxisSize.min, children: [
-        if (icono != null) ...[Icon(icono, color: c, size: 16), const SizedBox(width: 3)],
-        Text(t, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: c)),
-      ]);
+  Widget _estadoTexto(String t, Color c, {IconData? icono}) => Text.rich(
+        TextSpan(children: [
+          if (icono != null) WidgetSpan(alignment: PlaceholderAlignment.middle, child: Icon(icono, color: c, size: 16)),
+          if (icono != null) const TextSpan(text: ' '),
+          TextSpan(text: t),
+        ]),
+        textAlign: TextAlign.right,
+        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: c),
+      );
 
   @override
   Widget build(BuildContext context) {
