@@ -125,7 +125,7 @@ class PantallaInicio extends StatelessWidget {
     return [
       Positioned.fromRect(
         rect: d.logo,
-        child: Semantics(header: true, label: 'NUTRIAPP IA', excludeSemantics: true, child: const _Marca()),
+        child: Semantics(container: true, header: true, label: 'NUTRIAPP IA', excludeSemantics: true, child: const _Marca()),
       ),
       Positioned(
         left: c.left + m,

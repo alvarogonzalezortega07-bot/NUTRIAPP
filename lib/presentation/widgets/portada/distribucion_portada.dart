@@ -93,7 +93,7 @@ class DistribucionPortada {
     final m = _c(anchoUtil * 0.035, 8, 40);
     final g = _c(anchoUtil * 0.03, 8, 28);
     var cabeceraAlto = _c(anchoUtil * 0.30, 104, 230);
-    final boton = _c(anchoUtil * 0.12, 44, 72);
+    final boton = _c(anchoUtil * 0.12, 48, 72);
     const estadoAlto = 30.0;
 
     // Ancho del contenido: no más ancho de lo que el alto permite para que
@@ -117,7 +117,7 @@ class DistribucionPortada {
       sobra = (hs - hsMax) * (2 + r1);
       hs = hsMax;
     }
-    var h1 = math.min(hs * r1, sup * 1.15);
+    final h1 = math.min(hs * r1, sup * 1.15);
     sobra += hs * r1 - h1;
     if (hs < hsMin) hs = hsMin;
     // Lo que sobra se reparte: separaciones algo mayores, cabecera mayor y
@@ -161,7 +161,7 @@ class DistribucionPortada {
       boton: boton,
       logo: Rect.fromCenter(
           center: Offset(xc, arriba + cabeceraAlto * 0.52),
-          width: math.max(logoAncho, anchoUtil * 0.5),
+          width: math.max(logoAncho, 100),
           height: cabeceraAlto * 0.96),
       carpetas: carpetas,
       holograma: holograma,
@@ -176,7 +176,7 @@ class DistribucionPortada {
     final m = _c(anchoUtil * 0.025, 10, 48);
     final g = _c(util * 0.025, 6, 22);
     final cabeceraAlto = _c(util * 0.21, 52, 170);
-    final boton = _c(cabeceraAlto * 0.62, 44, 64);
+    final boton = _c(cabeceraAlto * 0.62, 48, 64);
     const estadoAlto = 28.0;
 
     final disponible = util - cabeceraAlto - estadoAlto - g;
@@ -208,7 +208,7 @@ class DistribucionPortada {
       boton: boton,
       logo: Rect.fromCenter(
           center: Offset(xc, arriba + cabeceraAlto * 0.5),
-          width: math.min(logoAncho, cabeceraAlto * 3.6),
+          width: math.max(100, math.min(logoAncho, cabeceraAlto * 3.6)),
           height: cabeceraAlto * 0.94),
       carpetas: carpetas,
       holograma: holograma,
