@@ -41,4 +41,5 @@ referencia: lienzo «NUTRIAPP — Diseño smartphone y tablet».
 - HECHO: publicación sin correos: una sola release fija «actual» en NUTRIAPP-actualizaciones cuyos archivos se sustituyen (no crear releases nuevas).
 - HECHO: iconos de estilo IA/holográfico (referencia del usuario): escenas propias por apartado, colores vivos.
 - DECISIÓN (v140): el apartado ESCÁNER DE ALIMENTOS se eliminó a petición del usuario (pantalla, servicio, Open Food Facts, mobile_scanner y permiso de cámara). EVOLUCIÓN Y PROGRESO ocupa su lugar en la portada y en la barra inferior. La portada usa las imágenes del diseño de referencia (assets/portada) con zonas táctiles encima.
+- DECISIÓN (v16x): portada con piezas separadas — carpetas dibujadas con Flutter (CarpetaHolografica), ilustraciones HD (assets/portada/ilu_*), rótulos y marca con Montserrat (OFL, assets/fonts), holograma IA vectorial y distribución calculada (DistribucionPortada, vertical/horizontal) probada en 13 formatos (test/presentation, capturas portada_*). Copia previa en la rama respaldo-v161.
 - Siguientes: notificaciones (comidas, hidratación, nuevo mes), modo oscuro, multiperfil con PIN, sincronización cifrada, recetario.

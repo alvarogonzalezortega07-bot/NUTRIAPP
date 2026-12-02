@@ -59,7 +59,7 @@ class BarraInferior extends StatelessWidget {
                 children: [
                   for (final c in Carpeta.barraIzquierda) elemento(c),
                   Expanded(
-                    flex: 13,
+                    flex: 11,
                     child: _BotonInicio(
                         alto: alto,
                         activa: portada,
