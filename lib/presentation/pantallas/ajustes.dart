@@ -321,7 +321,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         if (!didPop) Navigator.pop(context, _restaurado);
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFEAF3FB),
+        backgroundColor: const Color(0xFF3F86CF),
         body: Stack(children: [
           const Positioned.fill(child: FondoConfort(carpeta: Carpeta.inicio)),
           Column(children: [
@@ -370,9 +370,11 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   Widget _cabecera() {
     const azul = Color(0xFF1252C4);
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(colors: [Color(0xFFDDEBFF), Color(0xFFF2F8FF)]),
-        boxShadow: [BoxShadow(color: Color(0x1F0B2A5B), blurRadius: 10, offset: Offset(0, 3))],
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+            begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xF2082A63), Color(0xD90E3F86)]),
+        border: Border(bottom: BorderSide(color: neonCian.withValues(alpha: 0.55))),
+        boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.25), blurRadius: 12, offset: const Offset(0, 3))],
       ),
       child: SafeArea(
         bottom: false,
@@ -384,7 +386,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               etiqueta: 'Atrás',
               icono: Icons.chevron_left_rounded,
               tam: 48,
-              sobreOscuro: false,
+              sobreOscuro: true,
               alPulsar: () => Navigator.pop(context, _restaurado),
             ),
             const SizedBox(width: 8),
@@ -415,7 +417,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
             ),
             if (MediaQuery.sizeOf(context).width >= 640) ...[
               const SizedBox(width: 10),
-              const LogoNutriapp(escala: 0.8, sobreOscuro: false),
+              const LogoNutriapp(escala: 0.8),
             ],
             const SizedBox(width: 8),
             BotonNeon(
@@ -424,7 +426,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               icono: Icons.home_outlined,
               color: const Color(0xFF2FD04A),
               tam: 48,
-              sobreOscuro: false,
+              sobreOscuro: true,
               alPulsar: () => Navigator.pop(context, _restaurado),
             ),
             if (widget.alGestionarCuenta != null) ...[
@@ -456,34 +458,44 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       );
 
   Widget _datosGenerales() => Column(children: [
-          TextField(
-            key: const Key('ajuste_nombre'),
-            controller: _nombre,
-            decoration: const InputDecoration(labelText: 'Nombre del usuario', prefixIcon: Icon(Icons.person_rounded)),
-            onSubmitted: (t) => _guardarGeneral((x) => x.copiar(nombre: t.trim())),
-            onTapOutside: (_) => _guardarGeneral((x) => x.copiar(nombre: _nombre.text.trim())),
+          FilaAjuste(
+            icono: Icons.person_rounded,
+            etiqueta: 'Nombre del usuario',
+            control: TextField(
+              key: const Key('ajuste_nombre'),
+              controller: _nombre,
+              decoration: const InputDecoration(hintText: 'Tu nombre', suffixIcon: Icon(Icons.edit_outlined, size: 20)),
+              onSubmitted: (t) => _guardarGeneral((x) => x.copiar(nombre: t.trim())),
+              onTapOutside: (_) => _guardarGeneral((x) => x.copiar(nombre: _nombre.text.trim())),
+            ),
           ),
-          const SizedBox(height: 10),
-          TextField(
-            key: const Key('ajuste_correo'),
-            controller: _correo,
-            keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(
-                labelText: 'Correo vinculado',
-                helperText: 'Solo se guarda en este dispositivo (no se envía a ningún servidor).',
-                prefixIcon: Icon(Icons.mail_rounded)),
-            onSubmitted: (t) => _guardarGeneral((x) => x.copiar(correo: t.trim())),
-            onTapOutside: (_) => _guardarGeneral((x) => x.copiar(correo: _correo.text.trim())),
+          FilaAjuste(
+            icono: Icons.mail_rounded,
+            etiqueta: 'Correo vinculado',
+            nota: 'Solo se guarda en este dispositivo (no se envía a ningún servidor).',
+            control: TextField(
+              key: const Key('ajuste_correo'),
+              controller: _correo,
+              keyboardType: TextInputType.emailAddress,
+              decoration:
+                  const InputDecoration(hintText: 'correo@ejemplo.com', suffixIcon: Icon(Icons.edit_outlined, size: 20)),
+              onSubmitted: (t) => _guardarGeneral((x) => x.copiar(correo: t.trim())),
+              onTapOutside: (_) => _guardarGeneral((x) => x.copiar(correo: _correo.text.trim())),
+            ),
           ),
-          const SizedBox(height: 10),
           if (widget.perfiles != null)
-            DropdownButtonFormField<Objetivo>(
-              key: ValueKey('ajuste_objetivo_${_perfil?.objetivo}'),
-              initialValue: _perfil?.objetivo,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Objetivo principal', prefixIcon: Icon(Icons.track_changes_rounded)),
-              items: [for (final o in Objetivo.values) DropdownMenuItem(value: o, child: Text(o.etiqueta))],
-              onChanged: _perfil == null ? null : _cambiarObjetivo,
+            FilaAjuste(
+              icono: Icons.track_changes_rounded,
+              etiqueta: 'Objetivo principal',
+              control: DropdownButtonFormField<Objetivo>(
+                key: ValueKey('ajuste_objetivo_${_perfil?.objetivo}'),
+                initialValue: _perfil?.objetivo,
+                isExpanded: true,
+                icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF0B2A5B)),
+                decoration: const InputDecoration(hintText: 'Sin definir'),
+                items: [for (final o in Objetivo.values) DropdownMenuItem(value: o, child: Text(o.etiqueta))],
+                onChanged: _perfil == null ? null : _cambiarObjetivo,
+              ),
             ),
         ]);
 
@@ -542,48 +554,69 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       titulo: 'Apariencia y visualización',
       icono: Icons.palette_rounded,
       color: const Color(0xFF1252C4),
-      child: Column(children: [
-        Row(children: [
+      child: LayoutBuilder(builder: (context, r) {
+        final modos = Row(children: [
           modo(ModoVisual.futurista, const [Color(0xFF1B4F9A), Color(0xFF0A1F45)]),
           const SizedBox(width: 8),
           modo(ModoVisual.confort, const [Color(0xFFE6F1FC), Color(0xFFB9D3EE)]),
           const SizedBox(width: 8),
           modo(ModoVisual.nocturno, const [Color(0xFF1A1F3D), Color(0xFF05070F)]),
-        ]),
-        const SizedBox(height: 10),
-        Row(children: [
-          const Icon(Icons.wb_sunny_outlined, color: Color(0xFF1252C4)),
-          const SizedBox(width: 6),
-          const Expanded(child: Text('Intensidad de efectos luminosos', style: TextStyle(fontWeight: FontWeight.w700))),
-          Text('${(v.intensidad * 100).round()} %', style: const TextStyle(fontWeight: FontWeight.w900)),
-        ]),
-        Slider(
-          key: const Key('ajuste_intensidad'),
-          value: v.intensidad,
-          divisions: 20,
-          onChanged: (x) => _guardarVisual((p) => p.copiar(intensidad: x)),
-        ),
-        const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text('Suave', style: TextStyle(fontSize: 11.5)),
-          Text('Intenso', style: TextStyle(fontSize: 11.5)),
-        ]),
-        SwitchListTile(
-          key: const Key('ajuste_animaciones'),
-          contentPadding: EdgeInsets.zero,
-          secondary: const Icon(Icons.play_arrow_rounded),
-          title: const Text('Animaciones y transiciones'),
-          value: v.animaciones,
-          onChanged: (x) => _guardarVisual((p) => p.copiar(animaciones: x)),
-        ),
-        SwitchListTile(
-          key: const Key('ajuste_resplandor'),
-          contentPadding: EdgeInsets.zero,
-          secondary: const Icon(Icons.auto_awesome_rounded),
-          title: const Text('Efectos de resplandor'),
-          value: v.resplandor,
-          onChanged: (x) => _guardarVisual((p) => p.copiar(resplandor: x)),
-        ),
-      ]),
+        ]);
+        final intensidad = Container(
+          padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
+          decoration: decoracionCristal(neonCian, radio: 14),
+          child: Column(children: [
+            Row(children: [
+              const Icon(Icons.wb_sunny_outlined, color: Color(0xFF0E4FB8)),
+              const SizedBox(width: 6),
+              const Expanded(
+                  child: Text('Intensidad de efectos luminosos',
+                      style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0B2A5B)))),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: decoracionValor(),
+                child: Text('${(v.intensidad * 100).round()} %', style: const TextStyle(fontWeight: FontWeight.w900)),
+              ),
+            ]),
+            Slider(
+              key: const Key('ajuste_intensidad'),
+              value: v.intensidad,
+              divisions: 20,
+              onChanged: (x) => _guardarVisual((p) => p.copiar(intensidad: x)),
+            ),
+            const Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text('Suave', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+              Text('Intenso', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+            ]),
+          ]),
+        );
+        final interruptores = Column(children: [
+          pildora(SwitchListTile(
+            key: const Key('ajuste_animaciones'),
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.play_arrow_rounded, color: Color(0xFF0E4FB8)),
+            title: const Text('Animaciones y transiciones'),
+            value: v.animaciones,
+            onChanged: (x) => _guardarVisual((p) => p.copiar(animaciones: x)),
+          )),
+          pildora(SwitchListTile(
+            key: const Key('ajuste_resplandor'),
+            contentPadding: EdgeInsets.zero,
+            secondary: const Icon(Icons.auto_awesome_rounded, color: Color(0xFF0E4FB8)),
+            title: const Text('Efectos de resplandor'),
+            value: v.resplandor,
+            onChanged: (x) => _guardarVisual((p) => p.copiar(resplandor: x)),
+          )),
+        ]);
+        if (r.maxWidth >= 640) {
+          return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(flex: 11, child: modos),
+            const SizedBox(width: 10),
+            Expanded(flex: 9, child: Column(children: [intensidad, const SizedBox(height: 7), interruptores])),
+          ]);
+        }
+        return Column(children: [modos, const SizedBox(height: 10), intensidad, const SizedBox(height: 7), interruptores]);
+      }),
     );
   }
 
@@ -734,30 +767,37 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         icono: Icons.language_rounded,
         color: const Color(0xFF1252C4),
         child: Column(children: [
-          DropdownButtonFormField<String>(
-            key: const Key('ajuste_idioma'),
-            initialValue: g.idioma,
-            isExpanded: true,
-            decoration: const InputDecoration(
-                labelText: 'Idioma', prefixIcon: Icon(Icons.translate_rounded), helperText: 'Por ahora, solo castellano'),
-            items: [
-              for (final e in PreferenciasGenerales.idiomas.entries)
-                DropdownMenuItem(value: e.key, child: Text('🇪🇸 ${e.value}')),
-            ],
-            onChanged: (i) {
-              if (i != null) _guardarGeneral((p) => p.copiar(idioma: i));
-            },
+          FilaAjuste(
+            icono: Icons.translate_rounded,
+            etiqueta: 'Idioma',
+            nota: 'Por ahora, solo castellano.',
+            control: DropdownButtonFormField<String>(
+              key: const Key('ajuste_idioma'),
+              initialValue: g.idioma,
+              isExpanded: true,
+              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF0B2A5B)),
+              items: [
+                for (final e in PreferenciasGenerales.idiomas.entries)
+                  DropdownMenuItem(value: e.key, child: Text('🇪🇸 ${e.value}')),
+              ],
+              onChanged: (i) {
+                if (i != null) _guardarGeneral((p) => p.copiar(idioma: i));
+              },
+            ),
           ),
-          const SizedBox(height: 8),
-          DropdownButtonFormField<String>(
-            key: const Key('ajuste_region'),
-            initialValue: g.region,
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Región', prefixIcon: Icon(Icons.place_rounded)),
-            items: [for (final r in PreferenciasGenerales.regiones) DropdownMenuItem(value: r, child: Text(r))],
-            onChanged: (r) {
-              if (r != null) _guardarGeneral((p) => p.copiar(region: r));
-            },
+          FilaAjuste(
+            icono: Icons.place_rounded,
+            etiqueta: 'Región',
+            control: DropdownButtonFormField<String>(
+              key: const Key('ajuste_region'),
+              initialValue: g.region,
+              isExpanded: true,
+              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF0B2A5B)),
+              items: [for (final r in PreferenciasGenerales.regiones) DropdownMenuItem(value: r, child: Text(r))],
+              onChanged: (r) {
+                if (r != null) _guardarGeneral((p) => p.copiar(region: r));
+              },
+            ),
           ),
         ]),
       );

@@ -38,14 +38,13 @@ class BarraInferior extends StatelessWidget {
     return DecoratedBox(
       // En la portada la barra flota sobre el fondo holográfico.
       decoration: BoxDecoration(
-        color: portada ? null : azulNoche,
-        gradient: portada
-            ? const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x00040E24), Color(0xCC040E24)],
-              )
-            : null,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: portada
+              ? const [Color(0x00040E24), Color(0xCC040E24)]
+              : const [Color(0xFF0E3F86), Color(0xFF061F4A)],
+        ),
       ),
       child: SafeArea(
         top: false,

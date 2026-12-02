@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -701,18 +702,53 @@ class _PintorPedestal extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// Fondo de los interiores: claro y descansado («confort visual»), teñido
-/// con el color de la carpeta y con un toque futurista (rejilla tenue).
+/// Fondo de los interiores como el diseño de referencia (Perfil y Ajustes):
+/// azul tecnológico luminoso con destellos, haces de luz, rejilla tenue y
+/// plantas desenfocadas en los bordes. En modo nocturno, azul noche.
 class FondoConfort extends StatelessWidget {
   const FondoConfort({super.key, required this.carpeta});
 
   final Carpeta carpeta;
 
   @override
-  Widget build(BuildContext context) => IgnorePointer(
-      child: CustomPaint(
-          painter: _PintorConfort(carpeta.colorClaro, estiloActual.modo == ModoVisual.nocturno),
-          child: const SizedBox.expand()));
+  Widget build(BuildContext context) {
+    final noche = estiloActual.modo == ModoVisual.nocturno;
+    return IgnorePointer(
+      child: LayoutBuilder(builder: (context, r) {
+        final h = r.maxHeight, w = r.maxWidth;
+        final planta = math.min(w, h) * 0.30;
+        return Stack(children: [
+          Positioned.fill(child: CustomPaint(painter: _PintorConfort(carpeta.colorClaro, noche))),
+          Positioned(
+            left: -planta * 0.25,
+            bottom: h * 0.06,
+            width: planta,
+            height: planta * 250 / 140,
+            child: Opacity(
+              opacity: noche ? 0.35 : 0.75,
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 2.5, sigmaY: 2.5),
+                child: Image.asset('assets/portada/d_planta_izq.png', fit: BoxFit.contain, excludeFromSemantics: true),
+              ),
+            ),
+          ),
+          Positioned(
+            right: -planta * 0.15,
+            top: h * 0.22,
+            width: planta * 0.62,
+            height: planta * 0.62 * 180 / 85,
+            child: Opacity(
+              opacity: noche ? 0.3 : 0.6,
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+                child: Image.asset('assets/portada/d_planta_der.png', fit: BoxFit.contain, excludeFromSemantics: true),
+              ),
+            ),
+          ),
+        ]);
+      }),
+    );
+  }
 }
 
 class _PintorConfort extends CustomPainter {
@@ -728,28 +764,59 @@ class _PintorConfort extends CustomPainter {
         r,
         Paint()
           ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
             colors: noche
-                ? [Color.lerp(const Color(0xFF0B1A36), color, 0.18)!, const Color(0xFF081428), const Color(0xFF060E1E)]
-                : [
-                    Color.lerp(const Color(0xFFF4F9FF), color, 0.20)!,
-                    const Color(0xFFEAF3FB),
-                    Color.lerp(const Color(0xFFE3EEF9), color, 0.14)!,
-                  ],
+                ? const [Color(0xFF0B1E42), Color(0xFF0A1832), Color(0xFF060E1E)]
+                : const [Color(0xFF3F86CF), Color(0xFF7DB9EA), Color(0xFF8CC3EE), Color(0xFF5A9FDC)],
+            stops: noche ? null : const [0, 0.35, 0.6, 1],
           ).createShader(r));
-    final halo = Paint()
-      ..shader = RadialGradient(colors: [color.withValues(alpha: 0.22), color.withValues(alpha: 0)])
-          .createShader(Rect.fromCircle(center: Offset(s.width * 0.9, 0), radius: s.width * 0.6));
-    canvas.drawCircle(Offset(s.width * 0.9, 0), s.width * 0.6, halo);
+    // Destellos (bokeh) y halo luminoso superior derecho.
+    final k = noche ? 0.35 : 1.0;
+    for (final (x, y, rad, a) in [
+      (0.85, 0.05, 0.55, 0.45),
+      (0.10, 0.30, 0.30, 0.22),
+      (0.70, 0.62, 0.35, 0.20),
+      (0.30, 0.95, 0.40, 0.25),
+    ]) {
+      final c = Offset(s.width * x, s.height * y);
+      final rr = s.shortestSide * rad;
+      canvas.drawCircle(
+          c,
+          rr,
+          Paint()
+            ..shader = RadialGradient(colors: [
+              Colors.white.withValues(alpha: a * k),
+              const Color(0xFF9FE6FF).withValues(alpha: a * 0.4 * k),
+              Colors.white.withValues(alpha: 0),
+            ]).createShader(Rect.fromCircle(center: c, radius: rr)));
+    }
+    // Haces de luz diagonales suaves.
+    for (final x in [0.18, 0.55, 0.82]) {
+      final p = Path()
+        ..moveTo(s.width * x, 0)
+        ..lineTo(s.width * (x + 0.06), 0)
+        ..lineTo(s.width * (x - 0.12), s.height)
+        ..lineTo(s.width * (x - 0.20), s.height)
+        ..close();
+      canvas.drawPath(p, Paint()..color = Colors.white.withValues(alpha: 0.05 * k));
+    }
+    // Rejilla tecnológica tenue.
     final linea = Paint()
-      ..color = color.withValues(alpha: 0.07)
+      ..color = Colors.white.withValues(alpha: noche ? 0.04 : 0.07)
       ..strokeWidth = 1;
-    for (var x = 0.0; x < s.width; x += 36) {
+    for (var x = 0.0; x < s.width; x += 40) {
       canvas.drawLine(Offset(x, 0), Offset(x, s.height), linea);
     }
-    for (var y = 0.0; y < s.height; y += 36) {
+    for (var y = 0.0; y < s.height; y += 40) {
       canvas.drawLine(Offset(0, y), Offset(s.width, y), linea);
+    }
+    // Partículas.
+    final rnd = math.Random(7);
+    final pp = Paint();
+    for (var i = 0; i < 60; i++) {
+      pp.color = Colors.white.withValues(alpha: (0.15 + rnd.nextDouble() * 0.4) * k);
+      canvas.drawCircle(Offset(rnd.nextDouble() * s.width, rnd.nextDouble() * s.height), 0.6 + rnd.nextDouble() * 1.4, pp);
     }
   }
 
@@ -781,19 +848,23 @@ class PanelConfort extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
-      decoration: decoracionCristal(color),
+      decoration: decoracionPanel(),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
               Container(
-                width: 30,
-                height: 30,
+                width: 32,
+                height: 32,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(9),
-                  gradient: LinearGradient(colors: [Color.lerp(color, Colors.white, 0.2)!, color]),
-                  boxShadow: [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 8)],
+                  borderRadius: BorderRadius.circular(10),
+                  gradient: const LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xFF2A78E4), Color(0xFF0A2F73)]),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 1.2),
+                  boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.45), blurRadius: 8)],
                 ),
                 child: Icon(icono, color: Colors.white, size: 18),
               ),
@@ -806,10 +877,11 @@ class PanelConfort extends StatelessWidget {
                       header: true,
                       child: Text(titulo.toUpperCase(),
                           style: const TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 14,
-                              letterSpacing: 0.3,
-                              color: Color(0xFF0B2A5B))),
+                              fontFamily: 'Montserrat',
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14.5,
+                              letterSpacing: 0.2,
+                              color: Color(0xFF0B3A8C))),
                     ),
                     if (subtitulo != null)
                       Text(subtitulo!,
@@ -828,19 +900,47 @@ class PanelConfort extends StatelessWidget {
   }
 }
 
-/// Cristal claro común a paneles y fichas de los interiores.
+/// Panel de cristal esmerilado del diseño: claro, con filo blanco y
+/// resplandor cian alrededor.
+BoxDecoration decoracionPanel({double radio = 20}) {
+  final noche = estiloActual.modo == ModoVisual.nocturno;
+  return BoxDecoration(
+    borderRadius: BorderRadius.circular(radio),
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: noche
+          ? const [Color(0xF0142A52), Color(0xE80E2042)]
+          : [const Color(0xFFF2F8FE).withValues(alpha: 0.93), const Color(0xFFDDEBF8).withValues(alpha: 0.90)],
+    ),
+    border: Border.all(color: Colors.white.withValues(alpha: noche ? 0.25 : 0.95), width: 1.5),
+    boxShadow: [
+      BoxShadow(color: neonCian.withValues(alpha: 0.38 * (estiloActual.resplandor ? 1 : 0.4)), blurRadius: 14),
+      const BoxShadow(color: Color(0x260B2A5B), blurRadius: 6, offset: Offset(0, 3)),
+    ],
+  );
+}
+
+/// Cristal claro de fichas, filas y botones dentro de los paneles (las
+/// «píldoras» del diseño).
 BoxDecoration decoracionCristal(Color color, {double radio = 20}) => BoxDecoration(
       borderRadius: BorderRadius.circular(radio),
       gradient: LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: [Colors.white.withValues(alpha: 0.92), const Color(0xFFF1F7FD).withValues(alpha: 0.86)],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: estiloActual.modo == ModoVisual.nocturno
+            ? const [Color(0xFF1B3564), Color(0xFF142A52)]
+            : const [Color(0xFFFBFDFF), Color(0xFFEAF3FC)],
       ),
-      border: Border.all(color: Colors.white, width: 1.4),
-      boxShadow: [
-        BoxShadow(color: color.withValues(alpha: 0.16), blurRadius: 18, offset: const Offset(0, 6)),
-        const BoxShadow(color: Color(0x0F0B2A5B), blurRadius: 4, offset: Offset(0, 1)),
-      ],
+      border: Border.all(color: const Color(0xFFC3DBF2), width: 1),
+      boxShadow: const [BoxShadow(color: Color(0x140B2A5B), blurRadius: 4, offset: Offset(0, 2))],
+    );
+
+/// Píldora de valor (campo blanco con borde) como en el diseño.
+BoxDecoration decoracionValor() => BoxDecoration(
+      color: estiloActual.modo == ModoVisual.nocturno ? const Color(0xFF0E2042) : Colors.white,
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: const Color(0xFFB8D3EE)),
     );
 
 /// Ficha de dato (icono, etiqueta, valor y etiqueta de estado opcional).
@@ -888,12 +988,17 @@ class FichaDato extends StatelessWidget {
                   style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF2B3F5C))),
             ),
           ]),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(valor,
-                style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Color(0xFF0B2A5B))),
+          const SizedBox(height: 5),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: decoracionValor(),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(valor,
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF0B2A5B))),
+            ),
           ),
           if (valor == sinDatos && alCompletar != null)
             TextButton.icon(
@@ -959,16 +1064,9 @@ class MenuApartado extends StatelessWidget {
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: activa
-                    ? BoxDecoration(
-                        borderRadius: BorderRadius.circular(14),
-                        gradient: LinearGradient(colors: [Color.lerp(color, Colors.white, 0.25)!, color]),
-                        border: Border.all(color: Colors.white, width: 1.4),
-                        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.5), blurRadius: 10)],
-                      )
-                    : decoracionCristal(color, radio: 14),
+                decoration: activa ? decoracionSeleccion(14) : decoracionCristal(color, radio: 14),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icono, size: 18, color: activa ? Colors.white : color),
+                  Icon(icono, size: 18, color: activa ? Colors.white : const Color(0xFF0E4FB8)),
                   const SizedBox(width: 6),
                   Text(texto,
                       style: TextStyle(
@@ -1043,21 +1141,12 @@ class DisposicionApartado extends StatelessWidget {
       }
       return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
-          width: 250,
+          width: r.maxWidth >= 1100 ? 270 : 240,
           child: SingleChildScrollView(
             key: claveMenu,
             padding: const EdgeInsets.fromLTRB(14, 12, 6, 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (imagen != null)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  padding: const EdgeInsets.all(6),
-                  decoration: decoracionCristal(color, radio: 22),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(18),
-                    child: Image.asset(imagen!, fit: BoxFit.contain, excludeFromSemantics: true),
-                  ),
-                ),
+              if (imagen != null) TarjetaHolograma(imagen: imagen!),
               for (var i = 0; i < opciones.length; i++)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -1071,16 +1160,9 @@ class DisposicionApartado extends StatelessWidget {
                         duration: const Duration(milliseconds: 200),
                         constraints: const BoxConstraints(minHeight: 52),
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: i == seleccion
-                            ? BoxDecoration(
-                                borderRadius: BorderRadius.circular(16),
-                                gradient: LinearGradient(colors: [Color.lerp(color, azulNoche, 0.35)!, color]),
-                                border: Border.all(color: neonCian, width: 1.6),
-                                boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.5), blurRadius: 12)],
-                              )
-                            : decoracionCristal(color, radio: 16),
+                        decoration: i == seleccion ? decoracionSeleccion(16) : decoracionCristal(color, radio: 16),
                         child: Row(children: [
-                          Icon(opciones[i].$1, color: i == seleccion ? Colors.white : color, size: 26),
+                          Icon(opciones[i].$1, color: i == seleccion ? Colors.white : const Color(0xFF0E4FB8), size: 26),
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(opciones[i].$2,
@@ -1103,9 +1185,66 @@ class DisposicionApartado extends StatelessWidget {
   }
 }
 
-/// Marco común de los interiores (como el diseño de Perfil y Ajustes): en
-/// tableta, columna izquierda con la ilustración de la carpeta y su
-/// descripción, y el contenido a la derecha; en el móvil, solo el contenido.
+/// Selección del menú: azul intenso con filo y resplandor cian.
+BoxDecoration decoracionSeleccion(double radio) => BoxDecoration(
+      borderRadius: BorderRadius.circular(radio),
+      gradient: const LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1E64D0), Color(0xFF0A2C70)]),
+      border: Border.all(color: neonCian, width: 1.8),
+      boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.55), blurRadius: 12)],
+    );
+
+/// Tarjeta oscura con la ilustración holográfica del apartado sobre una
+/// plataforma de luz (columna izquierda del diseño).
+class TarjetaHolograma extends StatelessWidget {
+  const TarjetaHolograma({super.key, required this.imagen, this.alto = 190});
+  final String imagen;
+  final double alto;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: alto,
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const RadialGradient(
+          center: Alignment(0, 0.4),
+          radius: 0.9,
+          colors: [Color(0xFF1C5FB8), Color(0xFF0A2558), Color(0xFF061736)],
+        ),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 1.5),
+        boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.5), blurRadius: 14)],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(20),
+        child: Stack(alignment: Alignment.center, children: [
+          // Plataforma de luz.
+          Positioned(
+            bottom: alto * 0.07,
+            left: 22,
+            right: 22,
+            height: alto * 0.16,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.all(Radius.elliptical(200, 40)),
+                gradient: RadialGradient(colors: [neonCian.withValues(alpha: 0.85), neonCian.withValues(alpha: 0)]),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
+            child: Image.asset(imagen, fit: BoxFit.contain, excludeFromSemantics: true),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Marco común de los interiores (estilo del diseño de Perfil y Ajustes):
+/// en tableta, columna izquierda con la tarjeta holográfica de la carpeta y
+/// su descripción, y el contenido a la derecha; en el móvil, el contenido.
 class MarcoApartado extends StatelessWidget {
   const MarcoApartado({super.key, required this.carpeta, required this.child});
 
@@ -1115,52 +1254,169 @@ class MarcoApartado extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, r) {
-      if (r.maxWidth < 900) return child;
+      final panel = PanelInterior(carpeta: carpeta, child: child);
+      if (r.maxWidth < 760) return panel;
       final c = carpeta;
       return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
-          width: 250,
+          width: r.maxWidth >= 1100 ? 270 : 240,
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(14, 12, 6, 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: decoracionCristal(c.colorOscuro, radio: 22),
-                child: Image.asset('assets/portada/p_${c.name}.png',
-                    fit: BoxFit.contain,
-                    excludeFromSemantics: true,
-                    errorBuilder: (context, error, pila) => Image.asset(c.imagen, fit: BoxFit.contain)),
-              ),
-              const SizedBox(height: 12),
+              TarjetaHolograma(imagen: 'assets/portada/ilu_${c.name}.png'),
               Container(
                 padding: const EdgeInsets.all(14),
-                decoration: decoracionCristal(c.colorOscuro, radio: 18),
+                decoration: decoracionPanel(radio: 18),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(9),
-                        gradient: LinearGradient(colors: [c.colorClaro, c.colorOscuro]),
+                  Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: decoracionSeleccion(14),
+                    child: Row(children: [
+                      Icon(c.icono, color: Colors.white, size: 22),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(c.etiquetaCorta.toUpperCase(),
+                            style: const TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                                color: Colors.white)),
                       ),
-                      child: Icon(c.icono, color: Colors.white, size: 18),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(c.etiquetaCorta.toUpperCase(),
-                          style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF0B2A5B))),
-                    ),
-                  ]),
-                  const SizedBox(height: 8),
-                  Text(c.descripcion, style: const TextStyle(fontSize: 13, color: Color(0xFF34506F))),
+                    ]),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(c.descripcion, style: const TextStyle(fontSize: 13, color: Color(0xFF24456F))),
                 ]),
               ),
             ]),
           ),
         ),
-        Expanded(child: child),
+        Expanded(child: panel),
       ]);
     });
   }
 }
+
+/// Panel principal de cristal que agrupa el contenido de un apartado, con
+/// su cabecera (icono y título), como los grupos de datos del diseño.
+class PanelInterior extends StatelessWidget {
+  const PanelInterior({super.key, required this.carpeta, required this.child});
+  final Carpeta carpeta;
+  final Widget child;
+
+  static String tituloDe(Carpeta c) => switch (c) {
+        Carpeta.informes => 'Analíticas y documentos clínicos',
+        Carpeta.dietaActual => 'Plan del mes en curso',
+        Carpeta.misDietas => 'Archivo mensual de planes',
+        Carpeta.suplementacion => 'Evaluación de suplementos',
+        Carpeta.evolucion => 'Mediciones y progreso',
+        Carpeta.compra => 'Lista de la compra del plan',
+        _ => c.titulo,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(10, 10, 10, 8),
+      decoration: decoracionPanel(radio: 22),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(21),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+            child: Row(children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(10),
+                  gradient: const LinearGradient(
+                      begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2A78E4), Color(0xFF0A2F73)]),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 1.2),
+                  boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.45), blurRadius: 8)],
+                ),
+                child: Icon(carpeta.icono, color: Colors.white, size: 18),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(tituloDe(carpeta).toUpperCase(),
+                      style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                          letterSpacing: 0.2,
+                          color: Color(0xFF0B3A8C))),
+                ),
+              ),
+            ]),
+          ),
+          Container(height: 1, color: const Color(0xFFC3DBF2)),
+          Expanded(child: child),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Fila de ajuste del diseño: píldora clara con icono y etiqueta a la
+/// izquierda y el control (campo, desplegable o interruptor) a la derecha.
+/// En pantallas estrechas el control pasa debajo de la etiqueta.
+class FilaAjuste extends StatelessWidget {
+  const FilaAjuste({super.key, required this.icono, required this.etiqueta, required this.control, this.nota});
+
+  final IconData icono;
+  final String etiqueta;
+  final Widget control;
+  final String? nota;
+
+  @override
+  Widget build(BuildContext context) {
+    final titulo = Row(mainAxisSize: MainAxisSize.min, children: [
+      Icon(icono, color: const Color(0xFF0E4FB8), size: 22),
+      const SizedBox(width: 10),
+      Flexible(
+        child: Text(etiqueta,
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Color(0xFF0B2A5B))),
+      ),
+    ]);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
+      constraints: const BoxConstraints(minHeight: 52),
+      decoration: decoracionCristal(neonCian, radio: 14),
+      child: LayoutBuilder(builder: (context, r) {
+        final ancha = r.maxWidth >= 430;
+        final cuerpo = ancha
+            ? Row(children: [
+                Expanded(flex: 4, child: titulo),
+                const SizedBox(width: 8),
+                Expanded(flex: 6, child: control),
+              ])
+            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(padding: const EdgeInsets.only(top: 4, bottom: 6), child: titulo),
+                control,
+              ]);
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          cuerpo,
+          if (nota != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(nota!, style: const TextStyle(fontSize: 11, color: Color(0xFF4A5E78))),
+            ),
+        ]);
+      }),
+    );
+  }
+}
+
+/// Envuelve un interruptor u otra fila en la píldora clara del diseño.
+Widget pildora(Widget hijo) => Container(
+      margin: const EdgeInsets.only(bottom: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: decoracionCristal(neonCian, radio: 14),
+      child: hijo,
+    );
+

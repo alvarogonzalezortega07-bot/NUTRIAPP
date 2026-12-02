@@ -81,6 +81,7 @@ class PantallaInicio extends StatelessWidget {
           derechaSegura: pad.right,
         );
         final w = r.maxWidth;
+        final rotulos = rotulosPortada(d);
         return Stack(children: [
           Positioned.fill(child: _Fondo(d: d)),
           ListView(
@@ -98,7 +99,8 @@ class PantallaInicio extends StatelessWidget {
                       rect: e.value,
                       child: CarpetaHolografica(
                         carpeta: e.key,
-                        principal: e.key == Carpeta.dietaActual,
+                        texto: rotulos.textos[e.key]!,
+                        tamRotulo: rotulos.tam,
                         pestanaIzquierda: e.key == Carpeta.perfil,
                         alPulsar: () => alAbrir(e.key),
                       ),
@@ -181,6 +183,26 @@ class PantallaInicio extends StatelessWidget {
         ),
     ];
   }
+}
+
+/// Rótulos de la portada con un único tamaño de letra para todas las
+/// carpetas. En horizontal van en una línea; en vertical se elige, para
+/// SUPLEMENTACIÓN, la partición silábica (SUPLEMEN-TACIÓN) si así el tamaño
+/// común resulta claramente mayor.
+({Map<Carpeta, String> textos, double tam}) rotulosPortada(DistribucionPortada d) {
+  Map<Carpeta, String> textos(bool partir) => {
+        for (final c in d.carpetas.keys)
+          c: d.modo == ModoPortada.horizontal
+              ? c.tituloPortada.replaceAll('\n', ' ')
+              : (partir && c == Carpeta.suplementacion ? 'SUPLEMEN-\nTACIÓN' : c.tituloPortada),
+      };
+  double tam(Map<Carpeta, String> t) => CarpetaHolografica.tamanoComun({
+        for (final e in d.carpetas.entries) e.key: (t[e.key]!, e.value.size, e.key == Carpeta.perfil),
+      });
+  final entero = textos(false);
+  final partido = textos(true);
+  final a = tam(entero), b = tam(partido);
+  return b > a * 1.15 ? (textos: partido, tam: b) : (textos: entero, tam: a);
 }
 
 /// Pulsador cuadrado de cristal con borde de neón (cabecera).

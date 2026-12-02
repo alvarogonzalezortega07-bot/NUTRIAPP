@@ -79,14 +79,16 @@ class _CabeceraInterior extends StatelessWidget {
     final c = carpeta;
     return Container(
       key: Key('cabecera_${c.name}'),
+      // Cabecera del diseño: franja azul oscuro translúcida sobre el fondo
+      // tecnológico, pulsadores de cristal oscuro con filo de neón.
       decoration: BoxDecoration(
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [Color.lerp(const Color(0xFFE9F3FF), c.colorClaro, 0.22)!, const Color(0xFFF2F8FF)],
+          colors: [Color(0xF2082A63), Color(0xD90E3F86)],
         ),
-        border: Border(bottom: BorderSide(color: c.colorClaro.withValues(alpha: 0.5))),
-        boxShadow: [BoxShadow(color: c.colorOscuro.withValues(alpha: 0.12), blurRadius: 12, offset: const Offset(0, 4))],
+        border: Border(bottom: BorderSide(color: neonCian.withValues(alpha: 0.55))),
+        boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.25), blurRadius: 12, offset: const Offset(0, 3))],
       ),
       child: SafeArea(
         bottom: false,
@@ -103,7 +105,7 @@ class _CabeceraInterior extends StatelessWidget {
                     icono: Icons.chevron_left_rounded,
                     color: c.colorClaro,
                     tam: 48,
-                    sobreOscuro: false,
+                    sobreOscuro: true,
                     alPulsar: alAtras,
                   ),
                   const SizedBox(width: 8),
@@ -114,12 +116,9 @@ class _CabeceraInterior extends StatelessWidget {
                       padding: const EdgeInsets.fromLTRB(4, 3, 12, 3),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(23),
-                        gradient: LinearGradient(colors: [
-                          Color.lerp(c.colorOscuro, azulNoche, 0.35)!,
-                          Color.lerp(c.colorOscuro, c.colorClaro, 0.3)!,
-                        ]),
-                        border: Border.all(color: c.colorClaro, width: 1.6),
-                        boxShadow: [BoxShadow(color: c.colorClaro.withValues(alpha: 0.5), blurRadius: 10)],
+                        gradient: const LinearGradient(colors: [Color(0xFF0E3478), Color(0xFF1252C4)]),
+                        border: Border.all(color: neonCian, width: 1.6),
+                        boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.5), blurRadius: 10)],
                       ),
                       child: Row(children: [
                         ClipOval(
@@ -140,8 +139,9 @@ class _CabeceraInterior extends StatelessWidget {
                               child: Text(c.titulo,
                                   maxLines: 1,
                                   style: const TextStyle(
+                                      fontFamily: 'Montserrat',
                                       color: Colors.white,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w800,
                                       fontSize: 16,
                                       letterSpacing: 0.3,
                                       shadows: [Shadow(color: Color(0x88000000), blurRadius: 4)])),
@@ -153,7 +153,7 @@ class _CabeceraInterior extends StatelessWidget {
                   ),
                   if (conMarca) ...[
                     const SizedBox(width: 10),
-                    const Expanded(flex: 3, child: LogoNutriapp(escala: 0.8, sobreOscuro: false)),
+                    const Expanded(flex: 3, child: LogoNutriapp(escala: 0.8)),
                   ],
                   const SizedBox(width: 8),
                   BotonNeon(
@@ -163,7 +163,7 @@ class _CabeceraInterior extends StatelessWidget {
                     color: const Color(0xFFFFB627),
                     punto: hayAvisos,
                     tam: 48,
-                    sobreOscuro: false,
+                    sobreOscuro: true,
                     alPulsar: alAvisos ?? () {},
                   ),
                   const SizedBox(width: 6),
@@ -172,7 +172,7 @@ class _CabeceraInterior extends StatelessWidget {
                     etiqueta: 'Ajustes',
                     icono: Icons.settings_rounded,
                     tam: 48,
-                    sobreOscuro: false,
+                    sobreOscuro: true,
                     alPulsar: alAjustes,
                   ),
                   const SizedBox(width: 6),
@@ -182,7 +182,7 @@ class _CabeceraInterior extends StatelessWidget {
                     icono: Icons.home_outlined,
                     color: const Color(0xFF2FD04A),
                     tam: 48,
-                    sobreOscuro: false,
+                    sobreOscuro: true,
                     alPulsar: alInicio,
                   ),
                 ],

@@ -34,18 +34,62 @@ class CarpetaHolografica extends StatelessWidget {
     super.key,
     required this.carpeta,
     required this.alPulsar,
+    required this.texto,
+    required this.tamRotulo,
     this.pestanaIzquierda = false,
-    this.principal = false,
   });
 
   final Carpeta carpeta;
   final VoidCallback alPulsar;
   final bool pestanaIzquierda;
 
-  /// DIETA ACTUAL: rótulo en cursiva y mayor protagonismo.
-  final bool principal;
+  /// Rótulo (con sus saltos de línea) y tamaño de letra: el mismo para todas
+  /// las carpetas de la portada (lo calcula [tamanoComun]).
+  final String texto;
+  final double tamRotulo;
 
   static String imagenDe(Carpeta c) => 'assets/portada/ilu_${c.name}.png';
+
+  /// Estilo único de los rótulos de la portada.
+  static TextStyle estiloRotulo(double tam) => TextStyle(
+        fontFamily: 'Montserrat',
+        fontWeight: FontWeight.w900,
+        fontSize: tam,
+        height: 1.04,
+        letterSpacing: 0.1,
+      );
+
+  /// Zona interior útil (dentro del panel de cristal) de una carpeta.
+  static Rect interiorDe(Size s, {bool pestanaIzquierda = false}) {
+    final g = _Geometria(s, pestanaIzquierda);
+    final pad = math.max(4.0, math.min(s.width, g.panel.height) * 0.07);
+    return g.panel.deflate(pad);
+  }
+
+  /// Mayor tamaño de letra con el que [texto] cabe en la carpeta [s] dejando
+  /// al menos el 55 % del alto interior para la ilustración.
+  static double tamanoQueCabe(String texto, Size s, {bool pestanaIzquierda = false}) {
+    final i = interiorDe(s, pestanaIzquierda: pestanaIzquierda);
+    final tp = TextPainter(
+      text: TextSpan(text: texto, style: estiloRotulo(100)),
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.center,
+    )..layout();
+    final porAncho = i.width * 0.94 / (tp.width / 100);
+    final porAlto = i.height * 0.45 / (tp.height / 100);
+    tp.dispose();
+    return math.min(porAncho, porAlto);
+  }
+
+  /// Tamaño común para todas las carpetas (el que permite que quepa el
+  /// rótulo más exigente), entre 9 y 30.
+  static double tamanoComun(Map<Carpeta, (String, Size, bool)> carpetas) {
+    var t = 30.0;
+    for (final e in carpetas.values) {
+      t = math.min(t, tamanoQueCabe(e.$1, e.$2, pestanaIzquierda: e.$3));
+    }
+    return t.clamp(9.0, 30.0);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,10 +97,9 @@ class CarpetaHolografica extends StatelessWidget {
     return LayoutBuilder(builder: (context, r) {
       final w = r.maxWidth, h = r.maxHeight;
       final g = _Geometria(Size(w, h), pestanaIzquierda);
-      final panel = g.panel;
-      final apaisada = w / panel.height > 2.05;
-      final pad = math.max(4.0, math.min(w, panel.height) * 0.07);
-      final interior = panel.deflate(pad);
+      final interior = interiorDe(Size(w, h), pestanaIzquierda: pestanaIzquierda);
+      final lineas = texto.split('\n').length;
+      final altoRotulo = math.min(tamRotulo * 1.04 * lineas + 4, interior.height * 0.45);
       return Semantics(
         button: true,
         label: carpeta.titulo,
@@ -68,9 +111,19 @@ class CarpetaHolografica extends StatelessWidget {
               child: CustomPaint(painter: _PintorCarpeta(g, col, estiloActual.resplandor, estiloActual.intensidad)),
             ),
           ),
+          // Ilustración completa, ajustada (contain) a todo el espacio sobre
+          // el rótulo; el rótulo, centrado en la zona inferior.
           Positioned.fromRect(
             rect: interior,
-            child: _vertical(interior.size, col, unaLinea: apaisada),
+            child: Column(children: [
+              Expanded(child: Center(child: _ilustracion())),
+              const SizedBox(height: 2),
+              SizedBox(
+                height: altoRotulo,
+                width: interior.width,
+                child: Align(alignment: Alignment.bottomCenter, child: _Rotulo(texto, col, tamRotulo)),
+              ),
+            ]),
           ),
           Positioned.fill(
             child: Material(
@@ -89,31 +142,6 @@ class CarpetaHolografica extends StatelessWidget {
     });
   }
 
-  Widget _vertical(Size s, ColoresCarpeta col, {bool unaLinea = false}) {
-    // En carpetas muy apaisadas (móvil en horizontal) el rótulo va en una
-    // sola línea para que la ilustración conserve su espacio.
-    final texto = unaLinea ? carpeta.tituloPortada.replaceAll('\n', ' ') : carpeta.tituloPortada;
-    final lineas = texto.split('\n').length;
-    // Tamaño de letra según el ancho disponible (rótulos centrados y
-    // legibles); la ilustración ocupa el resto, sin estirarse.
-    final base = unaLinea
-        ? s.height * 0.24
-        : principal
-            ? s.width * 0.17
-            : s.width * (lineas >= 3 ? 0.105 : 0.115);
-    final fs = base.clamp(9.0, principal ? 46.0 : 30.0);
-    final altoRotulo = math.min(fs * 1.06 * lineas + 2, s.height * 0.5);
-    // Ilustración completa (contain) en la parte superior y rótulo anclado
-    // en la zona inferior de la carpeta, centrado.
-    return Column(
-      children: [
-        Expanded(child: Center(child: _ilustracion())),
-        const SizedBox(height: 2),
-        SizedBox(height: altoRotulo, width: s.width, child: Center(child: _Rotulo(texto, col, principal, fs))),
-      ],
-    );
-  }
-
   Widget _ilustracion() => Image.asset(
         imagenDe(carpeta),
         fit: BoxFit.contain,
@@ -126,22 +154,14 @@ class CarpetaHolografica extends StatelessWidget {
 /// Rótulo de la carpeta: letra Montserrat gruesa, blanca, con contorno
 /// oscuro y brillo del color de la carpeta (como en el diseño).
 class _Rotulo extends StatelessWidget {
-  const _Rotulo(this.texto, this.col, this.principal, this.tam);
+  const _Rotulo(this.texto, this.col, this.tam);
   final String texto;
   final ColoresCarpeta col;
-  final bool principal;
   final double tam;
 
   @override
   Widget build(BuildContext context) {
-    final estilo = TextStyle(
-      fontFamily: 'Montserrat',
-      fontWeight: FontWeight.w900,
-      fontStyle: principal ? FontStyle.italic : FontStyle.normal,
-      fontSize: tam,
-      height: 1.02,
-      letterSpacing: principal ? 0.4 : 0.1,
-    );
+    final estilo = CarpetaHolografica.estiloRotulo(tam);
     return MediaQuery.withNoTextScaling(
       child: FittedBox(
         fit: BoxFit.scaleDown,

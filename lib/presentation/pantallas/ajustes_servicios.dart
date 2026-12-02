@@ -468,14 +468,14 @@ class _PanelNotificacionesState extends State<PanelNotificaciones> {
   Widget build(BuildContext context) {
     final g = widget.ajustes.general.value;
     Widget interruptor(Key k, IconData i, String t, bool v, PreferenciasGenerales Function(bool) c, {Color? color}) =>
-        SwitchListTile(
+        pildora(SwitchListTile(
           key: k,
           contentPadding: EdgeInsets.zero,
-          secondary: Icon(i, color: color),
+          secondary: Icon(i, color: color ?? const Color(0xFF0E4FB8)),
           title: Text(t),
           value: v,
           onChanged: (x) => _cambiar((_) => c(x), activa: x),
-        );
+        ));
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_permiso == false)
         _filaCristal(
