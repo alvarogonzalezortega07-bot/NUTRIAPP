@@ -508,7 +508,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
           borderRadius: BorderRadius.circular(16),
           onTap: () => _guardarVisual((x) => x.copiar(modo: m)),
           child: Container(
-            height: 112,
+            height: MediaQuery.sizeOf(context).width >= 1000 ? 168 : 112,
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),

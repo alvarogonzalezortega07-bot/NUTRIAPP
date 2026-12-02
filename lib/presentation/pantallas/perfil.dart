@@ -361,28 +361,22 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
         icono: Icons.badge_rounded,
         color: c.colorOscuro,
         child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            Expanded(child: _campo(_edad, 'Edad', 'años', const Key('campo_edad'))),
-            const SizedBox(width: 10),
-            Expanded(
-              child: DropdownButtonFormField<Sexo>(
-                key: const Key('campo_sexo'),
-                isExpanded: true,
-                initialValue: _perfil.sexo,
-                decoration: const InputDecoration(labelText: 'Sexo'),
-                items: const [
-                  DropdownMenuItem(value: Sexo.hombre, child: Text('Hombre')),
-                  DropdownMenuItem(value: Sexo.mujer, child: Text('Mujer')),
-                ],
-                onChanged: (v) => _modificar(_perfil.copiar(sexo: () => v)),
-              ),
+          // Como el diseño: cuatro datos por fila en tableta, dos en el móvil.
+          RejillaFichas(children: [
+            _campo(_edad, 'Edad', 'años', const Key('campo_edad')),
+            DropdownButtonFormField<Sexo>(
+              key: const Key('campo_sexo'),
+              isExpanded: true,
+              initialValue: _perfil.sexo,
+              decoration: const InputDecoration(labelText: 'Sexo'),
+              items: const [
+                DropdownMenuItem(value: Sexo.hombre, child: Text('Hombre')),
+                DropdownMenuItem(value: Sexo.mujer, child: Text('Mujer')),
+              ],
+              onChanged: (v) => _modificar(_perfil.copiar(sexo: () => v)),
             ),
-          ]),
-          const SizedBox(height: 10),
-          Row(children: [
-            Expanded(child: _campo(_altura, 'Altura', 'cm', const Key('campo_altura'))),
-            const SizedBox(width: 10),
-            Expanded(child: _campo(_peso, 'Peso', 'kg', const Key('campo_peso'))),
+            _campo(_altura, 'Altura', 'cm', const Key('campo_altura')),
+            _campo(_peso, 'Peso', 'kg', const Key('campo_peso')),
           ]),
           const SizedBox(height: 10),
           _campo(_mlg, 'Masa libre de grasa (opcional)', 'kg', const Key('campo_mlg')),
