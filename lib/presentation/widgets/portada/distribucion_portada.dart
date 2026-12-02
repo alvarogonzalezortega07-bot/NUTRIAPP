@@ -145,16 +145,24 @@ class DistribucionPortada {
     ph = math.min(ph, fin - (y2 + dietaAlto) + ph * 0.05);
     final holograma = Rect.fromLTWH(xc - centro * 0.55, y2 + dietaAlto - ph * 0.05, centro * 1.1, ph);
     final estado = Rect.fromLTWH(xc - cw * 0.45, fin + g * 0.4, cw * 0.9, estadoAlto);
-    final logoAncho = anchoUtil - 2 * (m + 2 * boton + 10);
+    // Marca: entre los pulsadores o, si así resulta mayor (móviles), bajo la
+    // fila de pulsadores ocupando todo el ancho; nunca encima de ellos.
+    final logoAncho = math.max(100.0, anchoUtil - 2 * (m + 2 * boton + 10));
+    final entre = Rect.fromCenter(
+        center: Offset(xc, arriba + cabeceraAlto * 0.52), width: logoAncho, height: cabeceraAlto * 0.96);
+    final finBotones = arriba + math.min(cabeceraAlto * 0.10, 14) + boton;
+    final debajo = Rect.fromLTRB(x0 + m, finBotones - boton * 0.30, x0 + anchoUtil - m, arriba + cabeceraAlto);
+    double escala(Rect r) => math.min(r.width / 300, r.height / 172);
+    // Las hojas (centradas, 94 de ancho a escala 1) no deben tocar los
+    // pulsadores cuando la marca sube junto a ellos.
+    final hojasLibres = 94 * escala(debajo) / 2 < anchoUtil / 2 - (m + 2 * boton + 12);
+    final logo = hojasLibres && escala(debajo) > escala(entre) ? debajo : entre;
     return DistribucionPortada._(
       modo: ModoPortada.vertical,
       alto: math.max(h, estado.bottom + abajo + 4),
       cabecera: cabecera,
       boton: boton,
-      logo: Rect.fromCenter(
-          center: Offset(xc, arriba + cabeceraAlto * 0.52),
-          width: math.max(logoAncho, 100),
-          height: cabeceraAlto * 0.96),
+      logo: logo,
       carpetas: carpetas,
       holograma: holograma,
       estado: estado,

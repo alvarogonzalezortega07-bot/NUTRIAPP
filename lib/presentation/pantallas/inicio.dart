@@ -301,18 +301,23 @@ class _Marca extends StatelessWidget {
               top: 140,
               left: 0,
               right: 0,
-              child: Text(
-                'Nutrición Inteligente y Personalizada',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontFamily: 'Montserrat',
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15.5,
-                  color: Colors.white,
-                  shadows: [
-                    Shadow(color: Color(0xFF020A1C), blurRadius: 4),
-                    Shadow(color: Color(0x8842D8FF), blurRadius: 10),
-                  ],
+              height: 26,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  'Nutrición Inteligente y Personalizada',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontWeight: FontWeight.w700,
+                    fontSize: 15.5,
+                    color: Colors.white,
+                    shadows: [
+                      Shadow(color: Color(0xFF020A1C), blurRadius: 4),
+                      Shadow(color: Color(0x8842D8FF), blurRadius: 10),
+                    ],
+                  ),
                 ),
               ),
             ),
