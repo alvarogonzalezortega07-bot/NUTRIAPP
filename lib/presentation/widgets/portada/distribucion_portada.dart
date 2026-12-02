@@ -90,67 +90,59 @@ class DistribucionPortada {
 
   static DistribucionPortada _vertical(
       double w, double h, double arriba, double abajo, double x0, double anchoUtil) {
-    final m = _c(anchoUtil * 0.035, 8, 40);
-    final g = _c(anchoUtil * 0.03, 8, 28);
+    final m = _c(anchoUtil * 0.03, 8, 40);
+    // Separación única entre todas las carpetas (horizontal y vertical).
+    final g = _c(anchoUtil * 0.028, 8, 26);
     var cabeceraAlto = _c(anchoUtil * 0.30, 104, 230);
     final boton = _c(anchoUtil * 0.12, 48, 72);
     const estadoAlto = 30.0;
 
-    // Ancho del contenido: no más ancho de lo que el alto permite para que
-    // las carpetas no queden chatas en tabletas verticales anchas.
     final cw = math.min(anchoUtil - 2 * m, (h - arriba - abajo - cabeceraAlto) * 0.92);
     final xc = x0 + anchoUtil / 2;
-    final lado = cw * 0.27;
+    final lado = cw * 0.28;
     final centro = cw - 2 * lado - 2 * g;
-    final sup = (cw - g * 2.2) / 2;
+    final sup = (cw - g) / 2 * 0.86;
 
-    // Reparto vertical: fila superior y dos filas laterales.
+    // Proporciones máximas (alto/ancho) próximas a las del diseño, para no
+    // deformar las carpetas: laterales 1,30; superiores 0,95; DIETA ACTUAL
+    // 1,55. Lo que sobra agranda la marca y el holograma y centra el
+    // conjunto en vertical.
+    var ph = _c(centro * 0.40, 56, 200);
     final disponible = h - arriba - abajo - cabeceraAlto - estadoAlto - g * 0.8;
-    const r1 = 1.0;
-    var gv = g;
-    var hs = (disponible - 2 * gv) / (2 + r1);
-    // Límites de proporción (ninguna carpeta deformada ni diminuta).
-    final hsMax = lado * 1.95;
-    final hsMin = math.max(lado * 0.72, 64.0);
-    var sobra = 0.0;
-    if (hs > hsMax) {
-      sobra = (hs - hsMax) * (2 + r1);
-      hs = hsMax;
+    var hs = (disponible - 2 * g) / 3;
+    hs = math.min(hs, lado * 1.30);
+    hs = math.max(hs, math.max(lado * 0.72, 64.0));
+    final h1 = math.min((disponible - 2 * g - 2 * hs), sup * 0.95).clamp(64.0, double.infinity).toDouble();
+    var dietaAlto = 2 * hs + g - ph * 0.92;
+    final dietaMax = centro * 1.55;
+    if (dietaAlto > dietaMax) {
+      ph += (dietaAlto - dietaMax) / 0.92;
+      dietaAlto = dietaMax;
     }
-    final h1 = math.min(hs * r1, sup * 1.15);
-    sobra += hs * r1 - h1;
-    if (hs < hsMin) hs = hsMin;
-    // Lo que sobra se reparte: separaciones algo mayores, cabecera mayor y
-    // márgenes iguales arriba y abajo (composición centrada).
-    if (sobra > 0) {
-      final extraG = math.min(sobra * 0.25, g * 1.4);
-      gv += extraG / 3;
-      sobra -= extraG;
-      final extraC = math.min(sobra * 0.35, cabeceraAlto * 0.35);
-      cabeceraAlto += extraC;
-      sobra -= extraC;
-    }
-    final margenV = math.max(0.0, sobra / 2);
+    var sobra = math.max(0.0, disponible - (h1 + 2 * hs + 2 * g));
+    final extraC = math.min(sobra * 0.5, cabeceraAlto * 0.6);
+    cabeceraAlto += extraC;
+    sobra -= extraC;
+    final margenV = sobra / 2;
 
     final cabecera = Rect.fromLTWH(x0, arriba, anchoUtil, cabeceraAlto);
     final y1 = arriba + cabeceraAlto + margenV;
-    final y2 = y1 + h1 + gv;
-    final y3 = y2 + hs + gv;
+    final y2 = y1 + h1 + g;
+    final y3 = y2 + hs + g;
     final fin = y3 + hs;
 
     final izq = xc - cw / 2;
     final der = xc + cw / 2;
-    final ph = _c(centro * 0.40, 56, 190);
-    final dietaAlto = 2 * hs + gv - ph * 0.92;
     final carpetas = <Carpeta, Rect>{
-      Carpeta.perfil: Rect.fromLTWH(xc - g * 1.1 - sup, y1, sup, h1),
-      Carpeta.informes: Rect.fromLTWH(xc + g * 1.1, y1, sup, h1),
+      Carpeta.perfil: Rect.fromLTWH(xc - g / 2 - sup, y1, sup, h1),
+      Carpeta.informes: Rect.fromLTWH(xc + g / 2, y1, sup, h1),
       Carpeta.suplementacion: Rect.fromLTWH(izq, y2, lado, hs),
       Carpeta.compra: Rect.fromLTWH(izq, y3, lado, hs),
       Carpeta.misDietas: Rect.fromLTWH(der - lado, y2, lado, hs),
       Carpeta.evolucion: Rect.fromLTWH(der - lado, y3, lado, hs),
       Carpeta.dietaActual: Rect.fromLTWH(xc - centro / 2, y2, centro, dietaAlto),
     };
+    ph = math.min(ph, fin - (y2 + dietaAlto) + ph * 0.05);
     final holograma = Rect.fromLTWH(xc - centro * 0.55, y2 + dietaAlto - ph * 0.05, centro * 1.1, ph);
     final estado = Rect.fromLTWH(xc - cw * 0.45, fin + g * 0.4, cw * 0.9, estadoAlto);
     final logoAncho = anchoUtil - 2 * (m + 2 * boton + 10);
@@ -166,7 +158,7 @@ class DistribucionPortada {
       carpetas: carpetas,
       holograma: holograma,
       estado: estado,
-      separacion: gv,
+      separacion: g,
     );
   }
 
@@ -186,8 +178,8 @@ class DistribucionPortada {
     final ph = _c(hs * 0.62, 50, 150);
     final dietaAlto = columna - ph * 0.92;
     final centro = math.min(anchoUtil * 0.30, dietaAlto * 1.05);
-    final lado = math.min((anchoUtil - 2 * m - centro - 2 * g * 1.6) / 2, hs * 3.4);
-    final total = 2 * lado + centro + 2 * g * 1.6;
+    final lado = math.min((anchoUtil - 2 * m - centro - 2 * g) / 2, hs * 2.6);
+    final total = 2 * lado + centro + 2 * g;
     final xc = x0 + anchoUtil / 2;
     final izq = xc - total / 2;
     final der = xc + total / 2;

@@ -51,7 +51,7 @@ void main() {
         expect(r.height, greaterThanOrEqualTo(54), reason: '${c.key} demasiado baja');
         // Proporción razonable: ni torres ni tiras.
         expect(r.height / r.width, lessThanOrEqualTo(2.5), reason: '${c.key} deformada');
-        expect(r.width / r.height, lessThanOrEqualTo(3.6), reason: '${c.key} deformada');
+        expect(r.width / r.height, lessThanOrEqualTo(2.65), reason: '${c.key} deformada');
       }
       for (var i = 0; i < cajas.length; i++) {
         for (var j = i + 1; j < cajas.length; j++) {
@@ -75,8 +75,24 @@ void main() {
       final izq = d.carpetas[Carpeta.suplementacion]!;
       final der = d.carpetas[Carpeta.misDietas]!;
       expect((izq.left - (s.width - der.right)).abs(), lessThan(1));
+      // Separación uniforme entre carpetas (horizontal y vertical).
+      final g = d.separacion;
+      final dietaR = d.carpetas[Carpeta.dietaActual]!;
+      expect((dietaR.left - izq.right - g).abs(), lessThan(0.6), reason: 'hueco columna izquierda');
+      expect((der.left - dietaR.right - g).abs(), lessThan(0.6), reason: 'hueco columna derecha');
+      if (d.modo == ModoPortada.vertical) {
+        final p = d.carpetas[Carpeta.perfil]!, i = d.carpetas[Carpeta.informes]!;
+        expect((i.left - p.right - g).abs(), lessThan(0.6), reason: 'hueco entre PERFIL e INFORMES');
+        expect((izq.top - p.bottom - g).abs(), lessThan(0.6), reason: 'hueco vertical');
+        // Proporciones próximas al diseño (sin estirar).
+        expect(izq.height / izq.width, lessThanOrEqualTo(1.31));
+        expect(p.height / p.width, lessThanOrEqualTo(0.96));
+        expect(dietaR.height / dietaR.width, lessThanOrEqualTo(1.56));
+      }
+      final c2 = d.carpetas[Carpeta.compra]!;
+      expect((c2.top - izq.bottom - g).abs(), lessThan(0.6), reason: 'hueco entre filas laterales');
       // Pulsadores accesibles (≥ 44 dp) y marca entre ellos.
-      expect(d.boton, greaterThanOrEqualTo(44));
+      expect(d.boton, greaterThanOrEqualTo(48));
       expect(d.logo.width, greaterThan(100));
     });
   }
