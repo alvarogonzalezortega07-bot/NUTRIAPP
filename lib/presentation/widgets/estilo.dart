@@ -1317,6 +1317,15 @@ class PanelInterior extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // En el móvil, panel compacto sin cabecera (el título ya está en la
+    // barra superior) para no restar espacio al contenido.
+    if (MediaQuery.sizeOf(context).width < 760) {
+      return Container(
+        margin: const EdgeInsets.fromLTRB(6, 6, 6, 4),
+        decoration: decoracionPanel(radio: 20),
+        child: ClipRRect(borderRadius: BorderRadius.circular(19), child: child),
+      );
+    }
     return Container(
       margin: const EdgeInsets.fromLTRB(10, 10, 10, 8),
       decoration: decoracionPanel(radio: 22),

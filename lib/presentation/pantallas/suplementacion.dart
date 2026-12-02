@@ -275,7 +275,7 @@ class _Tarjeta extends StatelessWidget {
             ],
             const SizedBox(height: 6),
             const Row(children: [
-              Text('Ver detalle', style: TextStyle(fontSize: 11, color: ColoresApp.textoSecundario)),
+              Flexible(child: Text('Ver detalle', style: TextStyle(fontSize: 11, color: ColoresApp.textoSecundario))),
               Icon(Icons.chevron_right_rounded, size: 16, color: ColoresApp.textoSecundario),
             ]),
           ]),
