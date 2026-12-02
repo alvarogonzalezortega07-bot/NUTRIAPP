@@ -183,7 +183,7 @@ class DistribucionPortada {
     var hs = (disponible - 2 * g) / 3;
     hs = math.max(hs, 54);
     final columna = 3 * hs + 2 * g;
-    final ph = _c(hs * 0.62, 44, 150);
+    final ph = _c(hs * 0.62, 50, 150);
     final dietaAlto = columna - ph * 0.92;
     final centro = math.min(anchoUtil * 0.30, dietaAlto * 1.05);
     final lado = math.min((anchoUtil - 2 * m - centro - 2 * g * 1.6) / 2, hs * 3.4);
