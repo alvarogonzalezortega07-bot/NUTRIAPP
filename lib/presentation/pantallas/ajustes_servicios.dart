@@ -148,7 +148,7 @@ class _PanelInstantaneasState extends State<PanelInstantaneas> {
                   key: const Key('lista_registro_cambios'),
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                   itemCount: cambios.length + 1,
-                  separatorBuilder: (_, _) => const Divider(height: 1),
+                  separatorBuilder: (_, __) => const Divider(height: 1),
                   itemBuilder: (_, i) {
                     if (i == 0) {
                       return const Padding(
