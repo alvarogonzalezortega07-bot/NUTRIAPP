@@ -136,16 +136,13 @@ class DistribucionPortada {
 
     // Ancho del contenido y alturas: proporciones del diseño como punto de
     // partida (laterales 0,80; superiores 0,70); si sobra alto, las carpetas
-    // crecen hasta un máximo (laterales 1,45; superiores 1,05) y DIETA
+    // crecen hasta un máximo (laterales 1,35; superiores 1,00) y DIETA
     // ACTUAL nunca supera 1,28 ni deja de ser la mayor.
     ({double cw, double lado, double centro, double sup, double hs, double h1, double dieta, double sobra}) rejilla(
         double fin) {
       final disponible = h - abajo - fin - estadoAlto - g * 1.4;
-      // En móviles las laterales son algo más anchas para que su rótulo
-      // (SUPLEMENTACIÓN, en una línea) se lea bien.
-      final fLado = anchoUtil < 600 ? 0.285 : 0.27;
       (double, double, double) medidas(double cw) {
-        final lado = cw * fLado;
+        final lado = cw * 0.27;
         return (lado, cw - 2 * lado - 2 * g, (cw - g) / 2 * 0.90);
       }
 
@@ -186,11 +183,11 @@ class DistribucionPortada {
       } else {
         final (lado, _, sup) = medidas(cw);
         final base = necesario(cw, fl0, fs0);
-        // Máximos en móviles alargados: laterales 1,45 y superiores 1,05.
-        final crece = (sup * 0.35) + 2 * (lado * 0.65);
+        // Máximos en móviles alargados: laterales 1,35 y superiores 1,00.
+        final crece = (sup * 0.30) + 2 * (lado * 0.55);
         final t = math.min(1.0, (disponible - base) / crece);
-        hs = lado * (fl0 + 0.65 * t);
-        h1 = sup * (fs0 + 0.35 * t);
+        hs = lado * (fl0 + 0.55 * t);
+        h1 = sup * (fs0 + 0.30 * t);
       }
       hs = math.max(hs, 54);
       final (lado, centro, sup) = medidas(cw);
