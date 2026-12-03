@@ -1,0 +1,85 @@
+[    3.992250] hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] fb0: hyperv_drmdrmfb frame buffer device
+[    4.082473] kvm_amd: TSC scaling supported
+[    4.082481] kvm_amd: Nested Virtualization enabled
+[    4.082483] kvm_amd: Nested Paging enabled
+[    4.082490] kvm_amd: kvm_amd: Hyper-V enlightened NPT TLB flush enabled
+[    4.082492] kvm_amd: kvm_amd: Hyper-V Direct TLB Flush enabled
+[    4.082493] kvm_amd: Virtual VMLOAD VMSAVE supported
+[    4.082494] kvm_amd: PMU virtualization is disabled
+[    4.249694] mlx5_core 2ed9:00:02.0: enabling device (0000 -> 0002)
+[    4.266242] mlx5_core 2ed9:00:02.0: firmware version: 16.30.5026
+[    4.390416] mlx5_core 2ed9:00:02.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+[    4.503234] hv_netvsc 002248b9-c799-0022-48b9-c799002248b9 eth0: VF registering: eth1
+[    4.503294] mlx5_core 2ed9:00:02.0 eth1: joined to eth0
+[    4.512108] mlx5_core 2ed9:00:02.0: MLX5E: StrdRq(1) RqSz(8) StrdSz(256) RxCqeCmprss(0 basic)
+[    4.525840] mlx5_core 2ed9:00:02.0 enP11993s1: renamed from eth1
+[    4.557324] MACsec IEEE 802.1AE
+[    4.635984] workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 4 times, consider switching to WQ_UNBOUND
+[    4.818984] workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 5 times, consider switching to WQ_UNBOUND
+[    5.185986] workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 7 times, consider switching to WQ_UNBOUND
+[    5.201412] EXT4-fs (nvme0n1p13): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+[    5.222480] hv_utils: KVP IC version 4.0
+[    5.227451] EXT4-fs (nvme0n1p13): mounted filesystem 3312e900-936e-4190-941c-35a3a1610664 r/w with ordered data mode. Quota mode: none.
+[    5.563994] audit: type=1400 audit(1796293018.552:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=412 comm="apparmor_parser"
+[    5.564002] audit: type=1400 audit(1796293018.552:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=409 comm="apparmor_parser"
+[    5.564363] audit: type=1400 audit(1796293018.553:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=410 comm="apparmor_parser"
+[    5.565171] audit: type=1400 audit(1796293018.554:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=411 comm="apparmor_parser"
+[    5.575152] audit: type=1400 audit(1796293018.563:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=422 comm="apparmor_parser"
+[    5.577907] audit: type=1400 audit(1796293018.566:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="alsamixer" pid=420 comm="apparmor_parser"
+[    5.580607] audit: type=1400 audit(1796293018.569:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="babeld" pid=421 comm="apparmor_parser"
+[    5.581342] audit: type=1400 audit(1796293018.570:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="bfdd" pid=426 comm="apparmor_parser"
+[    5.583438] audit: type=1400 audit(1796293018.572:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="brave" pid=430 comm="apparmor_parser"
+[    5.587934] kauditd_printk_skb: 3 callbacks suppressed
+[    5.587937] audit: type=1400 audit(1796293018.576:14): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ch-checkns" pid=435 comm="apparmor_parser"
+[    5.589772] audit: type=1400 audit(1796293018.578:15): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ch-run" pid=436 comm="apparmor_parser"
+[    5.590971] audit: type=1400 audit(1796293018.579:16): apparmor="STATUS" operation="profile_load" profile="unconfined" name="chrome" pid=437 comm="apparmor_parser"
+[    5.592581] audit: type=1400 audit(1796293018.581:17): apparmor="STATUS" operation="profile_load" profile="unconfined" name="chromium" pid=438 comm="apparmor_parser"
+[    5.594209] audit: type=1400 audit(1796293018.583:18): apparmor="STATUS" operation="profile_load" profile="unconfined" name="vscode" pid=439 comm="apparmor_parser"
+[    5.618392] audit: type=1400 audit(1796293018.606:19): apparmor="STATUS" operation="profile_load" profile="unconfined" name="cam" pid=434 comm="apparmor_parser"
+[    5.618399] audit: type=1400 audit(1796293018.607:20): apparmor="STATUS" operation="profile_load" profile="unconfined" name="crun" pid=440 comm="apparmor_parser"
+[    5.618403] audit: type=1400 audit(1796293018.607:21): apparmor="STATUS" operation="profile_load" profile="unconfined" name="buildah" pid=431 comm="apparmor_parser"
+[    5.620168] audit: type=1400 audit(1796293018.609:22): apparmor="STATUS" operation="profile_load" profile="unconfined" name="devhelp" pid=441 comm="apparmor_parser"
+[    5.620868] audit: type=1400 audit(1796293018.609:23): apparmor="STATUS" operation="profile_load" profile="unconfined" name="dnstracer" pid=443 comm="apparmor_parser"
+[    5.774522] /dev/sr0: Can't lookup blockdev
+[    5.884495] mlx5_core 2ed9:00:02.0 enP11993s1: Link up
+[    5.916604] hv_netvsc 002248b9-c799-0022-48b9-c799002248b9 eth0: Data path switched to VF: enP11993s1
+[    5.917187] mlx5_core 2ed9:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+[    5.970300] 8021q: 802.1Q VLAN Support v1.8
+[    6.019054] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    6.019341] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    6.019505] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[    6.019575] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[    6.019581] cfg80211: failed to load regulatory.db
+[    6.660248] hv_netvsc 002248b9-c799-0022-48b9-c799002248b9 eth0: Data path switched from VF: enP11993s1
+[    6.687138] mlx5_core 2ed9:00:02.0 mlx5_0: Port: 1 Link DOWN
+[    7.354279] mlx5_core 2ed9:00:02.0 enP11993s1: Link up
+[    7.371327] hv_netvsc 002248b9-c799-0022-48b9-c799002248b9 eth0: Data path switched to VF: enP11993s1
+[    7.372127] mlx5_core 2ed9:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+[    8.987138] EXT4-fs (nvme0n1p1): resizing filesystem from 19370235 to 39031035 blocks
+[   10.012276] EXT4-fs (nvme0n1p1): resized filesystem to 39031035
+[   10.064552] ephemeral0: Can't lookup blockdev
+[   10.119781] systemd-fstab-generator[872]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   10.831061] ephemeral0: Can't lookup blockdev
+[   10.895962] kauditd_printk_skb: 162 callbacks suppressed
+[   10.895966] audit: type=1400 audit(1796293023.884:186): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=1031 comm="apparmor_parser"
+[   10.945448] audit: type=1400 audit(1796293023.934:187): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/journal/socket" pid=1117 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[   10.946369] audit: type=1400 audit(1796293023.934:188): apparmor="DENIED" operation="capable" class="cap" profile="systemd-detect-virt" pid=1117 comm="systemd-detect-" capability=38  capname="perfmon"
+[   10.946375] audit: type=1400 audit(1796293023.934:189): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/notify" pid=1117 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+[   11.096031] block nvme0n1: No UUID available providing old NGUID
+[   11.183964] loop0: detected capacity change from 0 to 8
+[   11.202819] NET: Registered PF_QIPCRTR protocol family
+[   11.405418] audit: type=1400 audit(1796293024.394:190): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1266 comm="apparmor_parser"
+[   11.937405] Adding 3145724k swap on /swapfile.  Priority:-1 extents:13 across:68083708k SS
+[   12.209178] audit: type=1400 audit(1796293025.198:191): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1449 comm="apparmor_parser"
+[   12.374535] systemd-fstab-generator[1575]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   12.429701] Initializing XFRM netlink socket
+[   12.443837] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[   13.383284] systemd-fstab-generator[1882]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   13.644641] systemd-fstab-generator[1953]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   49.018851] hv_balloon: Max. dynamic memory size: 16384 MB
+[  174.231313] kvm: kvm [2700]: vcpu0, guest rIP: 0xffffffff82403a51 Unhandled WRMSR(0xc0010007) = 0xffff
+total 16
+drwxr--r--  4 runner runner 4096 Dec  3 10:19 .
+drwxrwxrwt 13 root   root   4096 Dec  3 10:19 ..
+drwx------  6 runner runner 4096 Dec  3 10:19 emu-crash-37.3.10.db
+drwxr-xr-x  2 runner runner 4096 Dec  3 10:22 netsimd
