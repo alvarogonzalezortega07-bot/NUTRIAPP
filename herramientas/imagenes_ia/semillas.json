@@ -1,12 +1,14 @@
 {
-  "_solo": "perfil",
+  "_solo": "evolucion",
   "informes": "101,202,303,404,505,606",
   "misDietas": "101,202,303,404,505,606",
-  "evolucion": "101,202,303,404,505,606",
+  "evolucion": "7,77,777,1234,4321,9001",
   "_elegidas": {
-    "suplementacion": 37,
+    "suplementacion": 23,
     "dietaActual": 23,
-    "compra": 23
+    "compra": 23,
+    "informes": 101,
+    "misDietas": 404
   },
   "perfil": "101,202,303,404,505,606"
 }

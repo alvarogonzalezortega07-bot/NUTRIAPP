@@ -48,9 +48,9 @@ ESCENAS = {
                  "icons, magenta and pink neon light, product shot",
     "compra": "a chrome shopping cart full of fresh colorful vegetables and fruits, broccoli, red "
               "peppers, tomatoes, carrots, apples, futuristic supermarket, blue neon light",
-    "evolucion": "abstract hologram infographic, glowing neon bar chart with ascending bars and a big "
-                 "upward arrow made of light, small running shoe and smartwatch on a glass floor, fitness "
-                 "progress, teal and turquoise neon light, no people",
+    "evolucion": "a glowing 3d neon bar chart with five ascending bars and a big shiny upward arrow "
+                 "made of light floating above a round glass platform, holographic progress infographic, "
+                 "teal and turquoise neon light, still life, product render",
 }
 
 
