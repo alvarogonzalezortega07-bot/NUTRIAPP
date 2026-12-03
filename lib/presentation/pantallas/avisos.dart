@@ -101,6 +101,10 @@ class _HojaAvisos extends StatelessWidget {
                   EstadoIa.descargando => (Icons.memory_rounded, const Color(0xFF1252C4),
                       'Preparando ${i.modelo}${i.progreso != null ? ' (${i.progreso} %)' : ''}.'),
                   EstadoIa.noInstalada => (Icons.memory_rounded, const Color(0xFFE2580B), '${i.modelo} aún no está descargada.'),
+                  EstadoIa.verificando => (Icons.memory_rounded, const Color(0xFF1252C4), 'Verificando ${i.modelo} (SHA-256).'),
+                  EstadoIa.cargando => (Icons.memory_rounded, const Color(0xFF1252C4), 'Cargando ${i.modelo} en memoria.'),
+                  EstadoIa.sinConexion => (Icons.memory_rounded, const Color(0xFFE2580B), 'Sin conexión: ${i.modelo} se reanudará sola.'),
+                  EstadoIa.sinEspacio => (Icons.memory_rounded, const Color(0xFFD62B3B), i.detalle ?? 'Espacio insuficiente para ${i.modelo}.'),
                   EstadoIa.error => (Icons.memory_rounded, const Color(0xFFD62B3B), 'La IA local tuvo un error: ${i.detalle ?? 'se reintentará'}.'),
                   EstadoIa.noDisponible => (Icons.memory_rounded, Colors.blueGrey, 'La IA local no está disponible en esta vista.'),
                 };

@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../application/actualizacion/servicio_actualizacion.dart';
 import '../../application/copias/servicio_copias.dart';
-import '../tema/carpetas.dart';
 import '../tema/version.dart';
 import 'ajustes_extra.dart';
 import 'ajustes_servicios.dart';
@@ -112,10 +111,35 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     super.dispose();
   }
 
+  /// Tras desplazar a mano, la pestaña activa pasa a ser la del apartado
+  /// visible arriba (la selección sigue al contenido).
+  void _seguirSeccion() {
+    if (!_scroll.hasClients || _navegando) return;
+    final vista = _scroll.position.context.storageContext.findRenderObject();
+    if (vista is! RenderBox) return;
+    final arriba = vista.localToGlobal(Offset.zero).dy + 40;
+    var mejor = _seccionActiva;
+    double? dist;
+    for (var i = 0; i < _menu.length; i++) {
+      final o = _secciones[_menu[i].$2]?.currentContext?.findRenderObject();
+      if (o is! RenderBox || !o.attached) continue;
+      final y = o.localToGlobal(Offset.zero).dy;
+      if (y <= arriba && (dist == null || arriba - y < dist)) {
+        dist = arriba - y;
+        mejor = i;
+      }
+    }
+    if (mejor != _seccionActiva && mounted) setState(() => _seccionActiva = mejor);
+  }
+
+  bool _navegando = false;
+
   void _irA(String seccion) {
     final c = _secciones[seccion]?.currentContext;
     if (c != null) {
-      Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic);
+      _navegando = true;
+      Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic)
+          .whenComplete(() => _navegando = false);
     }
   }
 
@@ -338,7 +362,15 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                 setState(() => _seccionActiva = i);
                 _irA(_menu[i].$2);
               },
-              contenido: SingleChildScrollView(
+              contenido: NotificationListener<ScrollEndNotification>(
+                onNotification: (_) {
+                  _seguirSeccion();
+                  return false;
+                },
+                child: SingleChildScrollView(
+                // Conserva la posición al girar la pantalla (el contenido
+                // cambia de sitio en el árbol entre móvil y tableta).
+                key: const PageStorageKey('ajustes_contenido'),
                 controller: _scroll,
                 padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
                 child: Column(children: [
@@ -359,6 +391,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                   _seccion('IA Y ANÁLISIS', _panelIa()),
                   _seccion('INFORMACIÓN', _panelInformacion()),
                 ]),
+              ),
               ),
               ),
             ),

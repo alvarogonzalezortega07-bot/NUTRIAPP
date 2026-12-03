@@ -63,5 +63,30 @@ if [ $ok = 1 ] || [ "${B4:-0}" -gt "${B3:-0}" ]; then paso "Reanuda sola tras un
 [ $ok = 1 ] && paso "Modelo completo y verificado con SHA-256 (marca .ok)" ok \
   || paso "Modelo completo y verificado con SHA-256 (marca .ok)" ko
 estado | grep -q '^error=$' && paso "Sin errores pendientes" ok || paso "Sin errores pendientes" ko
+
+# Con el modelo ya verificado: reabrir la app y actualizarla NO debe volver a
+# descargarlo (el contador de descargas no cambia; el de comprobaciones sí).
+if [ $ok = 1 ]; then
+  campo() { estado | grep "^$1=" | cut -d= -f2; }
+  D1=$(campo descargas); C1=$(campo comprobaciones)
+  adb shell am force-stop $PKG
+  adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 30
+  adb shell input keyevent 3
+  adb install -r e2e-apk/nutriapp-modelo2.apk >> "$RES" 2>&1
+  sleep 15
+  adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  sleep 30
+  D2=$(campo descargas); C2=$(campo comprobaciones)
+  echo "Descargas: ${D1:-?} → ${D2:-?} · comprobaciones al abrir: ${C1:-?} → ${C2:-?}" >> "$RES"
+  if [ -n "$D1" ] && [ "$D1" = "$D2" ] && [ "${C2:-0}" -gt "${C1:-0}" ] && estado | grep -q '^listo=true'; then
+    paso "No vuelve a descargar Gemma al reabrir la app ni al actualizarla" ok
+  else
+    paso "No vuelve a descargar Gemma al reabrir la app ni al actualizarla" ko
+  fi
+  adb shell dumpsys activity services $PKG | grep -q ServicioDescargaModelo \
+    && paso "Sin servicio de descarga activo con el modelo listo" ko \
+    || paso "Sin servicio de descarga activo con el modelo listo" ok
+fi
 echo "**Fallos: $fallos**" >> "$RES"
 exit $fallos

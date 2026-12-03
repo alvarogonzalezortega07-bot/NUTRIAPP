@@ -184,7 +184,9 @@ class ServicioClinico {
     // Primero, cargar Gemma en memoria (si el modelo ya está en el
     // dispositivo) para que esté lista en cuanto el usuario entra.
     final info = await ia.info();
-    final yaLista = info.estado == EstadoIa.lista;
+    // Modelo ya verificado en el dispositivo: se carga y comprueba en
+    // segundo plano (sin volver a descargar nada).
+    final yaLista = info.modeloEnDispositivo;
     if (yaLista) {
       _precalentado = true;
       unawaited(ia.precalentar().catchError((Object _) {}));
@@ -201,7 +203,7 @@ class ServicioClinico {
   Future<void> _prepararIa() async {
     final info = await ia.info();
     if (info.estado == EstadoIa.noDisponible) return;
-    if (info.estado != EstadoIa.lista) {
+    if (!info.modeloEnDispositivo) {
       try {
         await for (final p in ia.instalar()) {
           _preparacionIa = p;
@@ -292,7 +294,7 @@ class ServicioClinico {
           ..sort((a, b) => a.subido.compareTo(b.subido));
         if (pendientes.isEmpty) break;
         final info = await ia.info();
-        if (info.estado != EstadoIa.lista) {
+        if (!info.modeloEnDispositivo) {
           for (final d in pendientes) {
             if (d.estado == EstadoAnalisis.pendiente && d.paginasAnalizadas == 0) {
               await repositorio.guardar(d.copiar(estado: EstadoAnalisis.sinIa));
@@ -498,7 +500,7 @@ class ServicioClinico {
   Future<void> _actualizarNarrativa() async {
     try {
       final p = await perfil();
-      if (p.vacio || (await ia.info()).estado != EstadoIa.lista) return;
+      if (p.vacio || !(await ia.info()).modeloEnDispositivo) return;
       final texto = (await ia.redactar(instruccionNarrativa(p))).trim();
       if (texto.isNotEmpty) {
         await repositorio.guardarNarrativa(texto, reloj());

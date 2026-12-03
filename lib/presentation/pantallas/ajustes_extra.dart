@@ -116,9 +116,13 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
     final i = _info;
     final prep = widget.clinico.preparacionIa;
     final (emoji, estado) = switch (i?.estado) {
-      EstadoIa.lista => ('🧠', 'Lista y cargada para analizar'),
+      EstadoIa.lista => ('🧠', 'Lista: modelo verificado, cargado y con la inferencia de comprobación superada'),
       EstadoIa.descargando => ('📥', 'Descargando el modelo (${i?.progreso ?? prep ?? 0} %)'),
       EstadoIa.noInstalada => ('📥', 'Preparando la descarga del modelo'),
+      EstadoIa.verificando => ('🔎', 'Verificando la huella SHA-256 del modelo'),
+      EstadoIa.cargando => ('⏳', 'Modelo íntegro en el dispositivo: cargándolo y comprobándolo'),
+      EstadoIa.sinConexion => ('📶', 'Sin conexión: la descarga se reanudará sola donde se quedó'),
+      EstadoIa.sinEspacio => ('💾', i?.detalle ?? 'Espacio insuficiente para el modelo'),
       EstadoIa.error => ('⚠️', i?.detalle ?? 'Incidencia: se reintenta sola'),
       EstadoIa.noDisponible => ('🚫', 'No disponible en este dispositivo'),
       null => ('⏳', 'Consultando…'),
@@ -146,7 +150,7 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
                     Text(i?.modelo ?? 'Gemma 4',
                         style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
                     Text(estado, style: const TextStyle(color: Colors.white)),
-                    if (i?.estado == EstadoIa.descargando && i?.detalle != null)
+                    if ((i?.estado == EstadoIa.descargando || i?.estado == EstadoIa.sinConexion) && i?.detalle != null)
                       Text(i!.detalle!, style: const TextStyle(color: Colors.white70, fontSize: 11.5)),
                   ]),
                 ),
@@ -167,7 +171,15 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
               i?.tamanoGb == null ? '—' : '${i!.tamanoGb!.toStringAsFixed(2)} GB (descarga única)'),
           const _Dato('📥', 'Descarga',
               'La hace Android en segundo plano (Wi-Fi o datos): sigue con la app cerrada, se reanuda tras cortes y se verifica con SHA-256.'),
-          const _Dato('⚡', 'Arranque', 'Se carga en memoria al abrir la app, antes que nada.'),
+          const _Dato('📌', 'Versión del modelo',
+              'Revisión fijada y huella SHA-256 comprobada: se descarga una sola vez por dispositivo y se conserva al actualizar NUTRIAPP.'),
+          _Dato('⏱️', 'Tiempos medidos en este dispositivo',
+              switch (i?.medicion) {
+                null => 'Se miden en la primera carga del modelo de esta sesión.',
+                final m => 'Carga ${(m.cargaMs / 1000).toStringAsFixed(1)} s · comprobación '
+                    '${(m.pruebaMs / 1000).toStringAsFixed(1)} s · ${m.motor}',
+              }),
+          const _Dato('⚡', 'Arranque', 'Se carga en memoria al abrir la app y se comprueba con una inferencia corta.'),
           const _Dato('🔎', 'Lectura rápida', 'Las analíticas se leen al instante con el motor; Gemma solo analiza lo clínico.'),
           const _Dato('🔒', 'Privacidad', 'Todo se procesa en el teléfono: ningún informe sale del dispositivo.'),
           const SizedBox(height: 6),
@@ -258,8 +270,10 @@ class _PantallaDiagnosticoState extends State<PantallaDiagnostico> {
       try {
         final i = await c.ia.info();
         final docs = await c.documentos();
-        l.add('— IA local —\nModelo: ${i.modelo} · estado: ${i.estado.name}'
-            '${i.progreso == null ? '' : ' · ${i.progreso} %'}${i.detalle == null ? '' : '\nDetalle: ${i.detalle}'}');
+        final m = i.medicion;
+        l.add('— IA local —\nModelo: ${i.modelo} · estado: ${i.estado.name} (${i.rotulo})'
+            '${i.progreso == null ? '' : ' · ${i.progreso} %'}${i.detalle == null ? '' : '\nDetalle: ${i.detalle}'}'
+            '${m == null ? '' : '\nCarga: ${m.cargaMs} ms · comprobación: ${m.pruebaMs} ms · ${m.motor}'}');
         l.add('— Informes —\nDocumentos: ${docs.length} · '
             'analizados: ${docs.where((d) => d.completo).length}');
         if (c.avisos.isNotEmpty) l.add('Avisos:\n${c.avisos.join('\n')}');

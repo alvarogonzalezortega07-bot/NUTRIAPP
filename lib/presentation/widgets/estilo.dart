@@ -2,6 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../application/ajustes/servicio_ajustes.dart';
 import '../tema/carpetas.dart';
+import 'iconos_color.dart';
+
+export 'iconos_color.dart';
 
 /// Piezas visuales comunes del estilo NUTRIAPP: portada futurista (fondo azul
 /// profundo con neón) e interiores «confort visual» (paneles de cristal claro
@@ -574,20 +577,7 @@ class PanelConfort extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF2A78E4), Color(0xFF0A2F73)]),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 1.2),
-                  boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.45), blurRadius: 8)],
-                ),
-                child: Icon(icono, color: Colors.white, size: 18),
-              ),
+              IconoColor(icono, tam: 38),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -704,7 +694,7 @@ class FichaDato extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Row(children: [
-            Icon(icono, size: 18, color: color),
+            IconoTono(icono, tam: 19),
             const SizedBox(width: 5),
             Expanded(
               child: Text(etiqueta,
@@ -753,7 +743,7 @@ class FichaDato extends StatelessWidget {
 
 /// Menú de secciones de un apartado: columna lateral en tableta y fila de
 /// cápsulas deslizable en el móvil (como el menú izquierdo del diseño).
-class MenuApartado extends StatelessWidget {
+class MenuApartado extends StatefulWidget {
   const MenuApartado({
     super.key,
     required this.color,
@@ -767,44 +757,144 @@ class MenuApartado extends StatelessWidget {
   final int seleccion;
   final ValueChanged<int> alElegir;
 
+  /// Alto de la fila de pestañas (pastillas de 54 dp con su margen).
+  static const alto = 76.0;
+
+  @override
+  State<MenuApartado> createState() => _MenuApartadoState();
+}
+
+/// Pestañas superiores como botones tecnológicos completos: icono de color
+/// en placa, etiqueta entera, área táctil de toda la pastilla, estado activo
+/// azul intenso con doble filo cian y halo, y fundido en el borde derecho
+/// que indica que hay más pestañas al deslizar.
+class _MenuApartadoState extends State<MenuApartado> {
+  final _claves = <int, GlobalKey<State<StatefulWidget>>>{};
+  final _scroll = ScrollController();
+
+  @override
+  void didUpdateWidget(MenuApartado old) {
+    super.didUpdateWidget(old);
+    if (old.seleccion != widget.seleccion) _mostrarActiva();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _mostrarActiva(animar: false));
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _mostrarActiva({bool animar = true}) {
+    final c = _claves[widget.seleccion]?.currentContext;
+    if (c == null || !mounted) return;
+    Scrollable.ensureVisible(c,
+        alignment: 0.3, duration: animar ? const Duration(milliseconds: 300) : Duration.zero, curve: Curves.easeOutCubic);
+  }
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 64,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
-        child: Row(children: [
-          for (var i = 0; i < opciones.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            Builder(builder: (context) {
-          final (icono, texto) = opciones[i];
-          final activa = i == seleccion;
-          return Semantics(
-            button: true,
-            selected: activa,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () => alElegir(i),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                decoration: activa ? decoracionSeleccion(14) : decoracionCristal(color, radio: 14),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icono, size: 18, color: activa ? Colors.white : const Color(0xFF0E4FB8)),
-                  const SizedBox(width: 6),
-                  Text(texto,
-                      style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                          color: activa ? Colors.white : const Color(0xFF092A43))),
-                ]),
+      height: MenuApartado.alto,
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (b) => const LinearGradient(
+          colors: [Colors.white, Colors.white, Color(0x33FFFFFF)],
+          stops: [0, 0.90, 1],
+        ).createShader(b),
+        child: SingleChildScrollView(
+          controller: _scroll,
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(12, 11, 28, 11),
+          child: Row(children: [
+            for (var i = 0; i < widget.opciones.length; i++) ...[
+              if (i > 0) const SizedBox(width: 10),
+              KeyedSubtree(
+                key: _claves.putIfAbsent(i, () => GlobalKey()),
+                child: _Pestana(
+                  icono: widget.opciones[i].$1,
+                  texto: widget.opciones[i].$2,
+                  activa: i == widget.seleccion,
+                  alPulsar: () => widget.alElegir(i),
+                ),
               ),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _Pestana extends StatelessWidget {
+  const _Pestana({required this.icono, required this.texto, required this.activa, required this.alPulsar});
+
+  final IconData icono;
+  final String texto;
+  final bool activa;
+  final VoidCallback alPulsar;
+
+  @override
+  Widget build(BuildContext context) {
+    final radio = BorderRadius.circular(27);
+    return Semantics(
+      button: true,
+      selected: activa,
+      label: texto,
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: Ink(
+          height: 54,
+          decoration: activa
+              ? BoxDecoration(
+                  borderRadius: radio,
+                  gradient: const LinearGradient(
+                      begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2370E0), Color(0xFF0A2C70)]),
+                  border: Border.all(color: neonCian, width: 2),
+                  boxShadow: [
+                    BoxShadow(color: neonCian.withValues(alpha: 0.6), blurRadius: 14),
+                    const BoxShadow(color: Color(0xFF8CF3FF), spreadRadius: 1.2),
+                  ],
+                )
+              : BoxDecoration(
+                  borderRadius: radio,
+                  gradient: const LinearGradient(
+                      begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF4FCFF), Color(0xFFCDEFFA)]),
+                  border: Border.all(color: const Color(0xFF7FD6EE), width: 1.3),
+                  boxShadow: const [BoxShadow(color: Color(0x33031522), blurRadius: 6, offset: Offset(0, 2))],
+                ),
+          child: InkWell(
+            borderRadius: radio,
+            onTap: alPulsar,
+            splashColor: neonCian.withValues(alpha: 0.35),
+            highlightColor: neonCian.withValues(alpha: 0.18),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 0, 20, 0),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconoColor(icono, tam: 38),
+                const SizedBox(width: 12),
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.3,
+                  child: Text(texto,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2,
+                          color: activa ? Colors.white : const Color(0xFF092A43))),
+                ),
+              ]),
             ),
-          );
-            }),
-          ],
-        ]),
+          ),
+        ),
       ),
     );
   }
@@ -889,8 +979,8 @@ class DisposicionApartado extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                         decoration: i == seleccion ? decoracionSeleccion(16) : decoracionCristal(color, radio: 16),
                         child: Row(children: [
-                          Icon(opciones[i].$1, color: i == seleccion ? Colors.white : const Color(0xFF0E4FB8), size: 26),
-                          const SizedBox(width: 10),
+                          IconoColor(opciones[i].$1, tam: 36),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Text(opciones[i].$2,
                                 style: TextStyle(
@@ -1113,7 +1203,7 @@ class FilaAjuste extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final titulo = Row(mainAxisSize: MainAxisSize.min, children: [
-      Icon(icono, color: const Color(0xFF0E4FB8), size: 22),
+      IconoTono(icono, tam: 24),
       const SizedBox(width: 10),
       Flexible(
         child: Text(etiqueta,

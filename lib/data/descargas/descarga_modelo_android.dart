@@ -32,6 +32,13 @@ class DescargaModeloAndroid implements Descarga {
   /// Último error informado por Android (sin conexión, etc.).
   static String? ultimoError;
 
+  /// Código del último incidente: «sin_conexion», «sin_espacio» o
+  /// «verificacion» (null si no hay incidencias).
+  static String? codigo;
+
+  /// Android está comprobando la huella SHA-256 del archivo completo.
+  static bool verificando = false;
+
   @override
   Future<bool> listo() async =>
       await destino.exists() &&
@@ -67,10 +74,14 @@ class DescargaModeloAndroid implements Descarga {
       final e = await _estado();
       if (e['listo'] == true || await listo()) {
         ultimoError = null;
+        codigo = null;
+        verificando = false;
         progreso(100);
         return;
       }
       ultimoError = e['error'] as String?;
+      codigo = e['codigo'] as String?;
+      verificando = e['verificando'] == true;
       final b = (e['bytes'] as num?)?.toInt() ?? 0;
       final pct = (b * 100 ~/ tamano).clamp(0, 99);
       if (pct != ultimo) {

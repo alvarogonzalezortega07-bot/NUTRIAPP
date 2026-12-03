@@ -8,21 +8,69 @@ enum EstadoIa {
   /// Esta plataforma no ejecuta IA local (p. ej. la vista previa web).
   noDisponible,
 
-  /// El modelo aún no está en el dispositivo (descarga única).
+  /// Preparando: el modelo aún no está en el dispositivo (descarga única).
   noInstalada,
   descargando,
+
+  /// Descarga completa: comprobando la huella SHA-256.
+  verificando,
+
+  /// Modelo íntegro en el dispositivo: cargándolo en memoria y haciendo la
+  /// inferencia de comprobación.
+  cargando,
+
+  /// Lista: archivo íntegro, motor iniciado y una inferencia de comprobación
+  /// superada.
   lista,
+  sinConexion,
+  sinEspacio,
   error,
 }
 
 class InfoIa {
-  const InfoIa(this.estado, {this.modelo = 'Gemma 4', this.progreso, this.detalle, this.tamanoGb});
+  const InfoIa(this.estado,
+      {this.modelo = 'Gemma 4', this.progreso, this.detalle, this.tamanoGb, this.medicion});
 
   final EstadoIa estado;
   final String modelo;
   final int? progreso;
   final String? detalle;
   final double? tamanoGb;
+
+  /// Tiempos reales medidos en este dispositivo (null hasta la primera carga).
+  final MedicionIa? medicion;
+
+  /// El archivo del modelo está completo y verificado en el dispositivo
+  /// (lista o cargándose): ya se pueden poner análisis en cola.
+  bool get modeloEnDispositivo => estado == EstadoIa.lista || estado == EstadoIa.cargando;
+
+  /// Texto honesto del estado para la interfaz.
+  String get rotulo => switch (estado) {
+        EstadoIa.noDisponible => 'No disponible en esta plataforma',
+        EstadoIa.noInstalada => 'Preparando',
+        EstadoIa.descargando => 'Descargando${progreso == null ? '' : ' ($progreso %)'}',
+        EstadoIa.verificando => 'Verificando la huella SHA-256',
+        EstadoIa.cargando => 'Cargando el modelo',
+        EstadoIa.lista => 'Lista',
+        EstadoIa.sinConexion => 'Sin conexión: se reanudará sola',
+        EstadoIa.sinEspacio => 'Espacio insuficiente',
+        EstadoIa.error => 'Error: se reintentará',
+      };
+}
+
+/// Mediciones reales de la IA local en este dispositivo.
+class MedicionIa {
+  const MedicionIa({required this.cargaMs, required this.pruebaMs, required this.motor, required this.medida});
+
+  /// Tiempo de carga del modelo en memoria.
+  final int cargaMs;
+
+  /// Tiempo de la inferencia de comprobación completa (respuesta corta).
+  final int pruebaMs;
+
+  /// Unidad de cálculo usada: «GPU» o «CPU».
+  final String motor;
+  final DateTime medida;
 }
 
 abstract interface class MotorAnalisis {

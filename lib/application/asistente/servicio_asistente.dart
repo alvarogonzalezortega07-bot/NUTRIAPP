@@ -41,7 +41,7 @@ class ServicioAsistente {
     final c = await cache.leer(clave);
     if (c != null) return c;
     try {
-      if ((await ia.info()).estado != EstadoIa.lista) return null;
+      if (!(await ia.info()).modeloEnDispositivo) return null;
       final t = (await ia.redactar(instruccion)).trim();
       if (t.isEmpty || t.startsWith('{')) return null;
       await cache.guardar(clave, t);

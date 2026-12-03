@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart' show WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 import 'package:path_provider/path_provider.dart';
@@ -9,57 +10,128 @@ import 'package:path_provider/path_provider.dart';
 import '../motor_analisis.dart';
 import '../../data/descargas/descarga_modelo_android.dart';
 import '../../data/descargas/descarga_verificada.dart';
+import 'modelos_gemma.dart';
 
 MotorAnalisis crearMotorIa() => MotorGemma();
 
 /// Gemma 4 en el dispositivo (LiteRT-LM). Se prepara sola al abrir la app,
-/// sin botones: descarga única y reanudable de E4B (3,66 GB) desde el
-/// repositorio oficial litert-community (Apache 2.0, sin cuenta), verificada
-/// con SHA-256. Si E4B no cabe en memoria, pasa sola a E2B (2,59 GB).
+/// sin botones:
+/// - descarga única y reanudable de E4B (3,66 GB) desde el repositorio
+///   oficial litert-community (Apache 2.0, sin cuenta), con la revisión y la
+///   huella SHA-256 fijadas en [gemma4E4b];
+/// - el archivo verificado se conserva entre actualizaciones de la app y no
+///   se vuelve a descargar mientras su huella siga siendo válida;
+/// - «Lista» solo tras cargar el modelo y superar una inferencia de
+///   comprobación;
+/// - si E4B no carga por memoria en dos sesiones distintas, pasa a E2B.
 class MotorGemma implements MotorAnalisis {
-  static final _e4b = LiteRtLmModels.gemma4E4bIt.generic;
-  static final _e2b = LiteRtLmModels.gemma4E2bIt.generic;
+  static final _e4bRuntime = LiteRtLmModels.gemma4E4bIt.generic;
+  static final _e2bRuntime = LiteRtLmModels.gemma4E2bIt.generic;
+
+  /// Tiempo máximo de una respuesta (una página o una redacción).
+  static const limiteRespuesta = Duration(minutes: 5);
+
+  /// Tiempo máximo de la inferencia de comprobación.
+  static const limitePrueba = Duration(seconds: 90);
 
   bool _iniciado = false;
   bool _usarE2b = false;
   bool _registrado = false;
+  bool _comprobada = false;
+  bool _fallaContada = false;
   int? _progreso;
   String? _error;
+  EstadoIa? _estadoError;
+  String? _errorCarga;
+  MedicionIa? _medicion;
+  String _motor = 'GPU';
   InferenceModel? _modelo;
   Future<void> _cola = Future.value();
   Stream<int>? _preparacion;
+  int _generando = 0;
+  _Memoria? _memoria;
 
-  LiteRtLmVariant get _variante => _usarE2b ? _e2b : _e4b;
-  String get _nombre => _usarE2b ? 'Gemma 4 E2B' : 'Gemma 4 E4B';
+  LiteRtLmVariant get _runtime => _usarE2b ? _e2bRuntime : _e4bRuntime;
+  EspecModelo get _fijado => _usarE2b ? gemma4E2b : gemma4E4b;
+  String get _nombre => _fijado.nombre;
 
-  /// Android: la descarga la hace un servicio en primer plano de Android
-  /// (sigue con la app cerrada, por Wi-Fi o datos). Misma ruta y marca que
-  /// la descarga Dart, así se aprovecha lo ya descargado.
-  Future<Descarga> _descarga(LiteRtLmVariant v) async {
+  static EspecModelo _deCatalogo(LiteRtLmVariant v, String nombre) => EspecModelo(
+        nombre: nombre,
+        repositorio: v.file.repo,
+        revision: v.file.revision,
+        archivo: v.file.installFilename,
+        sha256: v.file.sha256,
+        tamano: v.file.sizeBytes,
+      );
+
+  Future<Directory> _carpeta() async {
     final dir = await getApplicationSupportDirectory();
-    final a = v.file;
-    final destino = File('${dir.path}${Platform.pathSeparator}modelos'
-        '${Platform.pathSeparator}${a.installFilename}');
-    if (Platform.isAndroid) {
-      return DescargaModeloAndroid(url: _url(a.url), destino: destino, tamano: _tam(a.sizeBytes), sha256: _sha(a.sha256));
-    }
-    return DescargaVerificada(url: a.url, destino: destino, tamano: a.sizeBytes, sha256: a.sha256);
+    return Directory('${dir.path}${Platform.pathSeparator}modelos');
   }
 
   // Prueba automática E2E: permite apuntar a otro archivo de modelo.
   static const _urlE2e = String.fromEnvironment('NUTRIAPP_MODELO_URL');
   static const _tamE2e = int.fromEnvironment('NUTRIAPP_MODELO_TAMANO');
   static const _shaE2e = String.fromEnvironment('NUTRIAPP_MODELO_SHA');
-  String _url(String u) => _urlE2e.isEmpty ? u : _urlE2e;
-  int _tam(int t) => _tamE2e == 0 ? t : _tamE2e;
-  String _sha(String h) => _shaE2e.isEmpty ? h : _shaE2e;
+
+  Descarga _crear(EspecModelo m, Directory dir) {
+    final destino = File('${dir.path}${Platform.pathSeparator}${m.archivo}');
+    final url = _urlE2e.isEmpty ? m.url : _urlE2e;
+    final tam = _tamE2e == 0 ? m.tamano : _tamE2e;
+    final sha = _shaE2e.isEmpty ? m.sha256 : _shaE2e;
+    // Android: la descarga la hace un servicio en primer plano (sigue con la
+    // app cerrada, por Wi-Fi o datos). Misma ruta y marca «.ok» que la
+    // descarga Dart, así se aprovecha lo ya descargado.
+    if (Platform.isAndroid) {
+      return DescargaModeloAndroid(url: url, destino: destino, tamano: tam, sha256: sha);
+    }
+    return DescargaVerificada(url: url, destino: destino, tamano: tam, sha256: sha);
+  }
+
+  /// Descarga de la variante en uso: si un candidato aceptado ya está
+  /// completo y verificado en el dispositivo se usa ese (no se descarga de
+  /// nuevo); si no, el fijado.
+  Future<Descarga> _descarga({bool? e2b}) async {
+    final usar = e2b ?? _usarE2b;
+    final fijado = usar ? gemma4E2b : gemma4E4b;
+    final catalogo = _deCatalogo(usar ? _e2bRuntime : _e4bRuntime, fijado.nombre);
+    final dir = await _carpeta();
+    final lista = [for (final m in candidatos(fijado, catalogo)) _crear(m, dir)];
+    for (final d in lista) {
+      if (await d.listo()) return d;
+    }
+    return lista.first;
+  }
+
+  File _archivoFallos(Directory dir) => File('${dir.path}${Platform.pathSeparator}.fallos_e4b');
+
+  Future<int> _fallosE4b() async {
+    try {
+      final f = _archivoFallos(await _carpeta());
+      return int.tryParse((await f.readAsString()).trim()) ?? 0;
+    } on Object {
+      return 0;
+    }
+  }
+
+  Future<void> _anotarFallosE4b(int n) async {
+    try {
+      final dir = await _carpeta();
+      await dir.create(recursive: true);
+      await _archivoFallos(dir).writeAsString('$n');
+    } on Object {
+      // Anotación opcional.
+    }
+  }
 
   Future<void> _iniciar() async {
     if (_iniciado) return;
     await FlutterEdgeAi.initialize(inferenceEngines: const [LiteRtLmEngine()]);
     _iniciado = true;
-    // Si ya se pasó a E2B en otra ocasión, se sigue usando E2B.
-    if (!await (await _descarga(_e4b)).listo() && await (await _descarga(_e2b)).listo()) {
+    // Si ya se pasó a E2B en otra ocasión (E4B descartado), se sigue con E2B.
+    if (!await (await _descarga(e2b: false)).listo() && await (await _descarga(e2b: true)).listo()) {
+      _usarE2b = true;
+    } else if (await _fallosE4b() >= fallosParaRetroceso) {
       _usarE2b = true;
     }
   }
@@ -71,20 +143,34 @@ class MotorGemma implements MotorAnalisis {
     } on Object catch (e) {
       return InfoIa(EstadoIa.error, detalle: 'No se pudo iniciar la IA local: $e');
     }
-    final gb = _variante.file.sizeBytes / 1e9;
+    final gb = _fijado.gb;
     if (_progreso != null) {
-      return InfoIa(EstadoIa.descargando,
+      final estado = DescargaModeloAndroid.verificando
+          ? EstadoIa.verificando
+          : switch (DescargaModeloAndroid.codigo) {
+              'sin_conexion' => EstadoIa.sinConexion,
+              'sin_espacio' => EstadoIa.sinEspacio,
+              _ => EstadoIa.descargando,
+            };
+      return InfoIa(estado,
           modelo: _nombre, progreso: _progreso, tamanoGb: gb, detalle: DescargaModeloAndroid.ultimoError);
     }
-    if (await (await _descarga(_variante)).listo()) {
-      return InfoIa(EstadoIa.lista, modelo: _nombre, tamanoGb: gb);
+    if (await (await _descarga()).listo()) {
+      if (_comprobada) return InfoIa(EstadoIa.lista, modelo: _nombre, tamanoGb: gb, medicion: _medicion);
+      if (_errorCarga != null) {
+        return InfoIa(EstadoIa.error, modelo: _nombre, tamanoGb: gb, detalle: _errorCarga, medicion: _medicion);
+      }
+      return InfoIa(EstadoIa.cargando, modelo: _nombre, tamanoGb: gb);
     }
-    return InfoIa(_error == null ? EstadoIa.noInstalada : EstadoIa.error,
-        modelo: _nombre, tamanoGb: gb, detalle: _error);
+    if (_error != null) {
+      return InfoIa(_estadoError ?? EstadoIa.error, modelo: _nombre, tamanoGb: gb, detalle: _error);
+    }
+    return InfoIa(EstadoIa.noInstalada, modelo: _nombre, tamanoGb: gb);
   }
 
   /// Preparación automática (descarga reanudable + verificación). Si ya hay
-  /// una en curso, devuelve la misma.
+  /// una en curso, devuelve la misma. Si el modelo ya está verificado en el
+  /// dispositivo, termina al instante sin descargar nada.
   @override
   Stream<int> instalar() => _preparacion ??= _preparar().asBroadcastStream();
 
@@ -93,9 +179,9 @@ class MotorGemma implements MotorAnalisis {
     () async {
       try {
         await _iniciar();
-        final d = await _descarga(_variante);
+        final d = await _descarga();
         if (!await d.listo()) {
-          _progreso = (await d.descargado()) * 100 ~/ _variante.file.sizeBytes;
+          _progreso = (await d.descargado()) * 100 ~/ _fijado.tamano;
           c.add(_progreso!);
           await d.ejecutar((p) {
             _progreso = p;
@@ -103,13 +189,19 @@ class MotorGemma implements MotorAnalisis {
           });
         }
         _error = null;
+        _estadoError = null;
         if (!c.isClosed) c.add(100);
       } on FileSystemException {
-        _error = 'No hay espacio suficiente: Gemma necesita '
-            '${(_variante.file.sizeBytes / 1e9).toStringAsFixed(1)} GB libres.';
+        _error = 'Espacio insuficiente: Gemma necesita ${_fijado.gb.toStringAsFixed(1)} GB libres.';
+        _estadoError = EstadoIa.sinEspacio;
         if (!c.isClosed) c.addError(StateError(_error!));
+      } on SocketException catch (e) {
+        _error = 'Sin conexión: la preparación se reanudará sola ($e).';
+        _estadoError = EstadoIa.sinConexion;
+        if (!c.isClosed) c.addError(e);
       } on Object catch (e) {
         _error = 'La preparación de la IA se reanudará sola ($e).';
+        _estadoError = EstadoIa.error;
         if (!c.isClosed) c.addError(e);
       } finally {
         _progreso = null;
@@ -134,11 +226,12 @@ class MotorGemma implements MotorAnalisis {
     // La prueba E2E (emulador) solo comprueba la descarga, no carga 3,7 GB.
     if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) throw StateError('E2E: modelo no cargado');
     await _iniciar();
-    final d = await _descarga(_variante);
+    final d = await _descarga();
     if (!await d.listo()) throw StateError('La IA local aún se está preparando.');
+    final reloj = Stopwatch()..start();
     try {
       if (!_registrado) {
-        // Registra el archivo ya verificado (no copia ni vuelve a descargar).
+        // Registra el archivo ya verificado (no lo copia ni lo descarga).
         await FlutterEdgeAi.installModel(
           modelType: ModelType.gemma4,
           fileType: ModelFileType.litertlm,
@@ -146,60 +239,140 @@ class MotorGemma implements MotorAnalisis {
         _registrado = true;
       }
       // Gráfica del móvil (GPU): según la ficha oficial del modelo, el
-      // primer token llega en 0,8 s frente a 5,3 s en el procesador. Si la
-      // GPU no está disponible, se usa el procesador.
+      // primer token llega mucho antes que en el procesador. Si la GPU no
+      // está disponible, se usa el procesador.
+      InferenceModel m;
       try {
-        return _modelo = await FlutterEdgeAi.getActiveModel(
-          defaults: _variante.runtimeDefaults,
+        m = await FlutterEdgeAi.getActiveModel(
+          defaults: _runtime.runtimeDefaults,
           maxTokens: 6144,
           preferredBackend: PreferredBackend.gpu,
           supportImage: true,
           maxNumImages: 1,
         );
+        _motor = 'GPU';
       } on Object {
-        return _modelo = await FlutterEdgeAi.getActiveModel(
-          defaults: _variante.runtimeDefaults,
+        m = await FlutterEdgeAi.getActiveModel(
+          defaults: _runtime.runtimeDefaults,
           maxTokens: 6144,
           preferredBackend: PreferredBackend.cpu,
           supportImage: true,
           maxNumImages: 1,
         );
+        _motor = 'CPU';
       }
-    } on Object {
-      if (_usarE2b) rethrow;
-      // Retroceso automático: E4B no carga (memoria) → E2B.
-      _usarE2b = true;
-      _registrado = false;
-      _error = 'Gemma 4 E4B no cabe en la memoria disponible; se prepara Gemma 4 E2B.';
-      unawaited(instalar().drain<void>().catchError((_) {}));
-      throw StateError(_error!);
+      _cargaMs = reloj.elapsedMilliseconds;
+      _modelo = m;
+      _errorCarga = null;
+      if (!_usarE2b) await _anotarFallosE4b(0);
+      (_memoria ??= _Memoria(this)).escuchar();
+      return m;
+    } on Object catch (e) {
+      if (_usarE2b) {
+        _errorCarga = 'Gemma 4 E2B no se pudo cargar: $e';
+        rethrow;
+      }
+      // E4B no carga (normalmente por memoria). Un fallo aislado no basta:
+      // se pasa a E2B solo si falla en dos sesiones distintas.
+      var fallos = await _fallosE4b();
+      if (!_fallaContada) {
+        _fallaContada = true;
+        fallos++;
+        await _anotarFallosE4b(fallos);
+      }
+      if (fallos >= fallosParaRetroceso) {
+        _usarE2b = true;
+        _registrado = false;
+        _comprobada = false;
+        _errorCarga = null;
+        _error = 'Gemma 4 E4B no cabe en la memoria disponible de este dispositivo; se prepara Gemma 4 E2B.';
+        _estadoError = EstadoIa.error;
+        unawaited(instalar().drain<void>().catchError((_) {}));
+      } else {
+        _errorCarga = 'Gemma 4 E4B no se pudo cargar ahora (memoria ocupada). Se reintentará al volver a abrir la app.';
+      }
+      throw StateError(_errorCarga ?? _error!);
     }
   }
 
+  int _cargaMs = 0;
+
+  /// Carga el modelo y hace una inferencia corta de comprobación (una sola
+  /// vez por sesión). Solo si supera la prueba el estado pasa a «Lista».
   @override
   Future<void> precalentar() async {
     await _obtenerModelo();
+    if (_comprobada) return;
+    final reloj = Stopwatch()..start();
+    try {
+      final r = await _enCola(() async {
+        final s = await (await _obtenerModelo()).openSession(maxOutputTokens: 8, temperature: 0);
+        try {
+          await s.addQueryChunk(Message.text(text: 'Responde únicamente con la palabra: OK', isUser: true));
+          return await _responder(s, limitePrueba);
+        } finally {
+          await s.close();
+        }
+      });
+      if (r.trim().isEmpty) throw StateError('respuesta vacía');
+      _medicion = MedicionIa(cargaMs: _cargaMs, pruebaMs: reloj.elapsedMilliseconds, motor: _motor, medida: DateTime.now());
+      _comprobada = true;
+      _errorCarga = null;
+    } on Object catch (e) {
+      _errorCarga = 'La inferencia de comprobación no se superó ($e). Se reintentará.';
+      rethrow;
+    }
     await _limpiarModelosAntiguos();
   }
 
-  /// Cuando la app pasa a un modelo nuevo (más potente o actualizado), borra
-  /// los archivos de modelos anteriores para no ocupar espacio.
+  /// Cuando ya se usa un modelo verificado y comprobado, borra archivos de
+  /// modelos anteriores (otra versión o variante) para no ocupar espacio.
+  /// Nunca borra el que está en uso ni descargas a medias de este.
   Future<void> _limpiarModelosAntiguos() async {
     try {
-      final actual = (await _descarga(_variante)).destino;
+      final actual = (await _descarga()).destino;
       final dir = actual.parent;
       if (!await dir.exists()) return;
       await for (final e in dir.list()) {
-        if (e is File && !e.path.startsWith(actual.path)) await e.delete();
+        final nombre = e.uri.pathSegments.last;
+        if (e is File && !e.path.startsWith(actual.path) && !nombre.startsWith('.')) await e.delete();
       }
     } on Object {
       // Limpieza opcional.
     }
   }
 
+  /// Libera la memoria del modelo cuando Android la necesita (si no está
+  /// generando). Se vuelve a cargar solo en el siguiente uso.
+  Future<void> _liberar() async {
+    if (_generando > 0 || _cargando != null) return;
+    final m = _modelo;
+    _modelo = null;
+    if (m != null && !m.isClosed) await m.close();
+  }
+
+  /// Respuesta completa con tiempo máximo: si se supera, se detiene la
+  /// generación en el motor nativo y se informa del error.
+  Future<String> _responder(InferenceModelSession s, Duration limite) =>
+      s.getResponse().timeout(limite, onTimeout: () async {
+        try {
+          await s.stopGeneration();
+        } on Object {
+          // La sesión ya terminó.
+        }
+        throw TimeoutException('La IA tardó más de ${limite.inMinutes > 0 ? '${limite.inMinutes} min' : '${limite.inSeconds} s'}', limite);
+      });
+
   /// Una generación cada vez (el modelo es único en el dispositivo).
   Future<String> _enCola(Future<String> Function() tarea) {
-    final r = _cola.then((_) => tarea());
+    final r = _cola.then((_) async {
+      _generando++;
+      try {
+        return await tarea();
+      } finally {
+        _generando--;
+      }
+    });
     _cola = r.then((_) {}, onError: (_) {});
     return r;
   }
@@ -209,9 +382,8 @@ class MotorGemma implements MotorAnalisis {
         final s = await (await _obtenerModelo()).openSession(
             enableVisionModality: true, maxOutputTokens: 2048, temperature: 0.1);
         try {
-          await s.addQueryChunk(
-              Message.withImage(text: instruccion, imageBytes: imagen, isUser: true));
-          return await s.getResponse();
+          await s.addQueryChunk(Message.withImage(text: instruccion, imageBytes: imagen, isUser: true));
+          return await _responder(s, limiteRespuesta);
         } finally {
           await s.close();
         }
@@ -219,13 +391,29 @@ class MotorGemma implements MotorAnalisis {
 
   @override
   Future<String> redactar(String instruccion) => _enCola(() async {
-        final s = await (await _obtenerModelo())
-            .openSession(maxOutputTokens: 1536, temperature: 0.1);
+        final s = await (await _obtenerModelo()).openSession(maxOutputTokens: 1536, temperature: 0.1);
         try {
           await s.addQueryChunk(Message.text(text: instruccion, isUser: true));
-          return await s.getResponse();
+          return await _responder(s, limiteRespuesta);
         } finally {
           await s.close();
         }
       });
+}
+
+/// Aviso de memoria baja del sistema → libera el modelo si está inactivo.
+class _Memoria with WidgetsBindingObserver {
+  _Memoria(this.motor);
+
+  final MotorGemma motor;
+  bool _activa = false;
+
+  void escuchar() {
+    if (_activa) return;
+    _activa = true;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didHaveMemoryPressure() => unawaited(motor._liberar());
 }

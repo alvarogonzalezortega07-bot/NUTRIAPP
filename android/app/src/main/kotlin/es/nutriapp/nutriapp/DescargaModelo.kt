@@ -15,6 +15,7 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.StatFs
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
@@ -93,7 +94,11 @@ object DescargaModelo {
     /** Tras reiniciar o actualizar la app: continúa lo pendiente. */
     fun reanudar(c: Context) {
         val s = spec(c) ?: return
+        val p = prefs(c)
+        p.edit().putInt("comprobaciones", p.getInt("comprobaciones", 0) + 1).apply()
+        // Con el modelo ya verificado no se descarga nada: solo se anota.
         if (!listo(s)) asegurar(c)
+        informe(c)
     }
 
     fun asegurar(c: Context) {
@@ -140,12 +145,28 @@ object DescargaModelo {
             "tamano" to s.tamano,
             "verificando" to verificando,
             "error" to prefs(c).getString("error", null),
+            "codigo" to prefs(c).getString("codigo", null),
         )
     }
 
-    private fun error(c: Context, t: String?) {
-        prefs(c).edit().putString("error", t).apply()
+    private fun error(c: Context, t: String?, codigo: String? = null) {
+        prefs(c).edit().putString("error", t).putString("codigo", if (t == null) null else codigo).apply()
         informe(c)
+    }
+
+    /** Descargas iniciadas en total (para comprobar que no se repiten). */
+    private fun contarDescarga(c: Context) {
+        val p = prefs(c)
+        p.edit().putInt("descargas", p.getInt("descargas", 0) + 1).apply()
+    }
+
+    /** Espacio libre suficiente para lo que falta más 300 MB de margen. */
+    private fun hayEspacio(s: Spec): Boolean = try {
+        val libre = StatFs(s.destino.parentFile!!.path).availableBytes
+        val falta = (s.tamano - (if (s.parte.exists()) s.parte.length() else 0L)).coerceAtLeast(0L)
+        libre >= falta + 300L * 1024 * 1024
+    } catch (e: Exception) {
+        true
     }
 
     /**
@@ -159,7 +180,9 @@ object DescargaModelo {
             val parte = if (s.parte.exists()) s.parte.length() else 0L
             File(dir, "estado_ia.txt").writeText(
                 "listo=${listo(s)}\nbytes=${if (listo(s)) s.tamano else parte}\ntotal=${s.tamano}\n" +
-                    "verificando=$verificando\nerror=${prefs(c).getString("error", "")}\n"
+                    "verificando=$verificando\nerror=${prefs(c).getString("error", "")}\n" +
+                    "descargas=${prefs(c).getInt("descargas", 0)}\n" +
+                    "comprobaciones=${prefs(c).getInt("comprobaciones", 0)}\n"
             )
         } catch (e: Exception) {
         }
@@ -179,6 +202,12 @@ object DescargaModelo {
         wl.acquire(4 * 3600 * 1000L)
         try {
             s.destino.parentFile?.mkdirs()
+            if (!hayEspacio(s)) {
+                error(c, "Espacio insuficiente: libera espacio para descargar Gemma " +
+                    "(%.1f GB)".format(s.tamano / 1e9), "sin_espacio")
+                return false
+            }
+            contarDescarga(c)
             bytes = if (s.parte.exists()) s.parte.length() else 0L
             var intentos = 0
             while (!cancelar) {
@@ -189,7 +218,7 @@ object DescargaModelo {
                     s.parte.delete()
                 } catch (e: Exception) {
                     intentos++
-                    error(c, "Sin conexión o corte de red: se reintenta (${e.message ?: e.javaClass.simpleName})")
+                    error(c, "Sin conexión o corte de red: se reintenta (${e.message ?: e.javaClass.simpleName})", "sin_conexion")
                     if (intentos > 40) return false
                     Thread.sleep(minOf(60_000L, 3_000L * intentos))
                 }
@@ -201,7 +230,7 @@ object DescargaModelo {
             verificando = false
             if (hex != s.sha) {
                 s.parte.delete()
-                error(c, "La descarga no superó la verificación SHA-256: se repite")
+                error(c, "La descarga no superó la verificación SHA-256: se repite", "verificacion")
                 return false
             }
             s.destino.delete()
