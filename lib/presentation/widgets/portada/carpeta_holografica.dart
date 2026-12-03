@@ -122,7 +122,7 @@ class CarpetaHolografica extends StatefulWidget {
     final g = _Geometria(s, pestanaIzquierda, unidad);
     final interior = interiorDe(s, pestanaIzquierda: pestanaIzquierda, unidad: unidad);
     final altoRotulo = altoRotuloDe(texto, tamRotulo, interior);
-    final filo = math.max(3.0, g.u * 0.035);
+    final filo = math.max(2.0, g.u * 0.035);
     final imagen = g.panel.deflate(filo);
     final margen = math.max(4.0, imagen.width * 0.04);
     final pie = math.max(4.0, imagen.height * 0.05);

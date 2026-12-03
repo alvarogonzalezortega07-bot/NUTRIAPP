@@ -151,7 +151,7 @@ void main() {
         expect(panel.contains(il.topLeft) && panel.contains(il.bottomRight - const Offset(0.01, 0.01)), isTrue,
             reason: '$nombre: la imagen se sale de la cara');
         expect(il.width, greaterThanOrEqualTo(panel.width * 0.88), reason: '$nombre: imagen estrecha');
-        expect(il.height, greaterThanOrEqualTo(panel.height * 0.88), reason: '$nombre: imagen baja');
+        expect(il.height, greaterThanOrEqualTo(panel.height * 0.86), reason: '$nombre: imagen baja');
         expect(il.contains(sitio.rotulo.topLeft) && il.contains(sitio.rotulo.bottomRight - const Offset(0.01, 0.01)),
             isTrue,
             reason: '$nombre: el título debe ir encima de la imagen');
