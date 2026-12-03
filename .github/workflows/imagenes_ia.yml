@@ -37,11 +37,13 @@ jobs:
         run: |
           set -o pipefail
           SEMILLAS=$(python -c "import json;print(json.load(open('herramientas/imagenes_ia/semillas.json')).get('${{ matrix.carpeta }}','11,23,37,51'))")
+          export SOLO=$(python -c "import json;print(json.load(open('herramientas/imagenes_ia/semillas.json')).get('_solo',''))")
           python herramientas/imagenes_ia/generar.py ${{ matrix.carpeta }} salida "$SEMILLAS" 2>&1 | grep -v Warning | tail -n 40
       - uses: actions/upload-artifact@v4
         with:
           name: img-${{ matrix.carpeta }}
           path: salida
+          if-no-files-found: ignore
 
   publicar:
     needs: generar
@@ -53,7 +55,9 @@ jobs:
           path: todo
       - name: Publicar en la rama imagenes-ia
         run: |
-          mkdir pub && find todo -type f -exec cp {} pub/ \;
+          mkdir pub && git clone -q --depth 1 -b imagenes-ia "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" previo || true
+          [ -d previo ] && cp previo/*.jpg pub/ 2>/dev/null || true
+          find todo -type f -exec cp {} pub/ \;
           cd pub
           git init -q -b imagenes-ia
           git config user.name "nutriapp-ci"

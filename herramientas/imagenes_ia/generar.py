@@ -28,27 +28,29 @@ ESTILO = (
 NEGATIVO = (
     "text, letters, words, watermark, logo, signature, caption, numbers, typography, ui text, "
     "blurry, lowres, jpeg artifacts, deformed, distorted, disfigured, ugly, duplicate, cropped, "
-    "out of frame, frame, border, people, face, hands, nsfw"
+    "out of frame, frame, border, nsfw"
 )
 ESCENAS = {
     "perfil": "a glowing transparent blue holographic human anatomy body scan standing on a round "
               "scanner platform, measuring rings of light around the body, floating holographic "
               "health data charts, cyan and blue light",
-    "informes": "a futuristic medical laboratory desk with glowing holographic clinical blood test "
-                "report sheets, glass test tubes with red blood samples, heartbeat line hologram, "
-                "violet and purple neon light",
+    "informes": "macro product shot of glass test tubes with red blood samples in a metal rack, next to "
+                "a floating transparent holographic medical report sheet with a glowing heartbeat line and "
+                "small charts, stethoscope, violet and purple neon light, laboratory",
     "suplementacion": "a glossy supplement bottle surrounded by shiny golden omega 3 softgel capsules, "
                       "vitamin pills and fresh green leaves on a reflective glass table, warm amber "
                       "and orange glow",
     "dietaActual": "a beautiful healthy mediterranean meal on a white plate, grilled salmon fillet, "
                    "sliced avocado, cherry tomatoes, quinoa and fresh green salad, food photography, "
                    "lime green holographic glow around the plate",
-    "misDietas": "a floating holographic tablet showing a colorful weekly meal plan grid next to a "
-                 "healthy salad bowl, fork and knife, magenta and pink neon light",
+    "misDietas": "a colorful healthy salad bowl with vegetables, fork and knife in front of a floating "
+                 "transparent holographic screen showing a weekly meal planner calendar grid with food "
+                 "icons, magenta and pink neon light, product shot",
     "compra": "a chrome shopping cart full of fresh colorful vegetables and fruits, broccoli, red "
               "peppers, tomatoes, carrots, apples, futuristic supermarket, blue neon light",
-    "evolucion": "a glowing holographic bar chart with a big rising arrow, silhouette of a runner made "
-                 "of light, fitness progress, smartwatch, teal and turquoise neon light",
+    "evolucion": "abstract hologram infographic, glowing neon bar chart with ascending bars and a big "
+                 "upward arrow made of light, small running shoe and smartwatch on a glass floor, fitness "
+                 "progress, teal and turquoise neon light, no people",
 }
 
 
@@ -71,6 +73,10 @@ def ampliar(modelo, img: Image.Image) -> Image.Image:
 
 def main():
     carpeta = sys.argv[1]
+    solo = os.environ.get("SOLO", "")
+    if solo and carpeta not in solo.split(","):
+        print("omitida", carpeta)
+        return
     salida = sys.argv[2]
     semillas = [int(s) for s in (sys.argv[3] if len(sys.argv) > 3 else "11,23,37,51").split(",")]
     os.makedirs(salida, exist_ok=True)
@@ -91,7 +97,7 @@ def main():
         g = torch.Generator("cpu").manual_seed(s)
         img = pipe(
             prompt=f"{ESCENAS[carpeta]}, {ESTILO}",
-            negative_prompt=NEGATIVO,
+            negative_prompt=NEGATIVO + ("" if carpeta == "perfil" else ", people, person, woman, man, face, hands"),
             width=lado,
             height=lado,
             num_inference_steps=pasos,

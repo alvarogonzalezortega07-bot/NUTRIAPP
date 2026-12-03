@@ -1,1 +1,7 @@
-{}
+{
+  "_solo": "informes,misDietas,evolucion",
+  "informes": "101,202,303,404,505,606",
+  "misDietas": "101,202,303,404,505,606",
+  "evolucion": "101,202,303,404,505,606",
+  "_elegidas": {"perfil": 51, "suplementacion": 37, "dietaActual": 23, "compra": 23}
+}
