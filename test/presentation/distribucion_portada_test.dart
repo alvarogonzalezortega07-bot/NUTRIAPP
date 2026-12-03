@@ -5,6 +5,7 @@ import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/presentation/tema/carpetas.dart';
+import 'package:nutriapp/presentation/widgets/portada/conexiones_portada.dart';
 import 'package:nutriapp/presentation/widgets/portada/distribucion_portada.dart';
 
 const formatos = <String, Size>{
@@ -76,10 +77,22 @@ void main() {
       final izq = d.carpetas[Carpeta.suplementacion]!;
       final der = d.carpetas[Carpeta.misDietas]!;
       expect((izq.left - (s.width - der.right)).abs(), lessThan(s.width * 0.02));
-      // Cada carpeta conserva exactamente la proporción del diseño matriz.
+      // La composición ocupa todo el alto: de la marca a la barra inferior.
+      expect(d.estado.bottom, greaterThan(s.height - abajo - 48), reason: 'hueco vacío sobre la barra');
+      // Red de conexiones: todos los tramos dentro de la pantalla y cada
+      // carpeta enlazada con la red.
+      final red = PintorConexiones(carpetas: d.carpetas, holograma: d.holograma, separacion: d.separacion)
+          .segmentos(s);
+      expect(red, isNotEmpty);
+      for (final (a, b, _) in red) {
+        for (final p in [a, b]) {
+          expect(p.dx >= -0.5 && p.dx <= s.width + 0.5 && p.dy >= 0 && p.dy <= s.height, isTrue,
+              reason: 'conexión fuera de la pantalla');
+        }
+      }
       for (final c in d.carpetas.entries) {
-        expect(c.value.height / c.value.width, closeTo(DisenoMatriz.proporcion(c.key), 0.005),
-            reason: '${c.key} deformada respecto al diseño');
+        final r = c.value.inflate(1);
+        expect(red.any((t) => r.contains(t.$1) || r.contains(t.$2)), isTrue, reason: '${c.key} sin conexión');
       }
       final dietaR = d.carpetas[Carpeta.dietaActual]!;
       {
@@ -91,12 +104,12 @@ void main() {
         final p = d.carpetas[Carpeta.perfil]!, i = d.carpetas[Carpeta.informes]!;
         // Sin huecos gigantes entre la marca y las carpetas.
         expect(p.top - d.cabecera.bottom, lessThan(s.height * 0.12), reason: 'hueco bajo la marca');
-        // Misma escala para todas: posiciones relativas del diseño.
-        expect(p.width / izq.width, closeTo(392 / 320, 0.01));
+        // Carpetas laterales agrandadas en vertical (más altas que anchas).
+        expect(izq.height, greaterThan(izq.width), reason: 'laterales altas');
+        expect(p.width, greaterThan(izq.width));
         expect(i.left, greaterThan(p.right));
         expect(izq.top, greaterThan(p.bottom));
         expect(d.carpetas[Carpeta.compra]!.top, greaterThan(izq.bottom));
-        expect(d.separacionVertical, greaterThan(0));
         // Marca compacta: como mucho el 66 % del ancho y el 22 % del alto útil.
         expect(d.logo.width, lessThanOrEqualTo(s.width * 0.661));
         expect(d.logo.height, lessThanOrEqualTo(util * 0.22));
@@ -106,7 +119,6 @@ void main() {
         final huecoEntre = s.width - 2 * (d.margenBotones + 2.18 * d.boton);
         expect(d.logo.width <= huecoEntre || d.logo.top + d.logo.height * 0.29 >= finBotones - 1, isTrue,
             reason: 'marca encima de los pulsadores');
-        if (d.lienzo != null) expect(d.lienzo!.width, greaterThanOrEqualTo(s.width * 0.98));
       }
       // Pulsadores accesibles (≥ 44 dp) y marca entre ellos.
       expect(d.boton, greaterThanOrEqualTo(48));

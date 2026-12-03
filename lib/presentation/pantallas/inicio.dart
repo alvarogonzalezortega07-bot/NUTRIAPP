@@ -6,8 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
 import '../widgets/estilo.dart';
-import '../widgets/fondo_ecosistema.dart';
 import '../widgets/portada/carpeta_holografica.dart';
+import '../widgets/portada/conexiones_portada.dart';
 import '../widgets/portada/distribucion_portada.dart';
 import '../widgets/portada/holograma_ia.dart';
 
@@ -22,19 +22,10 @@ String tituloDietaDelMes(DateTime fecha) =>
 
 /// Recursos gráficos de la portada (para precargarlos en pruebas y capturas).
 const recursosPortada = [
-  recursoFondoEcosistema,
   'assets/portada/m_logo.png',
   'assets/portada/boton_inicio.png',
   'assets/portada/boton_avisos.png',
   'assets/portada/boton_ajustes.png',
-  'assets/portada/c2_perfil.png',
-  'assets/portada/c2_informes.png',
-  'assets/portada/c2_suplementacion.png',
-  'assets/portada/c2_dietaActual.png',
-  'assets/portada/c2_misDietas.png',
-  'assets/portada/c2_compra.png',
-  'assets/portada/c2_evolucion.png',
-  'assets/portada/c2_plataforma.png',
   'assets/portada/ilu_perfil.png',
   'assets/portada/ilu_informes.png',
   'assets/portada/ilu_suplementacion.png',
@@ -88,6 +79,7 @@ class PantallaInicio extends StatelessWidget {
           derechaSegura: pad.right,
         );
         final w = r.maxWidth;
+        final rot = rotulosPortada(d);
         return Stack(children: [
           ListView(
             padding: EdgeInsets.zero,
@@ -97,16 +89,33 @@ class PantallaInicio extends StatelessWidget {
                 width: w,
                 height: d.alto,
                 child: Stack(clipBehavior: Clip.none, children: [
-                  // El fondo es la capa global única del contenedor raíz
-                  // (FondoEcosistema en app.dart): aquí no se repite.
+                  // El fondo (red neuronal vectorial) es la capa global única
+                  // del contenedor raíz (FondoEcosistema en app.dart).
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: RepaintBoundary(
+                        child: CustomPaint(
+                          painter: PintorConexiones(
+                            carpetas: d.carpetas,
+                            holograma: d.holograma,
+                            separacion: d.separacion,
+                            intensidad: estiloActual.resplandor ? estiloActual.intensidad : 0.3,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                   ..._cabecera(d, w),
                   Positioned.fromRect(rect: d.holograma, child: HologramaIa(alPulsar: alBuscarAlimentos)),
                   for (final e in d.carpetas.entries)
                     Positioned.fromRect(
                       rect: e.value,
-                      child: CarpetaDiseno(
+                      child: CarpetaHolografica(
                         carpeta: e.key,
-                        unaLinea: d.modo == ModoPortada.horizontal && e.key != Carpeta.dietaActual,
+                        texto: rot.textos[e.key]!,
+                        tamRotulo: rot.tam[e.key]!,
+                        pestanaIzquierda: true,
+                        unidad: unidadPortada(d),
                         alPulsar: () => alAbrir(e.key),
                       ),
                     ),
@@ -207,6 +216,11 @@ class PantallaInicio extends StatelessWidget {
 /// al tamaño de su carpeta (como en el diseño), sin pasar de 1,4 veces el
 /// menor de su grupo (superiores o laterales) para que el conjunto quede
 /// armónico; DIETA ACTUAL, la protagonista, va mayor y en cursiva.
+/// Medida común de las carpetas (lado menor de la más pequeña): todas
+/// comparten radio de esquina, pestaña y borde.
+double unidadPortada(DistribucionPortada d) =>
+    d.carpetas.values.map((r) => math.min(r.width, r.height)).reduce(math.min);
+
 ({Map<Carpeta, String> textos, Map<Carpeta, double> tam}) rotulosPortada(DistribucionPortada d) {
   final textos = {
     for (final c in d.carpetas.keys)
@@ -218,7 +232,7 @@ class PantallaInicio extends StatelessWidget {
   final cabe = {
     for (final e in d.carpetas.entries)
       e.key: CarpetaHolografica.tamanoQueCabe(textos[e.key]!, e.value.size,
-              pestanaIzquierda: e.key == Carpeta.perfil, cursiva: e.key == Carpeta.dietaActual)
+              pestanaIzquierda: true, cursiva: e.key == Carpeta.dietaActual, unidad: unidadPortada(d))
           .clamp(9.0, 40.0)
           .toDouble(),
   };

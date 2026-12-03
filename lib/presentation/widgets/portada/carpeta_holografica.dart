@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../tema/carpetas.dart';
 import '../estilo.dart';
-import 'distribucion_portada.dart';
 
 /// Colores de cristal y neón de cada carpeta, medidos sobre el diseño de
 /// referencia (bordes del panel, fuera de la ilustración): arriba el tono
@@ -40,7 +39,13 @@ class CarpetaHolografica extends StatelessWidget {
     required this.texto,
     required this.tamRotulo,
     this.pestanaIzquierda = false,
+    this.unidad,
   });
+
+  /// Medida común de la portada (lado menor de la carpeta más pequeña): con
+  /// ella todas las carpetas tienen exactamente el mismo radio de esquina,
+  /// la misma pestaña y el mismo grosor de borde.
+  final double? unidad;
 
   final Carpeta carpeta;
   final VoidCallback alPulsar;
@@ -64,8 +69,8 @@ class CarpetaHolografica extends StatelessWidget {
       );
 
   /// Zona interior útil (dentro del panel de cristal) de una carpeta.
-  static Rect interiorDe(Size s, {bool pestanaIzquierda = false}) {
-    final g = _Geometria(s, pestanaIzquierda);
+  static Rect interiorDe(Size s, {bool pestanaIzquierda = false, double? unidad}) {
+    final g = _Geometria(s, pestanaIzquierda, unidad);
     final pad = math.max(4.0, math.min(s.width, g.panel.height) * 0.07);
     return g.panel.deflate(pad);
   }
@@ -73,14 +78,15 @@ class CarpetaHolografica extends StatelessWidget {
   /// Mayor tamaño de letra con el que [texto] cabe en la carpeta [s] dejando
   /// al menos dos tercios del alto interior para la ilustración (como en el
   /// diseño, el rótulo se superpone a la parte baja del dibujo).
-  static double tamanoQueCabe(String texto, Size s, {bool pestanaIzquierda = false, bool cursiva = false}) {
-    final i = interiorDe(s, pestanaIzquierda: pestanaIzquierda);
+  static double tamanoQueCabe(String texto, Size s,
+      {bool pestanaIzquierda = false, bool cursiva = false, double? unidad}) {
+    final i = interiorDe(s, pestanaIzquierda: pestanaIzquierda, unidad: unidad);
     final tp = TextPainter(
       text: TextSpan(text: texto, style: estiloRotulo(100, cursiva: cursiva)),
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.center,
     )..layout();
-    final porAncho = _Geometria(s, pestanaIzquierda).panel.width * 0.92 / (tp.width / 100);
+    final porAncho = _Geometria(s, pestanaIzquierda, unidad).panel.width * 0.92 / (tp.width / 100);
     final porAlto = i.height * 0.36 / (tp.height / 100);
     tp.dispose();
     return math.min(porAncho, porAlto);
@@ -101,8 +107,8 @@ class CarpetaHolografica extends StatelessWidget {
     final col = ColoresCarpeta.de(carpeta);
     return LayoutBuilder(builder: (context, r) {
       final w = r.maxWidth, h = r.maxHeight;
-      final g = _Geometria(Size(w, h), pestanaIzquierda);
-      final interior = interiorDe(Size(w, h), pestanaIzquierda: pestanaIzquierda);
+      final g = _Geometria(Size(w, h), pestanaIzquierda, unidad);
+      final interior = interiorDe(Size(w, h), pestanaIzquierda: pestanaIzquierda, unidad: unidad);
       final lineas = texto.split('\n').length;
       final altoRotulo = math.min(tamRotulo * 1.0 * lineas + 4, interior.height * 0.40);
       return Semantics(
@@ -201,11 +207,14 @@ class _Rotulo extends StatelessWidget {
 
 /// Forma de la carpeta: parte trasera con pestaña y panel delantero.
 class _Geometria {
-  _Geometria(this.s, this.izquierda) {
+  _Geometria(this.s, this.izquierda, [double? unidad]) {
     final w = s.width, h = s.height;
-    radio = (math.min(w, h) * 0.10).clamp(7.0, 26.0);
-    pestana = math.min(w * 0.085, h * 0.10).clamp(5.0, 24.0);
-    final anchoPestana = w * 0.50;
+    // Con [unidad] común, todas las carpetas comparten radio, pestaña y
+    // borde: la misma forma, solo cambia el tamaño del panel.
+    u = math.min(unidad ?? math.min(w, h), math.min(w, h));
+    radio = (u * 0.10).clamp(7.0, 26.0);
+    pestana = (u * 0.085).clamp(5.0, 24.0);
+    final anchoPestana = math.min(w * 0.50, u * 0.62);
     final rampa = pestana * 1.5;
     final yCuerpo = pestana;
     final p = Path();
@@ -235,6 +244,7 @@ class _Geometria {
 
   final Size s;
   final bool izquierda;
+  late final double u;
   late final double radio;
   late final double pestana;
   late final Path trasera;
@@ -253,7 +263,7 @@ class _PintorCarpeta extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     final w = s.width;
-    final borde = (math.min(w, s.height) * 0.015).clamp(1.4, 3.4);
+    final borde = (g.u * 0.015).clamp(1.4, 3.4);
     final k = resplandor ? (0.55 + 0.45 * intensidad) : 0.25;
 
     // Resplandor exterior de neón.
@@ -362,73 +372,5 @@ class _PintorCarpeta extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PintorCarpeta o) =>
-      o.g.s != g.s || o.c != c || o.resplandor != resplandor || o.intensidad != intensidad;
-}
-
-/// Carpeta de la portada tal como es en el diseño matriz: la pieza recortada
-/// del propio diseño (mismo cristal, colores, texturas, resplandor, dibujo y
-/// sombra), a escala uniforme y sin deformar, con su rótulo como texto real
-/// en el mismo sitio y tamaño que en el diseño (se adapta a cada carpeta).
-class CarpetaDiseno extends StatelessWidget {
-  const CarpetaDiseno({super.key, required this.carpeta, required this.alPulsar, this.unaLinea = false});
-
-  final Carpeta carpeta;
-  final VoidCallback alPulsar;
-
-  /// Rótulo en una sola línea (pantallas apaisadas con carpetas bajas).
-  final bool unaLinea;
-
-  static String imagenDe(Carpeta c) => 'assets/portada/c2_${c.name}.png';
-
-  @override
-  Widget build(BuildContext context) {
-    final col = ColoresCarpeta.de(carpeta);
-    return LayoutBuilder(builder: (context, r) {
-      final ref = DisenoMatriz.carpetas[carpeta]!;
-      final k = r.maxWidth / ref.width;
-      const m = DisenoMatriz.margen;
-      final caja = DisenoMatriz.rotulos[carpeta]!;
-      final rot = Rect.fromLTRB((caja.left - m) * k, (caja.top - m) * k, (caja.right - m) * k, (caja.bottom - m) * k)
-          .inflate(2 * k);
-      final texto = unaLinea ? carpeta.tituloPortada.replaceAll('\n', ' ') : carpeta.tituloPortada;
-      final lineas = texto.split('\n').length;
-      final tam = rot.height / lineas / 1.02;
-      return Semantics(
-        button: true,
-        label: carpeta.titulo,
-        onTap: alPulsar,
-        excludeSemantics: true,
-        child: Stack(clipBehavior: Clip.none, children: [
-          Positioned(
-            left: -m * k,
-            top: -m * k,
-            width: (ref.width + 2 * m) * k,
-            height: (ref.height + 2 * m) * k,
-            child: IgnorePointer(
-              child: Image.asset(imagenDe(carpeta),
-                  fit: BoxFit.fill, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
-            ),
-          ),
-          Positioned.fromRect(
-            rect: rot,
-            child: IgnorePointer(
-              child: Center(child: _Rotulo(texto, col, tam, cursiva: carpeta == Carpeta.dietaActual)),
-            ),
-          ),
-          Positioned.fill(
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                key: Key('portada_${carpeta.name}'),
-                onTap: alPulsar,
-                customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(r.maxWidth * 0.08)),
-                splashColor: col.neon.withValues(alpha: 0.30),
-                highlightColor: Colors.white10,
-              ),
-            ),
-          ),
-        ]),
-      );
-    });
-  }
+      o.g.s != g.s || o.g.u != g.u || o.c != c || o.resplandor != resplandor || o.intensidad != intensidad;
 }
