@@ -28,12 +28,12 @@ ESTILO = (
 NEGATIVO = (
     "text, letters, words, watermark, logo, signature, caption, numbers, typography, ui text, "
     "blurry, lowres, jpeg artifacts, deformed, distorted, disfigured, ugly, duplicate, cropped, "
-    "out of frame, frame, border, nsfw"
+    "out of frame, frame, border, nsfw, woman, women, female, girl, breasts, feminine, lady"
 )
 ESCENAS = {
-    "perfil": "a glowing transparent blue holographic human anatomy body scan standing on a round "
-              "scanner platform, measuring rings of light around the body, floating holographic "
-              "health data charts, cyan and blue light",
+    "perfil": "a glowing transparent blue holographic male anatomy figure, muscular man body scan, "
+              "standing on a round scanner platform, measuring rings of light around the body, floating "
+              "holographic health data charts, cyan and blue light",
     "informes": "macro product shot of glass test tubes with red blood samples in a metal rack, next to "
                 "a floating transparent holographic medical report sheet with a glowing heartbeat line and "
                 "small charts, stethoscope, violet and purple neon light, laboratory",
