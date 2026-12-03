@@ -31,7 +31,8 @@ class EspecModelo {
   double get gb => tamano / 1e9;
 
   @override
-  bool operator ==(Object o) => o is EspecModelo && o.sha256 == sha256 && o.tamano == tamano && o.archivo == archivo;
+  bool operator ==(Object other) =>
+      other is EspecModelo && other.sha256 == sha256 && other.tamano == tamano && other.archivo == archivo;
 
   @override
   int get hashCode => Object.hash(sha256, tamano, archivo);

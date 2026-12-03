@@ -22,7 +22,7 @@ void main() {
         repositorio: 'litert-community/gemma-4-E4B-it-litert-lm',
         revision: 'abc',
         archivo: 'gemma-4-E4B-it.litertlm',
-        sha256: 'f' * 64,
+        sha256: 'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
         tamano: 3659530000);
     expect(candidatos(gemma4E4b, otro), [gemma4E4b, otro]);
     // Mismo modelo que el fijado: un único candidato.
