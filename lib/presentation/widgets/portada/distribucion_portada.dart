@@ -158,9 +158,12 @@ class DistribucionPortada {
     // Carpetas laterales lo más cuadradas posible (alto entre 0,9 y 1,3 veces
     // el ancho); bajo la fila central queda el núcleo IA, que recibe el
     // espacio sobrante.
-    final lado = cw * 0.27;
-    final centro = cw - 2 * lado - 2 * g;
     final resto = esp.disponible - h1 - 2 * g;
+    // Si falta alto, las columnas laterales se estrechan (siguen casi
+    // cuadradas) y DIETA ACTUAL gana ancho; el núcleo IA conserva al menos
+    // el 12 % del alto.
+    final lado = math.min(cw * 0.27, (resto - g - esp.disponible * 0.12) / 2 / 0.9);
+    final centro = cw - 2 * lado - 2 * g;
     final hl = ((resto - g - esp.disponible * 0.20) / 2).clamp(lado * 0.9, lado * 1.3);
     final h2 = 2 * hl + g;
     final carpetas = <Carpeta, Rect>{
@@ -175,7 +178,7 @@ class DistribucionPortada {
     // Núcleo IA bajo la fila central, centrado, hasta el final de la zona.
     final finZona = y1 + esp.disponible;
     final anchoIa = math.min(cw * 0.62, centro * 1.9);
-    final holograma = Rect.fromLTRB(xc - anchoIa / 2, y2 + h2 + g * 0.3, xc + anchoIa / 2, math.max(finZona, y2 + h2 + g * 3));
+    final holograma = Rect.fromLTRB(xc - anchoIa / 2, y2 + h2 + g * 0.3, xc + anchoIa / 2, finZona);
     final fin = holograma.bottom;
     final estado = Rect.fromLTWH(xc - cw * 0.45, fin + g * 0.6, cw * 0.9, estadoAlto);
     return DistribucionPortada._(
@@ -204,7 +207,7 @@ class DistribucionPortada {
 
     final disponible = util - cabeceraAlto - estadoAlto - g;
     var hs = (disponible - 2 * g) / 3;
-    hs = math.max(hs, 54);
+    hs = math.max(hs, 50);
     final columna = 3 * hs + 2 * g;
     // Laterales lo más cuadradas posible (ancho ≤ 1,6 × alto); DIETA ACTUAL
     // se queda con el ancho restante.
