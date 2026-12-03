@@ -178,13 +178,22 @@ class _Elemento extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              SizedBox(
+              // Miniatura de la imagen IA de la carpeta, con filo de su color.
+              Container(
                 height: alto * 0.42,
-                child: Image.asset('assets/barra/${c.name}.png',
-                    filterQuality: FilterQuality.medium,
-                    fit: BoxFit.contain,
-                    excludeFromSemantics: true,
-                    errorBuilder: (context, error, pila) => Icon(c.icono, color: Colors.white, size: 24)),
+                width: alto * 0.42 * 1.25,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(alto * 0.09),
+                  border: Border.all(color: c.colorClaro.withValues(alpha: 0.9), width: 1.2),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(alto * 0.09 - 1.2),
+                  child: Image.asset(c.imagen,
+                      filterQuality: FilterQuality.medium,
+                      fit: BoxFit.cover,
+                      excludeFromSemantics: true,
+                      errorBuilder: (context, error, pila) => Icon(c.icono, color: Colors.white, size: 24)),
+                ),
               ),
               const SizedBox(height: 2),
               Flexible(

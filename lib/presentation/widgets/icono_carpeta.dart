@@ -121,8 +121,8 @@ class _Cupula extends StatelessWidget {
             ),
           ),
           Image.asset(
-            'assets/portada/ilu_${carpeta.name}.png',
-            fit: BoxFit.contain,
+            'assets/portada/esc_${carpeta.name}.jpg',
+            fit: BoxFit.cover,
             filterQuality: FilterQuality.high,
             semanticLabel: carpeta.etiquetaCorta,
             errorBuilder: (context, error, pila) => ColoredBox(

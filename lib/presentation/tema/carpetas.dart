@@ -91,7 +91,8 @@ enum Carpeta {
 
   /// Ilustración 3D realista del apartado (render propio con Blender, ver
   /// herramientas/iconos3d).
-  String get imagen => 'assets/iconos/$name.png';
+  /// Imagen de la carpeta (las mismas imágenes IA de la portada).
+  String get imagen => this == Carpeta.inicio ? 'assets/iconos/inicio.png' : 'assets/portada/esc_$name.jpg';
 
   /// Degradado de tres tonos para los recuadros (más vivo y con brillo).
   LinearGradient get degradadoVivo => LinearGradient(

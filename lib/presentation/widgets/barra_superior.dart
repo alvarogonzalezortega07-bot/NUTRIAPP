@@ -126,14 +126,17 @@ class _CabeceraInterior extends StatelessWidget {
                       child: Row(children: [
                         // La misma ilustración que la carpeta de la portada
                         // (identidad visual entre exterior e interior).
-                        SizedBox(
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: SizedBox(
                           width: 44,
                           height: 38,
-                          child: Image.asset('assets/portada/ilu_${c.name}.png',
-                              fit: BoxFit.contain,
+                          child: Image.asset('assets/portada/esc_${c.name}.jpg',
+                              fit: BoxFit.cover,
                               filterQuality: FilterQuality.medium,
                               excludeFromSemantics: true,
                               errorBuilder: (context, error, pila) => Icon(c.icono, color: Colors.white)),
+                          ),
                         ),
                         const SizedBox(width: 8),
                         Expanded(

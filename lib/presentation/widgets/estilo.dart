@@ -299,7 +299,7 @@ class CarpetaNeon extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                     child: Image.asset(
                       carpeta.imagen,
-                      fit: BoxFit.contain,
+                      fit: BoxFit.cover,
                       excludeFromSemantics: true,
                       errorBuilder: (context, error, pila) =>
                           Icon(carpeta.icono, color: Colors.white, size: 48),
@@ -1049,10 +1049,8 @@ class TarjetaHolograma extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
-            child: Image.asset(imagen, fit: BoxFit.contain, excludeFromSemantics: true),
-          ),
+          // Imagen IA de la carpeta a toda la tarjeta.
+          Positioned.fill(child: Image.asset(imagen, fit: BoxFit.cover, excludeFromSemantics: true)),
         ]),
       ),
     );
@@ -1081,7 +1079,7 @@ class MarcoApartado extends StatelessWidget {
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(14, 12, 6, 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              TarjetaHolograma(imagen: 'assets/portada/ilu_${c.name}.png'),
+              TarjetaHolograma(imagen: 'assets/portada/esc_${c.name}.jpg'),
               Container(
                 padding: const EdgeInsets.all(14),
                 decoration: decoracionPanel(radio: 18),
