@@ -244,7 +244,7 @@ double unidadPortada(DistribucionPortada d) =>
   final tam = <Carpeta, double>{};
   for (final c in d.carpetas.keys) {
     if (c == Carpeta.dietaActual) {
-      tam[c] = math.min(cabe[c]!, math.max(minLat, minSup) * 1.7);
+      tam[c] = math.min(cabe[c]!, math.max(minLat, minSup) * 2.2);
     } else {
       final base = superiores.contains(c) ? minSup : minLat;
       tam[c] = math.min(cabe[c]!, base * 1.4);
