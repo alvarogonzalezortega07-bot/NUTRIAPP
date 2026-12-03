@@ -40,7 +40,7 @@ class PanelComposicion extends StatelessWidget {
       child: partes.isEmpty || peso == null
           ? const Text(
               'Añade en Evolución una medición con grasa corporal y masa muscular (báscula) para ver tu composición.',
-              style: TextStyle(fontSize: 12.5, color: Color(0xFF4A5E78)))
+              style: TextStyle(fontSize: 12.5, color: Color(0xFF28536A)))
           : Row(children: [
               SizedBox(
                 width: 118,
@@ -50,8 +50,8 @@ class PanelComposicion extends StatelessWidget {
                   child: Center(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
                       Text('${_n(peso)} kg',
-                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Color(0xFF0B2A5B))),
-                      const Text('Peso total', style: TextStyle(fontSize: 11, color: Color(0xFF4A5E78))),
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Color(0xFF092A43))),
+                      const Text('Peso total', style: TextStyle(fontSize: 11, color: Color(0xFF28536A))),
                     ]),
                   ),
                 ),
@@ -157,7 +157,7 @@ class PanelEvolucionMini extends StatelessWidget {
           child: m.length < 2
               ? const Center(
                   child: Text('Con dos mediciones verás aquí tu tendencia.',
-                      textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Color(0xFF4A5E78))))
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Color(0xFF28536A))))
               : CustomPaint(painter: _Linea([for (final x in m) x.pesoKg], color), child: const SizedBox.expand()),
         ),
         const SizedBox(height: 8),

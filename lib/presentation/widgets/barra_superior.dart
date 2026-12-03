@@ -121,11 +121,14 @@ class _CabeceraInterior extends StatelessWidget {
                         boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.5), blurRadius: 10)],
                       ),
                       child: Row(children: [
-                        ClipOval(
-                          child: Image.asset(c.imagen,
-                              width: 38,
-                              height: 38,
-                              fit: BoxFit.cover,
+                        // La misma ilustración que la carpeta de la portada
+                        // (identidad visual entre exterior e interior).
+                        SizedBox(
+                          width: 44,
+                          height: 38,
+                          child: Image.asset('assets/portada/ilu_${c.name}.png',
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.medium,
                               excludeFromSemantics: true,
                               errorBuilder: (context, error, pila) => Icon(c.icono, color: Colors.white)),
                         ),

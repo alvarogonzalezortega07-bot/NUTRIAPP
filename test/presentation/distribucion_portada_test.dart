@@ -36,7 +36,8 @@ void main() {
       final s = e.value;
       final abajo = abajoPara(s);
       final d = DistribucionPortada.calcular(s, arriba: 24, abajo: abajo);
-      expect(d.modo, s.height > s.width ? ModoPortada.vertical : ModoPortada.horizontal);
+      final util = s.height - 24 - abajo;
+      expect(d.modo, s.height > s.width || util >= 480 ? ModoPortada.vertical : ModoPortada.horizontal);
       // Sin desplazamiento: todo cabe en la pantalla.
       expect(d.alto, s.height, reason: 'no debe hacer falta desplazar');
       final cajas = d.carpetas.values.toList();

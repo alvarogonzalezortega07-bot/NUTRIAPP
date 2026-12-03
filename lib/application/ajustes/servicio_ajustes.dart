@@ -155,7 +155,12 @@ class PreferenciasGenerales {
     this.horasComidas = const {},
     this.horaProgreso = '09:00',
     this.diaProgreso = 1,
+    this.copiaDiaria = true,
   });
+
+  /// Copia automática diaria (instantánea verificada al abrir la app cada
+  /// día). Activada por defecto.
+  final bool copiaDiaria;
 
   final String nombre;
   final String correo;
@@ -208,6 +213,7 @@ class PreferenciasGenerales {
     Map<String, String>? horasComidas,
     String? horaProgreso,
     int? diaProgreso,
+    bool? copiaDiaria,
   }) =>
       PreferenciasGenerales(
         nombre: nombre ?? this.nombre,
@@ -220,6 +226,7 @@ class PreferenciasGenerales {
         horasComidas: horasComidas ?? this.horasComidas,
         horaProgreso: horaProgreso ?? this.horaProgreso,
         diaProgreso: diaProgreso ?? this.diaProgreso,
+        copiaDiaria: copiaDiaria ?? this.copiaDiaria,
       );
 
   Map<String, Object?> aJson() => {
@@ -233,6 +240,7 @@ class PreferenciasGenerales {
         'horas_comidas': horasComidas,
         'hora_progreso': horaProgreso,
         'dia_progreso': diaProgreso,
+        'copia_diaria': copiaDiaria,
       };
 
   /// Compatibilidad: los ajustes guardados por versiones anteriores (con los
@@ -258,6 +266,7 @@ class PreferenciasGenerales {
       horasComidas: horas,
       horaProgreso: (j['hora_progreso'] as String?) ?? '09:00',
       diaProgreso: ((j['dia_progreso'] as num?)?.toInt() ?? 1).clamp(1, 7),
+      copiaDiaria: j['copia_diaria'] != false,
     );
   }
 }

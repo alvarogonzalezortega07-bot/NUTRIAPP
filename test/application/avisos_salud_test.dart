@@ -79,6 +79,16 @@ void main() {
       expect(b.general.value.horaComida('cena'), '22:10');
     });
 
+    test('copia automática diaria: activada por defecto, se guarda y persiste', () async {
+      expect(PreferenciasGenerales.deJson({'nombre': 'A'}).copiaDiaria, isTrue);
+      final repo = RepositorioAjustesMemoria();
+      final a = ServicioAjustes(repo);
+      await a.cambiarGeneral(const PreferenciasGenerales(copiaDiaria: false));
+      final b = ServicioAjustes(repo);
+      await b.cargar();
+      expect(b.general.value.copiaDiaria, isFalse);
+    });
+
     test('ajustes de versiones anteriores: avisos desactivados (nunca autorizados)', () {
       final g = PreferenciasGenerales.deJson({'nombre': 'A', 'aviso_comidas': true, 'aviso_dietas': true});
       expect(g.avisoComidas, isFalse);

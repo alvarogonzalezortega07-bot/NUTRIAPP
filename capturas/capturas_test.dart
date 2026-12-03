@@ -175,6 +175,7 @@ void main() {
     ('muesca', const Size(393, 852), 59.0, 34.0),
     ('tableta_v', const Size(800, 1280), 24.0, 16.0),
     ('tableta_h', const Size(1280, 800), 24.0, 0.0),
+    ('movil_h', const Size(873, 393), 24.0, 0.0),
   ]) {
     testWidgets('interiores $nombre', (t) async {
       await tamanoPrueba(t, tam);

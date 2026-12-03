@@ -10,7 +10,7 @@ import '../widgets/estilo.dart';
 const _azul = Color(0xFF1252C4);
 const _verde = Color(0xFF1E9E1A);
 const _naranja = Color(0xFFE2580B);
-const _gris = Color(0xFF4A5E78);
+const _gris = Color(0xFF28536A);
 
 String fechaCorta(DateTime f) {
   String d(int n) => n.toString().padLeft(2, '0');
@@ -39,9 +39,13 @@ Widget _filaCristal({required IconData icono, required Widget titulo, Widget? de
 /// COPIA DE SEGURIDAD — instantáneas diarias verificadas (además de la copia
 /// cifrada exportable con contraseña, que sigue en el panel principal).
 class PanelInstantaneas extends StatefulWidget {
-  const PanelInstantaneas({super.key, required this.servicio, required this.registro, this.alRestaurado});
+  const PanelInstantaneas(
+      {super.key, required this.servicio, required this.registro, this.alRestaurado, this.ajustes});
 
   final ServicioInstantaneas servicio;
+
+  /// Interruptor real de la copia automática diaria.
+  final ServicioAjustes? ajustes;
   final RegistroCambios registro;
   final VoidCallback? alRestaurado;
 
@@ -191,15 +195,24 @@ class _PanelInstantaneasState extends State<PanelInstantaneas> {
     final visibles = _verTodas ? _lista : _lista.take(3).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _filaCristal(
-        icono: Icons.event_repeat_rounded,
+        icono: Icons.cloud_rounded,
         titulo: const Text.rich(TextSpan(children: [
-          TextSpan(text: 'Copia automática diaria\n', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
+          TextSpan(text: 'Copia de seguridad automática\n', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5)),
           TextSpan(
-              text: 'Al abrir la app cada día se guarda una copia fechada y verificada de tus datos, '
-                  'dietas, informes y progreso (30 días + una por mes durante 12 meses).',
+              text: 'Guarda tus datos, dietas, informes y progreso: una copia fechada y verificada '
+                  'cada día que usas la app (30 días + una por mes durante 12 meses).',
               style: TextStyle(fontSize: 11.5, color: _gris)),
         ])),
-        derecha: const Icon(Icons.check_circle_rounded, color: _verde),
+        derecha: widget.ajustes == null
+            ? const Icon(Icons.check_circle_rounded, color: _verde)
+            : ValueListenableBuilder<PreferenciasGenerales>(
+                valueListenable: widget.ajustes!.general,
+                builder: (context, g, _) => Switch(
+                  key: const Key('interruptor_copia_diaria'),
+                  value: g.copiaDiaria,
+                  onChanged: (v) => widget.ajustes!.cambiarGeneral(g.copiar(copiaDiaria: v)),
+                ),
+              ),
       ),
       Container(
         key: const Key('estado_instantaneas'),

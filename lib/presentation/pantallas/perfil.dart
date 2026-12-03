@@ -415,7 +415,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
               padding: EdgeInsets.only(top: 8),
               child: Text(
                   'Grasa, masa muscular y grasa visceral salen de tus mediciones (báscula de bioimpedancia): añádelas en Evolución.',
-                  style: TextStyle(fontSize: 11.5, color: Color(0xFF4A5E78))),
+                  style: TextStyle(fontSize: 11.5, color: Color(0xFF28536A))),
             ),
         ]),
       ),
@@ -556,7 +556,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       key: clave,
       controller: c,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0B2A5B)),
+      style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF092A43)),
       decoration: InputDecoration(
         labelText: etiqueta,
         suffixText: unidad,

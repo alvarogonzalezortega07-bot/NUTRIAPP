@@ -113,10 +113,16 @@ class _Cupula extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radio - borde),
         child: Stack(fit: StackFit.expand, children: [
-          // Escena 3D realista renderizada con Blender (Cycles).
+          // La misma ilustración que la carpeta de la portada, sobre azul
+          // profundo (identidad visual entre portada e interior).
+          const DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(colors: [Color(0xFF1C5F86), Color(0xFF061F33)]),
+            ),
+          ),
           Image.asset(
-            carpeta.imagen,
-            fit: BoxFit.cover,
+            'assets/portada/ilu_${carpeta.name}.png',
+            fit: BoxFit.contain,
             filterQuality: FilterQuality.high,
             semanticLabel: carpeta.etiquetaCorta,
             errorBuilder: (context, error, pila) => ColoredBox(

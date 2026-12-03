@@ -133,7 +133,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   Future<void> _mantenimiento() async {
     final d = widget.dependencias;
     try {
-      await d.instantaneas.diariaSiToca();
+      if (d.ajustes.general.value.copiaDiaria) await d.instantaneas.diariaSiToca();
     } on Object {
       // El estado (error y reintento) queda visible en Ajustes → Copia.
     }

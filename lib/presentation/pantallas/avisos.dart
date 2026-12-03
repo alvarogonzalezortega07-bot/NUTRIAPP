@@ -84,7 +84,7 @@ class _HojaAvisos extends StatelessWidget {
             const Row(children: [
               Icon(Icons.notifications_rounded, color: Color(0xFFE2580B)),
               SizedBox(width: 8),
-              Text('AVISOS', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Color(0xFF0B2A5B))),
+              Text('AVISOS', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Color(0xFF092A43))),
             ]),
             const SizedBox(height: 12),
             _Aviso(icono: iA, color: cA, texto: tA, alPulsar: actualizacion.fase == FaseActualizacion.requiereToque ? () {

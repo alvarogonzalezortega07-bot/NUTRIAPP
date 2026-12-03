@@ -491,7 +491,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                 key: ValueKey('ajuste_objetivo_${_perfil?.objetivo}'),
                 initialValue: _perfil?.objetivo,
                 isExpanded: true,
-                icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF0B2A5B)),
+                icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF092A43)),
                 decoration: const InputDecoration(hintText: 'Sin definir'),
                 items: [for (final o in Objetivo.values) DropdownMenuItem(value: o, child: Text(o.etiqueta))],
                 onChanged: _perfil == null ? null : _cambiarObjetivo,
@@ -539,7 +539,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                         fontSize: 10.5,
                         height: 1.05,
                         fontWeight: FontWeight.w900,
-                        color: m == ModoVisual.confort ? const Color(0xFF0B2A5B) : Colors.white)),
+                        color: m == ModoVisual.confort ? const Color(0xFF092A43) : Colors.white)),
               ]),
               if (activo)
                 const Positioned(
@@ -571,7 +571,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               const SizedBox(width: 6),
               const Expanded(
                   child: Text('Intensidad de efectos luminosos',
-                      style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0B2A5B)))),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF092A43)))),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: decoracionValor(),
@@ -636,7 +636,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               'Cerrar sesión',
               const Text('Sin cuenta en la nube',
                   textAlign: TextAlign.right,
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF4A5E78))),
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF28536A))),
               key: const Key('cerrar_sesion'),
               alPulsar: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
                   content: Text('NUTRIAPP no usa cuentas en la nube: tus datos están solo en este dispositivo, '
@@ -695,6 +695,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
           PanelInstantaneas(
             servicio: widget.instantaneas!,
             registro: widget.registro,
+            ajustes: widget.ajustes,
             alRestaurado: () => _restaurado = true,
           ),
           const Divider(height: 18),
@@ -775,7 +776,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               key: const Key('ajuste_idioma'),
               initialValue: g.idioma,
               isExpanded: true,
-              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF0B2A5B)),
+              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF092A43)),
               items: [
                 for (final e in PreferenciasGenerales.idiomas.entries)
                   DropdownMenuItem(value: e.key, child: Text('🇪🇸 ${e.value}')),
@@ -792,7 +793,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               key: const Key('ajuste_region'),
               initialValue: g.region,
               isExpanded: true,
-              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF0B2A5B)),
+              icon: const Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF092A43)),
               items: [for (final r in PreferenciasGenerales.regiones) DropdownMenuItem(value: r, child: Text(r))],
               onChanged: (r) {
                 if (r != null) _guardarGeneral((p) => p.copiar(region: r));

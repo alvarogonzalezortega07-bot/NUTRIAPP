@@ -34,7 +34,7 @@ class LogoNutriapp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final e = escala;
-    final colorNutri = sobreOscuro ? Colors.white : const Color(0xFF0B2A5B);
+    final colorNutri = sobreOscuro ? Colors.white : const Color(0xFF092A43);
     return Semantics(
       label: 'NUTRIAPP IA',
       header: true,
@@ -108,7 +108,7 @@ class LogoNutriapp extends StatelessWidget {
               SizedBox(height: 4 * e),
               Text('Nutrición Inteligente y Personalizada',
                   style: TextStyle(
-                      color: sobreOscuro ? Colors.white.withValues(alpha: 0.9) : const Color(0xFF34506F),
+                      color: sobreOscuro ? Colors.white.withValues(alpha: 0.9) : const Color(0xFF28536A),
                       fontSize: 11 * e,
                       fontWeight: FontWeight.w600)),
             ],
@@ -388,7 +388,7 @@ class BotonNeon extends StatelessWidget {
                     border: Border.all(color: color, width: 1.6),
                     boxShadow: [BoxShadow(color: color.withValues(alpha: 0.6 * _brillo), blurRadius: 10)],
                   ),
-                  child: Icon(icono, color: sobreOscuro ? Colors.white : const Color(0xFF0B2A5B), size: tam * 0.52,
+                  child: Icon(icono, color: sobreOscuro ? Colors.white : const Color(0xFF092A43), size: tam * 0.52,
                       shadows: [Shadow(color: color, blurRadius: 8)]),
                 ),
                 if (punto)
@@ -768,8 +768,10 @@ class _PintorConfort extends CustomPainter {
             end: Alignment.bottomCenter,
             colors: noche
                 ? const [Color(0xFF0B1E42), Color(0xFF0A1832), Color(0xFF060E1E)]
-                : const [Color(0xFF3F86CF), Color(0xFF7DB9EA), Color(0xFF8CC3EE), Color(0xFF5A9FDC)],
-            stops: noche ? null : const [0, 0.35, 0.6, 1],
+                // Azul noche y petróleo con zonas azul medio (medido en las
+                // referencias: #0A3A53 arriba, #377497 entre paneles).
+                : const [Color(0xFF061F33), Color(0xFF0A3A53), Color(0xFF1C5F86), Color(0xFF0D4462), Color(0xFF041827)],
+            stops: noche ? null : const [0, 0.18, 0.5, 0.82, 1],
           ).createShader(r));
     // Destellos (bokeh) y halo luminoso superior derecho.
     final k = noche ? 0.35 : 1.0;
@@ -786,9 +788,9 @@ class _PintorConfort extends CustomPainter {
           rr,
           Paint()
             ..shader = RadialGradient(colors: [
-              Colors.white.withValues(alpha: a * k),
-              const Color(0xFF9FE6FF).withValues(alpha: a * 0.4 * k),
-              Colors.white.withValues(alpha: 0),
+              const Color(0xFF22E6FF).withValues(alpha: a * 0.55 * k),
+              const Color(0xFF087DA5).withValues(alpha: a * 0.35 * k),
+              const Color(0x00087DA5),
             ]).createShader(Rect.fromCircle(center: c, radius: rr)));
     }
     // Haces de luz diagonales suaves.
@@ -811,6 +813,24 @@ class _PintorConfort extends CustomPainter {
     for (var y = 0.0; y < s.height; y += 40) {
       canvas.drawLine(Offset(0, y), Offset(s.width, y), linea);
     }
+    // Línea de pulso (ECG) tenue cruzando el fondo.
+    final ecg = Path();
+    final yb = s.height * 0.42;
+    ecg.moveTo(0, yb);
+    for (var x = 0.0; x < s.width; x += 160) {
+      ecg
+        ..lineTo(x + 60, yb)
+        ..lineTo(x + 72, yb - 26)
+        ..lineTo(x + 84, yb + 18)
+        ..lineTo(x + 96, yb)
+        ..lineTo(x + 160, yb);
+    }
+    canvas.drawPath(
+        ecg,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..color = const Color(0xFF22E6FF).withValues(alpha: 0.10 * k));
     // Partículas.
     final rnd = math.Random(7);
     final pp = Paint();
@@ -881,11 +901,11 @@ class PanelConfort extends StatelessWidget {
                               fontWeight: FontWeight.w800,
                               fontSize: 14.5,
                               letterSpacing: 0.2,
-                              color: Color(0xFF0B3A8C))),
+                              color: Color(0xFF092A43))),
                     ),
                     if (subtitulo != null)
                       Text(subtitulo!,
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF4A5E78))),
+                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF28536A))),
                   ],
                 ),
               ),
@@ -907,16 +927,21 @@ BoxDecoration decoracionPanel({double radio = 20}) {
   return BoxDecoration(
     borderRadius: BorderRadius.circular(radio),
     gradient: LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
+      begin: Alignment.topCenter,
+      end: Alignment.bottomCenter,
+      // Vidrio azul hielo del diseño: #DDF8FF → #A9E3F3 → #73C9E2.
       colors: noche
           ? const [Color(0xF0142A52), Color(0xE80E2042)]
-          : [const Color(0xFFF2F8FE).withValues(alpha: 0.93), const Color(0xFFDDEBF8).withValues(alpha: 0.90)],
+          : [
+              const Color(0xFFDDF8FF).withValues(alpha: 0.96),
+              const Color(0xFFBDE9F6).withValues(alpha: 0.94),
+              const Color(0xFF9AD8EC).withValues(alpha: 0.93),
+            ],
     ),
-    border: Border.all(color: Colors.white.withValues(alpha: noche ? 0.25 : 0.95), width: 1.5),
+    border: Border.all(color: noche ? const Color(0x5529E8FF) : const Color(0xFFE9FCFF), width: 1.6),
     boxShadow: [
-      BoxShadow(color: neonCian.withValues(alpha: 0.38 * (estiloActual.resplandor ? 1 : 0.4)), blurRadius: 14),
-      const BoxShadow(color: Color(0x260B2A5B), blurRadius: 6, offset: Offset(0, 3)),
+      BoxShadow(color: const Color(0xFF17DFFF).withValues(alpha: 0.55 * (estiloActual.resplandor ? 1 : 0.4)), blurRadius: 16),
+      const BoxShadow(color: Color(0x66021422), blurRadius: 10, offset: Offset(0, 5)),
     ],
   );
 }
@@ -930,17 +955,17 @@ BoxDecoration decoracionCristal(Color color, {double radio = 20}) => BoxDecorati
         end: Alignment.bottomCenter,
         colors: estiloActual.modo == ModoVisual.nocturno
             ? const [Color(0xFF1B3564), Color(0xFF142A52)]
-            : const [Color(0xFFFBFDFF), Color(0xFFEAF3FC)],
+            : const [Color(0xFFF4FCFF), Color(0xFFD5EEF8)],
       ),
-      border: Border.all(color: const Color(0xFFC3DBF2), width: 1),
+      border: Border.all(color: const Color(0xFF8CC8DA), width: 1),
       boxShadow: const [BoxShadow(color: Color(0x140B2A5B), blurRadius: 4, offset: Offset(0, 2))],
     );
 
 /// Píldora de valor (campo blanco con borde) como en el diseño.
 BoxDecoration decoracionValor() => BoxDecoration(
-      color: estiloActual.modo == ModoVisual.nocturno ? const Color(0xFF0E2042) : Colors.white,
+      color: estiloActual.modo == ModoVisual.nocturno ? const Color(0xFF0E2042) : const Color(0xFFEFFBFF),
       borderRadius: BorderRadius.circular(10),
-      border: Border.all(color: const Color(0xFFB8D3EE)),
+      border: Border.all(color: const Color(0xFF8CC8DA)),
     );
 
 /// Ficha de dato (icono, etiqueta, valor y etiqueta de estado opcional).
@@ -997,7 +1022,7 @@ class FichaDato extends StatelessWidget {
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Text(valor,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF0B2A5B))),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF092A43))),
             ),
           ),
           if (valor == sinDatos && alCompletar != null)
@@ -1072,7 +1097,7 @@ class MenuApartado extends StatelessWidget {
                       style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w900,
-                          color: activa ? Colors.white : const Color(0xFF0B2A5B))),
+                          color: activa ? Colors.white : const Color(0xFF092A43))),
                 ]),
               ),
             ),
@@ -1169,7 +1194,7 @@ class DisposicionApartado extends StatelessWidget {
                                 style: TextStyle(
                                     fontWeight: FontWeight.w900,
                                     fontSize: 13.5,
-                                    color: i == seleccion ? Colors.white : const Color(0xFF0B2A5B))),
+                                    color: i == seleccion ? Colors.white : const Color(0xFF092A43))),
                           ),
                         ]),
                       ),
@@ -1286,7 +1311,7 @@ class MarcoApartado extends StatelessWidget {
                     ]),
                   ),
                   const SizedBox(height: 10),
-                  Text(c.descripcion, style: const TextStyle(fontSize: 13, color: Color(0xFF24456F))),
+                  Text(c.descripcion, style: const TextStyle(fontSize: 13, color: Color(0xFF28536A))),
                 ]),
               ),
             ]),
@@ -1357,12 +1382,12 @@ class PanelInterior extends StatelessWidget {
                           fontWeight: FontWeight.w800,
                           fontSize: 14.5,
                           letterSpacing: 0.2,
-                          color: Color(0xFF0B3A8C))),
+                          color: Color(0xFF092A43))),
                 ),
               ),
             ]),
           ),
-          Container(height: 1, color: const Color(0xFFC3DBF2)),
+          Container(height: 1.2, color: const Color(0xFF7FD4EA)),
           Expanded(child: child),
         ]),
       ),
@@ -1388,7 +1413,7 @@ class FilaAjuste extends StatelessWidget {
       const SizedBox(width: 10),
       Flexible(
         child: Text(etiqueta,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Color(0xFF0B2A5B))),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Color(0xFF092A43))),
       ),
     ]);
     return Container(
@@ -1413,7 +1438,7 @@ class FilaAjuste extends StatelessWidget {
           if (nota != null)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(nota!, style: const TextStyle(fontSize: 11, color: Color(0xFF4A5E78))),
+              child: Text(nota!, style: const TextStyle(fontSize: 11, color: Color(0xFF28536A))),
             ),
         ]);
       }),

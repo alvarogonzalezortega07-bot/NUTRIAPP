@@ -80,7 +80,11 @@ class DistribucionPortada {
     final h = tamano.height;
     final util = h - arriba - abajo;
     final anchoUtil = w - izquierdaSegura - derechaSegura;
-    final vertical = util / anchoUtil >= 1.12;
+    // Composición de la referencia (Perfil e Informes arriba; Suplementación,
+    // Dieta actual y Mis dietas; Lista, IA y Evolución) en vertical y en
+    // tabletas en horizontal. Solo los móviles en horizontal, sin alto
+    // suficiente, usan tres columnas.
+    final vertical = util / anchoUtil >= 1.12 || util >= 480;
     return vertical
         ? _vertical(w, h, arriba, abajo, izquierdaSegura, anchoUtil)
         : _horizontal(w, h, arriba, abajo, izquierdaSegura, anchoUtil);
@@ -93,11 +97,16 @@ class DistribucionPortada {
     final m = _c(anchoUtil * 0.03, 8, 40);
     // Separación única entre todas las carpetas (horizontal y vertical).
     final g = _c(anchoUtil * 0.028, 8, 26);
-    var cabeceraAlto = _c(anchoUtil * 0.30, 104, 230);
-    final boton = _c(anchoUtil * 0.12, 48, 72);
+    final util = h - arriba - abajo;
+    var cabeceraAlto = _c(math.min(anchoUtil * 0.30, util * 0.22), 104, 230);
+    final boton = _c(math.min(anchoUtil, util) * 0.12, 48, 72);
     const estadoAlto = 30.0;
 
-    final cw = math.min(anchoUtil - 2 * m, (h - arriba - abajo - cabeceraAlto) * 0.92);
+    // Ancho del contenido: el que permite el alto con carpetas laterales de
+    // proporción próxima a la referencia (ancho ≈ 1,3 × alto); en pantallas
+    // anchas el conjunto queda centrado con la decoración a los lados.
+    final filaBase = (util - cabeceraAlto - estadoAlto - g * 2.8) / 3;
+    final cw = math.min(anchoUtil - 2 * m, filaBase * 4.8);
     final xc = x0 + anchoUtil / 2;
     final lado = cw * 0.28;
     final centro = cw - 2 * lado - 2 * g;
