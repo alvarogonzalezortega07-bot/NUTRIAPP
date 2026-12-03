@@ -14,6 +14,51 @@ enum ModoPortada {
   horizontal,
 }
 
+/// Medidas del diseño matriz (lienzo de 1205 × 1306): caja de cada carpeta,
+/// simétrica respecto al centro (x = 602,5), y la plataforma IA. Las
+/// carpetas de la portada son las piezas recortadas de ese diseño, así que se
+/// colocan con sus proporciones exactas.
+class DisenoMatriz {
+  static const ancho = 1205.0;
+  static const alto = 1306.0;
+  static const centro = 602.5;
+
+  /// Margen de resplandor que rodea cada carpeta en su imagen recortada.
+  static const margen = 16.0;
+
+  static const carpetas = <Carpeta, Rect>{
+    Carpeta.perfil: Rect.fromLTRB(180, 190, 572, 474),
+    Carpeta.informes: Rect.fromLTRB(629, 190, 1025, 474),
+    Carpeta.suplementacion: Rect.fromLTRB(43, 482, 363, 726),
+    Carpeta.dietaActual: Rect.fromLTRB(382.5, 476, 822.5, 852),
+    Carpeta.misDietas: Rect.fromLTRB(832, 482, 1162, 726),
+    Carpeta.compra: Rect.fromLTRB(47, 742, 367, 1008),
+    Carpeta.evolucion: Rect.fromLTRB(828, 742, 1158, 1008),
+  };
+
+  /// Plataforma holográfica IA bajo DIETA ACTUAL.
+  static const plataforma = Rect.fromLTRB(372.5, 872, 832.5, 1058);
+
+  /// Zona ocupada (sin resplandor): de x 43 a 1162 y de y 190 a 1058.
+  static const zona = Rect.fromLTRB(43, 190, 1162, 1058);
+
+  /// Rótulo de cada carpeta dentro de su imagen recortada (coordenadas de
+  /// la imagen a escala 1, que incluye el margen de resplandor): mismo sitio
+  /// y tamaño que en el diseño.
+  static const rotulos = <Carpeta, Rect>{
+    Carpeta.perfil: Rect.fromLTRB(116, 206, 321, 261),
+    Carpeta.informes: Rect.fromLTRB(124, 186, 329, 271),
+    Carpeta.suplementacion: Rect.fromLTRB(52, 194, 302, 222),
+    Carpeta.dietaActual: Rect.fromLTRB(110, 275, 355, 355),
+    Carpeta.misDietas: Rect.fromLTRB(124, 174, 244, 229),
+    Carpeta.compra: Rect.fromLTRB(101, 189, 276, 244),
+    Carpeta.evolucion: Rect.fromLTRB(82, 189, 297, 244),
+  };
+
+  /// Proporción alto/ancho de cada carpeta del diseño.
+  static double proporcion(Carpeta c) => carpetas[c]!.height / carpetas[c]!.width;
+}
+
 /// Distribución calculada de la portada para un tamaño de pantalla concreto.
 ///
 /// No escala una imagen fija: calcula márgenes, separaciones y el tamaño de
@@ -33,7 +78,16 @@ class DistribucionPortada {
     required this.lema,
     required this.tamLema,
     double? separacionVertical,
+    this.escala = 1,
+    this.lienzo,
   }) : separacionVertical = separacionVertical ?? separacion;
+
+  /// Escala del diseño matriz (1 = 1205 px de ancho de lienzo).
+  final double escala;
+
+  /// Lienzo del diseño matriz colocado en pantalla (para alinear el fondo
+  /// con las carpetas exactamente como en el diseño).
+  final Rect? lienzo;
 
   /// Separación entre filas (igual o mayor que la horizontal en móviles
   /// alargados).
@@ -139,123 +193,55 @@ class DistribucionPortada {
 
     var cab = cabecera(math.max(60.0, math.min(entre, marcaMax)));
 
-    // Ancho del contenido y alturas: proporciones del diseño como punto de
-    // partida (laterales 0,80; superiores 0,70); si sobra alto, las carpetas
-    // crecen hasta un máximo (laterales 1,10; superiores 0,90) y DIETA
-    // ACTUAL nunca supera 1,28 ni deja de ser la mayor.
-    ({double cw, double lado, double centro, double sup, double hs, double h1, double dieta, double sobra}) rejilla(
-        double fin) {
-      final disponible = h - abajo - fin - estadoAlto - g * 1.4;
-      (double, double, double) medidas(double cw) {
-        final lado = cw * 0.27;
-        return (lado, cw - 2 * lado - 2 * g, (cw - g) / 2 * 0.90);
-      }
-
-      double necesario(double cw, double fl, double fs) {
-        final (lado, _, sup) = medidas(cw);
-        return sup * fs + 2 * lado * fl + 2 * g;
-      }
-
-      var cw = math.min(anchoUtil - 2 * m, 1100.0);
-      double hs, h1;
-      // Proporciones de partida (las del diseño) y mínimas: en pantallas con
-      // poco alto (tableta en horizontal) las carpetas se ensanchan hasta
-      // 0,64 / 0,56 antes de reducir el ancho del conjunto.
-      const fl0 = 0.80, fs0 = 0.70, flMin = 0.64, fsMin = 0.56;
-      if (necesario(cw, fl0, fs0) > disponible) {
-        final (lado, _, sup) = medidas(cw);
-        if (necesario(cw, flMin, fsMin) <= disponible) {
-          // Basta con ensanchar: se interpola entre ambas proporciones.
-          final t = (necesario(cw, fl0, fs0) - disponible) /
-              (necesario(cw, fl0, fs0) - necesario(cw, flMin, fsMin));
-          hs = lado * (fl0 - (fl0 - flMin) * t);
-          h1 = sup * (fs0 - (fs0 - fsMin) * t);
-        } else {
-          var lo = 100.0, hi = cw;
-          for (var i = 0; i < 40; i++) {
-            final mid = (lo + hi) / 2;
-            if (necesario(mid, flMin, fsMin) > disponible) {
-              hi = mid;
-            } else {
-              lo = mid;
-            }
-          }
-          cw = lo;
-          final (l2, _, s2) = medidas(cw);
-          hs = l2 * flMin;
-          h1 = s2 * fsMin;
-        }
-      } else {
-        final (lado, _, sup) = medidas(cw);
-        final base = necesario(cw, fl0, fs0);
-        // Máximos en móviles alargados: laterales 1,10 y superiores 0,90
-        // (la ilustración y el rótulo llenan la carpeta, sin cristal vacío).
-        final crece = (sup * 0.20) + 2 * (lado * 0.30);
-        final t = math.min(1.0, (disponible - base) / crece);
-        hs = lado * (fl0 + 0.30 * t);
-        h1 = sup * (fs0 + 0.20 * t);
-      }
-      hs = math.max(hs, 54);
-      final (lado, centro, sup) = medidas(cw);
-      // DIETA ACTUAL (≤ 1,18, como el diseño) debe seguir siendo un 15 % más
-      // alta que las laterales.
-      hs = math.min(hs, centro * 1.18 / 1.15);
-      var dieta = math.min(math.min(hs * 1.6, centro * 1.18), 2 * hs + g - 44);
-      dieta = math.max(dieta, hs * 1.15);
-      h1 = math.max(54.0, math.min(h1, dieta / 1.04));
-      final sobra = math.max(0.0, disponible - (h1 + 2 * hs + 2 * g));
-      return (cw: cw, lado: lado, centro: centro, sup: sup, hs: hs, h1: h1, dieta: dieta, sobra: sobra);
+    // Composición del diseño matriz a escala uniforme: el mayor tamaño que
+    // cabe a lo ancho (el resplandor exterior puede asomar al borde) y a lo
+    // alto. Las carpetas conservan sus proporciones exactas.
+    const z = DisenoMatriz.zona;
+    ({double s, double sobra}) escala(double fin) {
+      final disponible = h - abajo - fin - estadoAlto - g * 1.2;
+      final sw = (anchoUtil - 6) / z.width;
+      final sh = disponible / z.height;
+      final s = math.min(sw, sh);
+      return (s: s, sobra: math.max(0.0, disponible - z.height * s));
     }
 
-    var r = rejilla(cab.fin);
-    // Lo que sobra (móviles alargados) agranda primero la marca, sin pasar
-    // del 60 % del ancho; el resto se reparte por igual arriba y abajo.
-    if (r.sobra > 24) {
-      final mayor = math.min(math.min(anchoUtil * 0.66, 430.0),
-          cab.logoAncho + r.sobra * 0.55 / proporcionMarca);
-      // Las hojas (31 % del ancho de la marca) deben caber entre pulsadores.
-      final limiteHojas = entre / 0.31;
-      final nuevo = math.min(mayor, limiteHojas);
+    var e = escala(cab.fin);
+    // En móviles alargados sobra alto: primero se agranda la marca (hasta el
+    // 66 % del ancho, con las hojas entre los pulsadores).
+    if (e.sobra > 24) {
+      final mayor = math.min(math.min(anchoUtil * 0.66, 430.0), cab.logoAncho + e.sobra * 0.4 / proporcionMarca);
+      final nuevo = math.min(mayor, entre / 0.31);
       if (nuevo > cab.logoAncho + 4) {
         final c2 = cabecera(nuevo);
-        final r2 = rejilla(c2.fin);
-        if (r2.hs >= r.hs - 0.5) {
+        final e2 = escala(c2.fin);
+        if (e2.s >= e.s - 0.001) {
           cab = c2;
-          r = r2;
+          e = e2;
         }
       }
     }
-    // El resto: primero aire entre filas (hasta 2,5 veces la separación
-    // horizontal), después márgenes iguales sobre y bajo la rejilla.
-    final extraV = math.min(r.sobra * 0.6 / 3, g * 1.5);
-    final g2 = g + extraV;
-    var margenV = math.max(0.0, r.sobra - 3 * extraV);
-    // Parte del espacio libre agranda la plataforma holográfica IA bajo
-    // DIETA ACTUAL (como en el diseño, baja por debajo de la última fila).
-    final phBase = (2 * r.hs + g2 - r.dieta) / 0.95;
-    final extraPlat = math.max(0.0, math.min(margenV * 0.5, r.centro * 0.85 - phBase));
-    margenV -= extraPlat;
-    // Márgenes iguales arriba (bajo la cabecera) y abajo (sobre la barra).
-    final y1 = cab.fin + margenV * 0.5;
-    final y2 = y1 + r.h1 + g2;
-    final y3 = y2 + r.hs + g2;
-    final fin = y3 + r.hs;
-    final izq = xc - r.cw / 2;
-    final der = xc + r.cw / 2;
+    final sc = e.s;
+    // Lo que aún sobra: aire entre filas (como mucho 0,12 del alto de una
+    // fila lateral) y el resto, márgenes iguales arriba y abajo.
+    final aire = math.min(e.sobra * 0.6 / 2, 244 * sc * 0.35);
+    final margenV = math.max(0.0, e.sobra - 2 * aire);
+    final x0z = xc - DisenoMatriz.centro * sc;
+    final y0z = cab.fin + margenV / 2 - z.top * sc;
+    Rect mapa(Rect r, double dy) => Rect.fromLTRB(x0z + r.left * sc, y0z + r.top * sc + dy, x0z + r.right * sc, y0z + r.bottom * sc + dy);
+    double desplazamiento(Carpeta c) => switch (c) {
+          Carpeta.perfil || Carpeta.informes => 0,
+          Carpeta.suplementacion || Carpeta.misDietas || Carpeta.dietaActual => aire,
+          _ => 2 * aire,
+        };
     final carpetas = <Carpeta, Rect>{
-      Carpeta.perfil: Rect.fromLTWH(xc - g / 2 - r.sup, y1, r.sup, r.h1),
-      Carpeta.informes: Rect.fromLTWH(xc + g / 2, y1, r.sup, r.h1),
-      Carpeta.suplementacion: Rect.fromLTWH(izq, y2, r.lado, r.hs),
-      Carpeta.compra: Rect.fromLTWH(izq, y3, r.lado, r.hs),
-      Carpeta.misDietas: Rect.fromLTWH(der - r.lado, y2, r.lado, r.hs),
-      Carpeta.evolucion: Rect.fromLTWH(der - r.lado, y3, r.lado, r.hs),
-      Carpeta.dietaActual: Rect.fromLTWH(xc - r.centro / 2, y2, r.centro, r.dieta),
+      for (final c in DisenoMatriz.carpetas.entries) c.key: mapa(c.value, desplazamiento(c.key)),
     };
-    // Plataforma IA bajo DIETA ACTUAL, ocupando el resto de la columna.
-    final ph = math.min((fin - (y2 + r.dieta)) / 0.95, r.centro * 0.80) + extraPlat;
-    final holograma = Rect.fromLTWH(xc - r.centro * 0.55, y2 + r.dieta - ph * 0.05, r.centro * 1.1, ph);
-    final estado = Rect.fromLTWH(
-        xc - r.cw * 0.45, math.max(fin, holograma.bottom) + g * 0.4 + extraV, r.cw * 0.9, estadoAlto);
+    final holograma = mapa(DisenoMatriz.plataforma, aire);
+    final fin = math.max(carpetas[Carpeta.compra]!.bottom, holograma.bottom);
+    final cw = z.width * sc;
+    final estado = Rect.fromLTWH(xc - cw * 0.42, fin + g * 0.6, cw * 0.84, estadoAlto);
+    final lienzo = Rect.fromLTWH(x0z, y0z + aire, DisenoMatriz.ancho * sc, DisenoMatriz.alto * sc);
+    final g2 = (DisenoMatriz.carpetas[Carpeta.suplementacion]!.top - DisenoMatriz.carpetas[Carpeta.perfil]!.bottom) * sc + aire;
     return DistribucionPortada._(
       modo: ModoPortada.vertical,
       alto: math.max(h, estado.bottom + abajo + 4),
@@ -269,6 +255,8 @@ class DistribucionPortada {
       estado: estado,
       separacion: g,
       separacionVertical: g2,
+      escala: sc,
+      lienzo: lienzo,
     );
   }
 
@@ -294,12 +282,29 @@ class DistribucionPortada {
     final izq = xc - total / 2;
     final der = xc + total / 2;
     final y1 = arriba + cabeceraAlto;
+    // Cada carpeta conserva la proporción del diseño, ajustada a su celda.
+    Rect ajustar(Carpeta c, Rect celda, {double alineacion = 0}) {
+      final p = DisenoMatriz.proporcion(c);
+      var w2 = celda.width, h2 = celda.width * p;
+      if (h2 > celda.height) {
+        h2 = celda.height;
+        w2 = h2 / p;
+      }
+      final dx = (celda.width - w2) * (alineacion + 1) / 2;
+      return Rect.fromLTWH(celda.left + dx, celda.top + (celda.height - h2) / 2, w2, h2);
+    }
     final carpetas = <Carpeta, Rect>{
-      for (var i = 0; i < 3; i++) izquierda[i]: Rect.fromLTWH(izq, y1 + i * (hs + g), lado, hs),
-      for (var i = 0; i < 3; i++) derecha[i]: Rect.fromLTWH(der - lado, y1 + i * (hs + g), lado, hs),
-      Carpeta.dietaActual: Rect.fromLTWH(xc - centro / 2, y1, centro, dietaAlto),
+      for (var i = 0; i < 3; i++)
+        izquierda[i]: ajustar(izquierda[i], Rect.fromLTWH(izq, y1 + i * (hs + g), lado, hs),
+            alineacion: 1),
+      for (var i = 0; i < 3; i++)
+        derecha[i]: ajustar(derecha[i], Rect.fromLTWH(der - lado, y1 + i * (hs + g), lado, hs),
+            alineacion: -1),
+      Carpeta.dietaActual: ajustar(Carpeta.dietaActual, Rect.fromLTWH(xc - centro / 2, y1, centro, dietaAlto)),
     };
-    final holograma = Rect.fromLTWH(xc - centro * 0.55, y1 + dietaAlto - ph * 0.05, centro * 1.1, ph);
+    final dietaR = carpetas[Carpeta.dietaActual]!;
+    final phh = math.min(ph, y1 + columna - dietaR.bottom);
+    final holograma = Rect.fromLTWH(xc - phh * 1.24, dietaR.bottom, phh * 2.48, phh);
     final fin = y1 + columna;
     final estado = Rect.fromLTWH(xc - centro, fin + g * 0.4, centro * 2, estadoAlto);
     // Marca y lema en la misma fila (pantallas apaisadas, poco alto): la

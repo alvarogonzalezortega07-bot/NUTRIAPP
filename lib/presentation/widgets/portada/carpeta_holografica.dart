@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../tema/carpetas.dart';
 import '../estilo.dart';
+import 'distribucion_portada.dart';
 
 /// Colores de cristal y neón de cada carpeta, medidos sobre el diseño de
 /// referencia (bordes del panel, fuera de la ilustración): arriba el tono
@@ -362,4 +363,72 @@ class _PintorCarpeta extends CustomPainter {
   @override
   bool shouldRepaint(covariant _PintorCarpeta o) =>
       o.g.s != g.s || o.c != c || o.resplandor != resplandor || o.intensidad != intensidad;
+}
+
+/// Carpeta de la portada tal como es en el diseño matriz: la pieza recortada
+/// del propio diseño (mismo cristal, colores, texturas, resplandor, dibujo y
+/// sombra), a escala uniforme y sin deformar, con su rótulo como texto real
+/// en el mismo sitio y tamaño que en el diseño (se adapta a cada carpeta).
+class CarpetaDiseno extends StatelessWidget {
+  const CarpetaDiseno({super.key, required this.carpeta, required this.alPulsar, this.unaLinea = false});
+
+  final Carpeta carpeta;
+  final VoidCallback alPulsar;
+
+  /// Rótulo en una sola línea (pantallas apaisadas con carpetas bajas).
+  final bool unaLinea;
+
+  static String imagenDe(Carpeta c) => 'assets/portada/c2_${c.name}.png';
+
+  @override
+  Widget build(BuildContext context) {
+    final col = ColoresCarpeta.de(carpeta);
+    return LayoutBuilder(builder: (context, r) {
+      final ref = DisenoMatriz.carpetas[carpeta]!;
+      final k = r.maxWidth / ref.width;
+      const m = DisenoMatriz.margen;
+      final caja = DisenoMatriz.rotulos[carpeta]!;
+      final rot = Rect.fromLTRB((caja.left - m) * k, (caja.top - m) * k, (caja.right - m) * k, (caja.bottom - m) * k)
+          .inflate(2 * k);
+      final texto = unaLinea ? carpeta.tituloPortada.replaceAll('\n', ' ') : carpeta.tituloPortada;
+      final lineas = texto.split('\n').length;
+      final tam = rot.height / lineas / 1.02;
+      return Semantics(
+        button: true,
+        label: carpeta.titulo,
+        onTap: alPulsar,
+        excludeSemantics: true,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Positioned(
+            left: -m * k,
+            top: -m * k,
+            width: (ref.width + 2 * m) * k,
+            height: (ref.height + 2 * m) * k,
+            child: IgnorePointer(
+              child: Image.asset(imagenDe(carpeta),
+                  fit: BoxFit.fill, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+            ),
+          ),
+          Positioned.fromRect(
+            rect: rot,
+            child: IgnorePointer(
+              child: Center(child: _Rotulo(texto, col, tam, cursiva: carpeta == Carpeta.dietaActual)),
+            ),
+          ),
+          Positioned.fill(
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                key: Key('portada_${carpeta.name}'),
+                onTap: alPulsar,
+                customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(r.maxWidth * 0.08)),
+                splashColor: col.neon.withValues(alpha: 0.30),
+                highlightColor: Colors.white10,
+              ),
+            ),
+          ),
+        ]),
+      );
+    });
+  }
 }

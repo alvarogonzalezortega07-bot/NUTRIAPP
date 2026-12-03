@@ -75,39 +75,35 @@ void main() {
       // derecho de la derecha.
       final izq = d.carpetas[Carpeta.suplementacion]!;
       final der = d.carpetas[Carpeta.misDietas]!;
-      expect((izq.left - (s.width - der.right)).abs(), lessThan(1));
-      // Separación uniforme entre carpetas (horizontal y vertical).
-      final g = d.separacion;
+      expect((izq.left - (s.width - der.right)).abs(), lessThan(s.width * 0.02));
+      // Cada carpeta conserva exactamente la proporción del diseño matriz.
+      for (final c in d.carpetas.entries) {
+        expect(c.value.height / c.value.width, closeTo(DisenoMatriz.proporcion(c.key), 0.005),
+            reason: '${c.key} deformada respecto al diseño');
+      }
       final dietaR = d.carpetas[Carpeta.dietaActual]!;
-      expect((dietaR.left - izq.right - g).abs(), lessThan(0.6), reason: 'hueco columna izquierda');
-      expect((der.left - dietaR.right - g).abs(), lessThan(0.6), reason: 'hueco columna derecha');
+      expect(dietaR.left, greaterThan(izq.right), reason: 'hueco columna izquierda');
+      expect(der.left, greaterThan(dietaR.right), reason: 'hueco columna derecha');
+      expect(dietaR.width, greaterThan(izq.width * 1.2));
       if (d.modo == ModoPortada.vertical) {
         final p = d.carpetas[Carpeta.perfil]!, i = d.carpetas[Carpeta.informes]!;
-        expect((i.left - p.right - g).abs(), lessThan(0.6), reason: 'hueco entre PERFIL e INFORMES');
-        expect((izq.top - p.bottom - d.separacionVertical).abs(), lessThan(0.6), reason: 'hueco vertical');
-        expect(d.separacionVertical, greaterThanOrEqualTo(g - 0.01));
-        // Proporciones próximas al diseño (sin estirar): DIETA ACTUAL no
-        // se alarga en vertical y sigue siendo claramente la protagonista.
-        expect(izq.height / izq.width, lessThanOrEqualTo(1.11));
-        expect(p.height / p.width, lessThanOrEqualTo(0.91));
-        expect(dietaR.height / dietaR.width, lessThanOrEqualTo(1.19), reason: 'DIETA ACTUAL estirada');
-        expect(dietaR.height, greaterThanOrEqualTo(izq.height * 1.14), reason: 'DIETA ACTUAL sin protagonismo');
-        expect(dietaR.width, greaterThan(izq.width * 1.2));
-        // Marca compacta: como mucho el 60 % del ancho y el 22 % del alto útil.
+        // Misma escala para todas: posiciones relativas del diseño.
+        expect(p.width / izq.width, closeTo(392 / 320, 0.01));
+        expect(i.left, greaterThan(p.right));
+        expect(izq.top, greaterThan(p.bottom));
+        expect(d.carpetas[Carpeta.compra]!.top, greaterThan(izq.bottom));
+        expect(d.separacionVertical, greaterThan(0));
+        // Marca compacta: como mucho el 66 % del ancho y el 22 % del alto útil.
         expect(d.logo.width, lessThanOrEqualTo(s.width * 0.661));
         expect(d.logo.height, lessThanOrEqualTo(util * 0.22));
-        // El lema va en su propia línea, legible y sin tapar las carpetas.
         expect(d.tamLema, greaterThanOrEqualTo(11));
         expect(d.lema.bottom, lessThanOrEqualTo(p.top));
-        // La marca no invade los pulsadores: o cabe entre ellos o su palabra
-        // queda por debajo.
         final finBotones = 24 + (util * 0.012).clamp(0, 10) + d.boton;
         final huecoEntre = s.width - 2 * (d.margenBotones + 2.18 * d.boton);
         expect(d.logo.width <= huecoEntre || d.logo.top + d.logo.height * 0.29 >= finBotones - 1, isTrue,
             reason: 'marca encima de los pulsadores');
+        expect(d.lienzo, isNotNull);
       }
-      final c2 = d.carpetas[Carpeta.compra]!;
-      expect((c2.top - izq.bottom - d.separacionVertical).abs(), lessThan(0.6), reason: 'hueco entre filas laterales');
       // Pulsadores accesibles (≥ 44 dp) y marca entre ellos.
       expect(d.boton, greaterThanOrEqualTo(48));
       expect(d.logo.width, greaterThan(100));

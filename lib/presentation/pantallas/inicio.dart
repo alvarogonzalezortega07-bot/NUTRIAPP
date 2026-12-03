@@ -24,6 +24,14 @@ String tituloDietaDelMes(DateTime fecha) =>
 const recursosPortada = [
   recursoFondoEcosistema,
   'assets/portada/logo_hojas.png',
+  'assets/portada/c2_perfil.png',
+  'assets/portada/c2_informes.png',
+  'assets/portada/c2_suplementacion.png',
+  'assets/portada/c2_dietaActual.png',
+  'assets/portada/c2_misDietas.png',
+  'assets/portada/c2_compra.png',
+  'assets/portada/c2_evolucion.png',
+  'assets/portada/c2_plataforma.png',
   'assets/portada/ilu_perfil.png',
   'assets/portada/ilu_informes.png',
   'assets/portada/ilu_suplementacion.png',
@@ -77,7 +85,6 @@ class PantallaInicio extends StatelessWidget {
           derechaSegura: pad.right,
         );
         final w = r.maxWidth;
-        final rotulos = rotulosPortada(d);
         return Stack(children: [
           ListView(
             padding: EdgeInsets.zero,
@@ -87,16 +94,34 @@ class PantallaInicio extends StatelessWidget {
                 width: w,
                 height: d.alto,
                 child: Stack(clipBehavior: Clip.none, children: [
+                  // Fondo del diseño alineado con las carpetas, exactamente
+                  // como en el diseño matriz (se funde arriba y abajo con el
+                  // fondo común).
+                  if (d.lienzo != null)
+                    Positioned.fromRect(
+                      rect: d.lienzo!,
+                      child: IgnorePointer(
+                        child: ShaderMask(
+                          blendMode: BlendMode.dstIn,
+                          shaderCallback: (b) => const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
+                            stops: [0, 0.16, 0.86, 1],
+                          ).createShader(b),
+                          child: Image.asset(recursoFondoEcosistema,
+                              fit: BoxFit.fill, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+                        ),
+                      ),
+                    ),
                   ..._cabecera(d, w),
                   Positioned.fromRect(rect: d.holograma, child: HologramaIa(alPulsar: alBuscarAlimentos)),
                   for (final e in d.carpetas.entries)
                     Positioned.fromRect(
                       rect: e.value,
-                      child: CarpetaHolografica(
+                      child: CarpetaDiseno(
                         carpeta: e.key,
-                        texto: rotulos.textos[e.key]!,
-                        tamRotulo: rotulos.tam[e.key]!,
-                        pestanaIzquierda: e.key == Carpeta.perfil,
+                        unaLinea: d.modo == ModoPortada.horizontal && e.key != Carpeta.dietaActual,
                         alPulsar: () => alAbrir(e.key),
                       ),
                     ),
