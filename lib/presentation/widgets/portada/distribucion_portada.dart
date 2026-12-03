@@ -203,7 +203,7 @@ class DistribucionPortada {
     final cabeceraAlto = _c(util * 0.21, 52, 170);
     // Separación amplia, salvo que impida carpetas de al menos 54 dp de alto
     // (móviles en horizontal).
-    final g = math.max(6.0, math.min(_c(util * 0.036, 9, 30), (util - cabeceraAlto - 28 - 3 * 54) / 3));
+    final g = math.max(6.0, math.min(_c(util * 0.036, 9, 30), (util - cabeceraAlto - 28 - 3 * 54.5) / 3));
     final boton = _c(cabeceraAlto * 0.62, 48, 64);
     const estadoAlto = 28.0;
 
