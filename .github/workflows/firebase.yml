@@ -86,4 +86,4 @@ jobs:
           rm -f "$RUNNER_TEMP/cuenta.json"
       - name: Sin credenciales
         if: env.HAY_CUENTA != 'si'
-        run: echo "Falta el secreto FIREBASE_SERVICE_ACCOUNT: no se despliega (las pruebas sí se ejecutan)."
+        run: echo "Falta el secreto FIREBASE_SERVICE_ACCOUNT, no se despliega (las pruebas sí se ejecutan)."
