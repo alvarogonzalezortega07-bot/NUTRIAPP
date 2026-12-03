@@ -212,8 +212,15 @@ class DistribucionPortada {
     }
 
     var e = escala(cab.fin);
-    final movil = _movil(w, h, arriba, abajo, x0, anchoUtil, xc, g, cab, e.s, estadoAlto, boton);
-    if (movil != null) return movil;
+    var movil = _movil(w, h, arriba, abajo, x0, anchoUtil, xc, g, cab, e.s, estadoAlto, boton);
+    if (movil != null) {
+      // En filas de dos, la marca puede ser mayor (bajo los pulsadores) si
+      // las carpetas apenas pierden tamaño (≤ 8 %).
+      final mayor = cabecera(math.min(anchoUtil * 0.58, 320.0));
+      final m2 = _movil(w, h, arriba, abajo, x0, anchoUtil, xc, g, mayor, 0, estadoAlto, boton);
+      if (m2 != null && m2.escala >= movil.escala * 0.92) movil = m2;
+      return movil;
+    }
     // En móviles alargados sobra alto: primero se agranda la marca (hasta el
     // 66 % del ancho, con las hojas entre los pulsadores).
     if (e.sobra > 24) {
@@ -231,12 +238,12 @@ class DistribucionPortada {
     final sc = e.s;
     // Lo que aún sobra: un poco de aire entre filas (como mucho el 8 % del
     // alto de una fila lateral) y el resto, abajo.
-    final aire = math.min(e.sobra * 0.6 / 2, 244 * sc * 0.08);
+    final aire = math.min(e.sobra * 0.6 / 2, 244 * sc * 0.22);
     final margenV = math.max(0.0, e.sobra - 2 * aire);
     final x0z = xc - DisenoMatriz.centro * sc;
     // Como en el diseño, las carpetas van justo debajo de la marca; el
     // espacio que sobra queda abajo, donde se ve el suelo del laboratorio.
-    final y0z = cab.fin + math.min(margenV * 0.5, g * 0.5) - z.top * sc;
+    final y0z = cab.fin + margenV * 0.35 - z.top * sc;
     Rect mapa(Rect r, double dy) => Rect.fromLTRB(x0z + r.left * sc, y0z + r.top * sc + dy, x0z + r.right * sc, y0z + r.bottom * sc + dy);
     double desplazamiento(Carpeta c) => switch (c) {
           Carpeta.perfil || Carpeta.informes => 0,
@@ -273,7 +280,7 @@ class DistribucionPortada {
   }
 
   /// Filas de dos para móviles alargados (null si no mejora el tamaño de
-  /// las carpetas al menos un 12 % respecto a la composición del diseño).
+  /// las carpetas al menos un 3 % respecto a la composición del diseño).
   static DistribucionPortada? _movil(double w, double h, double arriba, double abajo, double x0, double anchoUtil, double xc,
       double g, ({double logoAncho, Rect logo, Rect lema, double tamLema, double fin}) cab, double sRef,
       double estadoAlto, double boton) {
@@ -287,7 +294,7 @@ class DistribucionPortada {
     final altoRef = p.height + su.height + di.height + pl.height * 0.92 + co.height + 3 * gr;
     final disponible = h - abajo - cab.fin - estadoAlto - g * 1.6;
     final k = math.min((anchoUtil - 12) / anchoRef, disponible / altoRef);
-    if (k < sRef * 1.12) return null;
+    if (k < sRef * 1.03) return null;
     final sobra = math.max(0.0, disponible - altoRef * k);
     // Aire extra entre filas (hasta media separación del diseño) y el resto,
     // márgenes iguales arriba y abajo.
