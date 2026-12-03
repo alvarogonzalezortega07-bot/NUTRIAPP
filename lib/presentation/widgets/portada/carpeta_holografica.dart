@@ -290,7 +290,7 @@ class _PintorCarpeta extends CustomPainter {
             // Vivo arriba, profundo en el centro y de nuevo luminoso abajo
             // (luz atrapada en el cristal), como en el diseño.
             colors: [c.arriba, Color.lerp(c.arriba, c.abajo, 0.6)!, c.abajo, Color.lerp(c.abajo, c.arriba, 0.55)!],
-            stops: const [0, 0.38, 0.72, 1],
+            stops: const [0, 0.30, 0.64, 1],
           ).createShader(rp));
     // Reflejo central del cristal.
     canvas.drawRRect(
@@ -308,18 +308,18 @@ class _PintorCarpeta extends CustomPainter {
         pr.deflate(borde),
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = borde * 6
-          ..color = c.neon.withValues(alpha: 0.85)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, borde * 4));
+          ..strokeWidth = borde * 3.5
+          ..color = c.neon.withValues(alpha: 0.80)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, borde * 2.5));
     // Resplandor inferior del cristal.
-    final pie = Rect.fromLTWH(rp.left, rp.bottom - rp.height * 0.28, rp.width, rp.height * 0.28);
+    final pie = Rect.fromLTWH(rp.left, rp.bottom - rp.height * 0.20, rp.width, rp.height * 0.20);
     canvas.drawRect(
         pie,
         Paint()
           ..shader = LinearGradient(
             begin: Alignment.bottomCenter,
             end: Alignment.topCenter,
-            colors: [c.neon.withValues(alpha: 0.45), c.neon.withValues(alpha: 0)],
+            colors: [c.neon.withValues(alpha: 0.35), c.neon.withValues(alpha: 0)],
           ).createShader(pie));
     // Banda de brillo superior.
     final banda = Rect.fromLTWH(rp.left, rp.top, rp.width, rp.height * 0.34);

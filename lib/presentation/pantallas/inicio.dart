@@ -183,7 +183,7 @@ class PantallaInicio extends StatelessWidget {
 
 /// Rótulos de la portada: texto real, en mayúsculas y con saltos de línea
 /// intencionados (nunca palabras partidas con guion). Cada rótulo se ajusta
-/// al tamaño de su carpeta (como en el diseño), sin pasar de 1,2 veces el
+/// al tamaño de su carpeta (como en el diseño), sin pasar de 1,4 veces el
 /// menor de su grupo (superiores o laterales) para que el conjunto quede
 /// armónico; DIETA ACTUAL, la protagonista, va mayor y en cursiva.
 ({Map<Carpeta, String> textos, Map<Carpeta, double> tam}) rotulosPortada(DistribucionPortada d) {
@@ -212,7 +212,7 @@ class PantallaInicio extends StatelessWidget {
       tam[c] = math.min(cabe[c]!, math.max(minLat, minSup) * 1.7);
     } else {
       final base = superiores.contains(c) ? minSup : minLat;
-      tam[c] = math.min(cabe[c]!, base * 1.2);
+      tam[c] = math.min(cabe[c]!, base * 1.4);
     }
   }
   return (textos: textos, tam: tam);
