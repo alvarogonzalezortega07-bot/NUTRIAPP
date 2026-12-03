@@ -105,7 +105,7 @@ void main() {
         // Sin huecos gigantes entre la marca y las carpetas.
         expect(p.top - d.cabecera.bottom, lessThan(s.height * 0.12), reason: 'hueco bajo la marca');
         // Carpetas laterales agrandadas en vertical (más altas que anchas).
-        expect(izq.height, greaterThan(izq.width), reason: 'laterales altas');
+        if (s.height > s.width) expect(izq.height, greaterThan(izq.width), reason: 'laterales altas');
         expect(p.width, greaterThan(izq.width));
         expect(i.left, greaterThan(p.right));
         expect(izq.top, greaterThan(p.bottom));

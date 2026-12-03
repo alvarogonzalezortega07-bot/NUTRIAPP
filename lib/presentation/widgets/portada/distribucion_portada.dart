@@ -141,7 +141,7 @@ class DistribucionPortada {
     // altas (SUPLEMENTACIÓN y LISTA DE LA COMPRA; MIS DIETAS y EVOLUCIÓN).
     ({double disponible, double cw}) espacio(double fin) {
       final disponible = h - abajo - fin - estadoAlto - g * 1.6;
-      return (disponible: disponible, cw: math.min(anchoUtil - 2 * m, disponible * 1.6));
+      return (disponible: disponible, cw: math.min(anchoUtil - 2 * m, disponible * 1.45));
     }
 
     // En pantallas altas la marca puede crecer (hasta el 58 % del ancho).
@@ -153,8 +153,10 @@ class DistribucionPortada {
     final cw = esp.cw;
     final izq = xc - cw / 2, der = xc + cw / 2;
     final y1 = cab.fin + g * 0.3;
-    final h1 = esp.disponible * 0.27;
     final sup = (cw - g) / 2;
+    // Fila superior: el 27 % del alto, o más en pantallas anchas para que
+    // PERFIL e INFORMES no queden como tiras (ancho ≤ 2,3 × alto).
+    final h1 = math.min(math.max(esp.disponible * 0.27, sup / 2.3), esp.disponible * 0.34);
     final h2 = esp.disponible - h1 - g;
     final y2 = y1 + h1 + g;
     final lado = cw * 0.27;
@@ -203,7 +205,7 @@ class DistribucionPortada {
     hs = math.max(hs, 54);
     final columna = 3 * hs + 2 * g;
     final centro = math.min(anchoUtil * 0.30, columna * 0.95);
-    final lado = math.min((anchoUtil - 2 * m - centro - 2 * g) / 2, hs * 2.6);
+    final lado = math.min((anchoUtil - 2 * m - centro - 2 * g) / 2, hs * 2.4);
     final total = 2 * lado + centro + 2 * g;
     final xc = x0 + anchoUtil / 2;
     final izq = xc - total / 2;
