@@ -13,11 +13,6 @@ enum ModoPortada {
   /// ACTUAL con el holograma en el centro), sin desplazamiento.
   horizontal,
 
-  /// Móviles alargados: las mismas carpetas del diseño, a mayor tamaño, en
-  /// filas de dos (PERFIL e INFORMES; SUPLEMENTACIÓN y MIS DIETAS; DIETA
-  /// ACTUAL con la plataforma IA; LISTA DE LA COMPRA y EVOLUCIÓN). El diseño
-  /// es casi cuadrado y, colocado tal cual, dejaría media pantalla vacía.
-  movil,
 }
 
 /// Medidas del diseño matriz (lienzo de 1205 × 1306): caja de cada carpeta,
@@ -212,15 +207,6 @@ class DistribucionPortada {
     }
 
     var e = escala(cab.fin);
-    var movil = _movil(w, h, arriba, abajo, x0, anchoUtil, xc, g, cab, e.s, estadoAlto, boton);
-    if (movil != null) {
-      // En filas de dos, la marca puede ser mayor (bajo los pulsadores) si
-      // las carpetas apenas pierden tamaño (≤ 15 %).
-      final mayor = cabecera(math.min(anchoUtil * 0.58, 320.0));
-      final m2 = _movil(w, h, arriba, abajo, x0, anchoUtil, xc, g, mayor, 0, estadoAlto, boton);
-      if (m2 != null && m2.escala >= movil.escala * 0.85) movil = m2;
-      return movil;
-    }
     // En móviles alargados sobra alto: primero se agranda la marca (hasta el
     // 66 % del ancho, con las hojas entre los pulsadores).
     if (e.sobra > 24) {
@@ -236,9 +222,9 @@ class DistribucionPortada {
       }
     }
     final sc = e.s;
-    // Lo que aún sobra: un poco de aire entre filas (como mucho el 8 % del
+    // Lo que aún sobra: aire entre filas (como mucho el 40 % del
     // alto de una fila lateral) y el resto, abajo.
-    final aire = math.min(e.sobra * 0.6 / 2, 244 * sc * 0.22);
+    final aire = math.min(e.sobra * 0.6 / 2, 244 * sc * 0.40);
     final margenV = math.max(0.0, e.sobra - 2 * aire);
     final x0z = xc - DisenoMatriz.centro * sc;
     // Como en el diseño, las carpetas van justo debajo de la marca; el
@@ -278,66 +264,6 @@ class DistribucionPortada {
       // Solo si el lienzo cubre todo el ancho (si no, se verían sus bordes):
       // en pantallas apaisadas se usa el fondo común, con su decoración a los lados.
       lienzo: lienzo.width >= w * 0.98 ? lienzo : null,
-    );
-  }
-
-  /// Filas de dos para móviles alargados (null si no mejora el tamaño de
-  /// las carpetas al menos un 3 % respecto a la composición del diseño).
-  static DistribucionPortada? _movil(double w, double h, double arriba, double abajo, double x0, double anchoUtil, double xc,
-      double g, ({double logoAncho, Rect logo, Rect lema, double tamLema, double fin}) cab, double sRef,
-      double estadoAlto, double boton) {
-    const c = DisenoMatriz.carpetas;
-    const gr = 22.0; // separación del diseño entre carpetas
-    final p = c[Carpeta.perfil]!, i = c[Carpeta.informes]!;
-    final su = c[Carpeta.suplementacion]!, mi = c[Carpeta.misDietas]!;
-    final di = c[Carpeta.dietaActual]!, pl = DisenoMatriz.plataforma;
-    final co = c[Carpeta.compra]!, ev = c[Carpeta.evolucion]!;
-    final anchoRef = math.max(p.width + i.width, math.max(su.width + mi.width, co.width + ev.width)) + gr;
-    final altoRef = p.height + su.height + di.height + pl.height * 0.92 + co.height + 3 * gr;
-    final disponible = h - abajo - cab.fin - estadoAlto - g * 1.6;
-    final k = math.min((anchoUtil - 12) / anchoRef, disponible / altoRef);
-    if (k < sRef * 1.03) return null;
-    final sobra = math.max(0.0, disponible - altoRef * k);
-    // Aire extra entre filas (hasta media separación del diseño) y el resto,
-    // márgenes iguales arriba y abajo.
-    final aire = math.min(sobra / 4, gr * k * 0.5);
-    final margen = (sobra - 4 * aire) / 2;
-    final sep = gr * k + aire;
-    var y = cab.fin + margen + aire;
-    final carpetas = <Carpeta, Rect>{};
-    void fila(Carpeta a, Rect ra, Carpeta b, Rect rb) {
-      final ha = ra.height * k, hb = rb.height * k;
-      final alto = math.max(ha, hb);
-      carpetas[a] = Rect.fromLTWH(xc - gr * k / 2 - ra.width * k, y + alto - ha, ra.width * k, ha);
-      carpetas[b] = Rect.fromLTWH(xc + gr * k / 2, y + alto - hb, rb.width * k, hb);
-      y += alto + sep;
-    }
-
-    fila(Carpeta.perfil, p, Carpeta.informes, i);
-    fila(Carpeta.suplementacion, su, Carpeta.misDietas, mi);
-    final dieta = Rect.fromLTWH(xc - di.width * k / 2, y, di.width * k, di.height * k);
-    carpetas[Carpeta.dietaActual] = dieta;
-    final holograma = Rect.fromLTWH(xc - pl.width * k / 2, dieta.bottom - pl.height * k * 0.08, pl.width * k, pl.height * k);
-    y = dieta.bottom + pl.height * k * 0.92 + sep;
-    fila(Carpeta.compra, co, Carpeta.evolucion, ev);
-    final fin = carpetas[Carpeta.compra]!.bottom;
-    final cw = anchoRef * k;
-    final estado = Rect.fromLTWH(
-        xc - cw * 0.48, math.max(fin + g * 0.6, h - abajo - estadoAlto - g * 0.6), cw * 0.96, estadoAlto);
-    return DistribucionPortada._(
-      modo: ModoPortada.movil,
-      alto: math.max(h, estado.bottom + abajo + 4),
-      cabecera: Rect.fromLTRB(x0, arriba, x0 + anchoUtil, cab.fin),
-      boton: boton,
-      logo: cab.logo,
-      lema: cab.lema,
-      tamLema: cab.tamLema,
-      carpetas: carpetas,
-      holograma: holograma,
-      estado: estado,
-      separacion: gr * k,
-      separacionVertical: sep,
-      escala: k,
     );
   }
 

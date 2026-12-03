@@ -97,46 +97,8 @@ class PantallaInicio extends StatelessWidget {
                 width: w,
                 height: d.alto,
                 child: Stack(clipBehavior: Clip.none, children: [
-                  // Fondo del diseño alineado con las carpetas, exactamente
-                  // como en el diseño matriz. Es opaco y cubre el fondo
-                  // común (sin decoración repetida); arriba y abajo continúa
-                  // con los colores de los bordes de la propia imagen.
-                  if (d.lienzo != null) ...[
-                    const Positioned.fill(
-                      child: IgnorePointer(
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Color(0xFF02345A), Color(0xFF0A6FA8), Color(0xFF0A6FA8), Color(0xFF00284B)],
-                              stops: [0, 0.3, 0.7, 1],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    Positioned.fromRect(
-                      rect: d.lienzo!,
-                      child: IgnorePointer(
-                        child: ShaderMask(
-                          blendMode: BlendMode.dstIn,
-                          shaderCallback: (b) => const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
-                            stops: [0, 0.07, 0.92, 1],
-                          ).createShader(b),
-                          child: Image.asset(recursoFondoEcosistema,
-                              fit: BoxFit.fill, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
-                        ),
-                      ),
-                    ),
-                    Positioned.fromRect(
-                      rect: d.lienzo!,
-                      child: IgnorePointer(child: CustomPaint(painter: PintorEcosistema(estiloActual.intensidad, suelo: 0.80))),
-                    ),
-                  ],
+                  // El fondo es la capa global única del contenedor raíz
+                  // (FondoEcosistema en app.dart): aquí no se repite.
                   ..._cabecera(d, w),
                   Positioned.fromRect(rect: d.holograma, child: HologramaIa(alPulsar: alBuscarAlimentos)),
                   for (final e in d.carpetas.entries)

@@ -82,23 +82,15 @@ void main() {
             reason: '${c.key} deformada respecto al diseño');
       }
       final dietaR = d.carpetas[Carpeta.dietaActual]!;
-      if (d.modo == ModoPortada.movil) {
-        // Filas de dos: PERFIL/INFORMES, SUPLEMENTACIÓN/MIS DIETAS, DIETA
-        // ACTUAL con la plataforma y LISTA/EVOLUCIÓN, de arriba abajo.
-        final p = d.carpetas[Carpeta.perfil]!, c2 = d.carpetas[Carpeta.compra]!;
-        expect(izq.top, greaterThan(p.bottom));
-        expect(dietaR.top, greaterThan(izq.bottom));
-        expect(c2.top, greaterThan(d.holograma.top));
-        expect(izq.right, lessThan(s.width / 2));
-        expect(der.left, greaterThan(s.width / 2));
-        expect(d.lienzo, isNull);
-      } else {
+      {
         expect(dietaR.left, greaterThan(izq.right), reason: 'hueco columna izquierda');
         expect(der.left, greaterThan(dietaR.right), reason: 'hueco columna derecha');
       }
       expect(dietaR.width, greaterThan(izq.width * 1.2));
       if (d.modo == ModoPortada.vertical) {
         final p = d.carpetas[Carpeta.perfil]!, i = d.carpetas[Carpeta.informes]!;
+        // Sin huecos gigantes entre la marca y las carpetas.
+        expect(p.top - d.cabecera.bottom, lessThan(s.height * 0.12), reason: 'hueco bajo la marca');
         // Misma escala para todas: posiciones relativas del diseño.
         expect(p.width / izq.width, closeTo(392 / 320, 0.01));
         expect(i.left, greaterThan(p.right));
