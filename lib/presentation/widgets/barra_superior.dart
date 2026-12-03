@@ -93,7 +93,10 @@ class _CabeceraInterior extends StatelessWidget {
       child: SafeArea(
         bottom: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+          // Más compacta en móviles en horizontal (poco alto).
+          padding: MediaQuery.sizeOf(context).height < 520
+              ? const EdgeInsets.fromLTRB(10, 2, 10, 3)
+              : const EdgeInsets.fromLTRB(10, 6, 10, 8),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -139,23 +142,32 @@ class _CabeceraInterior extends StatelessWidget {
                             // Título que se reparte en dos o tres líneas
                             // cuando no cabe en una (como «PERFIL /
                             // NUTRICIONAL» en la referencia), sin encogerse.
-                            child: Align(
-                              alignment: Alignment.centerLeft,
-                              child: MediaQuery.withClampedTextScaling(
-                                maxScaleFactor: 1.1,
-                                child: Text(c.titulo,
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontFamily: 'Montserrat',
-                                        color: Colors.white,
-                                        fontWeight: FontWeight.w800,
-                                        fontSize: 12.5,
-                                        height: 1.02,
-                                        letterSpacing: 0.2,
-                                        shadows: [Shadow(color: Color(0x88000000), blurRadius: 4)])),
-                              ),
-                            ),
+                            child: LayoutBuilder(builder: (context, r) {
+                              // Tamaño para que ninguna palabra se parta y el
+                              // título quepa en el alto de la placa.
+                              final palabras = c.titulo.split(' ');
+                              final larga = palabras.fold<int>(0, (m, p) => p.length > m ? p.length : m);
+                              final lineas = r.maxWidth >= c.titulo.length * 8.6 ? 1 : (palabras.length >= 3 ? 3 : 2);
+                              final tam = [15.0, r.maxWidth / (larga * 0.74), (r.maxHeight - 2) / (lineas * 1.04)]
+                                  .reduce((a, b) => a < b ? a : b)
+                                  .clamp(8.0, 15.0);
+                              return Align(
+                                alignment: Alignment.centerLeft,
+                                child: MediaQuery.withNoTextScaling(
+                                  child: Text(c.titulo,
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                          fontFamily: 'Montserrat',
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: tam,
+                                          height: 1.02,
+                                          letterSpacing: 0.2,
+                                          shadows: const [Shadow(color: Color(0x88000000), blurRadius: 4)])),
+                                ),
+                              );
+                            }),
                           ),
                         ),
                       ]),
