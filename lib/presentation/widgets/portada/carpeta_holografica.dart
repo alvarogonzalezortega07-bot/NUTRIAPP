@@ -67,7 +67,7 @@ class CarpetaHolografica extends StatelessWidget {
   }
 
   /// Mayor tamaño de letra con el que [texto] cabe en la carpeta [s] dejando
-  /// al menos el 55 % del alto interior para la ilustración.
+  /// al menos el 62 % del alto interior para la ilustración.
   static double tamanoQueCabe(String texto, Size s, {bool pestanaIzquierda = false}) {
     final i = interiorDe(s, pestanaIzquierda: pestanaIzquierda);
     final tp = TextPainter(
@@ -75,8 +75,8 @@ class CarpetaHolografica extends StatelessWidget {
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.center,
     )..layout();
-    final porAncho = i.width * 0.94 / (tp.width / 100);
-    final porAlto = i.height * 0.45 / (tp.height / 100);
+    final porAncho = i.width * 0.98 / (tp.width / 100);
+    final porAlto = i.height * 0.38 / (tp.height / 100);
     tp.dispose();
     return math.min(porAncho, porAlto);
   }
@@ -99,7 +99,7 @@ class CarpetaHolografica extends StatelessWidget {
       final g = _Geometria(Size(w, h), pestanaIzquierda);
       final interior = interiorDe(Size(w, h), pestanaIzquierda: pestanaIzquierda);
       final lineas = texto.split('\n').length;
-      final altoRotulo = math.min(tamRotulo * 1.04 * lineas + 4, interior.height * 0.45);
+      final altoRotulo = math.min(tamRotulo * 1.04 * lineas + 4, interior.height * 0.40);
       return Semantics(
         button: true,
         label: carpeta.titulo,

@@ -141,8 +141,11 @@ class DistribucionPortada {
     ({double cw, double lado, double centro, double sup, double hs, double h1, double dieta, double sobra}) rejilla(
         double fin) {
       final disponible = h - abajo - fin - estadoAlto - g * 1.4;
+      // En móviles las laterales son algo más anchas para que su rótulo
+      // (SUPLEMENTACIÓN, en una línea) se lea bien.
+      final fLado = anchoUtil < 600 ? 0.285 : 0.27;
       (double, double, double) medidas(double cw) {
-        final lado = cw * 0.27;
+        final lado = cw * fLado;
         return (lado, cw - 2 * lado - 2 * g, (cw - g) / 2 * 0.90);
       }
 
@@ -191,7 +194,9 @@ class DistribucionPortada {
       }
       hs = math.max(hs, 54);
       final (lado, centro, sup) = medidas(cw);
-      var dieta = math.min(math.min(hs * 1.45, centro * 1.28), 2 * hs + g - 44);
+      // DIETA ACTUAL (≤ 1,28) debe seguir siendo un 15 % más alta que las laterales.
+      hs = math.min(hs, centro * 1.28 / 1.15);
+      var dieta = math.min(math.min(hs * 1.6, centro * 1.28), 2 * hs + g - 44);
       dieta = math.max(dieta, hs * 1.15);
       h1 = math.max(54.0, math.min(h1, dieta / 1.04));
       final sobra = math.max(0.0, disponible - (h1 + 2 * hs + 2 * g));
