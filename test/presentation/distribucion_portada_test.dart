@@ -38,7 +38,7 @@ void main() {
       final abajo = abajoPara(s);
       final d = DistribucionPortada.calcular(s, arriba: 24, abajo: abajo);
       final util = s.height - 24 - abajo;
-      expect(d.modo, s.height > s.width || util >= 480 ? isNot(ModoPortada.horizontal) : ModoPortada.horizontal);
+      expect(d.modo, s.height > s.width ? ModoPortada.vertical : ModoPortada.horizontal);
       // Sin desplazamiento: todo cabe en la pantalla.
       expect(d.alto, s.height, reason: 'no debe hacer falta desplazar');
       final cajas = d.carpetas.values.toList();
@@ -99,7 +99,12 @@ void main() {
         expect(dietaR.left, greaterThan(izq.right), reason: 'hueco columna izquierda');
         expect(der.left, greaterThan(dietaR.right), reason: 'hueco columna derecha');
       }
-      expect(dietaR.width, greaterThan(izq.width * 1.2));
+      // DIETA ACTUAL, la protagonista: la de mayor superficie.
+      for (final c in d.carpetas.entries) {
+        if (c.key == Carpeta.dietaActual) continue;
+        final a = c.value.width * c.value.height;
+        expect(dietaR.width * dietaR.height, greaterThan(a * 1.05), reason: 'DIETA ACTUAL debe ser la mayor');
+      }
       if (d.modo == ModoPortada.vertical) {
         final p = d.carpetas[Carpeta.perfil]!, i = d.carpetas[Carpeta.informes]!;
         // Sin huecos gigantes entre la marca y las carpetas.

@@ -87,11 +87,10 @@ class DistribucionPortada {
     final h = tamano.height;
     final util = h - arriba - abajo;
     final anchoUtil = w - izquierdaSegura - derechaSegura;
-    // Composición de la referencia (Perfil e Informes arriba; Suplementación,
-    // Dieta actual y Mis dietas; Lista, IA y Evolución) en vertical y en
-    // tabletas en horizontal. Solo los móviles en horizontal, sin alto
-    // suficiente, usan tres columnas.
-    final vertical = util / anchoUtil >= 1.12 || util >= 480;
+    // En vertical: PERFIL e INFORMES arriba y tres columnas debajo. En
+    // horizontal (móvil o tableta): tres columnas a todo el ancho, para que
+    // las carpetas aprovechen la pantalla y se vean grandes.
+    final vertical = h > w;
     return vertical
         ? _vertical(w, h, arriba, abajo, izquierdaSegura, anchoUtil)
         : _horizontal(w, h, arriba, abajo, izquierdaSegura, anchoUtil);
@@ -204,7 +203,7 @@ class DistribucionPortada {
     var hs = (disponible - 2 * g) / 3;
     hs = math.max(hs, 54);
     final columna = 3 * hs + 2 * g;
-    final centro = math.min(anchoUtil * 0.30, columna * 0.95);
+    final centro = math.min(anchoUtil * 0.34, columna * 0.95);
     final lado = math.min((anchoUtil - 2 * m - centro - 2 * g) / 2, hs * 2.4);
     final total = 2 * lado + centro + 2 * g;
     final xc = x0 + anchoUtil / 2;
