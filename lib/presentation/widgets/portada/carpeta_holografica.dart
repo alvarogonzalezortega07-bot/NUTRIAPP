@@ -56,7 +56,7 @@ class CarpetaHolografica extends StatefulWidget {
   final String texto;
   final double tamRotulo;
 
-  static String imagenDe(Carpeta c) => 'assets/portada/ilu_${c.name}.png';
+  static String imagenDe(Carpeta c) => 'assets/portada/esc_${c.name}.jpg';
 
   /// Estilo único de los rótulos de la portada.
   static TextStyle estiloRotulo(double tam, {bool cursiva = false}) => TextStyle(
@@ -109,37 +109,28 @@ class CarpetaHolografica extends StatefulWidget {
   static double altoRotuloDe(String texto, double tamRotulo, Rect interior) =>
       math.min(tamRotulo * texto.split('\n').length + 4, interior.height * 0.40);
 
-  /// Colocación de la ilustración y del rótulo de [carpeta] en una carpeta
-  /// de tamaño [s] (la usan el dibujo y las pruebas).
+  /// Colocación de la imagen y del rótulo en una carpeta de tamaño [s]
+  /// (la usan el dibujo y las pruebas).
   ///
-  /// La ilustración se muestra ENTERA (sin recortes ni deformación) en la
-  /// mayor caja con su proporción que cabe en el panel con margen a los
-  /// bordes. Su parte baja queda por detrás de la mitad superior del
-  /// rótulo, y el conjunto dibujo + rótulo se centra en vertical: así llena
-  /// el centro de la carpeta también en las carpetas altas y estrechas.
-  static ({Rect ilustracion, Rect rotulo}) colocacion(Size s, Carpeta carpeta, String texto, double tamRotulo,
+  /// La imagen cubre toda la cara de la carpeta y llega casi a los bordes
+  /// (un filo fino de cristal y neón queda alrededor). El rótulo va ENCIMA
+  /// de la imagen, en su parte baja, sobre un sombreado oscuro que lo hace
+  /// perfectamente legible.
+  static ({Rect ilustracion, Rect rotulo, double radio}) colocacion(
+      Size s, Carpeta carpeta, String texto, double tamRotulo,
       {bool pestanaIzquierda = false, double? unidad}) {
     final g = _Geometria(s, pestanaIzquierda, unidad);
     final interior = interiorDe(s, pestanaIzquierda: pestanaIzquierda, unidad: unidad);
     final altoRotulo = altoRotuloDe(texto, tamRotulo, interior);
-    final proporcion = IlustracionCarpeta.proporcionDe(imagenDe(carpeta));
-    final mx = math.max(4.0, g.panel.width * 0.055);
-    final arriba = g.panel.top + math.max(4.0, g.panel.height * 0.045);
-    final fondo = interior.bottom;
-    final solape = altoRotulo * 0.55;
-    final ancho = g.panel.width - 2 * mx;
-    final altoMax = fondo - altoRotulo + solape - arriba;
-    var iw = ancho, ih = ancho * proporcion;
-    if (ih > altoMax) {
-      ih = altoMax;
-      iw = altoMax / proporcion;
-    }
-    final grupo = ih + altoRotulo - solape;
-    final top = arriba + math.max(0.0, (fondo - arriba - grupo) / 2);
+    final filo = math.max(3.0, g.u * 0.035);
+    final imagen = g.panel.deflate(filo);
+    final margen = math.max(4.0, imagen.width * 0.04);
+    final pie = math.max(4.0, imagen.height * 0.05);
     return (
-      ilustracion: Rect.fromLTWH(g.panel.center.dx - iw / 2, top, iw, ih),
-      rotulo: Rect.fromLTWH(
-          g.panel.left + g.panel.width * 0.03, top + grupo - altoRotulo, g.panel.width * 0.94, altoRotulo),
+      ilustracion: imagen,
+      rotulo: Rect.fromLTRB(imagen.left + margen, imagen.bottom - pie - altoRotulo, imagen.right - margen,
+          imagen.bottom - pie),
+      radio: math.max(2.0, g.radio - filo),
     );
   }
 
@@ -182,11 +173,17 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                       painter: _PintorCarpeta(g, col, estiloActual.resplandor, estiloActual.intensidad, hundido)),
                 ),
               ),
-              // Ilustración COMPLETA (nunca recortada) y lo más grande
-              // posible en el centro de la cara; baja por detrás del rótulo.
+              // Imagen que cubre toda la cara, con el sombreado del rótulo.
               Positioned.fromRect(
                 rect: sitio.ilustracion.shift(Offset(0, dy)),
-                child: IlustracionCarpeta(imagen: CarpetaHolografica.imagenDe(w0.carpeta), icono: w0.carpeta.icono),
+                child: IlustracionCarpeta(
+                  imagen: CarpetaHolografica.imagenDe(w0.carpeta),
+                  icono: w0.carpeta.icono,
+                  radio: sitio.radio,
+                  sombraDesde: ((sitio.rotulo.top - sitio.ilustracion.top) / sitio.ilustracion.height - 0.14)
+                      .clamp(0.0, 0.9),
+                  color: col.neon,
+                ),
               ),
               Positioned.fromRect(
                 rect: sitio.rotulo.shift(Offset(0, dy)),
@@ -217,39 +214,68 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
   }
 }
 
-/// Ilustración de una carpeta: la imagen entera, sin deformar ni recortar.
+/// Imagen de una carpeta: cubre toda la cara (recorte centrado, sin
+/// deformar), con esquinas redondeadas, un reflejo de cristal arriba y un
+/// sombreado oscuro abajo (desde [sombraDesde], fracción del alto) para que
+/// el rótulo se lea siempre.
 class IlustracionCarpeta extends StatelessWidget {
-  const IlustracionCarpeta({super.key, required this.imagen, required this.icono});
+  const IlustracionCarpeta({
+    super.key,
+    required this.imagen,
+    required this.icono,
+    required this.radio,
+    required this.sombraDesde,
+    required this.color,
+  });
 
   final String imagen;
   final IconData icono;
-
-  /// Tamaño en píxeles de cada ilustración (comprobado por la prueba
-  /// «ilustraciones de portada»).
-  static const tamanoIlustracion = <String, Size>{
-    'assets/portada/ilu_compra.png': Size(537, 320),
-    'assets/portada/ilu_dietaActual.png': Size(885, 492),
-    'assets/portada/ilu_evolucion.png': Size(603, 461),
-    'assets/portada/ilu_informes.png': Size(692, 293),
-    'assets/portada/ilu_misDietas.png': Size(540, 290),
-    'assets/portada/ilu_perfil.png': Size(771, 397),
-    'assets/portada/ilu_suplementacion.png': Size(594, 308),
-  };
-
-  /// Alto / ancho de la ilustración.
-  static double proporcionDe(String imagen) {
-    final t = tamanoIlustracion[imagen] ?? const Size(16, 9);
-    return t.height / t.width;
-  }
+  final double radio;
+  final double sombraDesde;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-        imagen,
-        fit: BoxFit.contain,
-        filterQuality: FilterQuality.medium,
-        excludeFromSemantics: true,
-        errorBuilder: (context, error, pila) => FittedBox(child: Icon(icono, color: Colors.white)),
-      );
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radio),
+      child: Stack(fit: StackFit.expand, children: [
+        Image.asset(
+          imagen,
+          fit: BoxFit.cover,
+          // El motivo de cada imagen está centrado: se recorta un poco más
+          // por abajo para que quede por encima del rótulo.
+          alignment: const Alignment(0, -0.15),
+          filterQuality: FilterQuality.medium,
+          excludeFromSemantics: true,
+          errorBuilder: (context, error, pila) =>
+              ColoredBox(color: color.withValues(alpha: 0.3), child: FittedBox(child: Icon(icono, color: Colors.white))),
+        ),
+        // Sombreado del rótulo.
+        DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: const [Color(0x00020A1C), Color(0x99020A1C), Color(0xE0020A1C)],
+              stops: [sombraDesde, math.min(1.0, sombraDesde + 0.18), 1],
+            ),
+          ),
+        ),
+        // Reflejo de cristal en la parte alta y filo interior de neón.
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radio),
+            border: Border.all(color: color.withValues(alpha: 0.75), width: 1.2),
+            gradient: const LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment(0, -0.2),
+              colors: [Color(0x33FFFFFF), Color(0x00FFFFFF)],
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
 }
 
 /// Rótulo de la carpeta: letra Montserrat gruesa, blanca, con contorno

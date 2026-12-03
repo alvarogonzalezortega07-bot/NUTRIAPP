@@ -26,13 +26,13 @@ const recursosPortada = [
   'assets/portada/boton_inicio.png',
   'assets/portada/boton_avisos.png',
   'assets/portada/boton_ajustes.png',
-  'assets/portada/ilu_perfil.png',
-  'assets/portada/ilu_informes.png',
-  'assets/portada/ilu_suplementacion.png',
-  'assets/portada/ilu_dietaActual.png',
-  'assets/portada/ilu_misDietas.png',
-  'assets/portada/ilu_compra.png',
-  'assets/portada/ilu_evolucion.png',
+  'assets/portada/esc_perfil.jpg',
+  'assets/portada/esc_informes.jpg',
+  'assets/portada/esc_suplementacion.jpg',
+  'assets/portada/esc_dietaActual.jpg',
+  'assets/portada/esc_misDietas.jpg',
+  'assets/portada/esc_compra.jpg',
+  'assets/portada/esc_evolucion.jpg',
 ];
 
 /// Portada de NUTRIAPP según el diseño de referencia, montada con piezas

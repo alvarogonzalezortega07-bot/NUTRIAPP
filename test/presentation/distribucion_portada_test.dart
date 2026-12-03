@@ -2,6 +2,7 @@
 // ni deformadas, DIETA ACTUAL la mayor y composición centrada en todas las
 // relaciones de aspecto habituales (vertical y horizontal).
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -136,8 +137,8 @@ void main() {
       expect(d.boton, greaterThanOrEqualTo(48));
       expect(d.logo.width, greaterThanOrEqualTo(100));
 
-      // Ilustraciones: enteras, grandes, sin tocar los bordes y por detrás
-      // del título.
+      // Imágenes: cubren toda la cara de la carpeta, casi hasta los bordes,
+      // y el título va encima, dentro de la imagen.
       final rot = rotulosPortada(d);
       final u = unidadPortada(d);
       for (final c in d.carpetas.entries) {
@@ -147,24 +148,43 @@ void main() {
             pestanaIzquierda: true, unidad: u);
         final il = sitio.ilustracion;
         final nombre = '${e.key} ${c.key.name}';
-        expect(panel.deflate(3).contains(il.topLeft) && panel.deflate(3).contains(il.bottomRight), isTrue,
-            reason: '$nombre: el dibujo toca el borde');
-        expect(il.height / il.width,
-            closeTo(IlustracionCarpeta.proporcionDe(CarpetaHolografica.imagenDe(c.key)), 0.001),
-            reason: '$nombre: dibujo deformado');
-        expect(il.width >= panel.width * 0.87 || il.height >= panel.height * 0.55, isTrue,
-            reason: '$nombre: dibujo pequeño (${il.size} en ${panel.size})');
-        expect(il.bottom, greaterThan(sitio.rotulo.top), reason: '$nombre: el dibujo no llega al título');
-        expect(sitio.rotulo.bottom, lessThanOrEqualTo(panel.bottom), reason: '$nombre: título fuera');
+        expect(panel.contains(il.topLeft) && panel.contains(il.bottomRight - const Offset(0.01, 0.01)), isTrue,
+            reason: '$nombre: la imagen se sale de la cara');
+        expect(il.width, greaterThanOrEqualTo(panel.width * 0.88), reason: '$nombre: imagen estrecha');
+        expect(il.height, greaterThanOrEqualTo(panel.height * 0.88), reason: '$nombre: imagen baja');
+        expect(il.contains(sitio.rotulo.topLeft) && il.contains(sitio.rotulo.bottomRight - const Offset(0.01, 0.01)),
+            isTrue,
+            reason: '$nombre: el título debe ir encima de la imagen');
       }
     });
   }
 
-  test('ilustraciones de portada: tamaños reales de los PNG', () {
-    for (final e in IlustracionCarpeta.tamanoIlustracion.entries) {
-      final b = File(e.key).readAsBytesSync();
-      int lee(int i) => (b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3];
-      expect(Size(lee(16).toDouble(), lee(20).toDouble()), e.value, reason: e.key);
+  test('imágenes de las carpetas: JPEG de al menos 1024 px', () {
+    for (final c in Carpeta.values) {
+      final ruta = CarpetaHolografica.imagenDe(c);
+      final f = File(ruta);
+      if (!f.existsSync()) continue; // carpetas que no están en la portada
+      final b = f.readAsBytesSync();
+      // Busca el marcador SOF (0xFFC0–0xFFC2) para leer las dimensiones.
+      var i = 2, ancho = 0, alto = 0;
+      while (i < b.length - 9) {
+        if (b[i] != 0xFF) {
+          i++;
+          continue;
+        }
+        final m = b[i + 1];
+        final largo = (b[i + 2] << 8) | b[i + 3];
+        if (m >= 0xC0 && m <= 0xC2) {
+          alto = (b[i + 5] << 8) | b[i + 6];
+          ancho = (b[i + 7] << 8) | b[i + 8];
+          break;
+        }
+        i += 2 + largo;
+      }
+      expect(math.min(ancho, alto), greaterThanOrEqualTo(1024), reason: ruta);
+    }
+    for (final n in ['perfil', 'informes', 'suplementacion', 'dietaActual', 'misDietas', 'compra', 'evolucion']) {
+      expect(File('assets/portada/esc_$n.jpg').existsSync(), isTrue, reason: 'falta esc_$n.jpg');
     }
   });
 
