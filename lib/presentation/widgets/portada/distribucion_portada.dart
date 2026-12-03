@@ -157,7 +157,7 @@ class DistribucionPortada {
     final h1 = math.min(math.max(esp.disponible * 0.27, sup / 2.3), esp.disponible * 0.34);
     final h2 = esp.disponible - h1 - g;
     final y2 = y1 + h1 + g;
-    final lado = cw * 0.27;
+    final lado = cw * 0.285;
     final centro = cw - 2 * lado - 2 * g;
     final hl = (h2 - g) / 2;
     final dieta = h2 * 0.60;
@@ -219,23 +219,15 @@ class DistribucionPortada {
     final holograma = Rect.fromLTRB(xc - centro / 2, y1 + dietaAlto + g * 0.3, xc + centro / 2, y1 + columna);
     final fin = y1 + columna;
     final estado = Rect.fromLTWH(xc - centro, fin + g * 0.4, centro * 2, estadoAlto);
-    // Marca y lema en la misma fila (pantallas apaisadas, poco alto): la
-    // marca ocupa casi todo el alto de la cabecera y el lema va a su lado.
+    // Marca centrada con el lema debajo (la imagen de la marca incluye el
+    // lema), del mayor tamaño que cabe en la cabecera entre los pulsadores.
     final tamLema = _c(cabeceraAlto * 0.19, 11, 15);
     final libre = anchoUtil - 2 * (m + 2.18 * boton + 10);
-    final lemaAncho = tamLema * 21.5;
-    var logoAncho = math.min((cabeceraAlto * 0.92) / proporcionMarca, libre - lemaAncho - 10);
-    final aLado = logoAncho >= 110;
-    if (!aLado) {
-      logoAncho = math.max(100.0, math.min(libre, (cabeceraAlto - tamLema * 1.6 - 4) / proporcionMarca));
-    }
+    final logoAncho = math.max(100.0, math.min(libre, (cabeceraAlto - tamLema * 1.6 - 4) / proporcionMarca));
     final logoAlto = logoAncho * proporcionMarca;
-    final grupo = aLado ? logoAncho + 10 + lemaAncho : logoAncho;
-    final logo = Rect.fromLTWH(xc - grupo / 2, arriba + (aLado ? (cabeceraAlto - logoAlto) / 2 : 2), logoAncho, logoAlto);
-    final lema = aLado
-        ? Rect.fromLTWH(logo.right + 10, logo.top + logoAlto * 0.62 - tamLema * 0.72, lemaAncho, tamLema * 1.45)
-        : Rect.fromCenter(
-            center: Offset(xc, logo.bottom + 2 + tamLema * 0.72), width: math.min(libre, lemaAncho), height: tamLema * 1.45);
+    final logo = Rect.fromLTWH(xc - logoAncho / 2, arriba + 2, logoAncho, logoAlto);
+    final lema = Rect.fromCenter(
+        center: Offset(xc, logo.bottom + 2 + tamLema * 0.72), width: math.min(libre, tamLema * 21.5), height: tamLema * 1.45);
     return DistribucionPortada._(
       modo: ModoPortada.horizontal,
       alto: math.max(h, estado.bottom + abajo + 4),
