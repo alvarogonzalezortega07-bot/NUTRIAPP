@@ -85,7 +85,6 @@ class DistribucionPortada {
   }) {
     final w = tamano.width;
     final h = tamano.height;
-    final util = h - arriba - abajo;
     final anchoUtil = w - izquierdaSegura - derechaSegura;
     // En vertical: PERFIL e INFORMES arriba y tres columnas debajo. En
     // horizontal (móvil o tableta): tres columnas a todo el ancho, para que
