@@ -27,11 +27,11 @@ class ColoresCarpeta {
       };
 }
 
-/// Carpeta holográfica de la portada, dibujada con Flutter (nítida a
-/// cualquier tamaño): pestaña, panel de cristal, borde de neón y
-/// resplandor. Dentro, la ilustración en alta resolución (sin deformar) y el
-/// rótulo como texto real.
-class CarpetaHolografica extends StatelessWidget {
+/// Carpeta holográfica de la portada en 3D, a modo de pulsador, dibujada con
+/// Flutter (nítida a cualquier tamaño): cuerpo con grosor y sombra, pestaña,
+/// cara de cristal con bisel y borde de neón. Al pulsarla se hunde. Dentro,
+/// la ilustración en alta resolución (sin deformar) y el rótulo como texto.
+class CarpetaHolografica extends StatefulWidget {
   const CarpetaHolografica({
     super.key,
     required this.carpeta,
@@ -103,53 +103,7 @@ class CarpetaHolografica extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final col = ColoresCarpeta.de(carpeta);
-    return LayoutBuilder(builder: (context, r) {
-      final w = r.maxWidth, h = r.maxHeight;
-      final g = _Geometria(Size(w, h), pestanaIzquierda, unidad);
-      final sitio =
-          colocacion(Size(w, h), carpeta, texto, tamRotulo, pestanaIzquierda: pestanaIzquierda, unidad: unidad);
-      return Semantics(
-        button: true,
-        label: carpeta.titulo,
-        onTap: alPulsar,
-        excludeSemantics: true,
-        child: Stack(clipBehavior: Clip.none, children: [
-          Positioned.fill(
-            child: RepaintBoundary(
-              child: CustomPaint(painter: _PintorCarpeta(g, col, estiloActual.resplandor, estiloActual.intensidad)),
-            ),
-          ),
-          // Ilustración COMPLETA (nunca recortada) y lo más grande posible en
-          // la parte central del panel, con margen a los bordes; baja por
-          // detrás del rótulo, que se lee encima gracias a su contorno.
-          Positioned.fromRect(
-            rect: sitio.ilustracion,
-            child: IlustracionCarpeta(imagen: imagenDe(carpeta), icono: carpeta.icono),
-          ),
-          Positioned.fromRect(
-            rect: sitio.rotulo,
-            child: Align(
-                alignment: Alignment.bottomCenter,
-                child: _Rotulo(texto, col, tamRotulo, cursiva: carpeta == Carpeta.dietaActual)),
-          ),
-          Positioned.fill(
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                key: Key('portada_${carpeta.name}'),
-                onTap: alPulsar,
-                customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(g.radio)),
-                splashColor: col.neon.withValues(alpha: 0.30),
-                highlightColor: Colors.white10,
-              ),
-            ),
-          ),
-        ]),
-      );
-    });
-  }
+  State<CarpetaHolografica> createState() => _EstadoCarpeta();
 
   /// Alto reservado al rótulo dentro de la carpeta.
   static double altoRotuloDe(String texto, double tamRotulo, Rect interior) =>
@@ -192,6 +146,75 @@ class CarpetaHolografica extends StatelessWidget {
   /// Panel de cristal (sin la pestaña) de una carpeta de tamaño [s].
   static Rect panelDe(Size s, {bool pestanaIzquierda = false, double? unidad}) =>
       _Geometria(s, pestanaIzquierda, unidad).panel;
+}
+
+class _EstadoCarpeta extends State<CarpetaHolografica> {
+  bool _pulsada = false;
+
+  void _pulsar(bool v) {
+    if (_pulsada != v) setState(() => _pulsada = v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w0 = widget;
+    final col = ColoresCarpeta.de(w0.carpeta);
+    return LayoutBuilder(builder: (context, r) {
+      final w = r.maxWidth, h = r.maxHeight;
+      final g = _Geometria(Size(w, h), w0.pestanaIzquierda, w0.unidad);
+      final sitio = CarpetaHolografica.colocacion(Size(w, h), w0.carpeta, w0.texto, w0.tamRotulo,
+          pestanaIzquierda: w0.pestanaIzquierda, unidad: w0.unidad);
+      return Semantics(
+        button: true,
+        label: w0.carpeta.titulo,
+        onTap: w0.alPulsar,
+        excludeSemantics: true,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: _pulsada ? 1 : 0),
+          duration: const Duration(milliseconds: 90),
+          curve: Curves.easeOut,
+          builder: (context, hundido, _) {
+            final dy = g.prof * hundido;
+            return Stack(clipBehavior: Clip.none, children: [
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                      painter: _PintorCarpeta(g, col, estiloActual.resplandor, estiloActual.intensidad, hundido)),
+                ),
+              ),
+              // Ilustración COMPLETA (nunca recortada) y lo más grande
+              // posible en el centro de la cara; baja por detrás del rótulo.
+              Positioned.fromRect(
+                rect: sitio.ilustracion.shift(Offset(0, dy)),
+                child: IlustracionCarpeta(imagen: CarpetaHolografica.imagenDe(w0.carpeta), icono: w0.carpeta.icono),
+              ),
+              Positioned.fromRect(
+                rect: sitio.rotulo.shift(Offset(0, dy)),
+                child: Align(
+                    alignment: Alignment.bottomCenter,
+                    child: _Rotulo(w0.texto, col, w0.tamRotulo, cursiva: w0.carpeta == Carpeta.dietaActual)),
+              ),
+              Positioned.fill(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    key: Key('portada_${w0.carpeta.name}'),
+                    onTap: w0.alPulsar,
+                    onTapDown: (_) => _pulsar(true),
+                    onTapUp: (_) => _pulsar(false),
+                    onTapCancel: () => _pulsar(false),
+                    customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(g.radio)),
+                    splashColor: col.neon.withValues(alpha: 0.22),
+                    highlightColor: Colors.transparent,
+                  ),
+                ),
+              ),
+            ]);
+          },
+        ),
+      );
+    });
+  }
 }
 
 /// Ilustración de una carpeta: la imagen entera, sin deformar ni recortar.
@@ -268,11 +291,14 @@ class _Rotulo extends StatelessWidget {
 /// Forma de la carpeta: parte trasera con pestaña y panel delantero.
 class _Geometria {
   _Geometria(this.s, this.izquierda, [double? unidad]) {
-    final w = s.width, h = s.height;
+    final w = s.width;
     // Con [unidad] común, todas las carpetas comparten radio, pestaña y
     // borde: la misma forma, solo cambia el tamaño del panel.
-    u = math.min(unidad ?? math.min(w, h), math.min(w, h));
+    u = math.min(unidad ?? math.min(w, s.height), math.min(w, s.height));
     radio = (u * 0.10).clamp(7.0, 26.0);
+    // Grosor del pulsador 3D: la cara ocupa el alto menos este grosor.
+    prof = (u * 0.06).clamp(4.0, 12.0);
+    final h = s.height - prof;
     pestana = (u * 0.085).clamp(5.0, 24.0);
     final anchoPestana = math.min(w * 0.50, u * 0.62);
     final rampa = pestana * 1.5;
@@ -306,6 +332,7 @@ class _Geometria {
   final bool izquierda;
   late final double u;
   late final double radio;
+  late final double prof;
   late final double pestana;
   late final Path trasera;
   late final Rect panel;
@@ -314,24 +341,55 @@ class _Geometria {
 }
 
 class _PintorCarpeta extends CustomPainter {
-  _PintorCarpeta(this.g, this.c, this.resplandor, this.intensidad);
+  _PintorCarpeta(this.g, this.c, this.resplandor, this.intensidad, [this.hundido = 0]);
   final _Geometria g;
   final ColoresCarpeta c;
   final bool resplandor;
   final double intensidad;
+
+  /// 0 = en reposo, 1 = pulsada (la cara baja todo el grosor).
+  final double hundido;
 
   @override
   void paint(Canvas canvas, Size s) {
     final w = s.width;
     final borde = (g.u * 0.015).clamp(1.4, 3.4);
     final k = resplandor ? (0.55 + 0.45 * intensidad) : 0.25;
+    final prof = g.prof;
+    final dy = prof * hundido;
 
+    // Sombra proyectada sobre el fondo (se encoge al pulsar).
+    canvas.drawPath(
+        g.trasera.shift(Offset(0, prof * (1.6 - 0.6 * hundido))),
+        Paint()
+          ..color = Colors.black.withValues(alpha: 0.55 - 0.2 * hundido)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, prof * (1.6 - 0.8 * hundido)));
     // Resplandor exterior de neón.
     canvas.drawPath(
-        g.trasera,
+        g.trasera.shift(Offset(0, prof * 0.5)),
         Paint()
-          ..color = c.neon.withValues(alpha: 0.95 * k)
+          ..color = c.neon.withValues(alpha: 0.85 * k)
           ..maskFilter = MaskFilter.blur(BlurStyle.outer, (w * 0.05).clamp(5.0, 20.0)));
+    // Cuerpo del pulsador: el grosor bajo la cara, del tono profundo al casi
+    // negro, con un filo de neón en la base.
+    final oscuro = Color.lerp(c.abajo, Colors.black, 0.45)!;
+    final lateral = Color.lerp(c.abajo, Colors.black, 0.15)!;
+    final pasos = math.max(2, (prof - dy).ceil());
+    for (var i = pasos; i >= 1; i--) {
+      final t = i / pasos;
+      canvas.drawPath(
+          g.trasera.shift(Offset(0, dy + (prof - dy) * t)), Paint()..color = Color.lerp(lateral, oscuro, t)!);
+    }
+    canvas.drawPath(
+        g.trasera.shift(Offset(0, prof)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = borde
+          ..color = c.neon.withValues(alpha: 0.55));
+
+    // La cara (pestaña + cristal) baja al pulsar.
+    canvas.save();
+    canvas.translate(0, dy);
 
     // Parte trasera (pestaña) más oscura.
     canvas.drawPath(
@@ -428,9 +486,54 @@ class _PintorCarpeta extends CustomPainter {
             Colors.white.withValues(alpha: 0.95),
             Colors.white.withValues(alpha: 0),
           ]).createShader(Rect.fromLTWH(rp.left, yTop - 1, rp.width, 2)));
+    // Bisel: luz en el filo superior izquierdo y sombra en el inferior.
+    canvas.save();
+    canvas.clipRRect(pr);
+    canvas.drawRRect(
+        pr.deflate(borde * 1.6),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = borde * 1.4
+          ..shader = LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Colors.white.withValues(alpha: 0.55),
+              Colors.white.withValues(alpha: 0),
+              Colors.black.withValues(alpha: 0),
+              Colors.black.withValues(alpha: 0.35),
+            ],
+            stops: const [0, 0.35, 0.65, 1],
+          ).createShader(rp));
+    // Reflejo diagonal holográfico (iridiscente) en la cara.
+    final reflejo = Path()
+      ..moveTo(rp.left + rp.width * 0.05, rp.top)
+      ..lineTo(rp.left + rp.width * 0.38, rp.top)
+      ..lineTo(rp.left + rp.width * 0.12, rp.bottom)
+      ..lineTo(rp.left - rp.width * 0.20, rp.bottom)
+      ..close();
+    canvas.drawPath(
+        reflejo,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.white.withValues(alpha: 0.16),
+              const Color(0xFF9EF6FF).withValues(alpha: 0.05),
+              const Color(0xFFFF9BF0).withValues(alpha: 0.0),
+            ],
+          ).createShader(rp));
+    canvas.restore();
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(covariant _PintorCarpeta o) =>
-      o.g.s != g.s || o.g.u != g.u || o.c != c || o.resplandor != resplandor || o.intensidad != intensidad;
+      o.g.s != g.s ||
+      o.g.u != g.u ||
+      o.c != c ||
+      o.resplandor != resplandor ||
+      o.intensidad != intensidad ||
+      o.hundido != hundido;
 }

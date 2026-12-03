@@ -2,13 +2,14 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-/// Fondo «red neuronal» de NUTRIAPP: azul noche profundo, núcleo de luz cian
-/// en el centro, red de neuronas y sinapsis, pistas de circuito en los
-/// laterales, rejilla hexagonal y suelo holográfico en perspectiva.
+/// Fondo «sala holográfica» de NUTRIAPP: noche profunda con auroras
+/// iridiscentes (cian, violeta y magenta), un proyector holográfico en el
+/// suelo que lanza un cono de luz, anillos flotantes, suelo de cristal con
+/// rejilla en perspectiva y reflejos, columnas de datos, interfaz HUD en las
+/// esquinas y bokeh de luz desenfocada.
 ///
-/// Es 100 % vectorial (se dibuja con Flutter a la resolución exacta de cada
-/// pantalla), así que siempre se ve nítido: no hay imagen que escalar ni
-/// desenfocar. Es determinista (misma semilla), sin animación.
+/// 100 % vectorial: se dibuja a la resolución exacta de cada pantalla, así
+/// que siempre se ve nítido. Determinista (misma semilla) y sin animación.
 class FondoIA extends StatelessWidget {
   const FondoIA({super.key, this.intensidad = 1});
 
@@ -26,9 +27,10 @@ class PintorFondoIA extends CustomPainter {
 
   final double intensidad;
 
-  static const _cian = Color(0xFF29E6FF);
-  static const _azul = Color(0xFF2F7BFF);
-  static const _violeta = Color(0xFF8B5CFF);
+  static const _cian = Color(0xFF2DF4FF);
+  static const _azul = Color(0xFF3A7BFF);
+  static const _violeta = Color(0xFF8A4DFF);
+  static const _magenta = Color(0xFFFF4FD8);
 
   @override
   void paint(Canvas canvas, Size s) {
@@ -36,153 +38,233 @@ class PintorFondoIA extends CustomPainter {
     final r = Offset.zero & s;
     final k = 0.45 + 0.55 * intensidad.clamp(0.0, 1.0);
     final ref = math.min(w, h);
+    final rnd = math.Random(731);
+    final horizonte = h * 0.70;
 
-    // 1. Base: azul noche con el centro más claro.
+    // 1. Cielo: noche azul profundo con un leve tinte violeta abajo.
     canvas.drawRect(
         r,
         Paint()
-          ..shader = const RadialGradient(
-            center: Alignment(0, -0.05),
-            radius: 1.05,
-            colors: [Color(0xFF0B3C7A), Color(0xFF07275A), Color(0xFF041638), Color(0xFF020A1E)],
-            stops: [0, 0.35, 0.7, 1],
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF01040F), Color(0xFF041332), Color(0xFF0A1A4A), Color(0xFF120A38), Color(0xFF050314)],
+            stops: [0, 0.32, 0.62, 0.80, 1],
           ).createShader(r));
 
-    // 2. Halos de color (cian en el centro, azul y violeta en los bordes).
-    void halo(Offset c, double radio, Color color, double a) {
-      final rr = Rect.fromCircle(center: c, radius: radio);
-      canvas.drawCircle(
-          c,
-          radio,
-          Paint()
-            ..shader = RadialGradient(colors: [color.withValues(alpha: a * k), color.withValues(alpha: 0)])
-                .createShader(rr));
+    // 2. Estrellas finas.
+    final estrella = Paint();
+    for (var i = 0; i < (w * h / 2600).clamp(80, 420); i++) {
+      final p = Offset(rnd.nextDouble() * w, rnd.nextDouble() * horizonte);
+      estrella.color = Colors.white.withValues(alpha: (0.15 + rnd.nextDouble() * 0.55) * k);
+      canvas.drawCircle(p, 0.4 + rnd.nextDouble() * 0.8, estrella);
     }
 
-    halo(Offset(w * 0.5, h * 0.5), ref * 0.75, _cian, 0.20);
-    halo(Offset(w * 0.08, h * 0.22), ref * 0.55, _azul, 0.22);
-    halo(Offset(w * 0.95, h * 0.30), ref * 0.50, _violeta, 0.16);
-    halo(Offset(w * 0.15, h * 0.88), ref * 0.45, _violeta, 0.12);
-    halo(Offset(w * 0.90, h * 0.85), ref * 0.50, _azul, 0.18);
-
-    // 3. Rejilla hexagonal muy tenue.
-    final hex = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.7
-      ..color = const Color(0xFF6FD8FF).withValues(alpha: 0.06 * k);
-    final lado = math.max(14.0, ref * 0.038);
-    final dx = lado * math.sqrt(3), dy = lado * 1.5;
-    for (var fila = 0; fila * dy < h + lado; fila++) {
-      for (var col = -1; col * dx < w + dx; col++) {
-        final cx = col * dx + (fila.isOdd ? dx / 2 : 0), cy = fila * dy;
-        final p = Path();
-        for (var i = 0; i < 6; i++) {
-          final ang = math.pi / 6 + i * math.pi / 3;
-          final pt = Offset(cx + lado * math.cos(ang), cy + lado * math.sin(ang));
-          i == 0 ? p.moveTo(pt.dx, pt.dy) : p.lineTo(pt.dx, pt.dy);
-        }
-        canvas.drawPath(p..close(), hex);
+    // 3. Auroras iridiscentes: cintas anchas muy desenfocadas.
+    void aurora(double y0, double amp, double grosor, List<Color> colores, double a, double fase) {
+      final p = Path()..moveTo(-w * 0.1, y0);
+      for (var i = 0; i <= 24; i++) {
+        final x = -w * 0.1 + w * 1.2 * i / 24;
+        p.lineTo(x, y0 + math.sin(i / 24 * math.pi * 2.2 + fase) * amp + math.sin(i / 24 * math.pi * 5 + fase) * amp * 0.25);
       }
-    }
-
-    // 4. Red neuronal: nodos (más densos hacia los bordes) unidos con sus
-    //    vecinos cercanos por sinapsis de luz.
-    final rnd = math.Random(2026);
-    final nodos = <Offset>[];
-    final n = (w * h / 5200).clamp(60, 260).round();
-    while (nodos.length < n) {
-      final p = Offset(rnd.nextDouble() * w, rnd.nextDouble() * h);
-      // Menos nodos en el centro (donde van las carpetas) para no competir.
-      final d = ((p.dx - w / 2) / (w / 2)).abs().clamp(0.0, 1.0);
-      if (rnd.nextDouble() < 0.35 + 0.65 * d) nodos.add(p);
-    }
-    final maxDist = ref * 0.16;
-    final linea = Paint()..strokeWidth = 0.8;
-    for (var i = 0; i < nodos.length; i++) {
-      var enlaces = 0;
-      for (var j = i + 1; j < nodos.length && enlaces < 3; j++) {
-        final dist = (nodos[i] - nodos[j]).distance;
-        if (dist < maxDist) {
-          final a = (1 - dist / maxDist) * 0.32 * k;
-          linea.color = Color.lerp(_cian, _azul, rnd.nextDouble())!.withValues(alpha: a);
-          canvas.drawLine(nodos[i], nodos[j], linea);
-          enlaces++;
-        }
-      }
-    }
-    final brillo = Paint()..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
-    final punto = Paint();
-    for (final p in nodos) {
-      final t = rnd.nextDouble();
-      final c = t < 0.7 ? _cian : (t < 0.9 ? _azul : _violeta);
-      final rad = 1.0 + rnd.nextDouble() * 1.8;
-      brillo.color = c.withValues(alpha: 0.55 * k);
-      canvas.drawCircle(p, rad * 2.4, brillo);
-      punto.color = Color.lerp(c, Colors.white, 0.55)!.withValues(alpha: 0.95 * k);
-      canvas.drawCircle(p, rad, punto);
-    }
-
-    // 5. Pistas de circuito que entran desde los laterales.
-    final pista = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round;
-    final pad = Paint();
-    for (var i = 0; i < 9; i++) {
-      final izquierda = i.isEven;
-      final y0 = h * (0.12 + 0.09 * i) + rnd.nextDouble() * 18;
-      final largo = w * (0.10 + rnd.nextDouble() * 0.14);
-      final codo = largo * (0.45 + rnd.nextDouble() * 0.3);
-      final sube = (rnd.nextDouble() - 0.5) * ref * 0.10;
-      final x0 = izquierda ? 0.0 : w;
-      final sgn = izquierda ? 1 : -1;
-      final p = Path()
-        ..moveTo(x0, y0)
-        ..lineTo(x0 + sgn * codo, y0)
-        ..lineTo(x0 + sgn * (codo + sube.abs()), y0 + sube)
-        ..lineTo(x0 + sgn * largo, y0 + sube);
-      pista.color = _cian.withValues(alpha: 0.30 * k);
-      canvas.drawPath(p, pista);
-      final fin = Offset(x0 + sgn * largo, y0 + sube);
-      pad.color = _cian.withValues(alpha: 0.85 * k);
-      canvas.drawCircle(fin, 2.6, pad);
-      canvas.drawCircle(
-          fin,
-          6,
+      canvas.drawPath(
+          p,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 1
-            ..color = _cian.withValues(alpha: 0.45 * k));
+            ..strokeWidth = grosor
+            ..strokeCap = StrokeCap.round
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, grosor * 0.45)
+            ..shader = LinearGradient(colors: [for (final c in colores) c.withValues(alpha: a * k)])
+                .createShader(Rect.fromLTWH(0, 0, w, h)));
     }
 
-    // 6. Suelo holográfico en perspectiva (último 22 % de la pantalla).
-    final horizonte = h * 0.78;
-    final suelo = Paint()
-      ..strokeWidth = 1
-      ..color = _cian.withValues(alpha: 0.10 * k);
-    for (var i = -14; i <= 14; i++) {
-      canvas.drawLine(Offset(w / 2 + i * w * 0.03, horizonte), Offset(w / 2 + i * w * 0.16, h), suelo);
-    }
-    for (var j = 1; j <= 9; j++) {
-      final t = math.pow(j / 9, 1.8).toDouble();
-      final y = horizonte + (h - horizonte) * t;
-      canvas.drawLine(Offset(0, y), Offset(w, y), suelo);
-    }
+    aurora(h * 0.12, ref * 0.06, ref * 0.20, const [_cian, _azul, _violeta, _magenta], 0.30, 0.3);
+    aurora(h * 0.22, ref * 0.08, ref * 0.12, const [_violeta, _cian, _magenta, _azul], 0.22, 2.1);
+    aurora(h * 0.36, ref * 0.05, ref * 0.16, const [_azul, _magenta, _cian, _violeta], 0.16, 4.0);
+
+    // 4. Resplandor del horizonte.
+    final franja = Rect.fromLTWH(0, horizonte - ref * 0.35, w, ref * 0.5);
     canvas.drawRect(
-        Rect.fromLTWH(0, horizonte - 1, w, 2),
+        franja,
         Paint()
-          ..shader = LinearGradient(colors: [
-            _cian.withValues(alpha: 0),
-            _cian.withValues(alpha: 0.45 * k),
-            _cian.withValues(alpha: 0),
-          ]).createShader(Rect.fromLTWH(0, horizonte - 1, w, 2)));
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [_cian.withValues(alpha: 0), _cian.withValues(alpha: 0.22 * k), _violeta.withValues(alpha: 0)],
+          ).createShader(franja));
 
-    // 7. Polvo de luz.
-    final polvo = Paint();
-    for (var i = 0; i < 90; i++) {
-      polvo.color = Colors.white.withValues(alpha: (0.08 + rnd.nextDouble() * 0.35) * k);
-      canvas.drawCircle(Offset(rnd.nextDouble() * w, rnd.nextDouble() * h), 0.5 + rnd.nextDouble() * 1.1, polvo);
+    // 5. Columnas de datos holográficos (trazos que se desvanecen).
+    final dato = Paint()..strokeCap = StrokeCap.round;
+    final columnas = (w / 34).clamp(10, 60).round();
+    for (var c = 0; c < columnas; c++) {
+      final x = (c + rnd.nextDouble()) * w / columnas;
+      final largo = horizonte * (0.25 + rnd.nextDouble() * 0.55);
+      final y0 = horizonte - largo;
+      final color = rnd.nextDouble() < 0.7 ? _cian : (rnd.nextBool() ? _violeta : _magenta);
+      var y = y0;
+      while (y < horizonte) {
+        final seg = 3 + rnd.nextDouble() * 9;
+        final t = (y - y0) / largo;
+        dato
+          ..strokeWidth = 1.1
+          ..color = color.withValues(alpha: (0.04 + 0.22 * t) * k);
+        canvas.drawLine(Offset(x, y), Offset(x, math.min(horizonte, y + seg)), dato);
+        y += seg + 3 + rnd.nextDouble() * 10;
+      }
     }
+
+    // 6. Suelo de cristal: degradado oscuro, rejilla en perspectiva.
+    final suelo = Rect.fromLTWH(0, horizonte, w, h - horizonte);
+    canvas.drawRect(
+        suelo,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0B1B4D), Color(0xFF07082A), Color(0xFF020210)],
+          ).createShader(suelo));
+    final fuga = Offset(w / 2, horizonte - (h - horizonte) * 0.9);
+    final linea = Paint()..strokeWidth = 1;
+    for (var i = -18; i <= 18; i++) {
+      final xb = w / 2 + i * w * 0.11;
+      final a = (1 - i.abs() / 19) * 0.30;
+      linea.shader = LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [_cian.withValues(alpha: 0), Color.lerp(_cian, _violeta, i.abs() / 18)!.withValues(alpha: a * k)],
+      ).createShader(suelo);
+      final t = (horizonte - fuga.dy) / (h - fuga.dy);
+      canvas.drawLine(Offset(fuga.dx + (xb - fuga.dx) * t, horizonte), Offset(xb, h), linea);
+    }
+    linea.shader = null;
+    for (var j = 1; j <= 12; j++) {
+      final t = math.pow(j / 12, 2.1).toDouble();
+      final y = horizonte + (h - horizonte) * t;
+      linea.color = Color.lerp(_cian, _violeta, j / 12)!.withValues(alpha: (0.05 + 0.20 * t) * k);
+      canvas.drawLine(Offset(0, y), Offset(w, y), linea);
+    }
+    // Línea del horizonte, nítida y brillante.
+    canvas.drawLine(
+        Offset(0, horizonte),
+        Offset(w, horizonte),
+        Paint()
+          ..strokeWidth = 1.6
+          ..shader = LinearGradient(colors: [
+            _violeta.withValues(alpha: 0),
+            _cian.withValues(alpha: 0.85 * k),
+            _magenta.withValues(alpha: 0.6 * k),
+            _violeta.withValues(alpha: 0),
+          ], stops: const [0, 0.45, 0.7, 1])
+              .createShader(Rect.fromLTWH(0, horizonte - 1, w, 2)));
+
+    // 7. Proyector holográfico en el suelo: cono de luz y anillos.
+    final base = Offset(w / 2, horizonte + (h - horizonte) * 0.55);
+    final rx = math.min(w * 0.42, ref * 0.55);
+    final cono = Path()
+      ..moveTo(base.dx - rx * 0.55, base.dy)
+      ..lineTo(w / 2 - w * 0.62, 0)
+      ..lineTo(w / 2 + w * 0.62, 0)
+      ..lineTo(base.dx + rx * 0.55, base.dy)
+      ..close();
+    canvas.drawPath(
+        cono,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [_cian.withValues(alpha: 0.16 * k), _azul.withValues(alpha: 0.05 * k), _azul.withValues(alpha: 0)],
+            stops: const [0, 0.45, 1],
+          ).createShader(Rect.fromLTRB(0, 0, w, base.dy)));
+    for (var i = 0; i < 5; i++) {
+      final f = 1 - i * 0.17;
+      final rr = Rect.fromCenter(center: base, width: rx * 2 * f, height: rx * 0.36 * f);
+      canvas.drawOval(
+          rr,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = i == 0 ? 2.4 : 1.2
+            ..color = Color.lerp(_cian, _magenta, i / 5)!.withValues(alpha: (0.70 - i * 0.10) * k)
+            ..maskFilter = i == 0 ? const MaskFilter.blur(BlurStyle.solid, 3) : null);
+    }
+    canvas.drawOval(
+        Rect.fromCenter(center: base, width: rx * 0.9, height: rx * 0.16),
+        Paint()
+          ..shader = RadialGradient(colors: [Colors.white.withValues(alpha: 0.55 * k), _cian.withValues(alpha: 0)])
+              .createShader(Rect.fromCenter(center: base, width: rx * 0.9, height: rx * 0.16)));
+
+    // 8. Anillos holográficos flotando en el aire (en perspectiva).
+    for (var i = 0; i < 3; i++) {
+      final c = Offset(w / 2, h * (0.30 + i * 0.14));
+      final ancho = rx * (1.7 - i * 0.25);
+      final rr = Rect.fromCenter(center: c, width: ancho, height: ancho * 0.16);
+      canvas.drawArc(
+          rr,
+          math.pi * (0.05 + i * 0.3),
+          math.pi * 1.25,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.2
+            ..color = (i.isEven ? _cian : _magenta).withValues(alpha: 0.22 * k));
+    }
+
+    // 9. Interfaz HUD en las esquinas: arcos con marcas y escuadras.
+    void hud(Offset c, double radio, double inicio) {
+      final p = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4
+        ..color = _cian.withValues(alpha: 0.35 * k);
+      canvas.drawArc(Rect.fromCircle(center: c, radius: radio), inicio, math.pi / 2, false, p);
+      canvas.drawArc(Rect.fromCircle(center: c, radius: radio * 0.82), inicio + 0.2, math.pi / 3, false,
+          p..color = _magenta.withValues(alpha: 0.28 * k));
+      final marca = Paint()
+        ..strokeWidth = 1
+        ..color = _cian.withValues(alpha: 0.40 * k);
+      for (var i = 0; i <= 18; i++) {
+        final a = inicio + i * (math.pi / 2) / 18;
+        final l = i % 3 == 0 ? 0.90 : 0.95;
+        canvas.drawLine(c + Offset(math.cos(a), math.sin(a)) * radio * l,
+            c + Offset(math.cos(a), math.sin(a)) * radio, marca);
+      }
+    }
+
+    final rh = ref * 0.28;
+    hud(const Offset(0, 0), rh, 0);
+    hud(Offset(w, 0), rh, math.pi / 2);
+    hud(Offset(0, h), rh * 0.8, -math.pi / 2);
+    hud(Offset(w, h), rh * 0.8, math.pi);
+
+    // 10. Bokeh: luces desenfocadas de varios tamaños.
+    for (var i = 0; i < 26; i++) {
+      final p = Offset(rnd.nextDouble() * w, rnd.nextDouble() * h);
+      final rad = ref * (0.012 + rnd.nextDouble() * 0.04);
+      final t = rnd.nextDouble();
+      final c = t < 0.5 ? _cian : (t < 0.8 ? _violeta : _magenta);
+      canvas.drawCircle(
+          p,
+          rad,
+          Paint()
+            ..color = c.withValues(alpha: (0.05 + rnd.nextDouble() * 0.10) * k)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, rad * 0.5));
+      canvas.drawCircle(
+          p,
+          rad,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 0.8
+            ..color = c.withValues(alpha: 0.10 * k));
+    }
+
+    // 11. Viñeta para centrar la mirada.
+    canvas.drawRect(
+        r,
+        Paint()
+          ..shader = RadialGradient(
+            center: const Alignment(0, -0.1),
+            radius: 1.05,
+            colors: [Colors.transparent, Colors.black.withValues(alpha: 0.45)],
+            stops: const [0.6, 1],
+          ).createShader(r));
   }
 
   @override

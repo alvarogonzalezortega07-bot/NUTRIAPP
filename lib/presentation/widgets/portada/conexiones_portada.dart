@@ -90,36 +90,63 @@ class PintorConexiones extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     final k = 0.45 + 0.55 * intensidad.clamp(0.0, 1.0);
-    final grosor = (separacion * 0.16).clamp(1.4, 3.2);
+    final grosor = (separacion * 0.12).clamp(1.4, 3.0);
+    const magenta = Color(0xFFFF5FDC);
     final halo = Paint()
-      ..strokeWidth = grosor * 4
+      ..strokeWidth = grosor * 5
       ..strokeCap = StrokeCap.round
-      ..maskFilter = MaskFilter.blur(BlurStyle.normal, grosor * 2);
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, grosor * 2.4);
     final nucleo = Paint()
       ..strokeWidth = grosor
       ..strokeCap = StrokeCap.round;
+    final pulso = Paint()
+      ..strokeWidth = grosor * 1.8
+      ..strokeCap = StrokeCap.round;
     final nodos = <Offset, Color>{};
+    var n = 0;
     for (final (a, b, col) in segmentos(s)) {
       if ((a - b).distance < 0.5) {
         nodos[a] = col;
         continue;
       }
-      halo.color = col.withValues(alpha: 0.45 * k);
+      n++;
+      // Haz holográfico: halo del color de la carpeta y núcleo iridiscente
+      // (color → blanco → magenta).
+      halo.color = col.withValues(alpha: 0.40 * k);
       canvas.drawLine(a, b, halo);
-      nucleo.color = Color.lerp(col, Colors.white, 0.35)!.withValues(alpha: 0.95 * k);
+      nucleo.shader = LinearGradient(colors: [
+        Color.lerp(col, Colors.white, 0.3)!.withValues(alpha: 0.95 * k),
+        Colors.white.withValues(alpha: 0.95 * k),
+        Color.lerp(col, magenta, 0.45)!.withValues(alpha: 0.9 * k),
+      ]).createShader(Rect.fromPoints(a, b).inflate(1));
       canvas.drawLine(a, b, nucleo);
+      // Pulsos de datos: destellos cortos repartidos por el tramo.
+      final largo = (b - a).distance;
+      final dir = (b - a) / largo;
+      final paso = math.max(28.0, separacion * 3.2);
+      for (var d = paso * (0.3 + (n % 3) * 0.2); d < largo - 4; d += paso) {
+        final p0 = a + dir * d;
+        final p1 = a + dir * math.min(largo, d + grosor * 4);
+        pulso.color = Colors.white.withValues(alpha: 0.85 * k);
+        canvas.drawLine(p0, p1, pulso);
+      }
       nodos.putIfAbsent(a, () => col);
       nodos.putIfAbsent(b, () => col);
     }
     final brillo = Paint()..maskFilter = MaskFilter.blur(BlurStyle.normal, grosor * 2);
     final punto = Paint();
+    final anillo = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = grosor * 0.7;
     for (final e in nodos.entries) {
       // Los extremos en el borde de la pantalla no llevan nodo.
       if (e.key.dx <= 0.5 || e.key.dx >= s.width - 0.5) continue;
-      brillo.color = e.value.withValues(alpha: 0.8 * k);
-      canvas.drawCircle(e.key, grosor * 2.6, brillo);
+      brillo.color = e.value.withValues(alpha: 0.85 * k);
+      canvas.drawCircle(e.key, grosor * 2.8, brillo);
+      anillo.color = Color.lerp(e.value, Colors.white, 0.4)!.withValues(alpha: 0.9 * k);
+      canvas.drawCircle(e.key, grosor * 2.6, anillo);
       punto.color = Colors.white.withValues(alpha: 0.95 * k);
-      canvas.drawCircle(e.key, grosor * 1.2, punto);
+      canvas.drawCircle(e.key, grosor * 1.1, punto);
     }
   }
 

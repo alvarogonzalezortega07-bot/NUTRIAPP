@@ -52,7 +52,7 @@ class PintorNucleoIa extends CustomPainter {
   final double intensidad;
 
   static const _cian = Color(0xFF3FF0FF);
-  static const _verde = Color(0xFFB9FF3A);
+  static const _verde = Color(0xFFFF5FDC); // magenta holográfico
 
   /// Centro del chip «IA» dentro de una caja de tamaño [s] (punto al que
   /// llegan las conexiones de las carpetas).
