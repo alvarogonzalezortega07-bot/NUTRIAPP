@@ -15,9 +15,13 @@ class ResumenClinicoVisual extends StatelessWidget {
     required this.perfil,
     this.narrativa,
     this.compacto = false,
+    this.alDescartar,
   });
 
   final PerfilClinico perfil;
+
+  /// Revisión del usuario: descartar un valor mal leído (con confirmación).
+  final Future<void> Function(ResultadoEvaluado r)? alDescartar;
   final (String, DateTime)? narrativa;
 
   /// En PERFIL se muestra una versión más breve (máx. 4 resultados).
@@ -117,7 +121,7 @@ class ResumenClinicoVisual extends StatelessWidget {
             )
           else
             for (final r in resultados)
-              Aparicion(orden: orden++, child: _TarjetaResultado(r)),
+              Aparicion(orden: orden++, child: _TarjetaResultado(r, alDescartar: alDescartar)),
           if (compacto && p.resultados.length > resultados.length)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -302,8 +306,9 @@ class _PintorAnillo extends CustomPainter {
 }
 
 class _TarjetaResultado extends StatelessWidget {
-  const _TarjetaResultado(this.r);
+  const _TarjetaResultado(this.r, {this.alDescartar});
   final ResultadoEvaluado r;
+  final Future<void> Function(ResultadoEvaluado r)? alDescartar;
 
   @override
   Widget build(BuildContext context) {
@@ -351,6 +356,35 @@ class _TarjetaResultado extends StatelessWidget {
             'Folio ${r.pagina} de «${r.documento}»',
             style: const TextStyle(fontSize: 11, color: ColoresApp.textoSecundario),
           ),
+          if (alDescartar != null && r.documentoId != null)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: Key('descartar_${r.analito.clave}'),
+                onPressed: () async {
+                  final ok = await showDialog<bool>(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('¿Valor mal leído?'),
+                      content: Text('Se dejará de usar «${r.analito.nombre}» del folio ${r.pagina} de «${r.documento}» '
+                          'en tu evaluación y en la dieta. El documento original no se modifica y podrás restaurarlo.'),
+                      actions: [
+                        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+                        FilledButton(
+                            key: const Key('confirmar_descartar'),
+                            onPressed: () => Navigator.pop(context, true),
+                            child: const Text('Descartar')),
+                      ],
+                    ),
+                  );
+                  if (ok == true) await alDescartar!(r);
+                },
+                icon: const Icon(Icons.flag_outlined, size: 16),
+                label: const Text('¿Mal leído? Revisar'),
+                style: TextButton.styleFrom(
+                    foregroundColor: const Color(0xFF28536A), textStyle: const TextStyle(fontSize: 12)),
+              ),
+            ),
         ]),
       ),
     );

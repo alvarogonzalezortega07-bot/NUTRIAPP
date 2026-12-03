@@ -56,7 +56,11 @@ class ResultadoEvaluado {
     this.refMin,
     this.refMax,
     this.fuente,
+    this.documentoId,
   });
+
+  /// Documento de origen (para revisar o descartar el dato).
+  final String? documentoId;
 
   final Analito analito;
 
@@ -299,6 +303,7 @@ PerfilClinico evaluarClinica(List<DocumentoClinico> docs) {
   for (final d in ordenados) {
     if (d.estado != EstadoAnalisis.analizado) continue;
     for (final h in d.hallazgos) {
+      if (h.descartado) continue;
       switch (h.tipo) {
         case TipoHallazgo.resultado:
           final a = identificarAnalito(h.analito ?? h.texto);
@@ -325,7 +330,8 @@ PerfilClinico evaluarClinica(List<DocumentoClinico> docs) {
               fecha: d.fecha ?? d.subido,
               refMin: r(h.refMin),
               refMax: r(h.refMax),
-              fuente: fuente);
+              fuente: fuente,
+              documentoId: d.id);
           anadir(aj, '${a.nombre}: $msj');
         case TipoHallazgo.diagnostico:
           if (!diagnosticos.contains(h.texto)) diagnosticos.add(h.texto);

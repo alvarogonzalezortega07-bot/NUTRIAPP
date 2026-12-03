@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import '../../ai/motor_analisis.dart';
+import '../../domain/clinico/analitos.dart';
 import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
 import 'extraccion.dart';
@@ -256,6 +257,32 @@ class ServicioClinico {
     _avisar();
     unawaited(_procesar());
     return errores;
+  }
+
+  /// Revisión por el usuario: marca (o restaura) como mal leído el valor de
+  /// un analito en un folio concreto. El dato original se conserva en el
+  /// documento; solo deja de contar en la evaluación y en la dieta.
+  Future<void> descartarDato(
+      {required String documentoId, required int pagina, required String analitoClave, bool descartar = true}) async {
+    final d = (await repositorio.listar()).where((x) => x.id == documentoId).firstOrNull;
+    if (d == null) return;
+    var cambio = false;
+    final nuevos = [
+      for (final h in d.hallazgos)
+        if (h.tipo == TipoHallazgo.resultado &&
+            h.pagina == pagina &&
+            identificarAnalito(h.analito ?? h.texto)?.clave == analitoClave &&
+            h.descartado != descartar)
+          () {
+            cambio = true;
+            return h.conDescartado(descartar);
+          }()
+        else
+          h,
+    ];
+    if (!cambio) return;
+    await repositorio.guardar(d.copiar(hallazgos: nuevos));
+    _avisar();
   }
 
   /// Vuelve a analizar un documento desde el primer folio.

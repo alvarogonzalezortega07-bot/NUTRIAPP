@@ -37,9 +37,14 @@ class Hallazgo {
     this.refMin,
     this.refMax,
     this.alergeno,
+    this.descartado = false,
   });
 
   final TipoHallazgo tipo;
+
+  /// El usuario lo marcó como mal leído: se conserva (historial y opción de
+  /// restaurarlo), pero no cuenta en la evaluación ni en la dieta.
+  final bool descartado;
 
   /// Texto tal como aparece (nombre del analito, diagnóstico, fármaco…).
   final String texto;
@@ -63,7 +68,21 @@ class Hallazgo {
         if (refMin != null) 'ref_min': refMin,
         if (refMax != null) 'ref_max': refMax,
         if (alergeno != null) 'alergeno': alergeno!.name,
+        if (descartado) 'descartado': true,
       };
+
+  Hallazgo conDescartado(bool d) => Hallazgo(
+        tipo: tipo,
+        texto: texto,
+        pagina: pagina,
+        analito: analito,
+        valor: valor,
+        unidad: unidad,
+        refMin: refMin,
+        refMax: refMax,
+        alergeno: alergeno,
+        descartado: d,
+      );
 
   static Hallazgo deJson(Map<String, Object?> j) => Hallazgo(
         tipo: TipoHallazgo.values.byName(j['tipo']! as String),
@@ -77,6 +96,7 @@ class Hallazgo {
         alergeno: j['alergeno'] == null
             ? null
             : Alergeno.values.byName(j['alergeno']! as String),
+        descartado: j['descartado'] == true,
       );
 }
 

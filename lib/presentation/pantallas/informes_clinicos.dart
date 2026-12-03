@@ -4,10 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../ai/motor_analisis.dart';
 import '../../application/clinico/servicio_clinico.dart';
+import '../../domain/clinico/analitos.dart';
 import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
 import '../tema/carpetas.dart';
 import '../widgets/cabecera_carpeta.dart';
+import '../widgets/iconos_color.dart';
 import '../widgets/resumen_clinico.dart';
 
 /// INFORMES CLÍNICOS PERSONALES: el usuario solo adjunta documentos. Gemma 4
@@ -136,9 +138,48 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
                       ? 'Tu resumen aparecerá aquí al terminar el análisis.'
                       : 'Sin datos con repercusión nutricional.')
         else
-          ResumenClinicoVisual(perfil: p, narrativa: _narrativa),
+          ResumenClinicoVisual(
+            perfil: p,
+            narrativa: _narrativa,
+            alDescartar: (r) => _s.descartarDato(
+                documentoId: r.documentoId!, pagina: r.pagina, analitoClave: r.analito.clave),
+          ),
+        ..._descartados(p.documentos),
       ],
     );
+  }
+
+  /// Valores que el usuario marcó como mal leídos, con opción de restaurarlos.
+  List<Widget> _descartados(List<DocumentoClinico> docs) {
+    final filas = <Widget>[];
+    for (final d in docs) {
+      for (final h in d.hallazgos) {
+        if (!h.descartado || h.tipo != TipoHallazgo.resultado) continue;
+        final a = identificarAnalito(h.analito ?? h.texto);
+        if (a == null) continue;
+        filas.add(ListTile(
+          key: Key('descartado_${a.clave}_${h.pagina}'),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: const IconoTono(Icons.flag_rounded, tam: 22),
+          title: Text('${a.nombre}: ${h.valor ?? '—'} ${h.unidad ?? ''}'.trim()),
+          subtitle: Text('Folio ${h.pagina} de «${d.nombre}» · descartado por ti'),
+          trailing: TextButton(
+            key: Key('restaurar_${a.clave}_${h.pagina}'),
+            onPressed: () => _s.descartarDato(
+                documentoId: d.id, pagina: h.pagina, analitoClave: a.clave, descartar: false),
+            child: const Text('Restaurar'),
+          ),
+        ));
+      }
+    }
+    if (filas.isEmpty) return const [];
+    return [
+      const SizedBox(height: 12),
+      Text('DATOS DESCARTADOS (${filas.length})',
+          style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF092A43))),
+      ...filas,
+    ];
   }
 }
 
