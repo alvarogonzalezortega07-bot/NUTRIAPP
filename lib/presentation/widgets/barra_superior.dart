@@ -139,13 +139,17 @@ class _CabeceraInterior extends StatelessWidget {
                             child: FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
-                              child: Text(c.titulo,
-                                  maxLines: 1,
+                              // Título en dos líneas como en la referencia
+                              // («PERFIL / NUTRICIONAL»), legible en el móvil.
+                              child: Text(c.tituloPortada,
+                                  maxLines: 3,
+                                  textAlign: TextAlign.left,
                                   style: const TextStyle(
                                       fontFamily: 'Montserrat',
                                       color: Colors.white,
                                       fontWeight: FontWeight.w800,
-                                      fontSize: 16,
+                                      fontSize: 15,
+                                      height: 1.0,
                                       letterSpacing: 0.3,
                                       shadows: [Shadow(color: Color(0x88000000), blurRadius: 4)])),
                             ),

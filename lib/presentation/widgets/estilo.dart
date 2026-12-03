@@ -1171,7 +1171,9 @@ class DisposicionApartado extends StatelessWidget {
             key: claveMenu,
             padding: const EdgeInsets.fromLTRB(14, 12, 6, 16),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              if (imagen != null) TarjetaHolograma(imagen: imagen!),
+              // En móviles en horizontal (poco alto) se pliega la tarjeta
+              // ilustrada para dejar sitio al menú y al contenido.
+              if (imagen != null && MediaQuery.sizeOf(context).height >= 520) TarjetaHolograma(imagen: imagen!),
               for (var i = 0; i < opciones.length; i++)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -1280,7 +1282,8 @@ class MarcoApartado extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, r) {
       final panel = PanelInterior(carpeta: carpeta, child: child);
-      if (r.maxWidth < 760) return panel;
+      // Móvil, o móvil en horizontal (poco alto): solo el panel de contenido.
+      if (r.maxWidth < 760 || MediaQuery.sizeOf(context).height < 520) return panel;
       final c = carpeta;
       return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         SizedBox(
@@ -1344,7 +1347,8 @@ class PanelInterior extends StatelessWidget {
   Widget build(BuildContext context) {
     // En el móvil, panel compacto sin cabecera (el título ya está en la
     // barra superior) para no restar espacio al contenido.
-    if (MediaQuery.sizeOf(context).width < 760) {
+    final t = MediaQuery.sizeOf(context);
+    if (t.width < 760 || t.height < 520) {
       return Container(
         margin: const EdgeInsets.fromLTRB(6, 6, 6, 4),
         decoration: decoracionPanel(radio: 20),
