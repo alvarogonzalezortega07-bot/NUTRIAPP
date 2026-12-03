@@ -171,7 +171,7 @@ class PantallaInicio extends StatelessWidget {
       // Marca del diseño matriz (hojas, NUTRIAPP, pulso con «IA» y lema),
       // recortada de la referencia.
       Positioned.fromRect(
-        rect: d.logo.expandToInclude(d.lema),
+        rect: Rect.fromLTRB(d.logo.left, d.logo.top, d.logo.right, math.max(d.logo.bottom, d.lema.bottom)),
         child: Semantics(
           container: true,
           header: true,

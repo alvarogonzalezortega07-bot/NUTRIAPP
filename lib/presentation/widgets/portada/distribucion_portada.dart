@@ -215,10 +215,10 @@ class DistribucionPortada {
     var movil = _movil(w, h, arriba, abajo, x0, anchoUtil, xc, g, cab, e.s, estadoAlto, boton);
     if (movil != null) {
       // En filas de dos, la marca puede ser mayor (bajo los pulsadores) si
-      // las carpetas apenas pierden tamaño (≤ 8 %).
+      // las carpetas apenas pierden tamaño (≤ 15 %).
       final mayor = cabecera(math.min(anchoUtil * 0.58, 320.0));
       final m2 = _movil(w, h, arriba, abajo, x0, anchoUtil, xc, g, mayor, 0, estadoAlto, boton);
-      if (m2 != null && m2.escala >= movil.escala * 0.92) movil = m2;
+      if (m2 != null && m2.escala >= movil.escala * 0.85) movil = m2;
       return movil;
     }
     // En móviles alargados sobra alto: primero se agranda la marca (hasta el
