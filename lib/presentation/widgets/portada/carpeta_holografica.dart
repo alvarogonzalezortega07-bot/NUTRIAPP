@@ -297,7 +297,7 @@ class _Geometria {
     u = math.min(unidad ?? math.min(w, s.height), math.min(w, s.height));
     radio = (u * 0.10).clamp(7.0, 26.0);
     // Grosor del pulsador 3D: la cara ocupa el alto menos este grosor.
-    prof = (u * 0.06).clamp(4.0, 12.0);
+    prof = (u * 0.085).clamp(5.0, 16.0);
     final h = s.height - prof;
     pestana = (u * 0.085).clamp(5.0, 24.0);
     final anchoPestana = math.min(w * 0.50, u * 0.62);

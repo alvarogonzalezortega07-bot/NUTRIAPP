@@ -78,8 +78,8 @@ class PintorFondoIA extends CustomPainter {
                 .createShader(Rect.fromLTWH(0, 0, w, h)));
     }
 
-    aurora(h * 0.12, ref * 0.06, ref * 0.20, const [_cian, _azul, _violeta, _magenta], 0.30, 0.3);
-    aurora(h * 0.22, ref * 0.08, ref * 0.12, const [_violeta, _cian, _magenta, _azul], 0.22, 2.1);
+    aurora(h * 0.12, ref * 0.06, ref * 0.20, const [_cian, _azul, _violeta, _magenta], 0.42, 0.3);
+    aurora(h * 0.22, ref * 0.08, ref * 0.12, const [_violeta, _cian, _magenta, _azul], 0.32, 2.1);
     aurora(h * 0.36, ref * 0.05, ref * 0.16, const [_azul, _magenta, _cian, _violeta], 0.16, 4.0);
 
     // 4. Resplandor del horizonte.
@@ -158,7 +158,7 @@ class PintorFondoIA extends CustomPainter {
               .createShader(Rect.fromLTWH(0, horizonte - 1, w, 2)));
 
     // 7. Proyector holográfico en el suelo: cono de luz y anillos.
-    final base = Offset(w / 2, horizonte + (h - horizonte) * 0.55);
+    final base = Offset(w / 2, horizonte + (h - horizonte) * 0.80);
     final rx = math.min(w * 0.42, ref * 0.55);
     final cono = Path()
       ..moveTo(base.dx - rx * 0.55, base.dy)
@@ -183,7 +183,7 @@ class PintorFondoIA extends CustomPainter {
           Paint()
             ..style = PaintingStyle.stroke
             ..strokeWidth = i == 0 ? 2.4 : 1.2
-            ..color = Color.lerp(_cian, _magenta, i / 5)!.withValues(alpha: (0.70 - i * 0.10) * k)
+            ..color = Color.lerp(_cian, _magenta, i / 5)!.withValues(alpha: (0.45 - i * 0.07) * k)
             ..maskFilter = i == 0 ? const MaskFilter.blur(BlurStyle.solid, 3) : null);
     }
     canvas.drawOval(
