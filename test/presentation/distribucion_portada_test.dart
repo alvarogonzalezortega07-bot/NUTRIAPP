@@ -84,16 +84,17 @@ void main() {
       if (d.modo == ModoPortada.vertical) {
         final p = d.carpetas[Carpeta.perfil]!, i = d.carpetas[Carpeta.informes]!;
         expect((i.left - p.right - g).abs(), lessThan(0.6), reason: 'hueco entre PERFIL e INFORMES');
-        expect((izq.top - p.bottom - g).abs(), lessThan(0.6), reason: 'hueco vertical');
+        expect((izq.top - p.bottom - d.separacionVertical).abs(), lessThan(0.6), reason: 'hueco vertical');
+        expect(d.separacionVertical, greaterThanOrEqualTo(g - 0.01));
         // Proporciones próximas al diseño (sin estirar): DIETA ACTUAL no
         // se alarga en vertical y sigue siendo claramente la protagonista.
-        expect(izq.height / izq.width, lessThanOrEqualTo(1.36));
-        expect(p.height / p.width, lessThanOrEqualTo(1.01));
-        expect(dietaR.height / dietaR.width, lessThanOrEqualTo(1.29), reason: 'DIETA ACTUAL estirada');
+        expect(izq.height / izq.width, lessThanOrEqualTo(1.11));
+        expect(p.height / p.width, lessThanOrEqualTo(0.91));
+        expect(dietaR.height / dietaR.width, lessThanOrEqualTo(1.19), reason: 'DIETA ACTUAL estirada');
         expect(dietaR.height, greaterThanOrEqualTo(izq.height * 1.14), reason: 'DIETA ACTUAL sin protagonismo');
         expect(dietaR.width, greaterThan(izq.width * 1.2));
         // Marca compacta: como mucho el 60 % del ancho y el 22 % del alto útil.
-        expect(d.logo.width, lessThanOrEqualTo(s.width * 0.601));
+        expect(d.logo.width, lessThanOrEqualTo(s.width * 0.661));
         expect(d.logo.height, lessThanOrEqualTo(util * 0.22));
         // El lema va en su propia línea, legible y sin tapar las carpetas.
         expect(d.tamLema, greaterThanOrEqualTo(11));
@@ -106,7 +107,7 @@ void main() {
             reason: 'marca encima de los pulsadores');
       }
       final c2 = d.carpetas[Carpeta.compra]!;
-      expect((c2.top - izq.bottom - g).abs(), lessThan(0.6), reason: 'hueco entre filas laterales');
+      expect((c2.top - izq.bottom - d.separacionVertical).abs(), lessThan(0.6), reason: 'hueco entre filas laterales');
       // Pulsadores accesibles (≥ 44 dp) y marca entre ellos.
       expect(d.boton, greaterThanOrEqualTo(48));
       expect(d.logo.width, greaterThan(100));

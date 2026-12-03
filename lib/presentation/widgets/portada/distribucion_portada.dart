@@ -32,7 +32,12 @@ class DistribucionPortada {
     required this.separacion,
     required this.lema,
     required this.tamLema,
-  });
+    double? separacionVertical,
+  }) : separacionVertical = separacionVertical ?? separacion;
+
+  /// Separación entre filas (igual o mayor que la horizontal en móviles
+  /// alargados).
+  final double separacionVertical;
 
   final ModoPortada modo;
 
@@ -136,7 +141,7 @@ class DistribucionPortada {
 
     // Ancho del contenido y alturas: proporciones del diseño como punto de
     // partida (laterales 0,80; superiores 0,70); si sobra alto, las carpetas
-    // crecen hasta un máximo (laterales 1,35; superiores 1,00) y DIETA
+    // crecen hasta un máximo (laterales 1,10; superiores 0,90) y DIETA
     // ACTUAL nunca supera 1,28 ni deja de ser la mayor.
     ({double cw, double lado, double centro, double sup, double hs, double h1, double dieta, double sobra}) rejilla(
         double fin) {
@@ -183,17 +188,19 @@ class DistribucionPortada {
       } else {
         final (lado, _, sup) = medidas(cw);
         final base = necesario(cw, fl0, fs0);
-        // Máximos en móviles alargados: laterales 1,35 y superiores 1,00.
-        final crece = (sup * 0.30) + 2 * (lado * 0.55);
+        // Máximos en móviles alargados: laterales 1,10 y superiores 0,90
+        // (la ilustración y el rótulo llenan la carpeta, sin cristal vacío).
+        final crece = (sup * 0.20) + 2 * (lado * 0.30);
         final t = math.min(1.0, (disponible - base) / crece);
-        hs = lado * (fl0 + 0.55 * t);
-        h1 = sup * (fs0 + 0.30 * t);
+        hs = lado * (fl0 + 0.30 * t);
+        h1 = sup * (fs0 + 0.20 * t);
       }
       hs = math.max(hs, 54);
       final (lado, centro, sup) = medidas(cw);
-      // DIETA ACTUAL (≤ 1,28) debe seguir siendo un 15 % más alta que las laterales.
-      hs = math.min(hs, centro * 1.28 / 1.15);
-      var dieta = math.min(math.min(hs * 1.6, centro * 1.28), 2 * hs + g - 44);
+      // DIETA ACTUAL (≤ 1,18, como el diseño) debe seguir siendo un 15 % más
+      // alta que las laterales.
+      hs = math.min(hs, centro * 1.18 / 1.15);
+      var dieta = math.min(math.min(hs * 1.6, centro * 1.18), 2 * hs + g - 44);
       dieta = math.max(dieta, hs * 1.15);
       h1 = math.max(54.0, math.min(h1, dieta / 1.04));
       final sobra = math.max(0.0, disponible - (h1 + 2 * hs + 2 * g));
@@ -204,7 +211,7 @@ class DistribucionPortada {
     // Lo que sobra (móviles alargados) agranda primero la marca, sin pasar
     // del 60 % del ancho; el resto se reparte por igual arriba y abajo.
     if (r.sobra > 24) {
-      final mayor = math.min(math.min(anchoUtil * 0.60, 430.0),
+      final mayor = math.min(math.min(anchoUtil * 0.66, 430.0),
           cab.logoAncho + r.sobra * 0.55 / proporcionMarca);
       // Las hojas (31 % del ancho de la marca) deben caber entre pulsadores.
       final limiteHojas = entre / 0.31;
@@ -218,9 +225,12 @@ class DistribucionPortada {
         }
       }
     }
-    final margenV = r.sobra / 2;
-    final g2 = g;
-    final y1 = cab.fin + margenV;
+    // El resto: primero aire entre filas (hasta 2,5 veces la separación
+    // horizontal), después márgenes (45 % arriba, 55 % abajo).
+    final extraV = math.min(r.sobra * 0.6 / 3, g * 1.5);
+    final g2 = g + extraV;
+    final margenV = math.max(0.0, r.sobra - 3 * extraV);
+    final y1 = cab.fin + margenV * 0.45;
     final y2 = y1 + r.h1 + g2;
     final y3 = y2 + r.hs + g2;
     final fin = y3 + r.hs;
@@ -238,7 +248,7 @@ class DistribucionPortada {
     // Plataforma IA bajo DIETA ACTUAL, ocupando el resto de la columna.
     final ph = math.min((fin - (y2 + r.dieta)) / 0.95, r.centro * 0.80);
     final holograma = Rect.fromLTWH(xc - r.centro * 0.55, y2 + r.dieta - ph * 0.05, r.centro * 1.1, ph);
-    final estado = Rect.fromLTWH(xc - r.cw * 0.45, fin + g * 0.4, r.cw * 0.9, estadoAlto);
+    final estado = Rect.fromLTWH(xc - r.cw * 0.45, fin + g * 0.4 + extraV, r.cw * 0.9, estadoAlto);
     return DistribucionPortada._(
       modo: ModoPortada.vertical,
       alto: math.max(h, estado.bottom + abajo + 4),
@@ -251,6 +261,7 @@ class DistribucionPortada {
       holograma: holograma,
       estado: estado,
       separacion: g,
+      separacionVertical: g2,
     );
   }
 

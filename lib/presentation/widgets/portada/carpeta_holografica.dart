@@ -79,7 +79,7 @@ class CarpetaHolografica extends StatelessWidget {
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.center,
     )..layout();
-    final porAncho = i.width * 0.94 / (tp.width / 100);
+    final porAncho = _Geometria(s, pestanaIzquierda).panel.width * 0.92 / (tp.width / 100);
     final porAlto = i.height * 0.36 / (tp.height / 100);
     tp.dispose();
     return math.min(porAncho, porAlto);
@@ -128,8 +128,8 @@ class CarpetaHolografica extends StatelessWidget {
             child: Center(child: _ilustracion()),
           ),
           Positioned(
-            left: interior.left,
-            width: interior.width,
+            left: g.panel.left + g.panel.width * 0.03,
+            width: g.panel.width * 0.94,
             bottom: h - interior.bottom,
             height: altoRotulo,
             child: Align(
@@ -299,7 +299,7 @@ class _PintorCarpeta extends CustomPainter {
           ..shader = RadialGradient(
             center: const Alignment(0, -0.35),
             radius: 0.85,
-            colors: [Colors.white.withValues(alpha: 0.16), Colors.white.withValues(alpha: 0)],
+            colors: [Colors.white.withValues(alpha: 0.08), Colors.white.withValues(alpha: 0)],
           ).createShader(rp));
     // Brillo interior del borde (luz atrapada en el cristal).
     canvas.save();
@@ -329,7 +329,7 @@ class _PintorCarpeta extends CustomPainter {
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0)],
+            colors: [Colors.white.withValues(alpha: 0.13), Colors.white.withValues(alpha: 0)],
           ).createShader(banda));
     canvas.restore();
     // Bordes del panel: neón y filo blanco.
