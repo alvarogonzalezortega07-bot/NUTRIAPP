@@ -50,11 +50,11 @@ class FondoEcosistema extends StatelessWidget {
               const DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(colors: [
-                    Color(0xFF196E9B),
-                    Color(0xFF2489BC),
-                    Color(0xFF36A2D1),
-                    Color(0xFF2489BC),
-                    Color(0xFF196E9B),
+                    Color(0xFF0A72AE),
+                    Color(0xFF0E93D8),
+                    Color(0xFF20A8EB),
+                    Color(0xFF0E93D8),
+                    Color(0xFF0A72AE),
                   ], stops: [0, 0.25, 0.5, 0.75, 1]),
                 ),
               ),
@@ -142,8 +142,8 @@ class _PintorEcosistema extends CustomPainter {
     final k = 0.35 + 0.65 * intensidad;
     final w = s.width, h = s.height;
     final ref = math.min(w, h * 0.95);
-    // Arcos del techo (túnel holográfico).
-    for (final (f, a) in [(0.80, 0.50), (0.98, 0.30)]) {
+    // Arcos del techo (túnel holográfico): halo y núcleo nítido.
+    for (final (f, a) in [(0.80, 0.85), (0.98, 0.55)]) {
       final rect = Rect.fromCenter(center: Offset(w / 2, ref * 0.32), width: w * f * 1.5, height: ref * f * 0.95);
       canvas.drawArc(
           rect,
@@ -152,9 +152,43 @@ class _PintorEcosistema extends CustomPainter {
           false,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = const Color(0xFF8CEBFF).withValues(alpha: a * k)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+            ..strokeWidth = 7
+            ..color = const Color(0xFF3FD8FF).withValues(alpha: 0.45 * a * k)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6));
+      canvas.drawArc(
+          rect,
+          math.pi * 1.06,
+          math.pi * 0.88,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.6
+            ..color = const Color(0xFFD8FBFF).withValues(alpha: a * k));
+    }
+    // Suelo pulido: línea del horizonte y reflejos de luces (cian y ámbar),
+    // como bajo las carpetas del diseño.
+    final suelo = h * 0.86;
+    canvas.drawRect(
+        Rect.fromLTWH(0, suelo - 1, w, 2),
+        Paint()
+          ..shader = LinearGradient(colors: [
+            const Color(0x0046E4FF),
+            const Color(0xFF8CF3FF).withValues(alpha: 0.55 * k),
+            const Color(0x0046E4FF),
+          ]).createShader(Rect.fromLTWH(0, suelo - 1, w, 2)));
+    for (final (x, color, a) in [
+      (0.06, const Color(0xFFFFB04A), 0.70),
+      (0.26, const Color(0xFF3FD8FF), 0.60),
+      (0.50, const Color(0xFF6FF0FF), 0.55),
+      (0.74, const Color(0xFF3FD8FF), 0.60),
+      (0.94, const Color(0xFFFFB04A), 0.70),
+    ]) {
+      final r = Rect.fromCenter(center: Offset(w * x, suelo + ref * 0.02), width: ref * 0.26, height: ref * 0.07);
+      canvas.drawOval(
+          r,
+          Paint()
+            ..shader = RadialGradient(colors: [color.withValues(alpha: a * k), color.withValues(alpha: 0)])
+                .createShader(r));
     }
     // Rejilla hexagonal muy tenue.
     final hex = Paint()

@@ -6,7 +6,9 @@ import '../../tema/carpetas.dart';
 import '../estilo.dart';
 
 /// Colores de cristal y neón de cada carpeta, medidos sobre el diseño de
-/// referencia (EVOLUCIÓN en coral, propio).
+/// referencia (bordes del panel, fuera de la ilustración): arriba el tono
+/// vivo, en el centro el profundo. EVOLUCIÓN ocupa el hueco del escáner del
+/// diseño y lleva su turquesa.
 class ColoresCarpeta {
   const ColoresCarpeta(this.neon, this.arriba, this.abajo);
   final Color neon;
@@ -14,13 +16,13 @@ class ColoresCarpeta {
   final Color abajo;
 
   static ColoresCarpeta de(Carpeta c) => switch (c) {
-        Carpeta.perfil => const ColoresCarpeta(Color(0xFF3FE6FF), Color(0xFF0E6AA6), Color(0xFF032447)),
-        Carpeta.informes => const ColoresCarpeta(Color(0xFFD78BFF), Color(0xFF8E36E6), Color(0xFF34087A)),
-        Carpeta.suplementacion => const ColoresCarpeta(Color(0xFFFFD45A), Color(0xFFF5A51E), Color(0xFFA85200)),
-        Carpeta.dietaActual => const ColoresCarpeta(Color(0xFFCBFF4D), Color(0xFF7FE021), Color(0xFF268E06)),
-        Carpeta.misDietas => const ColoresCarpeta(Color(0xFFFF8FE6), Color(0xFFE8299F), Color(0xFF8E0045)),
-        Carpeta.compra => const ColoresCarpeta(Color(0xFF66D4FF), Color(0xFF2283EA), Color(0xFF07399A)),
-        Carpeta.evolucion => const ColoresCarpeta(Color(0xFFFF9479), Color(0xFFE44A30), Color(0xFF861A10)),
+        Carpeta.perfil => const ColoresCarpeta(Color(0xFF55F2FF), Color(0xFF00A5F5), Color(0xFF07508E)),
+        Carpeta.informes => const ColoresCarpeta(Color(0xFFE9A0FF), Color(0xFFB83DFD), Color(0xFF4F0FA0)),
+        Carpeta.suplementacion => const ColoresCarpeta(Color(0xFFFFE66E), Color(0xFFFDC72A), Color(0xFFC25A02)),
+        Carpeta.dietaActual => const ColoresCarpeta(Color(0xFFE4FF55), Color(0xFFBBFA06), Color(0xFF2FAE02)),
+        Carpeta.misDietas => const ColoresCarpeta(Color(0xFFFF9BE6), Color(0xFFFD4FC0), Color(0xFFA0064F)),
+        Carpeta.compra => const ColoresCarpeta(Color(0xFF6FDCFF), Color(0xFF0A94FD), Color(0xFF0548B5)),
+        Carpeta.evolucion => const ColoresCarpeta(Color(0xFF6FFFF2), Color(0xFF01CFC2), Color(0xFF02706F)),
         Carpeta.inicio => const ColoresCarpeta(Color(0xFF3FE0FF), Color(0xFF1C74D8), Color(0xFF062C66)),
       };
 }
@@ -51,11 +53,12 @@ class CarpetaHolografica extends StatelessWidget {
   static String imagenDe(Carpeta c) => 'assets/portada/ilu_${c.name}.png';
 
   /// Estilo único de los rótulos de la portada.
-  static TextStyle estiloRotulo(double tam) => TextStyle(
+  static TextStyle estiloRotulo(double tam, {bool cursiva = false}) => TextStyle(
         fontFamily: 'Montserrat',
         fontWeight: FontWeight.w900,
+        fontStyle: cursiva ? FontStyle.italic : FontStyle.normal,
         fontSize: tam,
-        height: 1.04,
+        height: 1.0,
         letterSpacing: 0.1,
       );
 
@@ -67,16 +70,17 @@ class CarpetaHolografica extends StatelessWidget {
   }
 
   /// Mayor tamaño de letra con el que [texto] cabe en la carpeta [s] dejando
-  /// al menos el 62 % del alto interior para la ilustración.
-  static double tamanoQueCabe(String texto, Size s, {bool pestanaIzquierda = false}) {
+  /// al menos dos tercios del alto interior para la ilustración (como en el
+  /// diseño, el rótulo se superpone a la parte baja del dibujo).
+  static double tamanoQueCabe(String texto, Size s, {bool pestanaIzquierda = false, bool cursiva = false}) {
     final i = interiorDe(s, pestanaIzquierda: pestanaIzquierda);
     final tp = TextPainter(
-      text: TextSpan(text: texto, style: estiloRotulo(100)),
+      text: TextSpan(text: texto, style: estiloRotulo(100, cursiva: cursiva)),
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.center,
     )..layout();
-    final porAncho = i.width * 0.98 / (tp.width / 100);
-    final porAlto = i.height * 0.38 / (tp.height / 100);
+    final porAncho = i.width * 0.94 / (tp.width / 100);
+    final porAlto = i.height * 0.36 / (tp.height / 100);
     tp.dispose();
     return math.min(porAncho, porAlto);
   }
@@ -88,7 +92,7 @@ class CarpetaHolografica extends StatelessWidget {
     for (final e in carpetas.values) {
       t = math.min(t, tamanoQueCabe(e.$1, e.$2, pestanaIzquierda: e.$3));
     }
-    return t.clamp(9.0, 30.0);
+    return t.clamp(9.0, 34.0);
   }
 
   @override
@@ -99,7 +103,7 @@ class CarpetaHolografica extends StatelessWidget {
       final g = _Geometria(Size(w, h), pestanaIzquierda);
       final interior = interiorDe(Size(w, h), pestanaIzquierda: pestanaIzquierda);
       final lineas = texto.split('\n').length;
-      final altoRotulo = math.min(tamRotulo * 1.04 * lineas + 4, interior.height * 0.40);
+      final altoRotulo = math.min(tamRotulo * 1.0 * lineas + 4, interior.height * 0.40);
       return Semantics(
         button: true,
         label: carpeta.titulo,
@@ -111,19 +115,26 @@ class CarpetaHolografica extends StatelessWidget {
               child: CustomPaint(painter: _PintorCarpeta(g, col, estiloActual.resplandor, estiloActual.intensidad)),
             ),
           ),
-          // Ilustración completa, ajustada (contain) a todo el espacio sobre
-          // el rótulo; el rótulo, centrado en la zona inferior.
+          // Ilustración grande y completa (contain), como en el diseño: sube
+          // hasta la pestaña y baja por detrás del rótulo, que se superpone
+          // centrado en la zona inferior con contorno para leerse siempre.
           Positioned.fromRect(
-            rect: interior,
-            child: Column(children: [
-              Expanded(child: Center(child: _ilustracion())),
-              const SizedBox(height: 2),
-              SizedBox(
-                height: altoRotulo,
-                width: interior.width,
-                child: Align(alignment: Alignment.bottomCenter, child: _Rotulo(texto, col, tamRotulo)),
-              ),
-            ]),
+            rect: Rect.fromLTRB(
+              interior.left - interior.width * 0.02,
+              g.panel.top - g.pestana * 0.9,
+              interior.right + interior.width * 0.02,
+              interior.bottom - altoRotulo * 0.62,
+            ),
+            child: Center(child: _ilustracion()),
+          ),
+          Positioned(
+            left: interior.left,
+            width: interior.width,
+            bottom: h - interior.bottom,
+            height: altoRotulo,
+            child: Align(
+                alignment: Alignment.bottomCenter,
+                child: _Rotulo(texto, col, tamRotulo, cursiva: carpeta == Carpeta.dietaActual)),
           ),
           Positioned.fill(
             child: Material(
@@ -154,14 +165,15 @@ class CarpetaHolografica extends StatelessWidget {
 /// Rótulo de la carpeta: letra Montserrat gruesa, blanca, con contorno
 /// oscuro y brillo del color de la carpeta (como en el diseño).
 class _Rotulo extends StatelessWidget {
-  const _Rotulo(this.texto, this.col, this.tam);
+  const _Rotulo(this.texto, this.col, this.tam, {this.cursiva = false});
   final String texto;
   final ColoresCarpeta col;
   final double tam;
+  final bool cursiva;
 
   @override
   Widget build(BuildContext context) {
-    final estilo = CarpetaHolografica.estiloRotulo(tam);
+    final estilo = CarpetaHolografica.estiloRotulo(tam, cursiva: cursiva);
     return MediaQuery.withNoTextScaling(
       child: FittedBox(
         fit: BoxFit.scaleDown,
@@ -171,7 +183,7 @@ class _Rotulo extends StatelessWidget {
               style: estilo.copyWith(
                   foreground: Paint()
                     ..style = PaintingStyle.stroke
-                    ..strokeWidth = math.max(1.6, tam * 0.13)
+                    ..strokeWidth = math.max(2.2, tam * 0.18)
                     ..strokeJoin = StrokeJoin.round
                     ..color = const Color(0xE6061430))),
           Text(texto,
@@ -240,15 +252,15 @@ class _PintorCarpeta extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     final w = s.width;
-    final borde = (math.min(w, s.height) * 0.014).clamp(1.2, 3.2);
+    final borde = (math.min(w, s.height) * 0.015).clamp(1.4, 3.4);
     final k = resplandor ? (0.55 + 0.45 * intensidad) : 0.25;
 
     // Resplandor exterior de neón.
     canvas.drawPath(
         g.trasera,
         Paint()
-          ..color = c.neon.withValues(alpha: 0.75 * k)
-          ..maskFilter = MaskFilter.blur(BlurStyle.outer, (w * 0.04).clamp(4.0, 16.0)));
+          ..color = c.neon.withValues(alpha: 0.95 * k)
+          ..maskFilter = MaskFilter.blur(BlurStyle.outer, (w * 0.05).clamp(5.0, 20.0)));
 
     // Parte trasera (pestaña) más oscura.
     canvas.drawPath(
@@ -257,7 +269,7 @@ class _PintorCarpeta extends CustomPainter {
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color.lerp(c.arriba, Colors.white, 0.10)!, Color.lerp(c.abajo, Colors.black, 0.35)!],
+            colors: [Color.lerp(c.arriba, Colors.white, 0.18)!, c.abajo],
           ).createShader(Offset.zero & s));
     canvas.drawPath(
         g.trasera,
@@ -275,8 +287,10 @@ class _PintorCarpeta extends CustomPainter {
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [c.arriba, Color.lerp(c.arriba, c.abajo, 0.55)!, c.abajo],
-            stops: const [0, 0.45, 1],
+            // Vivo arriba, profundo en el centro y de nuevo luminoso abajo
+            // (luz atrapada en el cristal), como en el diseño.
+            colors: [c.arriba, Color.lerp(c.arriba, c.abajo, 0.6)!, c.abajo, Color.lerp(c.abajo, c.arriba, 0.55)!],
+            stops: const [0, 0.38, 0.72, 1],
           ).createShader(rp));
     // Reflejo central del cristal.
     canvas.drawRRect(
@@ -294,9 +308,19 @@ class _PintorCarpeta extends CustomPainter {
         pr.deflate(borde),
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = borde * 4
-          ..color = c.neon.withValues(alpha: 0.55)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, borde * 3));
+          ..strokeWidth = borde * 6
+          ..color = c.neon.withValues(alpha: 0.85)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, borde * 4));
+    // Resplandor inferior del cristal.
+    final pie = Rect.fromLTWH(rp.left, rp.bottom - rp.height * 0.28, rp.width, rp.height * 0.28);
+    canvas.drawRect(
+        pie,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [c.neon.withValues(alpha: 0.45), c.neon.withValues(alpha: 0)],
+          ).createShader(pie));
     // Banda de brillo superior.
     final banda = Rect.fromLTWH(rp.left, rp.top, rp.width, rp.height * 0.34);
     canvas.drawRect(
@@ -313,7 +337,7 @@ class _PintorCarpeta extends CustomPainter {
         pr,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = borde * 1.4
+          ..strokeWidth = borde * 1.9
           ..color = c.neon);
     canvas.drawRRect(
         pr.deflate(borde * 0.9),

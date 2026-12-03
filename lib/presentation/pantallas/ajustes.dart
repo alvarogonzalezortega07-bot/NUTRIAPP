@@ -331,15 +331,10 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     final aj = widget.ajustes;
     final g = aj?.general.value ?? const PreferenciasGenerales();
     final v = aj?.visual.value ?? const PreferenciasVisuales();
-    final ancho = MediaQuery.sizeOf(context).width;
-    final doble = ancho >= 760;
-    Widget pareja(Widget a, Widget b) => doble
-        ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: a),
-            const SizedBox(width: 12),
-            Expanded(child: b),
-          ])
-        : Column(children: [a, b]);
+    // Todos los paneles seguidos en una sola columna (en tableta, las dos
+    // columnas dejaban huecos enormes bajo el panel más corto y estrechaban
+    // los campos hasta partir palabras).
+    Widget pareja(Widget a, Widget b) => Column(children: [a, b]);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {

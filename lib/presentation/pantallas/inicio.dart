@@ -182,11 +182,10 @@ class PantallaInicio extends StatelessWidget {
 }
 
 /// Rótulos de la portada: texto real, en mayúsculas y con saltos de línea
-/// intencionados (nunca palabras partidas con guion). Las tarjetas
-/// equivalentes comparten tamaño (el mayor que cabe en todas): las dos
-/// superiores por un lado y las cuatro laterales por otro; DIETA ACTUAL, la
-/// protagonista, lleva uno mayor ajustado a su tarjeta.
-/// En horizontal los rótulos van en una sola línea.
+/// intencionados (nunca palabras partidas con guion). Cada rótulo se ajusta
+/// al tamaño de su carpeta (como en el diseño), sin pasar de 1,2 veces el
+/// menor de su grupo (superiores o laterales) para que el conjunto quede
+/// armónico; DIETA ACTUAL, la protagonista, va mayor y en cursiva.
 ({Map<Carpeta, String> textos, Map<Carpeta, double> tam}) rotulosPortada(DistribucionPortada d) {
   final textos = {
     for (final c in d.carpetas.keys)
@@ -194,27 +193,29 @@ class PantallaInicio extends StatelessWidget {
           ? c.tituloPortada.replaceAll('\n', ' ')
           : c.tituloPortada,
   };
-  // Grupos de tarjetas equivalentes: en vertical, las dos superiores y las
-  // cuatro laterales; en horizontal, las seis laterales (mismo tamaño).
   final superiores = d.modo == ModoPortada.vertical ? {Carpeta.perfil, Carpeta.informes} : <Carpeta>{};
-  double grupo(bool Function(Carpeta) en) => CarpetaHolografica.tamanoComun({
-        for (final e in d.carpetas.entries)
-          if (e.key != Carpeta.dietaActual && en(e.key)) e.key: (textos[e.key]!, e.value.size, e.key == Carpeta.perfil),
-      });
-  final lateral = grupo((c) => !superiores.contains(c));
-  // Las superiores son mayores, pero su rótulo no pasa de 1,3 veces el lateral.
-  final arriba = superiores.isEmpty ? lateral : math.min(grupo(superiores.contains), lateral * 1.3);
-  final comun = lateral;
-  final dietaCabe = CarpetaHolografica.tamanoQueCabe(
-      textos[Carpeta.dietaActual]!, d.carpetas[Carpeta.dietaActual]!.size);
-  final dieta = math.min(dietaCabe, math.max(arriba, comun) * 1.5).clamp(math.min(dietaCabe, arriba * 1.1), 40.0).toDouble();
-  return (
-    textos: textos,
-    tam: {
-      for (final c in d.carpetas.keys)
-        c: c == Carpeta.dietaActual ? dieta : (superiores.contains(c) ? arriba : comun),
-    },
-  );
+  final cabe = {
+    for (final e in d.carpetas.entries)
+      e.key: CarpetaHolografica.tamanoQueCabe(textos[e.key]!, e.value.size,
+              pestanaIzquierda: e.key == Carpeta.perfil, cursiva: e.key == Carpeta.dietaActual)
+          .clamp(9.0, 40.0)
+          .toDouble(),
+  };
+  double minimo(bool Function(Carpeta) en) => cabe.entries
+      .where((e) => e.key != Carpeta.dietaActual && en(e.key))
+      .fold(double.infinity, (m, e) => math.min(m, e.value));
+  final minLat = minimo((c) => !superiores.contains(c));
+  final minSup = superiores.isEmpty ? minLat : minimo(superiores.contains);
+  final tam = <Carpeta, double>{};
+  for (final c in d.carpetas.keys) {
+    if (c == Carpeta.dietaActual) {
+      tam[c] = math.min(cabe[c]!, math.max(minLat, minSup) * 1.7);
+    } else {
+      final base = superiores.contains(c) ? minSup : minLat;
+      tam[c] = math.min(cabe[c]!, base * 1.2);
+    }
+  }
+  return (textos: textos, tam: tam);
 }
 
 /// Pulsador cuadrado de cristal con borde de neón (cabecera).
