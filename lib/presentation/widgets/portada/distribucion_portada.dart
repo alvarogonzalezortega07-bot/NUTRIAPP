@@ -30,6 +30,8 @@ class DistribucionPortada {
     required this.holograma,
     required this.estado,
     required this.separacion,
+    required this.lema,
+    required this.tamLema,
   });
 
   final ModoPortada modo;
@@ -46,6 +48,10 @@ class DistribucionPortada {
 
   /// Caja disponible para la marca (hojas, NUTRIAPP, pulso y lema).
   final Rect logo;
+
+  /// Línea del lema «Nutrición Inteligente y Personalizada» y su tamaño.
+  final Rect lema;
+  final double tamLema;
 
   /// Caja de cada carpeta.
   final Map<Carpeta, Rect> carpetas;
@@ -92,86 +98,139 @@ class DistribucionPortada {
 
   static double _c(double v, double a, double b) => v.clamp(a, b).toDouble();
 
+  /// Proporción de la marca sin el lema (hojas, NUTRIAPP y pulso con «IA»).
+  static const proporcionMarca = 118 / 300;
+
   static DistribucionPortada _vertical(
       double w, double h, double arriba, double abajo, double x0, double anchoUtil) {
     final m = _c(anchoUtil * 0.03, 8, 40);
     // Separación única entre todas las carpetas (horizontal y vertical).
     final g = _c(anchoUtil * 0.028, 8, 26);
     final util = h - arriba - abajo;
-    var cabeceraAlto = _c(math.min(anchoUtil * 0.30, util * 0.22), 104, 230);
     final boton = _c(math.min(anchoUtil, util) * 0.12, 48, 72);
     const estadoAlto = 30.0;
-
-    // Ancho del contenido: el que permite el alto con carpetas laterales de
-    // proporción próxima a la referencia (ancho ≈ 1,3 × alto); en pantallas
-    // anchas el conjunto queda centrado con la decoración a los lados.
-    final filaBase = (util - cabeceraAlto - estadoAlto - g * 2.8) / 3;
-    final cw = math.min(anchoUtil - 2 * m, filaBase * 4.8);
     final xc = x0 + anchoUtil / 2;
-    final lado = cw * 0.28;
-    final centro = cw - 2 * lado - 2 * g;
-    final sup = (cw - g) / 2 * 0.86;
+    final yBotones = arriba + math.min(util * 0.012, 10);
 
-    // Proporciones máximas (alto/ancho) próximas a las del diseño, para no
-    // deformar las carpetas: laterales 1,30; superiores 0,95; DIETA ACTUAL
-    // 1,55. Lo que sobra agranda la marca y el holograma y centra el
-    // conjunto en vertical.
-    var ph = _c(centro * 0.40, 56, 200);
-    final disponible = h - arriba - abajo - cabeceraAlto - estadoAlto - g * 0.8;
-    var hs = (disponible - 2 * g) / 3;
-    hs = math.min(hs, lado * 1.30);
-    hs = math.max(hs, math.max(lado * 0.72, 64.0));
-    final h1 = math.min((disponible - 2 * g - 2 * hs), sup * 0.95).clamp(64.0, double.infinity).toDouble();
-    var dietaAlto = 2 * hs + g - ph * 0.92;
-    final dietaMax = centro * 1.55;
-    if (dietaAlto > dietaMax) {
-      ph += (dietaAlto - dietaMax) / 0.92;
-      dietaAlto = dietaMax;
+    // Marca compacta como en el diseño (≈ 38 % del ancho, ≈ 15 % del alto),
+    // entre los pulsadores; el lema va en su propia línea, legible.
+    final mb = _c(anchoUtil * 0.035, 8, 40); // = margenBotones
+    final entre = anchoUtil - 2 * (mb + 2.18 * boton + 6);
+    final marcaMax = math.min(math.min(anchoUtil * 0.46, 430.0), util * 0.15 / proporcionMarca);
+
+    ({double logoAncho, Rect logo, Rect lema, double tamLema, double fin}) cabecera(double ancho) {
+      final alto = ancho * proporcionMarca;
+      // Si la marca es más ancha que el hueco entre pulsadores, baja hasta
+      // que la palabra NUTRIAPP queda bajo ellos (las hojas, estrechas,
+      // siguen entre los pulsadores).
+      final top = ancho <= entre ? arriba + 2 : yBotones + boton - alto * 0.29;
+      final logo = Rect.fromCenter(center: Offset(xc, top + alto / 2), width: ancho, height: alto);
+      final tam = _c(ancho * 0.052, 11, 17);
+      final fila = math.max(yBotones + boton, logo.bottom);
+      final lema = Rect.fromCenter(
+          center: Offset(xc, fila + 2 + tam * 0.72), width: math.min(anchoUtil - 2 * m, math.max(ancho, tam * 22)), height: tam * 1.45);
+      return (logoAncho: ancho, logo: logo, lema: lema, tamLema: tam, fin: lema.bottom + g * 0.5);
     }
-    var sobra = math.max(0.0, disponible - (h1 + 2 * hs + 2 * g));
-    final extraC = math.min(sobra * 0.5, cabeceraAlto * 0.6);
-    cabeceraAlto += extraC;
-    sobra -= extraC;
-    final margenV = sobra / 2;
 
-    final cabecera = Rect.fromLTWH(x0, arriba, anchoUtil, cabeceraAlto);
-    final y1 = arriba + cabeceraAlto + margenV;
-    final y2 = y1 + h1 + g;
-    final y3 = y2 + hs + g;
-    final fin = y3 + hs;
+    var cab = cabecera(math.max(60.0, math.min(entre, marcaMax)));
 
-    final izq = xc - cw / 2;
-    final der = xc + cw / 2;
+    // Ancho del contenido y alturas: proporciones del diseño como punto de
+    // partida (laterales 0,80; superiores 0,70); si sobra alto, las carpetas
+    // crecen hasta un máximo (laterales 1,35; superiores 1,00) y DIETA
+    // ACTUAL nunca supera 1,28 ni deja de ser la mayor.
+    ({double cw, double lado, double centro, double sup, double hs, double h1, double dieta, double sobra}) rejilla(
+        double fin) {
+      final disponible = h - abajo - fin - estadoAlto - g * 1.4;
+      (double, double, double) medidas(double cw) {
+        final lado = cw * 0.27;
+        return (lado, cw - 2 * lado - 2 * g, (cw - g) / 2 * 0.90);
+      }
+
+      double necesario(double cw, double fl, double fs) {
+        final (lado, _, sup) = medidas(cw);
+        return sup * fs + 2 * lado * fl + 2 * g;
+      }
+
+      var cw = math.min(anchoUtil - 2 * m, 1100.0);
+      double hs, h1;
+      if (necesario(cw, 0.80, 0.70) > disponible) {
+        var lo = 100.0, hi = cw;
+        for (var i = 0; i < 40; i++) {
+          final mid = (lo + hi) / 2;
+          if (necesario(mid, 0.80, 0.70) > disponible) {
+            hi = mid;
+          } else {
+            lo = mid;
+          }
+        }
+        cw = lo;
+        final (lado, _, sup) = medidas(cw);
+        hs = lado * 0.80;
+        h1 = sup * 0.70;
+      } else {
+        final (lado, _, sup) = medidas(cw);
+        final base = necesario(cw, 0.80, 0.70);
+        final crece = (sup * 0.30) + 2 * (lado * 0.55);
+        final t = math.min(1.0, (disponible - base) / crece);
+        hs = lado * (0.80 + 0.55 * t);
+        h1 = sup * (0.70 + 0.30 * t);
+      }
+      hs = math.max(hs, 54);
+      final (lado, centro, sup) = medidas(cw);
+      var dieta = math.min(math.min(hs * 1.45, centro * 1.28), 2 * hs + g - 44);
+      dieta = math.max(dieta, hs * 1.15);
+      h1 = math.max(54.0, math.min(h1, dieta / 1.04));
+      final sobra = math.max(0.0, disponible - (h1 + 2 * hs + 2 * g));
+      return (cw: cw, lado: lado, centro: centro, sup: sup, hs: hs, h1: h1, dieta: dieta, sobra: sobra);
+    }
+
+    var r = rejilla(cab.fin);
+    // Lo que sobra (móviles alargados) agranda primero la marca, sin pasar
+    // del 60 % del ancho; el resto se reparte por igual arriba y abajo.
+    if (r.sobra > 24) {
+      final mayor = math.min(math.min(anchoUtil * 0.60, 430.0),
+          cab.logoAncho + r.sobra * 0.55 / proporcionMarca);
+      // Las hojas (31 % del ancho de la marca) deben caber entre pulsadores.
+      final limiteHojas = entre / 0.31;
+      final nuevo = math.min(mayor, limiteHojas);
+      if (nuevo > cab.logoAncho + 4) {
+        final c2 = cabecera(nuevo);
+        final r2 = rejilla(c2.fin);
+        if (r2.hs >= r.hs - 0.5) {
+          cab = c2;
+          r = r2;
+        }
+      }
+    }
+    final margenV = r.sobra / 2;
+    final g2 = g;
+    final y1 = cab.fin + margenV;
+    final y2 = y1 + r.h1 + g2;
+    final y3 = y2 + r.hs + g2;
+    final fin = y3 + r.hs;
+    final izq = xc - r.cw / 2;
+    final der = xc + r.cw / 2;
     final carpetas = <Carpeta, Rect>{
-      Carpeta.perfil: Rect.fromLTWH(xc - g / 2 - sup, y1, sup, h1),
-      Carpeta.informes: Rect.fromLTWH(xc + g / 2, y1, sup, h1),
-      Carpeta.suplementacion: Rect.fromLTWH(izq, y2, lado, hs),
-      Carpeta.compra: Rect.fromLTWH(izq, y3, lado, hs),
-      Carpeta.misDietas: Rect.fromLTWH(der - lado, y2, lado, hs),
-      Carpeta.evolucion: Rect.fromLTWH(der - lado, y3, lado, hs),
-      Carpeta.dietaActual: Rect.fromLTWH(xc - centro / 2, y2, centro, dietaAlto),
+      Carpeta.perfil: Rect.fromLTWH(xc - g / 2 - r.sup, y1, r.sup, r.h1),
+      Carpeta.informes: Rect.fromLTWH(xc + g / 2, y1, r.sup, r.h1),
+      Carpeta.suplementacion: Rect.fromLTWH(izq, y2, r.lado, r.hs),
+      Carpeta.compra: Rect.fromLTWH(izq, y3, r.lado, r.hs),
+      Carpeta.misDietas: Rect.fromLTWH(der - r.lado, y2, r.lado, r.hs),
+      Carpeta.evolucion: Rect.fromLTWH(der - r.lado, y3, r.lado, r.hs),
+      Carpeta.dietaActual: Rect.fromLTWH(xc - r.centro / 2, y2, r.centro, r.dieta),
     };
-    ph = math.min(ph, fin - (y2 + dietaAlto) + ph * 0.05);
-    final holograma = Rect.fromLTWH(xc - centro * 0.55, y2 + dietaAlto - ph * 0.05, centro * 1.1, ph);
-    final estado = Rect.fromLTWH(xc - cw * 0.45, fin + g * 0.4, cw * 0.9, estadoAlto);
-    // Marca: entre los pulsadores o, si así resulta mayor (móviles), bajo la
-    // fila de pulsadores ocupando todo el ancho; nunca encima de ellos.
-    final logoAncho = math.max(100.0, anchoUtil - 2 * (m + 2 * boton + 10));
-    final entre = Rect.fromCenter(
-        center: Offset(xc, arriba + cabeceraAlto * 0.52), width: logoAncho, height: cabeceraAlto * 0.96);
-    final finBotones = arriba + math.min(cabeceraAlto * 0.10, 14) + boton;
-    final debajo = Rect.fromLTRB(x0 + m, finBotones - boton * 0.30, x0 + anchoUtil - m, arriba + cabeceraAlto);
-    double escala(Rect r) => math.min(r.width / 300, r.height / 172);
-    // Las hojas (centradas, 94 de ancho a escala 1) no deben tocar los
-    // pulsadores cuando la marca sube junto a ellos.
-    final hojasLibres = 94 * escala(debajo) / 2 < anchoUtil / 2 - (m + 2 * boton + 12);
-    final logo = hojasLibres && escala(debajo) > escala(entre) ? debajo : entre;
+    // Plataforma IA bajo DIETA ACTUAL, ocupando el resto de la columna.
+    final ph = math.min((fin - (y2 + r.dieta)) / 0.95, r.centro * 0.80);
+    final holograma = Rect.fromLTWH(xc - r.centro * 0.55, y2 + r.dieta - ph * 0.05, r.centro * 1.1, ph);
+    final estado = Rect.fromLTWH(xc - r.cw * 0.45, fin + g * 0.4, r.cw * 0.9, estadoAlto);
     return DistribucionPortada._(
       modo: ModoPortada.vertical,
       alto: math.max(h, estado.bottom + abajo + 4),
-      cabecera: cabecera,
+      cabecera: Rect.fromLTRB(x0, arriba, x0 + anchoUtil, cab.fin),
       boton: boton,
-      logo: logo,
+      logo: cab.logo,
+      lema: cab.lema,
+      tamLema: cab.tamLema,
       carpetas: carpetas,
       holograma: holograma,
       estado: estado,
@@ -209,16 +268,23 @@ class DistribucionPortada {
     final holograma = Rect.fromLTWH(xc - centro * 0.55, y1 + dietaAlto - ph * 0.05, centro * 1.1, ph);
     final fin = y1 + columna;
     final estado = Rect.fromLTWH(xc - centro, fin + g * 0.4, centro * 2, estadoAlto);
-    final logoAncho = anchoUtil - 2 * (m + 2 * boton + 10);
+    final tamLema = _c(cabeceraAlto * 0.17, 10, 15);
+    final logoAlto = cabeceraAlto - tamLema * 1.6 - 4;
+    final logoAncho = math.max(100.0,
+        math.min(anchoUtil - 2 * (m + 2.18 * boton + 6), logoAlto / proporcionMarca));
+    final logo = Rect.fromCenter(
+        center: Offset(xc, arriba + 2 + logoAncho * proporcionMarca / 2),
+        width: logoAncho,
+        height: logoAncho * proporcionMarca);
     return DistribucionPortada._(
       modo: ModoPortada.horizontal,
       alto: math.max(h, estado.bottom + abajo + 4),
       cabecera: Rect.fromLTWH(x0, arriba, anchoUtil, cabeceraAlto),
       boton: boton,
-      logo: Rect.fromCenter(
-          center: Offset(xc, arriba + cabeceraAlto * 0.5),
-          width: math.max(100, math.min(logoAncho, cabeceraAlto * 3.6)),
-          height: cabeceraAlto * 0.94),
+      logo: logo,
+      lema: Rect.fromCenter(
+          center: Offset(xc, logo.bottom + 2 + tamLema * 0.72), width: math.min(anchoUtil * 0.5, tamLema * 24), height: tamLema * 1.45),
+      tamLema: tamLema,
       carpetas: carpetas,
       holograma: holograma,
       estado: estado,

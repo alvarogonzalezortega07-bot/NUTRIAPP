@@ -25,6 +25,7 @@ import 'presentation/widgets/comentario_ia.dart';
 import 'presentation/widgets/insignia_ia.dart';
 import 'presentation/widgets/barra_superior.dart';
 import 'presentation/widgets/estilo.dart';
+import 'presentation/widgets/fondo_ecosistema.dart';
 import 'presentation/pantallas/avisos.dart';
 
 class NutriApp extends StatelessWidget {
@@ -308,17 +309,16 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _atras();
       },
-      child: Scaffold(
-        backgroundColor: _activa == Carpeta.inicio ? azulNoche : _activa.fondoInterior,
-        // En la portada el fondo holográfico continúa bajo la barra inferior.
+      // Fondo único del ecosistema detrás de todo (barra de estado, contenido
+      // y barra inferior): el mismo recurso en la portada y en los interiores.
+      child: Stack(children: [
+        Positioned.fill(child: FondoEcosistema(interior: _activa != Carpeta.inicio)),
+        Scaffold(
+        backgroundColor: Colors.transparent,
+        // En la portada el contenido continúa bajo la barra inferior.
         extendBody: _activa == Carpeta.inicio,
         body: Stack(
           children: [
-            Positioned.fill(
-              child: _activa == Carpeta.inicio
-                  ? const FondoFuturista()
-                  : FondoConfort(carpeta: _activa),
-            ),
             Column(
               children: [
                 BarraSuperior(
@@ -347,6 +347,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
         bottomNavigationBar:
             BarraInferior(activa: _activa, alSeleccionar: _abrir),
       ),
+      ]),
     );
   }
 }

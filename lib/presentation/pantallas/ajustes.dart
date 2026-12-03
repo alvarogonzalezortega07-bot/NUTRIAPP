@@ -18,6 +18,7 @@ import '../../application/clinico/servicio_clinico.dart';
 import '../../application/perfil/repositorio_perfil.dart';
 import '../../domain/perfil/perfil.dart';
 import '../widgets/estilo.dart';
+import '../widgets/fondo_ecosistema.dart';
 
 /// Ajustes. Incluye las copias de seguridad cifradas (crear, verificar y
 /// restaurar). Devuelve `true` al cerrarse si se han restaurado datos.
@@ -323,7 +324,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       child: Scaffold(
         backgroundColor: const Color(0xFF3F86CF),
         body: Stack(children: [
-          const Positioned.fill(child: FondoConfort(carpeta: Carpeta.inicio)),
+          const Positioned.fill(child: FondoEcosistema(interior: true)),
           Column(children: [
             _cabecera(),
             Expanded(

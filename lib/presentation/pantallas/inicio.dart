@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
 import '../widgets/estilo.dart';
+import '../widgets/fondo_ecosistema.dart';
 import '../widgets/portada/carpeta_holografica.dart';
 import '../widgets/portada/distribucion_portada.dart';
 import '../widgets/portada/holograma_ia.dart';
@@ -21,13 +22,8 @@ String tituloDietaDelMes(DateTime fecha) =>
 
 /// Recursos gráficos de la portada (para precargarlos en pruebas y capturas).
 const recursosPortada = [
-  'assets/portada/fondo_cabecera.jpg',
-  'assets/portada/fondo_medio.jpg',
+  recursoFondoEcosistema,
   'assets/portada/logo_hojas.png',
-  'assets/portada/d_planta_izq.png',
-  'assets/portada/d_planta_der.png',
-  'assets/portada/d_lampara_izq.png',
-  'assets/portada/d_lampara_der.png',
   'assets/portada/ilu_perfil.png',
   'assets/portada/ilu_informes.png',
   'assets/portada/ilu_suplementacion.png',
@@ -83,7 +79,6 @@ class PantallaInicio extends StatelessWidget {
         final w = r.maxWidth;
         final rotulos = rotulosPortada(d);
         return Stack(children: [
-          Positioned.fill(child: _Fondo(d: d)),
           ListView(
             padding: EdgeInsets.zero,
             physics: d.alto > r.maxHeight + 1 ? const ClampingScrollPhysics() : const NeverScrollableScrollPhysics(),
@@ -100,7 +95,7 @@ class PantallaInicio extends StatelessWidget {
                       child: CarpetaHolografica(
                         carpeta: e.key,
                         texto: rotulos.textos[e.key]!,
-                        tamRotulo: rotulos.tam,
+                        tamRotulo: rotulos.tam[e.key]!,
                         pestanaIzquierda: e.key == Carpeta.perfil,
                         alPulsar: () => alAbrir(e.key),
                       ),
@@ -129,6 +124,7 @@ class PantallaInicio extends StatelessWidget {
         rect: d.logo,
         child: Semantics(container: true, header: true, label: 'NUTRIAPP IA', excludeSemantics: true, child: const _Marca()),
       ),
+      Positioned.fromRect(rect: d.lema, child: _Lema(tam: d.tamLema)),
       Positioned(
         left: c.left + m,
         top: y,
@@ -185,24 +181,29 @@ class PantallaInicio extends StatelessWidget {
   }
 }
 
-/// Rótulos de la portada con un único tamaño de letra para todas las
-/// carpetas. En horizontal van en una línea; en vertical se elige, para
-/// SUPLEMENTACIÓN, la partición silábica (SUPLEMEN-TACIÓN) si así el tamaño
-/// común resulta claramente mayor.
-({Map<Carpeta, String> textos, double tam}) rotulosPortada(DistribucionPortada d) {
-  Map<Carpeta, String> textos(bool partir) => {
-        for (final c in d.carpetas.keys)
-          c: d.modo == ModoPortada.horizontal
-              ? c.tituloPortada.replaceAll('\n', ' ')
-              : (partir && c == Carpeta.suplementacion ? 'SUPLEMEN-\nTACIÓN' : c.tituloPortada),
-      };
-  double tam(Map<Carpeta, String> t) => CarpetaHolografica.tamanoComun({
-        for (final e in d.carpetas.entries) e.key: (t[e.key]!, e.value.size, e.key == Carpeta.perfil),
-      });
-  final entero = textos(false);
-  final partido = textos(true);
-  final a = tam(entero), b = tam(partido);
-  return b > a * 1.15 ? (textos: partido, tam: b) : (textos: entero, tam: a);
+/// Rótulos de la portada: texto real, en mayúsculas y con saltos de línea
+/// intencionados (nunca palabras partidas con guion). Las seis carpetas
+/// equivalentes comparten un mismo tamaño, el mayor que cabe en todas;
+/// DIETA ACTUAL, la protagonista, lleva uno mayor ajustado a su tarjeta.
+/// En horizontal los rótulos van en una sola línea.
+({Map<Carpeta, String> textos, Map<Carpeta, double> tam}) rotulosPortada(DistribucionPortada d) {
+  final textos = {
+    for (final c in d.carpetas.keys)
+      c: d.modo == ModoPortada.horizontal && c != Carpeta.dietaActual
+          ? c.tituloPortada.replaceAll('\n', ' ')
+          : c.tituloPortada,
+  };
+  final comun = CarpetaHolografica.tamanoComun({
+    for (final e in d.carpetas.entries)
+      if (e.key != Carpeta.dietaActual) e.key: (textos[e.key]!, e.value.size, e.key == Carpeta.perfil),
+  });
+  final dietaCabe = CarpetaHolografica.tamanoQueCabe(
+      textos[Carpeta.dietaActual]!, d.carpetas[Carpeta.dietaActual]!.size);
+  final dieta = math.min(dietaCabe, comun * 1.6).clamp(math.min(dietaCabe, comun * 1.15), 40.0).toDouble();
+  return (
+    textos: textos,
+    tam: {for (final c in d.carpetas.keys) c: c == Carpeta.dietaActual ? dieta : comun},
+  );
 }
 
 /// Pulsador cuadrado de cristal con borde de neón (cabecera).
@@ -287,23 +288,24 @@ class _Marca extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Composición de tamaño fijo (300 × 172) que se ajusta a su caja sin
-    // deformarse: todo es texto y dibujo vectorial salvo las hojas.
+    // Composición de tamaño fijo (300 × 118) que se ajusta a su caja sin
+    // deformarse: todo es texto y dibujo vectorial salvo las hojas. El lema
+    // va aparte ([_Lema]) para que siga siendo legible en móviles.
     return MediaQuery.withNoTextScaling(
       child: FittedBox(
         fit: BoxFit.contain,
         child: SizedBox(
           width: 300,
-          height: 172,
+          height: 118,
           child: Stack(alignment: Alignment.topCenter, children: [
             Positioned(
               top: 0,
-              height: 46,
+              height: 40,
               child: Image.asset('assets/portada/logo_hojas.png',
                   fit: BoxFit.contain, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
             ),
             Positioned(
-              top: 34,
+              top: 27,
               left: 0,
               right: 0,
               child: FittedBox(
@@ -318,31 +320,7 @@ class _Marca extends StatelessWidget {
                 ]),
               ),
             ),
-            const Positioned(top: 98, left: 4, right: 4, height: 30, child: _Pulso()),
-            const Positioned(
-              top: 140,
-              left: 0,
-              right: 0,
-              height: 26,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'Nutrición Inteligente y Personalizada',
-                  maxLines: 1,
-                  softWrap: false,
-                  style: TextStyle(
-                    fontFamily: 'Montserrat',
-                    fontWeight: FontWeight.w700,
-                    fontSize: 15.5,
-                    color: Colors.white,
-                    shadows: [
-                      Shadow(color: Color(0xFF020A1C), blurRadius: 4),
-                      Shadow(color: Color(0x8842D8FF), blurRadius: 10),
-                    ],
-                  ),
-                ),
-              ),
-            ),
+            const Positioned(top: 88, left: 4, right: 4, height: 28, child: _Pulso()),
           ]),
         ),
       ),
@@ -374,6 +352,34 @@ class _Marca extends StatelessWidget {
           colors: colores,
         ).createShader(r),
         child: Text(t, style: _estiloMarca.copyWith(color: Colors.white)),
+      );
+}
+
+/// Lema bajo la marca, en una línea y con tamaño legible.
+class _Lema extends StatelessWidget {
+  const _Lema({required this.tam});
+  final double tam;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withNoTextScaling(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            'Nutrición Inteligente y Personalizada',
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+              fontFamily: 'Montserrat',
+              fontWeight: FontWeight.w700,
+              fontSize: tam,
+              color: Colors.white,
+              shadows: const [
+                Shadow(color: Color(0xFF020A1C), blurRadius: 4),
+                Shadow(color: Color(0x8842D8FF), blurRadius: 10),
+              ],
+            ),
+          ),
+        ),
       );
 }
 
@@ -455,166 +461,6 @@ class _PintorPulso extends CustomPainter {
   bool shouldRepaint(covariant _PintorPulso o) => o.espejo != espejo;
 }
 
-/// Fondo de la portada: cabecera del diseño (silueta anatómica, mancuernas,
-/// batido y plantas) sin la marca ni los pulsadores, textura holográfica
-/// nítida, arcos de luz, suelo en perspectiva y decoración en los bordes.
-class _Fondo extends StatelessWidget {
-  const _Fondo({required this.d});
-  final DistribucionPortada d;
-
-  @override
-  Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, r) {
-      final w = r.maxWidth, h = r.maxHeight;
-      final altoCab = w * 640 / 1205; // proporción original, sin estirar
-      final ref = d.modo == ModoPortada.vertical ? w : h * 0.9;
-      final horizonte = d.holograma.top + d.holograma.height * 0.55;
-      return IgnorePointer(
-        child: Stack(children: [
-          const Positioned.fill(child: FondoFuturista()),
-          Positioned.fill(
-            child: Image.asset('assets/portada/fondo_medio.jpg',
-                fit: BoxFit.cover, alignment: Alignment.topCenter, excludeFromSemantics: true),
-          ),
-          Positioned(
-            left: 0,
-            top: 0,
-            width: w,
-            height: altoCab,
-            child: ShaderMask(
-              blendMode: BlendMode.dstIn,
-              shaderCallback: (b) => const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Colors.white, Colors.white, Colors.transparent],
-                stops: [0, 0.62, 1],
-              ).createShader(b),
-              child: Image.asset('assets/portada/fondo_cabecera.jpg',
-                  fit: BoxFit.fill, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
-            ),
-          ),
-          Positioned.fill(
-            child: CustomPaint(painter: _Ambiente(horizonte: math.min(horizonte, h - 40), arriba: d.cabecera.top)),
-          ),
-          // Decoración en los bordes, con su proporción original.
-          Positioned(
-              left: 0,
-              top: d.cabecera.bottom + ref * 0.02,
-              width: ref * 0.11,
-              height: ref * 0.11 * 250 / 140,
-              child: _deco('d_planta_izq.png')),
-          Positioned(
-              right: 0,
-              top: d.cabecera.bottom + ref * 0.30,
-              width: ref * 0.07,
-              height: ref * 0.07 * 180 / 85,
-              child: _deco('d_planta_der.png')),
-          Positioned(
-              left: 0,
-              bottom: h - horizonte - ref * 0.05,
-              width: ref * 0.055,
-              height: ref * 0.055 * 280 / 70,
-              child: _deco('d_lampara_izq.png')),
-          Positioned(
-              right: 0,
-              bottom: h - horizonte - ref * 0.07,
-              width: ref * 0.052,
-              height: ref * 0.052 * 170 / 65,
-              child: _deco('d_lampara_der.png')),
-        ]),
-      );
-    });
-  }
-
-  Widget _deco(String a) => Opacity(
-        opacity: 0.9,
-        child: Image.asset('assets/portada/$a', fit: BoxFit.contain, excludeFromSemantics: true),
-      );
-}
-
-/// Arcos de luz del techo, haces verticales, suelo pulido en perspectiva con
-/// reflejos de colores y partículas: todo vectorial y nítido.
-class _Ambiente extends CustomPainter {
-  const _Ambiente({required this.horizonte, required this.arriba});
-
-  final double horizonte;
-  final double arriba;
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final k = estiloActual.resplandor ? 0.5 + 0.5 * estiloActual.intensidad : 0.35;
-    final w = s.width, h = s.height;
-    // Arcos luminosos del techo (túnel holográfico).
-    for (final (f, a) in [(0.78, 0.55), (0.96, 0.35)]) {
-      final rect = Rect.fromCenter(center: Offset(w / 2, arriba + w * 0.30), width: w * f * 1.6, height: w * f * 0.9);
-      canvas.drawArc(
-          rect,
-          math.pi * 1.06,
-          math.pi * 0.88,
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2
-            ..color = const Color(0xFF8CEBFF).withValues(alpha: a * k)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5));
-    }
-    // Haces de luz verticales suaves.
-    for (final (x, ancho) in [(0.30, 0.07), (0.70, 0.07), (0.5, 0.12)]) {
-      final r = Rect.fromLTWH(w * (x - ancho), arriba, 2 * ancho * w, horizonte - arriba);
-      canvas.drawRect(
-          r,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                const Color(0x0042D8FF),
-                const Color(0xFF42D8FF).withValues(alpha: 0.10 * k),
-                const Color(0x0042D8FF),
-              ],
-            ).createShader(r));
-    }
-    // Suelo pulido: rejilla en perspectiva.
-    final linea = Paint()
-      ..strokeWidth = 1
-      ..color = const Color(0xFF7FE8FF).withValues(alpha: 0.16 * k);
-    final cx = w / 2;
-    for (var i = -12; i <= 12; i++) {
-      canvas.drawLine(Offset(cx + i * w * 0.035, horizonte), Offset(cx + i * w * 0.20, h), linea);
-    }
-    for (var j = 1; j <= 10; j++) {
-      final t = math.pow(j / 10, 1.7).toDouble();
-      final y = horizonte + (h - horizonte) * t;
-      canvas.drawLine(Offset(0, y), Offset(w, y), linea);
-    }
-    // Reflejos de colores en el suelo (como las luces del diseño).
-    for (final (x, color) in [
-      (0.08, const Color(0xFFFFA63D)),
-      (0.30, const Color(0xFF3FD8FF)),
-      (0.70, const Color(0xFF3FD8FF)),
-      (0.92, const Color(0xFF7CFF4F)),
-    ]) {
-      final r = Rect.fromCenter(center: Offset(w * x, h - 6), width: w * 0.26, height: 46);
-      canvas.drawOval(
-          r,
-          Paint()
-            ..shader = RadialGradient(colors: [color.withValues(alpha: 0.42 * k), color.withValues(alpha: 0)])
-                .createShader(r));
-    }
-    // Partículas de luz.
-    final rnd = math.Random(11);
-    final p = Paint();
-    for (var i = 0; i < 80; i++) {
-      final y = arriba + rnd.nextDouble() * (h - arriba);
-      final x = rnd.nextDouble() * w;
-      p.color = Colors.white.withValues(alpha: (0.10 + rnd.nextDouble() * 0.35) * k);
-      canvas.drawCircle(Offset(x, y), 0.6 + rnd.nextDouble() * 1.4, p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _Ambiente o) => o.horizonte != horizonte || o.arriba != arriba;
-}
 
 class _EstadoPlan extends StatelessWidget {
   const _EstadoPlan({this.plan, required this.titulo});
