@@ -1,0 +1,62 @@
+name: Imágenes IA de las carpetas
+
+on:
+  push:
+    branches: [main]
+    paths: ["herramientas/imagenes_ia/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        carpeta: [perfil, informes, suplementacion, dietaActual, misDietas, compra, evolucion]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Dependencias (PyTorch CPU, diffusers, spandrel)
+        run: |
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.4.1
+          pip install -q diffusers==0.30.3 transformers==4.44.2 accelerate==0.34.2 spandrel==0.4.0 pillow numpy
+          curl -sL -o RealESRGAN_x4plus.pth https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth
+          sha256sum RealESRGAN_x4plus.pth
+      - name: Caché del modelo
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-dreamshaper8
+      - name: Generar
+        run: |
+          set -o pipefail
+          SEMILLAS=$(python -c "import json;print(json.load(open('herramientas/imagenes_ia/semillas.json')).get('${{ matrix.carpeta }}','11,23,37,51'))")
+          python herramientas/imagenes_ia/generar.py ${{ matrix.carpeta }} salida "$SEMILLAS" 2>&1 | grep -v Warning | tail -n 40
+      - uses: actions/upload-artifact@v4
+        with:
+          name: img-${{ matrix.carpeta }}
+          path: salida
+
+  publicar:
+    needs: generar
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: todo
+      - name: Publicar en la rama imagenes-ia
+        run: |
+          mkdir pub && find todo -type f -exec cp {} pub/ \;
+          cd pub
+          git init -q -b imagenes-ia
+          git config user.name "nutriapp-ci"
+          git config user.email "ci@nutriapp.local"
+          git add -A && git commit -qm "Imágenes IA · ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" imagenes-ia
