@@ -229,9 +229,13 @@ class DistribucionPortada {
     // horizontal), después márgenes iguales sobre y bajo la rejilla.
     final extraV = math.min(r.sobra * 0.6 / 3, g * 1.5);
     final g2 = g + extraV;
-    final margenV = math.max(0.0, r.sobra - 3 * extraV);
-    // La franja del plan queda justo encima de la barra (como el suelo del
-    // diseño) y la rejilla, centrada entre la cabecera y esa franja.
+    var margenV = math.max(0.0, r.sobra - 3 * extraV);
+    // Parte del espacio libre agranda la plataforma holográfica IA bajo
+    // DIETA ACTUAL (como en el diseño, baja por debajo de la última fila).
+    final phBase = (2 * r.hs + g2 - r.dieta) / 0.95;
+    final extraPlat = math.max(0.0, math.min(margenV * 0.5, r.centro * 0.85 - phBase));
+    margenV -= extraPlat;
+    // Márgenes iguales arriba (bajo la cabecera) y abajo (sobre la barra).
     final y1 = cab.fin + margenV * 0.5;
     final y2 = y1 + r.h1 + g2;
     final y3 = y2 + r.hs + g2;
@@ -248,9 +252,10 @@ class DistribucionPortada {
       Carpeta.dietaActual: Rect.fromLTWH(xc - r.centro / 2, y2, r.centro, r.dieta),
     };
     // Plataforma IA bajo DIETA ACTUAL, ocupando el resto de la columna.
-    final ph = math.min((fin - (y2 + r.dieta)) / 0.95, r.centro * 0.80);
+    final ph = math.min((fin - (y2 + r.dieta)) / 0.95, r.centro * 0.80) + extraPlat;
     final holograma = Rect.fromLTWH(xc - r.centro * 0.55, y2 + r.dieta - ph * 0.05, r.centro * 1.1, ph);
-    final estado = Rect.fromLTWH(xc - r.cw * 0.45, fin + g * 0.4 + extraV + margenV * 0.5, r.cw * 0.9, estadoAlto);
+    final estado = Rect.fromLTWH(
+        xc - r.cw * 0.45, math.max(fin, holograma.bottom) + g * 0.4 + extraV, r.cw * 0.9, estadoAlto);
     return DistribucionPortada._(
       modo: ModoPortada.vertical,
       alto: math.max(h, estado.bottom + abajo + 4),

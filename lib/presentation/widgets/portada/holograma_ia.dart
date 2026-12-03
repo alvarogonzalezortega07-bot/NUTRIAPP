@@ -16,7 +16,7 @@ class HologramaIa extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(builder: (context, r) {
       final w = r.maxWidth, h = r.maxHeight;
-      final chip = math.min(h * 0.50, w * 0.24);
+      final chip = math.min(h * 0.46, w * 0.30);
       return Semantics(
         button: true,
         label: 'Buscar y analizar cualquier alimento con la IA',
