@@ -136,22 +136,25 @@ class _CabeceraInterior extends StatelessWidget {
                         Expanded(
                           child: Semantics(
                             header: true,
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
+                            // Título que se reparte en dos o tres líneas
+                            // cuando no cabe en una (como «PERFIL /
+                            // NUTRICIONAL» en la referencia), sin encogerse.
+                            child: Align(
                               alignment: Alignment.centerLeft,
-                              // Título en dos líneas como en la referencia
-                              // («PERFIL / NUTRICIONAL»), legible en el móvil.
-                              child: Text(c.tituloPortada,
-                                  maxLines: 3,
-                                  textAlign: TextAlign.left,
-                                  style: const TextStyle(
-                                      fontFamily: 'Montserrat',
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 15,
-                                      height: 1.0,
-                                      letterSpacing: 0.3,
-                                      shadows: [Shadow(color: Color(0x88000000), blurRadius: 4)])),
+                              child: MediaQuery.withClampedTextScaling(
+                                maxScaleFactor: 1.1,
+                                child: Text(c.titulo,
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontFamily: 'Montserrat',
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: 12.5,
+                                        height: 1.02,
+                                        letterSpacing: 0.2,
+                                        shadows: [Shadow(color: Color(0x88000000), blurRadius: 4)])),
+                              ),
                             ),
                           ),
                         ),
