@@ -54,7 +54,10 @@ async function copiarUsuario(db, bucket, uid, ahora = new Date(), motivo = 'diar
   const huella = sha256(cuerpo);
   const comprimido = zlib.gzipSync(cuerpo);
   const objeto = bucket.file(`backups/${uid}/${id}.json.gz`);
-  // ifGenerationMatch: 0 → nunca sobrescribe una copia existente.
+  // Nunca se sobrescribe una copia existente (comprobación explícita y,
+  // en Cloud Storage, además la condición ifGenerationMatch: 0).
+  const [yaExiste] = await objeto.exists();
+  if (yaExiste) throw new Error(`La copia ${id} ya existe y es inmutable`);
   await objeto.save(comprimido, {
     resumable: false,
     preconditionOpts: { ifGenerationMatch: 0 },
