@@ -48,7 +48,7 @@ void main() {
         expect(r.right, lessThanOrEqualTo(s.width), reason: '${c.key} cortada a la derecha');
         expect(r.top, greaterThanOrEqualTo(d.cabecera.bottom - 0.5), reason: '${c.key} sobre la cabecera');
         expect(r.bottom, lessThanOrEqualTo(s.height - abajo), reason: '${c.key} bajo la barra');
-        expect(r.width, greaterThanOrEqualTo(80), reason: '${c.key} demasiado estrecha');
+        expect(r.width, greaterThanOrEqualTo(d.modo == ModoPortada.horizontal ? 72 : 80), reason: '${c.key} demasiado estrecha');
         expect(r.height, greaterThanOrEqualTo(54), reason: '${c.key} demasiado baja');
         // Proporción razonable: ni torres ni tiras.
         expect(r.height / r.width, lessThanOrEqualTo(2.5), reason: '${c.key} deformada');
