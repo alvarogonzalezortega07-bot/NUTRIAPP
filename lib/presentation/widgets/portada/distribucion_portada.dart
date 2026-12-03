@@ -223,7 +223,7 @@ class DistribucionPortada {
     final sc = e.s;
     // Lo que aún sobra: aire entre filas (como mucho 0,12 del alto de una
     // fila lateral) y el resto, márgenes iguales arriba y abajo.
-    final aire = math.min(e.sobra * 0.6 / 2, 244 * sc * 0.35);
+    final aire = math.min(e.sobra * 0.6 / 2, 244 * sc * 0.08);
     final margenV = math.max(0.0, e.sobra - 2 * aire);
     final x0z = xc - DisenoMatriz.centro * sc;
     final y0z = cab.fin + margenV / 2 - z.top * sc;

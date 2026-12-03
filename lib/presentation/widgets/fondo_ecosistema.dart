@@ -88,7 +88,7 @@ class FondoEcosistema extends StatelessWidget {
               ),
             ],
             // Detalles vectoriales nítidos a cualquier resolución.
-            CustomPaint(painter: _PintorEcosistema(estiloActual.resplandor ? estiloActual.intensidad : 0.3)),
+            CustomPaint(painter: PintorEcosistema(estiloActual.resplandor ? estiloActual.intensidad : 0.3)),
             if (interior)
               // Velo de contraste de los interiores (el fondo sigue siendo el
               // mismo, pero no compite con los datos).
@@ -132,10 +132,13 @@ class _Fundido extends StatelessWidget {
 
 /// Arcos luminosos del techo, rejilla hexagonal tenue, línea de pulso y
 /// partículas de luz, dibujados en vectorial (siempre nítidos).
-class _PintorEcosistema extends CustomPainter {
-  const _PintorEcosistema(this.intensidad);
+class PintorEcosistema extends CustomPainter {
+  const PintorEcosistema(this.intensidad, {this.suelo = 0.86});
 
   final double intensidad;
+
+  /// Altura relativa de la línea del suelo pulido.
+  final double suelo;
 
   @override
   void paint(Canvas canvas, Size s) {
@@ -167,15 +170,15 @@ class _PintorEcosistema extends CustomPainter {
     }
     // Suelo pulido: línea del horizonte y reflejos de luces (cian y ámbar),
     // como bajo las carpetas del diseño.
-    final suelo = h * 0.86;
+    final ySuelo = h * suelo;
     canvas.drawRect(
-        Rect.fromLTWH(0, suelo - 1, w, 2),
+        Rect.fromLTWH(0, ySuelo - 1, w, 2),
         Paint()
           ..shader = LinearGradient(colors: [
             const Color(0x0046E4FF),
             const Color(0xFF8CF3FF).withValues(alpha: 0.55 * k),
             const Color(0x0046E4FF),
-          ]).createShader(Rect.fromLTWH(0, suelo - 1, w, 2)));
+          ]).createShader(Rect.fromLTWH(0, ySuelo - 1, w, 2)));
     for (final (x, color, a) in [
       (0.06, const Color(0xFFFFB04A), 0.70),
       (0.26, const Color(0xFF3FD8FF), 0.60),
@@ -183,7 +186,7 @@ class _PintorEcosistema extends CustomPainter {
       (0.74, const Color(0xFF3FD8FF), 0.60),
       (0.94, const Color(0xFFFFB04A), 0.70),
     ]) {
-      final r = Rect.fromCenter(center: Offset(w * x, suelo + ref * 0.02), width: ref * 0.26, height: ref * 0.07);
+      final r = Rect.fromCenter(center: Offset(w * x, ySuelo + ref * 0.02), width: ref * 0.26, height: ref * 0.07);
       canvas.drawOval(
           r,
           Paint()
@@ -237,5 +240,5 @@ class _PintorEcosistema extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _PintorEcosistema o) => o.intensidad != intensidad;
+  bool shouldRepaint(covariant PintorEcosistema o) => o.intensidad != intensidad || o.suelo != suelo;
 }

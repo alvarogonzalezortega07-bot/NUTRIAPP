@@ -23,7 +23,10 @@ String tituloDietaDelMes(DateTime fecha) =>
 /// Recursos gráficos de la portada (para precargarlos en pruebas y capturas).
 const recursosPortada = [
   recursoFondoEcosistema,
-  'assets/portada/logo_hojas.png',
+  'assets/portada/m_logo.png',
+  'assets/portada/boton_inicio.png',
+  'assets/portada/boton_avisos.png',
+  'assets/portada/boton_ajustes.png',
   'assets/portada/c2_perfil.png',
   'assets/portada/c2_informes.png',
   'assets/portada/c2_suplementacion.png',
@@ -95,9 +98,24 @@ class PantallaInicio extends StatelessWidget {
                 height: d.alto,
                 child: Stack(clipBehavior: Clip.none, children: [
                   // Fondo del diseño alineado con las carpetas, exactamente
-                  // como en el diseño matriz (se funde arriba y abajo con el
-                  // fondo común).
-                  if (d.lienzo != null)
+                  // como en el diseño matriz. Es opaco y cubre el fondo
+                  // común (sin decoración repetida); arriba y abajo continúa
+                  // con los colores de los bordes de la propia imagen.
+                  if (d.lienzo != null) ...[
+                    const Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xFF02345A), Color(0xFF0A6FA8), Color(0xFF0A6FA8), Color(0xFF00284B)],
+                              stops: [0, 0.3, 0.7, 1],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                     Positioned.fromRect(
                       rect: d.lienzo!,
                       child: IgnorePointer(
@@ -107,13 +125,18 @@ class PantallaInicio extends StatelessWidget {
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
                             colors: [Colors.transparent, Colors.white, Colors.white, Colors.transparent],
-                            stops: [0, 0.16, 0.86, 1],
+                            stops: [0, 0.07, 0.92, 1],
                           ).createShader(b),
                           child: Image.asset(recursoFondoEcosistema,
                               fit: BoxFit.fill, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
                         ),
                       ),
                     ),
+                    Positioned.fromRect(
+                      rect: d.lienzo!,
+                      child: IgnorePointer(child: CustomPaint(painter: PintorEcosistema(estiloActual.intensidad, suelo: 0.80))),
+                    ),
+                  ],
                   ..._cabecera(d, w),
                   Positioned.fromRect(rect: d.holograma, child: HologramaIa(alPulsar: alBuscarAlimentos)),
                   for (final e in d.carpetas.entries)
@@ -145,11 +168,19 @@ class PantallaInicio extends StatelessWidget {
     final m = d.margenBotones;
     final y = c.top + math.min(c.height * 0.10, 14);
     return [
+      // Marca del diseño matriz (hojas, NUTRIAPP, pulso con «IA» y lema),
+      // recortada de la referencia.
       Positioned.fromRect(
-        rect: d.logo,
-        child: Semantics(container: true, header: true, label: 'NUTRIAPP IA', excludeSemantics: true, child: const _Marca()),
+        rect: d.logo.expandToInclude(d.lema),
+        child: Semantics(
+          container: true,
+          header: true,
+          label: 'NUTRIAPP IA',
+          excludeSemantics: true,
+          child: Image.asset('assets/portada/m_logo.png',
+              fit: BoxFit.contain, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+        ),
       ),
-      Positioned.fromRect(rect: d.lema, child: _Lema(tam: d.tamLema)),
       Positioned(
         left: c.left + m,
         top: y,
@@ -157,6 +188,7 @@ class PantallaInicio extends StatelessWidget {
         height: b,
         child: _BotonCabecera(
           clave: const Key('boton_inicio'),
+          imagen: 'assets/portada/boton_inicio.png',
           etiqueta: 'Inicio',
           icono: Icons.home_outlined,
           neon: const Color(0xFF4DFF7A),
@@ -170,6 +202,7 @@ class PantallaInicio extends StatelessWidget {
         height: b,
         child: _BotonCabecera(
           clave: const Key('boton_avisos'),
+          imagen: 'assets/portada/boton_avisos.png',
           etiqueta: hayAvisos ? 'Avisos pendientes' : 'Avisos',
           icono: Icons.notifications_none_rounded,
           neon: const Color(0xFFFFB347),
@@ -184,6 +217,7 @@ class PantallaInicio extends StatelessWidget {
         height: b,
         child: _BotonCabecera(
           clave: const Key('boton_ajustes'),
+          imagen: 'assets/portada/boton_ajustes.png',
           etiqueta: 'Ajustes',
           icono: Icons.settings_rounded,
           neon: const Color(0xFFFFC857),
@@ -252,6 +286,7 @@ class _BotonCabecera extends StatelessWidget {
     required this.neon,
     required this.alPulsar,
     this.punto = false,
+    this.imagen,
   });
 
   final Key clave;
@@ -260,6 +295,10 @@ class _BotonCabecera extends StatelessWidget {
   final Color neon;
   final VoidCallback? alPulsar;
   final bool punto;
+
+  /// Pulsador recortado del diseño matriz (cristal, borde y resplandor
+  /// idénticos); el punto rojo solo aparece si hay avisos pendientes.
+  final String? imagen;
 
   @override
   Widget build(BuildContext context) {
@@ -272,6 +311,17 @@ class _BotonCabecera extends StatelessWidget {
         onTap: alPulsar,
         excludeSemantics: true,
         child: Stack(clipBehavior: Clip.none, children: [
+          if (imagen != null)
+            // La imagen incluye el resplandor: el cristal visible (125 × 108
+            // del diseño) ocupa el ancho del pulsador.
+            Positioned(
+              left: -s * 0.088,
+              width: s * 1.152,
+              top: s * 0.5 - s * 1.152 * 134 / 144 / 2,
+              height: s * 1.152 * 134 / 144,
+              child: Image.asset(imagen!, fit: BoxFit.fill, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+            )
+          else
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -319,184 +369,9 @@ class _BotonCabecera extends StatelessWidget {
   }
 }
 
-/// Marca: hojas verdes, NUTRIAPP en relieve, línea de pulso con «IA» y lema.
-class _Marca extends StatelessWidget {
-  const _Marca();
 
-  @override
-  Widget build(BuildContext context) {
-    // Composición de tamaño fijo (300 × 118) que se ajusta a su caja sin
-    // deformarse: todo es texto y dibujo vectorial salvo las hojas. El lema
-    // va aparte ([_Lema]) para que siga siendo legible en móviles.
-    return MediaQuery.withNoTextScaling(
-      child: FittedBox(
-        fit: BoxFit.contain,
-        child: SizedBox(
-          width: 300,
-          height: 118,
-          child: Stack(alignment: Alignment.topCenter, children: [
-            Positioned(
-              top: 0,
-              height: 40,
-              child: Image.asset('assets/portada/logo_hojas.png',
-                  fit: BoxFit.contain, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
-            ),
-            Positioned(
-              top: 27,
-              left: 0,
-              right: 0,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Stack(children: [
-                  // Contorno oscuro para el relieve.
-                  Row(mainAxisSize: MainAxisSize.min, children: [_contorno('NUTRI'), _contorno('APP')]),
-                  Row(mainAxisSize: MainAxisSize.min, children: [
-                    _degradado('NUTRI', const [Color(0xFFFFFFFF), Color(0xFFDCE8F5), Color(0xFF8FA6C0)]),
-                    _degradado('APP', const [Color(0xFFE8FF6A), Color(0xFF8BE81E), Color(0xFF2FA80A)]),
-                  ]),
-                ]),
-              ),
-            ),
-            const Positioned(top: 88, left: 4, right: 4, height: 28, child: _Pulso()),
-          ]),
-        ),
-      ),
-    );
-  }
 
-  static const _estiloMarca = TextStyle(
-    fontFamily: 'Montserrat',
-    fontWeight: FontWeight.w900,
-    fontStyle: FontStyle.italic,
-    fontSize: 52,
-    letterSpacing: -0.5,
-    height: 1.1,
-  );
 
-  static Widget _contorno(String t) => Text(t,
-      style: _estiloMarca.copyWith(
-          foreground: Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 5
-            ..strokeJoin = StrokeJoin.round
-            ..color = const Color(0xFF04122C)));
-
-  static Widget _degradado(String t, List<Color> colores) => ShaderMask(
-        blendMode: BlendMode.srcIn,
-        shaderCallback: (r) => LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: colores,
-        ).createShader(r),
-        child: Text(t, style: _estiloMarca.copyWith(color: Colors.white)),
-      );
-}
-
-/// Lema bajo la marca, en una línea y con tamaño legible.
-class _Lema extends StatelessWidget {
-  const _Lema({required this.tam});
-  final double tam;
-
-  @override
-  Widget build(BuildContext context) => MediaQuery.withNoTextScaling(
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            'Nutrición Inteligente y Personalizada',
-            maxLines: 1,
-            softWrap: false,
-            style: TextStyle(
-              fontFamily: 'Montserrat',
-              fontWeight: FontWeight.w700,
-              fontSize: tam,
-              color: Colors.white,
-              shadows: const [
-                Shadow(color: Color(0xFF020A1C), blurRadius: 4),
-                Shadow(color: Color(0x8842D8FF), blurRadius: 10),
-              ],
-            ),
-          ),
-        ),
-      );
-}
-
-/// Línea de pulso verde a ambos lados del distintivo «IA».
-class _Pulso extends StatelessWidget {
-  const _Pulso();
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(children: [
-      const Expanded(child: CustomPaint(painter: _PintorPulso(false))),
-      Container(
-        width: 40,
-        height: 28,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: const Color(0xE6061A3A),
-          borderRadius: BorderRadius.circular(7),
-          border: Border.all(color: const Color(0xFF7CFF4F), width: 1.6),
-          boxShadow: const [BoxShadow(color: Color(0x997CFF4F), blurRadius: 8)],
-        ),
-        child: const Text('IA',
-            style: TextStyle(
-                fontFamily: 'Montserrat', fontWeight: FontWeight.w900, fontSize: 17, color: Colors.white)),
-      ),
-      const Expanded(child: CustomPaint(painter: _PintorPulso(true))),
-    ]);
-  }
-}
-
-class _PintorPulso extends CustomPainter {
-  const _PintorPulso(this.espejo);
-  final bool espejo;
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final y = s.height / 2;
-    // Trazado de electrocardiograma (de fuera hacia el distintivo).
-    final pts = <Offset>[
-      Offset(0, y),
-      Offset(s.width * 0.38, y),
-      Offset(s.width * 0.46, y - s.height * 0.42),
-      Offset(s.width * 0.53, y + s.height * 0.40),
-      Offset(s.width * 0.60, y - s.height * 0.20),
-      Offset(s.width * 0.66, y),
-      Offset(s.width, y),
-    ];
-    final p = Path();
-    for (var i = 0; i < pts.length; i++) {
-      final o = espejo ? Offset(s.width - pts[i].dx, pts[i].dy) : pts[i];
-      if (i == 0) {
-        p.moveTo(o.dx, o.dy);
-      } else {
-        p.lineTo(o.dx, o.dy);
-      }
-    }
-    final grad = LinearGradient(
-      colors: espejo
-          ? const [Color(0xFF7CFF4F), Color(0x007CFF4F)]
-          : const [Color(0x007CFF4F), Color(0xFF7CFF4F)],
-    ).createShader(Offset.zero & s);
-    canvas.drawPath(
-        p,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 4
-          ..shader = grad
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
-    canvas.drawPath(
-        p,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1.8
-          ..strokeJoin = StrokeJoin.round
-          ..shader = grad);
-  }
-
-  @override
-  bool shouldRepaint(covariant _PintorPulso o) => o.espejo != espejo;
-}
 
 
 class _EstadoPlan extends StatelessWidget {
