@@ -268,22 +268,30 @@ class DistribucionPortada {
     final holograma = Rect.fromLTWH(xc - centro * 0.55, y1 + dietaAlto - ph * 0.05, centro * 1.1, ph);
     final fin = y1 + columna;
     final estado = Rect.fromLTWH(xc - centro, fin + g * 0.4, centro * 2, estadoAlto);
-    final tamLema = _c(cabeceraAlto * 0.17, 10, 15);
-    final logoAlto = cabeceraAlto - tamLema * 1.6 - 4;
-    final logoAncho = math.max(100.0,
-        math.min(anchoUtil - 2 * (m + 2.18 * boton + 6), logoAlto / proporcionMarca));
-    final logo = Rect.fromCenter(
-        center: Offset(xc, arriba + 2 + logoAncho * proporcionMarca / 2),
-        width: logoAncho,
-        height: logoAncho * proporcionMarca);
+    // Marca y lema en la misma fila (pantallas apaisadas, poco alto): la
+    // marca ocupa casi todo el alto de la cabecera y el lema va a su lado.
+    final tamLema = _c(cabeceraAlto * 0.19, 11, 15);
+    final libre = anchoUtil - 2 * (m + 2.18 * boton + 10);
+    final lemaAncho = tamLema * 21.5;
+    var logoAncho = math.min((cabeceraAlto * 0.92) / proporcionMarca, libre - lemaAncho - 10);
+    final aLado = logoAncho >= 110;
+    if (!aLado) {
+      logoAncho = math.max(100.0, math.min(libre, (cabeceraAlto - tamLema * 1.6 - 4) / proporcionMarca));
+    }
+    final logoAlto = logoAncho * proporcionMarca;
+    final grupo = aLado ? logoAncho + 10 + lemaAncho : logoAncho;
+    final logo = Rect.fromLTWH(xc - grupo / 2, arriba + (aLado ? (cabeceraAlto - logoAlto) / 2 : 2), logoAncho, logoAlto);
+    final lema = aLado
+        ? Rect.fromLTWH(logo.right + 10, logo.top + logoAlto * 0.62 - tamLema * 0.72, lemaAncho, tamLema * 1.45)
+        : Rect.fromCenter(
+            center: Offset(xc, logo.bottom + 2 + tamLema * 0.72), width: math.min(libre, lemaAncho), height: tamLema * 1.45);
     return DistribucionPortada._(
       modo: ModoPortada.horizontal,
       alto: math.max(h, estado.bottom + abajo + 4),
       cabecera: Rect.fromLTWH(x0, arriba, anchoUtil, cabeceraAlto),
       boton: boton,
       logo: logo,
-      lema: Rect.fromCenter(
-          center: Offset(xc, logo.bottom + 2 + tamLema * 0.72), width: math.min(anchoUtil * 0.5, tamLema * 24), height: tamLema * 1.45),
+      lema: lema,
       tamLema: tamLema,
       carpetas: carpetas,
       holograma: holograma,

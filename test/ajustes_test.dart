@@ -36,7 +36,7 @@ void main() {
     await tester.tap(find.byKey(const Key('ajuste_ia')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('estado_gemma')), findsOneWidget);
-    expect(find.text('Lista y cargada para analizar'), findsOneWidget);
+    expect(find.textContaining('Lista: modelo verificado, cargado'), findsOneWidget);
     await tester.tap(find.byKey(const Key('boton_probar_gemma')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('resultado_prueba_gemma')), findsOneWidget);
