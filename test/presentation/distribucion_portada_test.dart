@@ -1,10 +1,13 @@
 // Distribución adaptable de la portada: sin solapes, sin carpetas cortadas
 // ni deformadas, DIETA ACTUAL la mayor y composición centrada en todas las
 // relaciones de aspecto habituales (vertical y horizontal).
+import 'dart:io';
 import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nutriapp/presentation/pantallas/inicio.dart';
 import 'package:nutriapp/presentation/tema/carpetas.dart';
+import 'package:nutriapp/presentation/widgets/portada/carpeta_holografica.dart';
 import 'package:nutriapp/presentation/widgets/portada/conexiones_portada.dart';
 import 'package:nutriapp/presentation/widgets/portada/distribucion_portada.dart';
 
@@ -128,8 +131,38 @@ void main() {
       // Pulsadores accesibles (≥ 44 dp) y marca entre ellos.
       expect(d.boton, greaterThanOrEqualTo(48));
       expect(d.logo.width, greaterThanOrEqualTo(100));
+
+      // Ilustraciones: enteras, grandes, sin tocar los bordes y por detrás
+      // del título.
+      final rot = rotulosPortada(d);
+      final u = unidadPortada(d);
+      for (final c in d.carpetas.entries) {
+        final tam = c.value.size;
+        final panel = CarpetaHolografica.panelDe(tam, pestanaIzquierda: true, unidad: u);
+        final sitio = CarpetaHolografica.colocacion(tam, c.key, rot.textos[c.key]!, rot.tam[c.key]!,
+            pestanaIzquierda: true, unidad: u);
+        final il = sitio.ilustracion;
+        final nombre = '${e.key} ${c.key.name}';
+        expect(panel.deflate(3).contains(il.topLeft) && panel.deflate(3).contains(il.bottomRight), isTrue,
+            reason: '$nombre: el dibujo toca el borde');
+        expect(il.height / il.width,
+            closeTo(IlustracionCarpeta.proporcionDe(CarpetaHolografica.imagenDe(c.key)), 0.001),
+            reason: '$nombre: dibujo deformado');
+        expect(il.width >= panel.width * 0.87 || il.height >= panel.height * 0.55, isTrue,
+            reason: '$nombre: dibujo pequeño (${il.size} en ${panel.size})');
+        expect(il.bottom, greaterThan(sitio.rotulo.top), reason: '$nombre: el dibujo no llega al título');
+        expect(sitio.rotulo.bottom, lessThanOrEqualTo(panel.bottom), reason: '$nombre: título fuera');
+      }
     });
   }
+
+  test('ilustraciones de portada: tamaños reales de los PNG', () {
+    for (final e in IlustracionCarpeta.tamanoIlustracion.entries) {
+      final b = File(e.key).readAsBytesSync();
+      int lee(int i) => (b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3];
+      expect(Size(lee(16).toDouble(), lee(20).toDouble()), e.value, reason: e.key);
+    }
+  });
 
   test('recortes laterales (cámara en horizontal) se respetan', () {
     const s = Size(873, 393);

@@ -108,9 +108,8 @@ class CarpetaHolografica extends StatelessWidget {
     return LayoutBuilder(builder: (context, r) {
       final w = r.maxWidth, h = r.maxHeight;
       final g = _Geometria(Size(w, h), pestanaIzquierda, unidad);
-      final interior = interiorDe(Size(w, h), pestanaIzquierda: pestanaIzquierda, unidad: unidad);
-      final lineas = texto.split('\n').length;
-      final altoRotulo = math.min(tamRotulo * 1.0 * lineas + 4, interior.height * 0.40);
+      final sitio =
+          colocacion(Size(w, h), carpeta, texto, tamRotulo, pestanaIzquierda: pestanaIzquierda, unidad: unidad);
       return Semantics(
         button: true,
         label: carpeta.titulo,
@@ -122,23 +121,15 @@ class CarpetaHolografica extends StatelessWidget {
               child: CustomPaint(painter: _PintorCarpeta(g, col, estiloActual.resplandor, estiloActual.intensidad)),
             ),
           ),
-          // Ilustración grande y completa (contain), como en el diseño: sube
-          // hasta la pestaña y baja por detrás del rótulo, que se superpone
-          // centrado en la zona inferior con contorno para leerse siempre.
+          // Ilustración COMPLETA (nunca recortada) y lo más grande posible en
+          // la parte central del panel, con margen a los bordes; baja por
+          // detrás del rótulo, que se lee encima gracias a su contorno.
           Positioned.fromRect(
-            rect: Rect.fromLTRB(
-              interior.left - interior.width * 0.02,
-              g.panel.top - g.pestana * 0.9,
-              interior.right + interior.width * 0.02,
-              interior.bottom - altoRotulo * 0.62,
-            ),
-            child: Center(child: _ilustracion()),
+            rect: sitio.ilustracion,
+            child: IlustracionCarpeta(imagen: imagenDe(carpeta), icono: carpeta.icono),
           ),
-          Positioned(
-            left: g.panel.left + g.panel.width * 0.03,
-            width: g.panel.width * 0.94,
-            bottom: h - interior.bottom,
-            height: altoRotulo,
+          Positioned.fromRect(
+            rect: sitio.rotulo,
             child: Align(
                 alignment: Alignment.bottomCenter,
                 child: _Rotulo(texto, col, tamRotulo, cursiva: carpeta == Carpeta.dietaActual)),
@@ -160,12 +151,81 @@ class CarpetaHolografica extends StatelessWidget {
     });
   }
 
-  Widget _ilustracion() => Image.asset(
-        imagenDe(carpeta),
+  /// Alto reservado al rótulo dentro de la carpeta.
+  static double altoRotuloDe(String texto, double tamRotulo, Rect interior) =>
+      math.min(tamRotulo * texto.split('\n').length + 4, interior.height * 0.40);
+
+  /// Colocación de la ilustración y del rótulo de [carpeta] en una carpeta
+  /// de tamaño [s] (la usan el dibujo y las pruebas).
+  ///
+  /// La ilustración se muestra ENTERA (sin recortes ni deformación) en la
+  /// mayor caja con su proporción que cabe en el panel con margen a los
+  /// bordes. Su parte baja queda por detrás de la mitad superior del
+  /// rótulo, y el conjunto dibujo + rótulo se centra en vertical: así llena
+  /// el centro de la carpeta también en las carpetas altas y estrechas.
+  static ({Rect ilustracion, Rect rotulo}) colocacion(Size s, Carpeta carpeta, String texto, double tamRotulo,
+      {bool pestanaIzquierda = false, double? unidad}) {
+    final g = _Geometria(s, pestanaIzquierda, unidad);
+    final interior = interiorDe(s, pestanaIzquierda: pestanaIzquierda, unidad: unidad);
+    final altoRotulo = altoRotuloDe(texto, tamRotulo, interior);
+    final proporcion = IlustracionCarpeta.proporcionDe(imagenDe(carpeta));
+    final mx = math.max(4.0, g.panel.width * 0.055);
+    final arriba = g.panel.top + math.max(4.0, g.panel.height * 0.045);
+    final fondo = interior.bottom;
+    final solape = altoRotulo * 0.55;
+    final ancho = g.panel.width - 2 * mx;
+    final altoMax = fondo - altoRotulo + solape - arriba;
+    var iw = ancho, ih = ancho * proporcion;
+    if (ih > altoMax) {
+      ih = altoMax;
+      iw = altoMax / proporcion;
+    }
+    final grupo = ih + altoRotulo - solape;
+    final top = arriba + math.max(0.0, (fondo - arriba - grupo) / 2);
+    return (
+      ilustracion: Rect.fromLTWH(g.panel.center.dx - iw / 2, top, iw, ih),
+      rotulo: Rect.fromLTWH(
+          g.panel.left + g.panel.width * 0.03, top + grupo - altoRotulo, g.panel.width * 0.94, altoRotulo),
+    );
+  }
+
+  /// Panel de cristal (sin la pestaña) de una carpeta de tamaño [s].
+  static Rect panelDe(Size s, {bool pestanaIzquierda = false, double? unidad}) =>
+      _Geometria(s, pestanaIzquierda, unidad).panel;
+}
+
+/// Ilustración de una carpeta: la imagen entera, sin deformar ni recortar.
+class IlustracionCarpeta extends StatelessWidget {
+  const IlustracionCarpeta({super.key, required this.imagen, required this.icono});
+
+  final String imagen;
+  final IconData icono;
+
+  /// Tamaño en píxeles de cada ilustración (comprobado por la prueba
+  /// «ilustraciones de portada»).
+  static const tamanoIlustracion = <String, Size>{
+    'assets/portada/ilu_compra.png': Size(537, 320),
+    'assets/portada/ilu_dietaActual.png': Size(885, 492),
+    'assets/portada/ilu_evolucion.png': Size(603, 461),
+    'assets/portada/ilu_informes.png': Size(692, 293),
+    'assets/portada/ilu_misDietas.png': Size(540, 290),
+    'assets/portada/ilu_perfil.png': Size(771, 397),
+    'assets/portada/ilu_suplementacion.png': Size(594, 308),
+  };
+
+  /// Alto / ancho de la ilustración.
+  static double proporcionDe(String imagen) {
+    final t = tamanoIlustracion[imagen] ?? const Size(16, 9);
+    return t.height / t.width;
+  }
+
+  @override
+  Widget build(BuildContext context) => Image.asset(
+        imagen,
         fit: BoxFit.contain,
         filterQuality: FilterQuality.medium,
         excludeFromSemantics: true,
-        errorBuilder: (context, error, pila) => FittedBox(child: Icon(carpeta.icono, color: Colors.white)),
+        errorBuilder: (context, error, pila) => FittedBox(child: Icon(icono, color: Colors.white)),
       );
 }
 
