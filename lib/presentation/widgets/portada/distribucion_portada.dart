@@ -104,7 +104,7 @@ class DistribucionPortada {
       double w, double h, double arriba, double abajo, double x0, double anchoUtil) {
     final m = _c(anchoUtil * 0.03, 8, 40);
     // Separación única entre todas las carpetas (horizontal y vertical).
-    final g = _c(anchoUtil * 0.028, 8, 26);
+    final g = _c(anchoUtil * 0.04, 12, 36);
     final util = h - arriba - abajo;
     final boton = _c(math.min(anchoUtil, util) * 0.12, 48, 72);
     const estadoAlto = 30.0;
@@ -152,15 +152,17 @@ class DistribucionPortada {
     final izq = xc - cw / 2, der = xc + cw / 2;
     final y1 = cab.fin + g * 0.3;
     final sup = (cw - g) / 2;
-    // Fila superior: el 27 % del alto, o más en pantallas anchas para que
-    // PERFIL e INFORMES no queden como tiras (ancho ≤ 2,3 × alto).
-    final h1 = math.min(math.max(esp.disponible * 0.27, sup / 2.3), esp.disponible * 0.34);
-    final h2 = esp.disponible - h1 - g;
+    // Fila superior: hasta el 30 % del alto, sin pasar de casi cuadrada.
+    final h1 = math.min(esp.disponible * 0.30, sup * 0.92);
     final y2 = y1 + h1 + g;
-    final lado = cw * 0.285;
+    // Carpetas laterales lo más cuadradas posible (alto entre 0,9 y 1,3 veces
+    // el ancho); bajo la fila central queda el núcleo IA, que recibe el
+    // espacio sobrante.
+    final lado = cw * 0.27;
     final centro = cw - 2 * lado - 2 * g;
-    final hl = (h2 - g) / 2;
-    final dieta = h2 * 0.60;
+    final resto = esp.disponible - h1 - 2 * g;
+    final hl = ((resto - g - esp.disponible * 0.20) / 2).clamp(lado * 0.9, lado * 1.3);
+    final h2 = 2 * hl + g;
     final carpetas = <Carpeta, Rect>{
       Carpeta.perfil: Rect.fromLTWH(izq, y1, sup, h1),
       Carpeta.informes: Rect.fromLTWH(der - sup, y1, sup, h1),
@@ -168,11 +170,13 @@ class DistribucionPortada {
       Carpeta.compra: Rect.fromLTWH(izq, y2 + hl + g, lado, hl),
       Carpeta.misDietas: Rect.fromLTWH(der - lado, y2, lado, hl),
       Carpeta.evolucion: Rect.fromLTWH(der - lado, y2 + hl + g, lado, hl),
-      Carpeta.dietaActual: Rect.fromLTWH(xc - centro / 2, y2, centro, dieta),
+      Carpeta.dietaActual: Rect.fromLTWH(xc - centro / 2, y2, centro, h2),
     };
-    // Núcleo IA bajo DIETA ACTUAL, ocupando el resto de la columna central.
-    final holograma = Rect.fromLTRB(xc - centro / 2, y2 + dieta + g * 0.3, xc + centro / 2, y2 + h2);
-    final fin = y2 + h2;
+    // Núcleo IA bajo la fila central, centrado, hasta el final de la zona.
+    final finZona = y1 + esp.disponible;
+    final anchoIa = math.min(cw * 0.62, centro * 1.9);
+    final holograma = Rect.fromLTRB(xc - anchoIa / 2, y2 + h2 + g * 0.3, xc + anchoIa / 2, math.max(finZona, y2 + h2 + g * 3));
+    final fin = holograma.bottom;
     final estado = Rect.fromLTWH(xc - cw * 0.45, fin + g * 0.6, cw * 0.9, estadoAlto);
     return DistribucionPortada._(
       modo: ModoPortada.vertical,
@@ -193,7 +197,7 @@ class DistribucionPortada {
       double w, double h, double arriba, double abajo, double x0, double anchoUtil) {
     final util = h - arriba - abajo;
     final m = _c(anchoUtil * 0.025, 10, 48);
-    final g = _c(util * 0.025, 6, 22);
+    final g = _c(util * 0.036, 9, 30);
     final cabeceraAlto = _c(util * 0.21, 52, 170);
     final boton = _c(cabeceraAlto * 0.62, 48, 64);
     const estadoAlto = 28.0;
@@ -202,8 +206,10 @@ class DistribucionPortada {
     var hs = (disponible - 2 * g) / 3;
     hs = math.max(hs, 54);
     final columna = 3 * hs + 2 * g;
-    final centro = math.min(anchoUtil * 0.34, columna * 0.95);
-    final lado = math.min((anchoUtil - 2 * m - centro - 2 * g) / 2, hs * 2.4);
+    // Laterales lo más cuadradas posible (ancho ≤ 1,6 × alto); DIETA ACTUAL
+    // se queda con el ancho restante.
+    final lado = math.min((anchoUtil - 2 * m - anchoUtil * 0.30 - 2 * g) / 2, hs * 1.6);
+    final centro = math.min(anchoUtil - 2 * m - 2 * lado - 2 * g, columna * 1.3);
     final total = 2 * lado + centro + 2 * g;
     final xc = x0 + anchoUtil / 2;
     final izq = xc - total / 2;

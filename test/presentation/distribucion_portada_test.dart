@@ -113,7 +113,11 @@ void main() {
         // Sin huecos gigantes entre la marca y las carpetas.
         expect(p.top - d.cabecera.bottom, lessThan(s.height * 0.12), reason: 'hueco bajo la marca');
         // Carpetas laterales agrandadas en vertical (más altas que anchas).
-        if (s.height > s.width) expect(izq.height, greaterThan(izq.width), reason: 'laterales altas');
+        // Carpetas laterales lo más cuadradas posible.
+        for (final k in [Carpeta.suplementacion, Carpeta.compra, Carpeta.misDietas, Carpeta.evolucion]) {
+          final r = d.carpetas[k]!;
+          expect(r.height / r.width, inInclusiveRange(0.85, 1.35), reason: '$k no es casi cuadrada (${r.size})');
+        }
         expect(p.width, greaterThan(izq.width));
         expect(i.left, greaterThan(p.right));
         expect(izq.top, greaterThan(p.bottom));
