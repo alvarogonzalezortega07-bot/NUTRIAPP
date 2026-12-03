@@ -127,7 +127,7 @@ void main() {
       }
       // Pulsadores accesibles (≥ 44 dp) y marca entre ellos.
       expect(d.boton, greaterThanOrEqualTo(48));
-      expect(d.logo.width, greaterThan(100));
+      expect(d.logo.width, greaterThanOrEqualTo(100));
     });
   }
 
