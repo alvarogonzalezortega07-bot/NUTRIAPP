@@ -222,14 +222,14 @@ class DistribucionPortada {
       }
     }
     final sc = e.s;
-    // Lo que aún sobra: aire entre filas (como mucho el 40 % del
+    // Lo que aún sobra: aire entre filas (como mucho el 70 % del
     // alto de una fila lateral) y el resto, abajo.
-    final aire = math.min(e.sobra * 0.6 / 2, 244 * sc * 0.40);
+    final aire = math.min(e.sobra * 0.7 / 2, 244 * sc * 0.70);
     final margenV = math.max(0.0, e.sobra - 2 * aire);
     final x0z = xc - DisenoMatriz.centro * sc;
     // Como en el diseño, las carpetas van justo debajo de la marca; el
     // espacio que sobra queda abajo, donde se ve el suelo del laboratorio.
-    final y0z = cab.fin + margenV * 0.35 - z.top * sc;
+    final y0z = cab.fin + margenV * 0.5 - z.top * sc;
     Rect mapa(Rect r, double dy) => Rect.fromLTRB(x0z + r.left * sc, y0z + r.top * sc + dy, x0z + r.right * sc, y0z + r.bottom * sc + dy);
     double desplazamiento(Carpeta c) => switch (c) {
           Carpeta.perfil || Carpeta.informes => 0,
