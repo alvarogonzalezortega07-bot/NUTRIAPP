@@ -136,7 +136,7 @@ class DistribucionPortada {
 
     // Ancho del contenido y alturas: proporciones del diseño como punto de
     // partida (laterales 0,80; superiores 0,70); si sobra alto, las carpetas
-    // crecen hasta un máximo (laterales 1,35; superiores 1,00) y DIETA
+    // crecen hasta un máximo (laterales 1,45; superiores 1,05) y DIETA
     // ACTUAL nunca supera 1,28 ni deja de ser la mayor.
     ({double cw, double lado, double centro, double sup, double hs, double h1, double dieta, double sobra}) rejilla(
         double fin) {
@@ -153,27 +153,41 @@ class DistribucionPortada {
 
       var cw = math.min(anchoUtil - 2 * m, 1100.0);
       double hs, h1;
-      if (necesario(cw, 0.80, 0.70) > disponible) {
-        var lo = 100.0, hi = cw;
-        for (var i = 0; i < 40; i++) {
-          final mid = (lo + hi) / 2;
-          if (necesario(mid, 0.80, 0.70) > disponible) {
-            hi = mid;
-          } else {
-            lo = mid;
-          }
-        }
-        cw = lo;
+      // Proporciones de partida (las del diseño) y mínimas: en pantallas con
+      // poco alto (tableta en horizontal) las carpetas se ensanchan hasta
+      // 0,64 / 0,56 antes de reducir el ancho del conjunto.
+      const fl0 = 0.80, fs0 = 0.70, flMin = 0.64, fsMin = 0.56;
+      if (necesario(cw, fl0, fs0) > disponible) {
         final (lado, _, sup) = medidas(cw);
-        hs = lado * 0.80;
-        h1 = sup * 0.70;
+        if (necesario(cw, flMin, fsMin) <= disponible) {
+          // Basta con ensanchar: se interpola entre ambas proporciones.
+          final t = (necesario(cw, fl0, fs0) - disponible) /
+              (necesario(cw, fl0, fs0) - necesario(cw, flMin, fsMin));
+          hs = lado * (fl0 - (fl0 - flMin) * t);
+          h1 = sup * (fs0 - (fs0 - fsMin) * t);
+        } else {
+          var lo = 100.0, hi = cw;
+          for (var i = 0; i < 40; i++) {
+            final mid = (lo + hi) / 2;
+            if (necesario(mid, flMin, fsMin) > disponible) {
+              hi = mid;
+            } else {
+              lo = mid;
+            }
+          }
+          cw = lo;
+          final (l2, _, s2) = medidas(cw);
+          hs = l2 * flMin;
+          h1 = s2 * fsMin;
+        }
       } else {
         final (lado, _, sup) = medidas(cw);
-        final base = necesario(cw, 0.80, 0.70);
-        final crece = (sup * 0.30) + 2 * (lado * 0.55);
+        final base = necesario(cw, fl0, fs0);
+        // Máximos en móviles alargados: laterales 1,45 y superiores 1,05.
+        final crece = (sup * 0.35) + 2 * (lado * 0.65);
         final t = math.min(1.0, (disponible - base) / crece);
-        hs = lado * (0.80 + 0.55 * t);
-        h1 = sup * (0.70 + 0.30 * t);
+        hs = lado * (fl0 + 0.65 * t);
+        h1 = sup * (fs0 + 0.35 * t);
       }
       hs = math.max(hs, 54);
       final (lado, centro, sup) = medidas(cw);

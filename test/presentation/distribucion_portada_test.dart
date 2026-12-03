@@ -87,8 +87,8 @@ void main() {
         expect((izq.top - p.bottom - g).abs(), lessThan(0.6), reason: 'hueco vertical');
         // Proporciones próximas al diseño (sin estirar): DIETA ACTUAL no
         // se alarga en vertical y sigue siendo claramente la protagonista.
-        expect(izq.height / izq.width, lessThanOrEqualTo(1.36));
-        expect(p.height / p.width, lessThanOrEqualTo(1.01));
+        expect(izq.height / izq.width, lessThanOrEqualTo(1.46));
+        expect(p.height / p.width, lessThanOrEqualTo(1.06));
         expect(dietaR.height / dietaR.width, lessThanOrEqualTo(1.29), reason: 'DIETA ACTUAL estirada');
         expect(dietaR.height, greaterThanOrEqualTo(izq.height * 1.14), reason: 'DIETA ACTUAL sin protagonismo');
         expect(dietaR.width, greaterThan(izq.width * 1.2));

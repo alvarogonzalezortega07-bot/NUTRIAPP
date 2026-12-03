@@ -65,7 +65,7 @@ enum Carpeta {
   String get etiquetaBarra => switch (this) {
         perfil => 'PERFIL\nNUTRICIONAL',
         informes => 'INFORMES\nCLÍNICOS',
-        suplementacion => 'SUPLEMEN-\nTACIÓN',
+        suplementacion => 'SUPLEMENTACIÓN',
         dietaActual => 'DIETA\nACTUAL',
         misDietas => 'MIS\nDIETAS',
         compra => 'LISTA\nCOMPRA',

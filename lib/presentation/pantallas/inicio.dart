@@ -182,9 +182,10 @@ class PantallaInicio extends StatelessWidget {
 }
 
 /// Rótulos de la portada: texto real, en mayúsculas y con saltos de línea
-/// intencionados (nunca palabras partidas con guion). Las seis carpetas
-/// equivalentes comparten un mismo tamaño, el mayor que cabe en todas;
-/// DIETA ACTUAL, la protagonista, lleva uno mayor ajustado a su tarjeta.
+/// intencionados (nunca palabras partidas con guion). Las tarjetas
+/// equivalentes comparten tamaño (el mayor que cabe en todas): las dos
+/// superiores por un lado y las cuatro laterales por otro; DIETA ACTUAL, la
+/// protagonista, lleva uno mayor ajustado a su tarjeta.
 /// En horizontal los rótulos van en una sola línea.
 ({Map<Carpeta, String> textos, Map<Carpeta, double> tam}) rotulosPortada(DistribucionPortada d) {
   final textos = {
@@ -193,16 +194,26 @@ class PantallaInicio extends StatelessWidget {
           ? c.tituloPortada.replaceAll('\n', ' ')
           : c.tituloPortada,
   };
-  final comun = CarpetaHolografica.tamanoComun({
-    for (final e in d.carpetas.entries)
-      if (e.key != Carpeta.dietaActual) e.key: (textos[e.key]!, e.value.size, e.key == Carpeta.perfil),
-  });
+  // Grupos de tarjetas equivalentes: en vertical, las dos superiores y las
+  // cuatro laterales; en horizontal, las seis laterales (mismo tamaño).
+  final superiores = d.modo == ModoPortada.vertical ? {Carpeta.perfil, Carpeta.informes} : <Carpeta>{};
+  double grupo(bool Function(Carpeta) en) => CarpetaHolografica.tamanoComun({
+        for (final e in d.carpetas.entries)
+          if (e.key != Carpeta.dietaActual && en(e.key)) e.key: (textos[e.key]!, e.value.size, e.key == Carpeta.perfil),
+      });
+  final lateral = grupo((c) => !superiores.contains(c));
+  // Las superiores son mayores, pero su rótulo no pasa de 1,3 veces el lateral.
+  final arriba = superiores.isEmpty ? lateral : math.min(grupo(superiores.contains), lateral * 1.3);
+  final comun = lateral;
   final dietaCabe = CarpetaHolografica.tamanoQueCabe(
       textos[Carpeta.dietaActual]!, d.carpetas[Carpeta.dietaActual]!.size);
-  final dieta = math.min(dietaCabe, comun * 1.6).clamp(math.min(dietaCabe, comun * 1.15), 40.0).toDouble();
+  final dieta = math.min(dietaCabe, math.max(arriba, comun) * 1.5).clamp(math.min(dietaCabe, arriba * 1.1), 40.0).toDouble();
   return (
     textos: textos,
-    tam: {for (final c in d.carpetas.keys) c: c == Carpeta.dietaActual ? dieta : comun},
+    tam: {
+      for (final c in d.carpetas.keys)
+        c: c == Carpeta.dietaActual ? dieta : (superiores.contains(c) ? arriba : comun),
+    },
   );
 }
 
