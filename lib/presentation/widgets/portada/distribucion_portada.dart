@@ -200,14 +200,16 @@ class DistribucionPortada {
       double w, double h, double arriba, double abajo, double x0, double anchoUtil) {
     final util = h - arriba - abajo;
     final m = _c(anchoUtil * 0.025, 10, 48);
-    final g = _c(util * 0.036, 9, 30);
     final cabeceraAlto = _c(util * 0.21, 52, 170);
+    // Separación amplia, salvo que impida carpetas de al menos 54 dp de alto
+    // (móviles en horizontal).
+    final g = math.max(6.0, math.min(_c(util * 0.036, 9, 30), (util - cabeceraAlto - 28 - 3 * 54) / 3));
     final boton = _c(cabeceraAlto * 0.62, 48, 64);
     const estadoAlto = 28.0;
 
     final disponible = util - cabeceraAlto - estadoAlto - g;
     var hs = (disponible - 2 * g) / 3;
-    hs = math.max(hs, 50);
+    hs = math.max(hs, 54);
     final columna = 3 * hs + 2 * g;
     // Laterales lo más cuadradas posible (ancho ≤ 1,6 × alto); DIETA ACTUAL
     // se queda con el ancho restante.
