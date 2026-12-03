@@ -83,23 +83,23 @@ class _PintorBarra extends CustomPainter {
   @override
   void paint(Canvas canvas, Size s) {
     final r = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(alto * 0.36));
-    const neon = SweepGradient(
-      center: Alignment.center,
+    // Como el diseño: filo cian luminoso con resplandor ámbar en los extremos.
+    const neon = LinearGradient(
       colors: [
+        Color(0xFFFFB347),
         Color(0xFF3FE6FF),
-        Color(0xFF7CFF4F),
+        Color(0xFF8CF3FF),
         Color(0xFF3FE6FF),
-        Color(0xFFFFA63D),
-        Color(0xFF3FE6FF),
+        Color(0xFFFFB347),
       ],
-      stops: [0.0, 0.12, 0.5, 0.62, 1.0],
+      stops: [0.0, 0.16, 0.5, 0.84, 1.0],
     );
     final rect = Offset.zero & s;
     canvas.drawRRect(
         r,
         Paint()
           ..shader = neon.createShader(rect)
-          ..maskFilter = MaskFilter.blur(BlurStyle.outer, alto * 0.14));
+          ..maskFilter = MaskFilter.blur(BlurStyle.outer, alto * 0.18));
     canvas.drawRRect(
         r,
         Paint()
@@ -125,7 +125,7 @@ class _PintorBarra extends CustomPainter {
         r,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2
+          ..strokeWidth = 2.6
           ..shader = neon.createShader(rect));
     canvas.drawRRect(
         r.deflate(2.2),
