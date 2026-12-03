@@ -37,7 +37,7 @@ void main() {
       final abajo = abajoPara(s);
       final d = DistribucionPortada.calcular(s, arriba: 24, abajo: abajo);
       final util = s.height - 24 - abajo;
-      expect(d.modo, s.height > s.width || util >= 480 ? ModoPortada.vertical : ModoPortada.horizontal);
+      expect(d.modo, s.height > s.width || util >= 480 ? isNot(ModoPortada.horizontal) : ModoPortada.horizontal);
       // Sin desplazamiento: todo cabe en la pantalla.
       expect(d.alto, s.height, reason: 'no debe hacer falta desplazar');
       final cajas = d.carpetas.values.toList();
@@ -82,8 +82,20 @@ void main() {
             reason: '${c.key} deformada respecto al diseño');
       }
       final dietaR = d.carpetas[Carpeta.dietaActual]!;
-      expect(dietaR.left, greaterThan(izq.right), reason: 'hueco columna izquierda');
-      expect(der.left, greaterThan(dietaR.right), reason: 'hueco columna derecha');
+      if (d.modo == ModoPortada.movil) {
+        // Filas de dos: PERFIL/INFORMES, SUPLEMENTACIÓN/MIS DIETAS, DIETA
+        // ACTUAL con la plataforma y LISTA/EVOLUCIÓN, de arriba abajo.
+        final p = d.carpetas[Carpeta.perfil]!, c2 = d.carpetas[Carpeta.compra]!;
+        expect(izq.top, greaterThan(p.bottom));
+        expect(dietaR.top, greaterThan(izq.bottom));
+        expect(c2.top, greaterThan(d.holograma.top));
+        expect(izq.right, lessThan(s.width / 2));
+        expect(der.left, greaterThan(s.width / 2));
+        expect(d.lienzo, isNull);
+      } else {
+        expect(dietaR.left, greaterThan(izq.right), reason: 'hueco columna izquierda');
+        expect(der.left, greaterThan(dietaR.right), reason: 'hueco columna derecha');
+      }
       expect(dietaR.width, greaterThan(izq.width * 1.2));
       if (d.modo == ModoPortada.vertical) {
         final p = d.carpetas[Carpeta.perfil]!, i = d.carpetas[Carpeta.informes]!;
