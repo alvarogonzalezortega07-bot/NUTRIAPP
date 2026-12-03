@@ -114,7 +114,7 @@ void main() {
         final huecoEntre = s.width - 2 * (d.margenBotones + 2.18 * d.boton);
         expect(d.logo.width <= huecoEntre || d.logo.top + d.logo.height * 0.29 >= finBotones - 1, isTrue,
             reason: 'marca encima de los pulsadores');
-        expect(d.lienzo, isNotNull);
+        if (d.lienzo != null) expect(d.lienzo!.width, greaterThanOrEqualTo(s.width * 0.98));
       }
       // Pulsadores accesibles (≥ 44 dp) y marca entre ellos.
       expect(d.boton, greaterThanOrEqualTo(48));

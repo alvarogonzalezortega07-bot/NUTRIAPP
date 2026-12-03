@@ -275,7 +275,9 @@ class DistribucionPortada {
       separacion: g,
       separacionVertical: g2,
       escala: sc,
-      lienzo: lienzo,
+      // Solo si el lienzo cubre todo el ancho (si no, se verían sus bordes):
+      // en pantallas apaisadas se usa el fondo común, con su decoración a los lados.
+      lienzo: lienzo.width >= w * 0.98 ? lienzo : null,
     );
   }
 
