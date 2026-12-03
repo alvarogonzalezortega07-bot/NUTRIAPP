@@ -1,0 +1,16 @@
+rules_version = '2';
+
+// Archivos de cada cuenta (documentos clínicos originales y datos grandes):
+// solo su dueño. Las copias diarias (backups/) no son accesibles desde la app.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /users/{uid}/{ruta=**} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow write: if request.auth != null && request.auth.uid == uid
+        && request.resource.size < 60 * 1024 * 1024;
+    }
+    match /{todo=**} {
+      allow read, write: if false;
+    }
+  }
+}

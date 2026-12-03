@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// NUTRIAPP: cada cuenta solo accede a su propio espacio (users/{uid}).
+// El servidor (funciones con credenciales de administrador) no pasa por
+// estas reglas; el cliente, siempre.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function propia(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      // Ficha de la cuenta: la lee y edita su dueño; nunca otra cuenta.
+      allow read: if propia(uid);
+      allow delete: if false; // la eliminación de la cuenta la hace el servidor
+      allow create, update: if propia(uid)
+        && request.resource.data.keys().hasOnly(['creado', 'actualizado', 'nombre', 'correoContacto', 'idioma', 'migracionLocal', 'dispositivos'])
+        && request.resource.data.size() <= 7;
+
+      // Documentos de datos (perfil, dietas, evolución, ajustes…). Cada
+      // escritura lleva versión creciente: no se pisa una versión más nueva.
+      match /docs/{docId} {
+        allow read: if propia(uid);
+        allow create: if propia(uid) && docValido() && request.resource.data.version == 1;
+        allow update: if propia(uid) && docValido()
+          && request.resource.data.version == resource.data.version + 1;
+        allow delete: if false; // el borrado es lógico (campo «borrado»)
+      }
+
+      // Registro de copias diarias: solo lectura para el usuario; lo escribe
+      // el servidor.
+      match /copias/{copiaId} {
+        allow read: if propia(uid);
+        allow write: if false;
+      }
+
+      // Solicitudes de restauración (las procesa el servidor).
+      match /restauraciones/{id} {
+        allow read: if propia(uid);
+        allow create: if propia(uid)
+          && request.resource.data.keys().hasOnly(['copia', 'solicitada', 'estado'])
+          && request.resource.data.estado == 'pendiente';
+        allow update, delete: if false;
+      }
+    }
+
+    function docValido() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['contenido', 'archivo', 'sha256', 'version', 'actualizado', 'dispositivo', 'borrado'])
+        && d.version is int
+        && d.actualizado is timestamp
+        && d.dispositivo is string && d.dispositivo.size() <= 64
+        && d.borrado is bool
+        && (!('contenido' in d) || (d.contenido is string && d.contenido.size() <= 900000));
+    }
+
+    // Todo lo demás (operaciones, incidencias, otras cuentas): denegado.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

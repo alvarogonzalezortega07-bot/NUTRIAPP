@@ -1,0 +1,89 @@
+name: Firebase NUTRIAPP
+
+# Servidor: reglas de seguridad por cuenta, copias diarias y restauración.
+# Las pruebas usan los emuladores oficiales con cuentas ficticias A y B
+# (sin datos reales). El despliegue solo ocurre si existe el secreto
+# FIREBASE_SERVICE_ACCOUNT (lo crea el usuario en GitHub; nunca en el código).
+
+on:
+  push:
+    branches: [main]
+    paths: ['firebase/**', '.github/workflows/firebase.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: firebase-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: firebase
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Dependencias
+        run: cd functions && npm install --no-audit --no-fund 2>&1 | tail -n 5
+      - name: Pruebas con emuladores (reglas, copias, restauración, aislamiento)
+        id: pruebas
+        run: |
+          mkdir -p ../fb-logs
+          npx --yes firebase-tools@13 emulators:exec --only auth,firestore,storage --project demo-nutriapp \
+            "cd functions && npm test" 2>&1 | tee ../fb-logs/pruebas.log
+      - name: Publicar resultado en la rama firebase-status
+        if: always()
+        env:
+          RES: ${{ steps.pruebas.outcome }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        working-directory: .
+        run: |
+          mkdir -p /tmp/fb && cp fb-logs/*.log /tmp/fb/ 2>/dev/null || true
+          cd /tmp/fb
+          printf '# Firebase\ncommit: %s\nejecucion: %s\npruebas: %s\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$RES" > STATUS.md
+          git init -q && git checkout -q -b firebase-status && git add -A
+          git -c user.name=CI -c user.email=ci@nutriapp.local commit -qm "Firebase $GITHUB_RUN_NUMBER $GITHUB_SHA"
+          git push -fq "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" firebase-status
+
+  desplegar:
+    needs: pruebas
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: firebase
+    env:
+      HAY_CUENTA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' && 'si' || 'no' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Desplegar reglas y funciones
+        if: env.HAY_CUENTA == 'si'
+        env:
+          CUENTA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$CUENTA" > "$RUNNER_TEMP/cuenta.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/cuenta.json"
+          PROYECTO=$(python3 -c "import json,os;print(json.load(open(os.environ['GOOGLE_APPLICATION_CREDENTIALS']))['project_id'])")
+          cd functions && npm install --no-audit --no-fund --omit=dev 2>&1 | tail -n 3 && cd ..
+          npx --yes firebase-tools@13 deploy --only firestore:rules,storage,functions --project "$PROYECTO" --force --non-interactive
+          rm -f "$RUNNER_TEMP/cuenta.json"
+      - name: Sin credenciales
+        if: env.HAY_CUENTA != 'si'
+        run: echo "Falta el secreto FIREBASE_SERVICE_ACCOUNT: no se despliega (las pruebas sí se ejecutan)."
