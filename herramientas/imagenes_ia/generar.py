@@ -78,7 +78,10 @@ def main():
     pipe = StableDiffusionPipeline.from_pretrained(
         os.environ.get("MODELO", "Lykon/dreamshaper-8"), torch_dtype=torch.float32, safety_checker=None
     )
-    pipe.scheduler = DPMSolverMultistepScheduler.from_config(pipe.scheduler.config, use_karras_sigmas=True)
+    pipe.scheduler = DPMSolverMultistepScheduler.from_config(
+        pipe.scheduler.config, algorithm_type="dpmsolver++", solver_order=2, use_karras_sigmas=True,
+        final_sigmas_type="zero",
+    )
     pipe.set_progress_bar_config(disable=True)
     up = ampliador()
     lado = int(os.environ.get("LADO", "576"))
