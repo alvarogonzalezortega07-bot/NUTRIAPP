@@ -58,6 +58,18 @@ class CarpetaHolografica extends StatefulWidget {
 
   static String imagenDe(Carpeta c) => 'assets/portada/esc_${c.name}.jpg';
 
+  /// Punto de la imagen que debe quedar a la vista al recortarla a la forma
+  /// de cada carpeta (donde está el motivo principal de cada escena IA).
+  static Alignment encuadreDe(Carpeta c) => switch (c) {
+        Carpeta.perfil => const Alignment(0, -0.55),
+        Carpeta.informes => const Alignment(0, 0.15),
+        Carpeta.suplementacion => const Alignment(0, -0.2),
+        Carpeta.misDietas => const Alignment(0, 0.1),
+        Carpeta.compra => const Alignment(0, -0.1),
+        Carpeta.evolucion => const Alignment(0, 0.1),
+        _ => const Alignment(0, -0.05),
+      };
+
   /// Estilo único de los rótulos de la portada.
   static TextStyle estiloRotulo(double tam, {bool cursiva = false}) => TextStyle(
         fontFamily: 'Montserrat',
@@ -178,6 +190,7 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                 rect: sitio.ilustracion.shift(Offset(0, dy)),
                 child: IlustracionCarpeta(
                   imagen: CarpetaHolografica.imagenDe(w0.carpeta),
+                  encuadre: CarpetaHolografica.encuadreDe(w0.carpeta),
                   icono: w0.carpeta.icono,
                   radio: sitio.radio,
                   sombraDesde: ((sitio.rotulo.top - sitio.ilustracion.top) / sitio.ilustracion.height - 0.14)
@@ -222,6 +235,7 @@ class IlustracionCarpeta extends StatelessWidget {
   const IlustracionCarpeta({
     super.key,
     required this.imagen,
+    this.encuadre = const Alignment(0, -0.15),
     required this.icono,
     required this.radio,
     required this.sombraDesde,
@@ -229,6 +243,7 @@ class IlustracionCarpeta extends StatelessWidget {
   });
 
   final String imagen;
+  final Alignment encuadre;
   final IconData icono;
   final double radio;
   final double sombraDesde;
@@ -244,7 +259,7 @@ class IlustracionCarpeta extends StatelessWidget {
           fit: BoxFit.cover,
           // El motivo de cada imagen está centrado: se recorta un poco más
           // por abajo para que quede por encima del rótulo.
-          alignment: const Alignment(0, -0.15),
+          alignment: encuadre,
           filterQuality: FilterQuality.medium,
           excludeFromSemantics: true,
           errorBuilder: (context, error, pila) =>

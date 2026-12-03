@@ -244,7 +244,10 @@ double unidadPortada(DistribucionPortada d) =>
   final tam = <Carpeta, double>{};
   for (final c in d.carpetas.keys) {
     if (c == Carpeta.dietaActual) {
-      tam[c] = math.min(cabe[c]! * 0.82, math.max(minLat, minSup) * 1.5);
+      // Algo más pequeño que lo que cabe; en horizontal las laterales tienen
+      // rótulos de una línea muy pequeños y DIETA ACTUAL puede crecer más.
+      final tope = d.modo == ModoPortada.horizontal ? 2.4 : 1.5;
+      tam[c] = math.min(cabe[c]! * 0.82, math.max(minLat, minSup) * tope);
     } else {
       final base = superiores.contains(c) ? minSup : minLat;
       tam[c] = math.min(cabe[c]!, base * 1.4);
