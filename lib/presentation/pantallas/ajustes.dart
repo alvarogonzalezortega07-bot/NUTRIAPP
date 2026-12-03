@@ -479,8 +479,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                     const SizedBox(width: 12),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(18),
-                      child: Image.asset('assets/portada/ajustes_holograma.png',
-                          width: 220, fit: BoxFit.contain, excludeFromSemantics: true),
+                      child: Image.asset('assets/portada/esc_perfil.jpg',
+                          width: 220, height: 150, fit: BoxFit.cover, excludeFromSemantics: true),
                     ),
                   ],
                 ])),

@@ -221,7 +221,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
             opciones: _menu,
             seleccion: _pestana,
             alElegir: (i) => setState(() => _pestana = i),
-            imagen: 'assets/portada/perfil_holograma.png',
+            imagen: 'assets/portada/esc_perfil.jpg',
             contenido: GestureDetector(
             key: const Key('deslizar_perfil'),
             behavior: HitTestBehavior.translucent,
