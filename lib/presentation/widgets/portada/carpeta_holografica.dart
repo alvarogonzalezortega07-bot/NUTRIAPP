@@ -245,14 +245,23 @@ class CarpetaHolografica extends StatefulWidget {
         ? medida.bottom - h
         : (h <= medida.height || arriba ? medida.center.dy - h / 2 : medida.top);
     var ilustracion = Rect.fromLTWH(x, y, w, h);
+    var zona = zonaDibujo;
     if (carpeta == Carpeta.evolucion) {
-      // A todo el ancho de la carpeta, con el título como límite superior;
-      // si sobra alto, el dibujo baja hasta el fondo.
-      final we = cara.width, he = we * tam.height / tam.width;
-      ilustracion = Rect.fromLTWH(cara.left, math.max(zonaDibujo.top, zonaDibujo.bottom - he), we, he);
+      // COMPLETO y centrado bajo el título (se ve la base), lo más grande
+      // que cabe a lo ancho de la carpeta.
+      final e = math.min(zonaDibujo.width / tam.width, zonaDibujo.height / tam.height);
+      ilustracion = Rect.fromCenter(center: zonaDibujo.center, width: tam.width * e, height: tam.height * e);
+    } else if (carpeta == Carpeta.informes) {
+      // A todo el ancho de la carpeta y hacia abajo, hasta el título.
+      final e = zonaDibujo.width / tam.width, he = tam.height * e;
+      ilustracion = Rect.fromLTWH(zonaDibujo.left, he <= zonaDibujo.height ? zonaDibujo.bottom - he : zonaDibujo.top,
+          zonaDibujo.width, he);
+    } else if (carpeta == Carpeta.perfil) {
+      final r = _perfilSinAdn(s, tam, Rect.fromLTRB(cara.left, cara.top + m, cara.right - m, zonaDibujo.bottom));
+      ilustracion = r.ilustracion;
+      zona = Rect.fromLTRB(r.visibleIzquierda, zonaDibujo.top, zonaDibujo.right, zonaDibujo.bottom);
     }
-    if (carpeta == Carpeta.perfil) ilustracion = _perfilSobreAdn(s, tam);
-    return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, zona: zonaDibujo, radio: cara.shortestSide * 0.1);
+    return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, zona: zona, radio: cara.shortestSide * 0.1);
   }
 
   /// Tamaño en píxeles de cada ilustración exacta (`ilu_<c>.webp`).
@@ -266,22 +275,22 @@ class CarpetaHolografica extends StatefulWidget {
     Carpeta.evolucion: Size(786, 908),
   };
 
-  /// PERFIL: el dibujo se amplía y se desplaza a la izquierda hasta que su
-  /// hélice de ADN coincide con la que ya trae el marco (una sola hélice).
-  /// Hélice del marco, en fracciones del cuerpo: x 0,069–0,228, y 0,204–0,790
-  /// (medida en carpetas_vacias.jpg); hélice del dibujo, en fracciones de
-  /// ilu_perfil.webp: x 0,085–0,254, y 0,149–0,777.
-  static Rect _perfilSobreAdn(Size s, Size tam) {
+  /// PERFIL: el dibujo se ve COMPLETO (cabeza y pies) por encima del título,
+  /// a la derecha de la hélice de ADN del marco; la hélice propia del dibujo
+  /// (su 27 % izquierdo) queda oculta, así solo se ve una.
+  /// Hélice del marco, en fracciones del cuerpo: x 0,069–0,228 (medida en
+  /// carpetas_vacias.jpg); hélice del dibujo: x 0–0,27 de ilu_perfil.webp.
+  static ({Rect ilustracion, double visibleIzquierda}) _perfilSinAdn(Size s, Size tam, Rect hueco) {
     final p = PiezaCarpeta.de(Carpeta.perfil);
     final bw = p.referencia.width, bh = p.referencia.height;
     final k = math.min(s.width / bw, s.height / bh);
-    double mx(double f) => PiezaCarpeta.mapear(f * bw, bw, s.width, k);
-    double my(double f) => PiezaCarpeta.mapear(f * bh, bh, s.height, k);
-    final arriba = my(0.204), abajo = my(0.790);
-    final h = (abajo - arriba) / (0.777 - 0.149);
-    final w = h * tam.width / tam.height;
-    final centroAdn = (mx(0.069) + mx(0.228)) / 2;
-    return Rect.fromLTWH(centroAdn - w * (0.085 + 0.254) / 2, arriba - h * 0.149, w, h);
+    final izquierda = PiezaCarpeta.mapear(0.235 * bw, bw, s.width, k);
+    const oculto = 0.27;
+    final r = Rect.fromLTRB(izquierda, hueco.top, hueco.right, hueco.bottom);
+    final e = math.min(r.width / (tam.width * (1 - oculto)), r.height / tam.height);
+    final w = tam.width * e, h = tam.height * e;
+    final visible = r.center.dx - w * (1 - oculto) / 2;
+    return (ilustracion: Rect.fromLTWH(visible - w * oculto, r.center.dy - h / 2, w, h), visibleIzquierda: visible);
   }
 
   /// SUPLEMENTACIÓN: una sola palabra larga en una carpeta estrecha; se

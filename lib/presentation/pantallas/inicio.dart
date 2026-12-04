@@ -24,7 +24,7 @@ String tituloDietaDelMes(DateTime fecha) =>
     'DIETA - ${_meses[fecha.month - 1]} ${fecha.year}';
 
 /// Robot asistente IA del diseño de DIETA ACTUAL.
-const recursoRobotIa = 'assets/portada/robot_ia.png';
+const recursoRobotIa = 'assets/portada/robot_ia.webp';
 
 /// Paneles de datos de la carpeta PERFIL (como en su diseño): IMC y masa
 /// magra calculados con el motor a partir del perfil guardado. Sin datos no
@@ -245,10 +245,12 @@ class PantallaInicio extends StatelessWidget {
                     Positioned(
                       // Tamaño según el lado menor: igual de discreto en
                       // vertical que en la carpeta ancha de la tableta.
-                      left: r.right - r.shortestSide * 0.27 * 0.80,
-                      top: r.top - r.shortestSide * 0.27 * 0.30,
-                      width: r.shortestSide * 0.27,
-                      height: r.shortestSide * 0.27 * 1.15,
+                      // Robot COMPLETO (cabeza, brazos, cuerpo y antena; el de
+                      // INFORMES, 417 × 436) saludando desde la esquina.
+                      left: r.right - r.shortestSide * 0.30 * 0.72,
+                      top: r.top - r.shortestSide * 0.30 * 0.42,
+                      width: r.shortestSide * 0.30,
+                      height: r.shortestSide * 0.30 * 436 / 417,
                       child: IgnorePointer(
                         child: Image.asset(recursoRobotIa,
                             fit: BoxFit.contain,

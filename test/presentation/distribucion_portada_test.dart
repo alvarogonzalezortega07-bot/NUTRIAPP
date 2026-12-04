@@ -172,22 +172,29 @@ void main() {
             sitio.ilustracion.width >= z.width * 1.299 ||
             sitio.ilustracion.height >= z.height * 1.119;
         // (PERFIL se coloca por su hélice de ADN sobre la del marco.)
-        if (c.key != Carpeta.perfil && c.key != Carpeta.evolucion) {
+        if (!const {Carpeta.perfil, Carpeta.evolucion, Carpeta.informes}.contains(c.key)) {
           expect(sitio.ilustracion.height, lessThanOrEqualTo(z.height * (c.key == Carpeta.dietaActual ? 1.251 : 1.121)), reason: '$nombre: dibujo demasiado recortado');
         }
         if (!CarpetaHolografica.tituloArriba(c.key)) {
           expect(z.bottom, lessThanOrEqualTo(sitio.rotulo.top + 0.01), reason: '$nombre: el dibujo pisa el título');
         }
         if (c.key == Carpeta.evolucion) {
-          expect(sitio.ilustracion.width, closeTo(cara.width, 0.01), reason: '$nombre: EVOLUCIÓN no llena el ancho');
-          expect(sitio.ilustracion.top, greaterThanOrEqualTo(sitio.rotulo.bottom - 0.01), reason: '$nombre: tapa el título');
-          expect(sitio.zona.top, greaterThanOrEqualTo(sitio.rotulo.bottom - 0.01), reason: '$nombre: zona bajo el título');
+          // Completo y centrado bajo el título.
+          expect(dentro(sitio.ilustracion, sitio.zona.inflate(0.01)), isTrue, reason: '$nombre: EVOLUCIÓN incompleta');
+          expect(sitio.zona.top, greaterThanOrEqualTo(sitio.rotulo.bottom - 0.01), reason: '$nombre: tapa el título');
+          expect(sitio.ilustracion.center.dx, closeTo(cara.center.dx, 0.01));
+        } else if (c.key == Carpeta.informes) {
+          expect(sitio.ilustracion.width, closeTo(cara.width, 0.01), reason: '$nombre: INFORMES no llena el ancho');
         } else if (c.key != Carpeta.perfil) {
           expect(llena, isTrue, reason: '$nombre: la ilustración no llena la carpeta');
           expect(sitio.ilustracion.center.dx, closeTo(cara.center.dx, 0.01), reason: '$nombre: no centrada');
         } else {
-          expect(sitio.ilustracion.height, greaterThan(z.height), reason: '$nombre: PERFIL no se amplía');
-          expect(sitio.ilustracion.center.dx, lessThan(cara.center.dx), reason: '$nombre: PERFIL no va a la izquierda');
+          // PERFIL completo por encima del título, sin su hélice (oculta a
+          // la izquierda de la zona visible).
+          expect(sitio.ilustracion.top, greaterThanOrEqualTo(cara.top - 0.01), reason: '$nombre: cabeza cortada');
+          expect(sitio.ilustracion.bottom, lessThanOrEqualTo(sitio.zona.bottom + 0.01), reason: '$nombre: pies cortados');
+          expect(sitio.ilustracion.right, lessThanOrEqualTo(cara.right + 0.01));
+          expect(sitio.zona.left, greaterThan(sitio.ilustracion.left), reason: '$nombre: se ve la hélice del dibujo');
         }
         expect(sitio.cara, cara);
         expect(cara.width, greaterThanOrEqualTo(tam.width * 0.85), reason: '$nombre: cara estrecha');
