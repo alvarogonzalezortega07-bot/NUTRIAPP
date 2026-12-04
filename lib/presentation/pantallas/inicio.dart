@@ -33,7 +33,7 @@ const carpetasPortada = [
 ];
 
 /// Recursos gráficos de la portada (para precargarlos en pruebas y capturas).
-const recursosPortada = [
+final recursosPortada = [
   'assets/portada/m_logo.png',
   'assets/portada/boton_inicio.png',
   'assets/portada/boton_avisos.png',

@@ -31,9 +31,9 @@ class ColoresCarpeta {
 /// Pieza EXACTA de las imágenes del usuario para una carpeta:
 /// - el marco (carpeta vacía con sus enredaderas y adornos) recortado de
 ///   herramientas/referencia/carpetas_vacias.jpg, ampliado y sin fondo
-///   (assets/portada/carpeta_<c>.webp);
+///   (`assets/portada/carpeta_<c>.webp`);
 /// - la ilustración recortada de ilustraciones_sueltas.jpg
-///   (assets/portada/ilu_<c>.webp).
+///   (`assets/portada/ilu_<c>.webp`).
 class PiezaCarpeta {
   const PiezaCarpeta(this.cuerpo, this.cara, this.referencia);
 
