@@ -159,7 +159,7 @@ void main() {
     });
   }
 
-  test('imágenes de las carpetas: JPEG de al menos 1024 px', () {
+  test('imágenes de las carpetas: JPEG ampliados (≥ 680 px)', () {
     for (final c in Carpeta.values) {
       final ruta = CarpetaHolografica.imagenDe(c);
       final f = File(ruta);
@@ -181,7 +181,9 @@ void main() {
         }
         i += 2 + largo;
       }
-      expect(math.min(ancho, alto), greaterThanOrEqualTo(1024), reason: ruta);
+      // Ilustraciones del diseño de referencia ampliadas ×4 (Real-ESRGAN).
+      expect(math.max(ancho, alto), greaterThanOrEqualTo(680), reason: ruta);
+      expect(math.min(ancho, alto), greaterThanOrEqualTo(470), reason: ruta);
     }
     for (final n in ['perfil', 'informes', 'suplementacion', 'dietaActual', 'misDietas', 'compra', 'evolucion']) {
       expect(File('assets/portada/esc_$n.jpg').existsSync(), isTrue, reason: 'falta esc_$n.jpg');

@@ -138,27 +138,42 @@ class PintorNucleoIa extends CustomPainter {
         Paint()
           ..shader = RadialGradient(colors: [_cian.withValues(alpha: 0.55 * k), Colors.transparent])
               .createShader(Rect.fromCircle(center: c, radius: rc * 1.8)));
-    final hex = Path();
-    for (var i = 0; i < 6; i++) {
-      final a = math.pi / 6 + i * math.pi / 3;
-      final p = c + Offset(math.cos(a) * rc, math.sin(a) * rc);
-      i == 0 ? hex.moveTo(p.dx, p.dy) : hex.lineTo(p.dx, p.dy);
+    // Chip «IA» cuadrado con patillas, como en el diseño de referencia.
+    final lado = rc * 1.55;
+    final chip = RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: lado, height: lado), Radius.circular(lado * 0.16));
+    final patilla = Paint()
+      ..strokeWidth = math.max(1.4, rc * 0.07)
+      ..strokeCap = StrokeCap.round
+      ..color = Color.lerp(_cian, Colors.white, 0.35)!;
+    for (var i = 0; i < 4; i++) {
+      final t = -0.3 + i * 0.2;
+      final d = lado * t;
+      final l = lado * 0.5, e = lado * 0.66;
+      canvas.drawLine(c + Offset(d, -l), c + Offset(d, -e), patilla);
+      canvas.drawLine(c + Offset(d, l), c + Offset(d, e), patilla);
+      canvas.drawLine(c + Offset(-l, d), c + Offset(-e, d), patilla);
+      canvas.drawLine(c + Offset(l, d), c + Offset(e, d), patilla);
     }
-    hex.close();
-    canvas.drawPath(
-        hex,
+    canvas.drawRRect(
+        chip,
         Paint()
           ..shader = const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xFF1A8FE0), Color(0xFF07306E)],
-          ).createShader(Rect.fromCircle(center: c, radius: rc)));
-    canvas.drawPath(
-        hex,
+            colors: [Color(0xFF2A8FE8), Color(0xFF0A2F72)],
+          ).createShader(chip.outerRect));
+    canvas.drawRRect(
+        chip,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = math.max(1.6, rc * 0.07)
+          ..strokeWidth = math.max(1.6, rc * 0.08)
           ..color = Color.lerp(_cian, Colors.white, 0.3)!);
+    canvas.drawRRect(
+        chip.deflate(lado * 0.09),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1
+          ..color = _cian.withValues(alpha: 0.6 * k));
 
     // Texto «IA».
     final tp = TextPainter(
@@ -167,7 +182,7 @@ class PintorNucleoIa extends CustomPainter {
         style: TextStyle(
           fontFamily: 'Montserrat',
           fontWeight: FontWeight.w900,
-          fontSize: rc * 0.95,
+          fontSize: rc * 0.8,
           height: 1,
           color: Colors.white,
           shadows: [Shadow(color: _cian, blurRadius: rc * 0.35)],

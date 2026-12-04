@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:material_ui/material_ui.dart';
 
@@ -16,13 +17,14 @@ class ColoresCarpeta {
   final Color abajo;
 
   static ColoresCarpeta de(Carpeta c) => switch (c) {
-        Carpeta.perfil => const ColoresCarpeta(Color(0xFF55F2FF), Color(0xFF00A5F5), Color(0xFF07508E)),
-        Carpeta.informes => const ColoresCarpeta(Color(0xFFE9A0FF), Color(0xFFB83DFD), Color(0xFF4F0FA0)),
-        Carpeta.suplementacion => const ColoresCarpeta(Color(0xFFFFE66E), Color(0xFFFDC72A), Color(0xFFC25A02)),
-        Carpeta.dietaActual => const ColoresCarpeta(Color(0xFFE4FF55), Color(0xFFBBFA06), Color(0xFF2FAE02)),
-        Carpeta.misDietas => const ColoresCarpeta(Color(0xFFFF9BE6), Color(0xFFFD4FC0), Color(0xFFA0064F)),
-        Carpeta.compra => const ColoresCarpeta(Color(0xFF6FDCFF), Color(0xFF0A94FD), Color(0xFF0548B5)),
-        Carpeta.evolucion => const ColoresCarpeta(Color(0xFF6FFFF2), Color(0xFF01CFC2), Color(0xFF02706F)),
+        // Colores del diseño de referencia del usuario.
+        Carpeta.perfil => const ColoresCarpeta(Color(0xFF3FD8FF), Color(0xFF1E9BEA), Color(0xFF0A3E8C)),
+        Carpeta.informes => const ColoresCarpeta(Color(0xFFF07CFF), Color(0xFFA43BF2), Color(0xFF4A0C8E)),
+        Carpeta.suplementacion => const ColoresCarpeta(Color(0xFFFFC24A), Color(0xFFFF9A1A), Color(0xFFB4520A)),
+        Carpeta.dietaActual => const ColoresCarpeta(Color(0xFFC6FF3A), Color(0xFF6FE81C), Color(0xFF1E8F10)),
+        Carpeta.misDietas => const ColoresCarpeta(Color(0xFFFF8FD8), Color(0xFFF0328F), Color(0xFF8A0A52)),
+        Carpeta.compra => const ColoresCarpeta(Color(0xFF5BD0FF), Color(0xFF1E86F0), Color(0xFF0A3D9C)),
+        Carpeta.evolucion => const ColoresCarpeta(Color(0xFF5CFFD8), Color(0xFF18C9A6), Color(0xFF066A6A)),
         Carpeta.inicio => const ColoresCarpeta(Color(0xFF3FE0FF), Color(0xFF1C74D8), Color(0xFF062C66)),
       };
 }
@@ -58,17 +60,6 @@ class CarpetaHolografica extends StatefulWidget {
 
   static String imagenDe(Carpeta c) => 'assets/portada/esc_${c.name}.jpg';
 
-  /// Punto de la imagen que debe quedar a la vista al recortarla a la forma
-  /// de cada carpeta (donde está el motivo principal de cada escena IA).
-  static Alignment encuadreDe(Carpeta c) => switch (c) {
-        Carpeta.perfil => const Alignment(0, -0.55),
-        Carpeta.informes => const Alignment(0, 0.15),
-        Carpeta.suplementacion => const Alignment(0, -0.2),
-        Carpeta.misDietas => const Alignment(0, 0.1),
-        Carpeta.compra => const Alignment(0, -0.1),
-        Carpeta.evolucion => const Alignment(0, 0.1),
-        _ => const Alignment(0, -0.05),
-      };
 
   /// Estilo único de los rótulos de la portada.
   static TextStyle estiloRotulo(double tam, {bool cursiva = false}) => TextStyle(
@@ -138,13 +129,18 @@ class CarpetaHolografica extends StatefulWidget {
     final imagen = g.panel.deflate(filo);
     final margen = math.max(4.0, imagen.width * 0.04);
     final pie = math.max(4.0, imagen.height * 0.05);
+    final arriba = tituloArriba(carpeta);
+    final top = arriba ? imagen.top + pie : imagen.bottom - pie - altoRotulo;
     return (
       ilustracion: imagen,
-      rotulo: Rect.fromLTRB(imagen.left + margen, imagen.bottom - pie - altoRotulo, imagen.right - margen,
-          imagen.bottom - pie),
+      rotulo: Rect.fromLTRB(imagen.left + margen, top, imagen.right - margen, top + altoRotulo),
       radio: math.max(2.0, g.radio - filo),
     );
   }
+
+  /// Como en el diseño de referencia: LISTA DE LA COMPRA y EVOLUCIÓN llevan
+  /// el título arriba; las demás, abajo.
+  static bool tituloArriba(Carpeta c) => c == Carpeta.compra || c == Carpeta.evolucion;
 
   /// Panel de cristal (sin la pestaña) de una carpeta de tamaño [s].
   static Rect panelDe(Size s, {bool pestanaIzquierda = false, double? unidad}) =>
@@ -190,18 +186,17 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                 rect: sitio.ilustracion.shift(Offset(0, dy)),
                 child: IlustracionCarpeta(
                   imagen: CarpetaHolografica.imagenDe(w0.carpeta),
-                  encuadre: CarpetaHolografica.encuadreDe(w0.carpeta),
                   icono: w0.carpeta.icono,
                   radio: sitio.radio,
-                  sombraDesde: ((sitio.rotulo.top - sitio.ilustracion.top) / sitio.ilustracion.height - 0.14)
-                      .clamp(0.0, 0.9),
-                  color: col.neon,
+                  tituloArriba: CarpetaHolografica.tituloArriba(w0.carpeta),
+                  fraccionTitulo: (sitio.rotulo.height / sitio.ilustracion.height).clamp(0.0, 0.5),
+                  colores: col,
                 ),
               ),
               Positioned.fromRect(
                 rect: sitio.rotulo.shift(Offset(0, dy)),
                 child: Align(
-                    alignment: Alignment.bottomCenter,
+                    alignment: CarpetaHolografica.tituloArriba(w0.carpeta) ? Alignment.topCenter : Alignment.bottomCenter,
                     child: _Rotulo(w0.texto, col, w0.tamRotulo, cursiva: w0.carpeta == Carpeta.dietaActual)),
               ),
               Positioned.fill(
@@ -227,69 +222,101 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
   }
 }
 
-/// Imagen de una carpeta: cubre toda la cara (recorte centrado, sin
-/// deformar), con esquinas redondeadas, un reflejo de cristal arriba y un
-/// sombreado oscuro abajo (desde [sombraDesde], fracción del alto) para que
-/// el rótulo se lea siempre.
+/// Cara de una carpeta con su ilustración, como en el diseño de referencia:
+/// - fondo: la propia ilustración ampliada y desenfocada, teñida con el
+///   degradado de cristal del color de la carpeta (así cubre toda la cara
+///   sea cual sea su forma);
+/// - la ilustración ENTERA y grande, centrada en la zona libre del título
+///   (que se solapa un poco con ella);
+/// - sombreado suave en el lado del título para que se lea siempre;
+/// - reflejo de cristal arriba y filo interior de neón.
 class IlustracionCarpeta extends StatelessWidget {
   const IlustracionCarpeta({
     super.key,
     required this.imagen,
-    this.encuadre = const Alignment(0, -0.15),
     required this.icono,
     required this.radio,
-    required this.sombraDesde,
-    required this.color,
+    required this.colores,
+    this.tituloArriba = false,
+    this.fraccionTitulo = 0.25,
   });
 
   final String imagen;
-  final Alignment encuadre;
   final IconData icono;
   final double radio;
-  final double sombraDesde;
-  final Color color;
+  final ColoresCarpeta colores;
+  final bool tituloArriba;
+  final double fraccionTitulo;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(radio),
-      child: Stack(fit: StackFit.expand, children: [
-        Image.asset(
-          imagen,
-          fit: BoxFit.cover,
-          // El motivo de cada imagen está centrado: se recorta un poco más
-          // por abajo para que quede por encima del rótulo.
-          alignment: encuadre,
-          filterQuality: FilterQuality.medium,
-          excludeFromSemantics: true,
-          errorBuilder: (context, error, pila) =>
-              ColoredBox(color: color.withValues(alpha: 0.3), child: FittedBox(child: Icon(icono, color: Colors.white))),
-        ),
-        // Sombreado del rótulo.
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: const [Color(0x00020A1C), Color(0x99020A1C), Color(0xE0020A1C)],
-              stops: [sombraDesde, math.min(1.0, sombraDesde + 0.18), 1],
+    // Banda del título que la ilustración deja libre (se solapan un 40 %).
+    final libre = fraccionTitulo * 0.6 + 0.03;
+    final sombra = fraccionTitulo + 0.10;
+    return LayoutBuilder(builder: (context, r) {
+      final h = r.maxHeight, w = r.maxWidth;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(radio),
+        child: Stack(fit: StackFit.expand, children: [
+          // Fondo de cristal del color de la carpeta.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [colores.arriba, colores.abajo],
+              ),
             ),
           ),
-        ),
-        // Reflejo de cristal en la parte alta y filo interior de neón.
-        DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radio),
-            border: Border.all(color: color.withValues(alpha: 0.75), width: 1.2),
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment(0, -0.2),
-              colors: [Color(0x33FFFFFF), Color(0x00FFFFFF)],
+          // La ilustración ampliada y desenfocada, mezclada con el cristal.
+          Opacity(
+            opacity: 0.55,
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14, tileMode: TileMode.mirror),
+              child: Image.asset(imagen, fit: BoxFit.cover, excludeFromSemantics: true,
+                  errorBuilder: (context, error, pila) => const SizedBox()),
             ),
           ),
-        ),
-      ]),
-    );
+          // Ilustración entera, grande.
+          Positioned(
+            left: w * 0.03,
+            right: w * 0.03,
+            top: h * (tituloArriba ? libre : 0.03),
+            bottom: h * (tituloArriba ? 0.03 : libre),
+            child: Image.asset(
+              imagen,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+              excludeFromSemantics: true,
+              errorBuilder: (context, error, pila) => FittedBox(child: Icon(icono, color: Colors.white)),
+            ),
+          ),
+          // Sombreado del título.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: tituloArriba ? Alignment.bottomCenter : Alignment.topCenter,
+                end: tituloArriba ? Alignment.topCenter : Alignment.bottomCenter,
+                colors: const [Color(0x00020A1C), Color(0x80020A1C), Color(0xC8020A1C)],
+                stops: [math.max(0.0, 1 - sombra - 0.12), 1 - sombra * 0.55, 1],
+              ),
+            ),
+          ),
+          // Reflejo de cristal y filo interior de neón.
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radio),
+              border: Border.all(color: colores.neon.withValues(alpha: 0.8), width: 1.3),
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment(0, -0.3),
+                colors: [Color(0x40FFFFFF), Color(0x00FFFFFF)],
+              ),
+            ),
+          ),
+        ]),
+      );
+    });
   }
 }
 
