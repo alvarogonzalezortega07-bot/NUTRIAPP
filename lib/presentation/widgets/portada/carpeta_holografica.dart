@@ -1,5 +1,5 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
+import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -18,13 +18,13 @@ class ColoresCarpeta {
 
   static ColoresCarpeta de(Carpeta c) => switch (c) {
         // Colores del diseño de referencia del usuario.
-        Carpeta.perfil => const ColoresCarpeta(Color(0xFF3FD8FF), Color(0xFF1E9BEA), Color(0xFF0A3E8C)),
-        Carpeta.informes => const ColoresCarpeta(Color(0xFFF07CFF), Color(0xFFA43BF2), Color(0xFF4A0C8E)),
-        Carpeta.suplementacion => const ColoresCarpeta(Color(0xFFFFC24A), Color(0xFFFF9A1A), Color(0xFFB4520A)),
-        Carpeta.dietaActual => const ColoresCarpeta(Color(0xFFC6FF3A), Color(0xFF6FE81C), Color(0xFF1E8F10)),
-        Carpeta.misDietas => const ColoresCarpeta(Color(0xFFFF8FD8), Color(0xFFF0328F), Color(0xFF8A0A52)),
-        Carpeta.compra => const ColoresCarpeta(Color(0xFF5BD0FF), Color(0xFF1E86F0), Color(0xFF0A3D9C)),
-        Carpeta.evolucion => const ColoresCarpeta(Color(0xFF5CFFD8), Color(0xFF18C9A6), Color(0xFF066A6A)),
+        Carpeta.perfil => const ColoresCarpeta(Color(0xFF3FC9FF), Color(0xFF1E78E0), Color(0xFF0B3478)),
+        Carpeta.informes => const ColoresCarpeta(Color(0xFFE066FF), Color(0xFF9B30F0), Color(0xFF45108A)),
+        Carpeta.suplementacion => const ColoresCarpeta(Color(0xFFFFB238), Color(0xFFFF8A1C), Color(0xFFA0420A)),
+        Carpeta.dietaActual => const ColoresCarpeta(Color(0xFFA8FF3C), Color(0xFF4FD11F), Color(0xFF145A18)),
+        Carpeta.misDietas => const ColoresCarpeta(Color(0xFFFF5FD0), Color(0xFFE8209A), Color(0xFF7A0A4C)),
+        Carpeta.compra => const ColoresCarpeta(Color(0xFF4FB4FF), Color(0xFF1E6FE6), Color(0xFF0A2F86)),
+        Carpeta.evolucion => const ColoresCarpeta(Color(0xFF3CF0C8), Color(0xFF13B894), Color(0xFF075A55)),
         Carpeta.inicio => const ColoresCarpeta(Color(0xFF3FE0FF), Color(0xFF1C74D8), Color(0xFF062C66)),
       };
 }
@@ -72,11 +72,13 @@ class CarpetaHolografica extends StatefulWidget {
   /// Estilo único de los rótulos de la portada.
   static TextStyle estiloRotulo(double tam, {bool cursiva = false}) => TextStyle(
         fontFamily: 'Montserrat',
-        fontWeight: FontWeight.w900,
+        // Como en el diseño de referencia: sans geométrica en negrita (no
+        // «black»), blanca, interlineado compacto.
+        fontWeight: FontWeight.w700,
         fontStyle: cursiva ? FontStyle.italic : FontStyle.normal,
         fontSize: tam,
-        height: 1.0,
-        letterSpacing: 0.1,
+        height: 1.02,
+        letterSpacing: 0.3,
       );
 
   /// Zona interior útil (dentro del panel de cristal) de una carpeta.
@@ -152,7 +154,7 @@ class CarpetaHolografica extends StatefulWidget {
   static bool tituloArriba(Carpeta c) => c == Carpeta.compra || c == Carpeta.evolucion;
 
   /// Fracción de la cara reservada al título.
-  static const fraccionTitulo = 0.25;
+  static const fraccionTitulo = 0.23;
 
   /// Panel de cristal (sin la pestaña) de una carpeta de tamaño [s].
   static Rect panelDe(Size s, {bool pestanaIzquierda = false, double? unidad}) =>
@@ -331,79 +333,44 @@ class IlustracionCarpeta extends StatelessWidget {
               ),
             ),
           ),
-          // La ilustración ampliada y desenfocada, mezclada con el cristal.
-          Opacity(
-            opacity: 0.55,
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 14, sigmaY: 14, tileMode: TileMode.mirror),
-              child: Image.asset(imagen, fit: BoxFit.cover, excludeFromSemantics: true,
-                  errorBuilder: (context, error, pila) => const SizedBox()),
+          // Escena A SANGRE, como en el diseño de referencia: la ilustración
+          // (con su fondo y su zona baja para el título) llena toda la cara de
+          // la carpeta. Cada escena se recortó del diseño con la proporción de
+          // su carpeta, así el recorte al adaptarla es mínimo y se centra en
+          // el motivo.
+          Transform.translate(
+            offset: Offset(0, -h * 0.012 * realce),
+            child: Transform.scale(
+              scale: 1 + 0.04 * realce,
+              child: Image.asset(
+                imagen,
+                fit: BoxFit.cover,
+                alignment: tituloArriba ? const Alignment(0, 0.25) : const Alignment(0, -0.2),
+                filterQuality: FilterQuality.medium,
+                excludeFromSemantics: true,
+                errorBuilder: (context, error, pila) => FittedBox(child: Icon(icono, color: Colors.white)),
+              ),
             ),
           ),
-          // Ilustración grande, con los bordes fundidos en el cristal (sin
-          // recuadro): ocupa casi toda la cara y puede recortarse un poco
-          // (como mucho un 35 % más que «entera») para llenarla.
-          Builder(builder: (context) {
-            final t = tamanoIlustracion[imagen] ?? const Size(1000, 1000);
-            // Zona visual (75 %) con margen de seguridad: la ilustración se ve
-            // ENTERA (contain), sin cortar cabeza, pies, cesta ni plataforma.
-            // Si la carpeta es apaisada (la ilustración queda limitada por el
-            // alto), el dibujo puede asomar bajo el borde de la zona de título
-            // (hasta un 40 % de ella), nunca bajo el texto en sí.
-            final solape = (w / h > 1.25) ? fraccionTitulo * 0.4 : 0.0;
-            final zonaTop = tituloArriba ? h * (fraccionTitulo - solape) : 0.0;
-            final zonaBottom = tituloArriba ? h : h * (1 - fraccionTitulo + solape);
-            final pad = math.min(w, zonaBottom - zonaTop) * 0.04;
-            final aw = w - 2 * pad, ah = zonaBottom - zonaTop - 2 * pad;
-            final esc = math.min(aw / t.width, ah / t.height);
-            final iw = t.width * esc, ih = t.height * esc;
-            final cy = (zonaTop + zonaBottom) / 2;
-            return Stack(clipBehavior: Clip.hardEdge, children: [
-              Positioned(
-                left: (w - iw) / 2,
-                top: cy - ih / 2,
-                width: iw,
-                height: ih,
-                child: Transform.translate(
-                  offset: Offset(0, -h * 0.015 * realce),
-                  child: Transform.scale(
-                  scale: 1 + 0.05 * realce,
-                  child: ShaderMask(
-                  blendMode: BlendMode.dstIn,
-                  shaderCallback: (r) => LinearGradient(
-                    colors: const [Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
-                    stops: [0, iw > w ? 0.0 : 0.10, iw > w ? 1.0 : 0.90, 1],
-                  ).createShader(r),
-                  child: ShaderMask(
-                    blendMode: BlendMode.dstIn,
-                    shaderCallback: (r) => LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: const [Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
-                      stops: [0, ih > h ? 0.0 : 0.10, ih > h ? 1.0 : 0.90, 1],
-                    ).createShader(r),
-                    child: Image.asset(
-                      imagen,
-                      fit: BoxFit.fill,
-                      filterQuality: FilterQuality.medium,
-                      excludeFromSemantics: true,
-                      errorBuilder: (context, error, pila) => FittedBox(child: Icon(icono, color: Colors.white)),
-                    ),
-                  ),
-                ),
-                ),
-                ),
+          // Profundidad: viñeta oscura en los bordes (la escena parece estar
+          // dentro del cristal) …
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: RadialGradient(
+                radius: 0.95,
+                colors: [const Color(0x00000000), const Color(0x00000000), colores.abajo.withValues(alpha: 0.55)],
+                stops: const [0, 0.62, 1],
               ),
-            ]);
-          }),
+            ),
+          ),
           // Sombreado del título.
           DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: tituloArriba ? Alignment.bottomCenter : Alignment.topCenter,
                 end: tituloArriba ? Alignment.topCenter : Alignment.bottomCenter,
-                colors: const [Color(0x00020A1C), Color(0x80020A1C), Color(0xC8020A1C)],
-                stops: [math.max(0.0, 1 - sombra - 0.12), 1 - sombra * 0.55, 1],
+                colors: const [Color(0x00020A1C), Color(0x59020A1C), Color(0x99020A1C)],
+                stops: [math.max(0.0, 1 - sombra - 0.08), 1 - sombra * 0.5, 1],
               ),
             ),
           ),
@@ -412,10 +379,11 @@ class IlustracionCarpeta extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(radio),
               border: Border.all(color: colores.neon.withValues(alpha: 0.8), width: 1.3),
+              // … y reflejo de cristal grueso arriba.
               gradient: const LinearGradient(
                 begin: Alignment.topCenter,
-                end: Alignment(0, -0.3),
-                colors: [Color(0x40FFFFFF), Color(0x00FFFFFF)],
+                end: Alignment(0, -0.45),
+                colors: [Color(0x47FFFFFF), Color(0x00FFFFFF)],
               ),
             ),
           ),
@@ -471,22 +439,14 @@ class _Rotulo extends StatelessWidget {
     return MediaQuery.withNoTextScaling(
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Stack(children: [
-          Text(texto,
-              textAlign: TextAlign.center,
-              style: estilo.copyWith(
-                  foreground: Paint()
-                    ..style = PaintingStyle.stroke
-                    ..strokeWidth = math.max(2.2, tam * 0.18)
-                    ..strokeJoin = StrokeJoin.round
-                    ..color = const Color(0xE6061430))),
-          Text(texto,
-              textAlign: TextAlign.center,
-              style: estilo.copyWith(color: Colors.white, shadows: [
-                Shadow(color: col.neon.withValues(alpha: 0.55), blurRadius: tam * 0.45),
-                Shadow(color: const Color(0x99000814), offset: Offset(0, tam * 0.06), blurRadius: tam * 0.1),
-              ])),
-        ]),
+        child: Text(texto,
+            textAlign: TextAlign.center,
+            style: estilo.copyWith(color: Colors.white, shadows: [
+              // Sombra paralela oscura suave (contraste) y un leve halo.
+              Shadow(color: const Color(0xCC000814), offset: Offset(0, tam * 0.08), blurRadius: tam * 0.22),
+              Shadow(color: const Color(0x99000814), blurRadius: tam * 0.5),
+              Shadow(color: col.neon.withValues(alpha: 0.25), blurRadius: tam * 0.6),
+            ])),
       ),
     );
   }
@@ -524,7 +484,10 @@ class _Geometria {
       ..lineTo(radio, h)
       ..arcToPoint(Offset(0, h - radio), radius: Radius.circular(radio))
       ..close();
-    trasera = p;
+    // Pestaña a la derecha en las carpetas de la columna derecha (espejo).
+    trasera = izquierda
+        ? p
+        : p.transform(Float64List.fromList([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, w, 0, 0, 1]));
     // Zona de contenido: el cuerpo de la carpeta bajo la pestaña.
     panel = Rect.fromLTRB(0, yCuerpo, w, h);
   }

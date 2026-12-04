@@ -103,9 +103,11 @@ void main() {
         expect(dietaR.left, greaterThan(izq.right), reason: 'hueco columna izquierda');
         expect(der.left, greaterThan(dietaR.right), reason: 'hueco columna derecha');
       }
-      // DIETA ACTUAL, la protagonista: la de mayor superficie.
+      // DIETA ACTUAL, la protagonista: en horizontal, la de mayor superficie
+      // (en vertical sigue las proporciones del diseño de referencia: la más
+      // alta, ver abajo).
       for (final c in d.carpetas.entries) {
-        if (c.key == Carpeta.dietaActual) continue;
+        if (c.key == Carpeta.dietaActual || d.modo == ModoPortada.vertical) continue;
         final a = c.value.width * c.value.height;
         expect(dietaR.width * dietaR.height, greaterThan(a * 1.05), reason: 'DIETA ACTUAL debe ser la mayor');
       }
@@ -123,11 +125,13 @@ void main() {
         expect(evo.top, greaterThan(dietaR.bottom), reason: 'EVOLUCIÓN en la fila inferior');
         expect(evo.left, greaterThan(compra.right));
         expect(d.holograma.top, greaterThan(compra.bottom), reason: 'plataforma IA bajo la fila inferior');
-        // La central, notoriamente más grande que las superiores e inferiores.
-        for (final k in [Carpeta.perfil, Carpeta.informes, Carpeta.compra, Carpeta.evolucion]) {
-          final r = d.carpetas[k]!;
-          expect(dietaR.height, greaterThan(r.height * 1.15), reason: 'DIETA ACTUAL más alta que $k');
+        // Proporciones del diseño de referencia: DIETA ACTUAL es la más alta
+        // de todas y sobresale por arriba de sus laterales, alineadas abajo.
+        for (final k in Carpeta.values.where((k) => d.carpetas.containsKey(k) && k != Carpeta.dietaActual)) {
+          expect(dietaR.height, greaterThan(d.carpetas[k]!.height), reason: 'DIETA ACTUAL más alta que $k');
         }
+        expect(izq.top, greaterThan(dietaR.top + 1), reason: 'DIETA ACTUAL sobresale por arriba');
+        expect(izq.bottom, closeTo(dietaR.bottom, 0.5), reason: 'laterales alineadas abajo');
         expect(izq.height / izq.width, lessThanOrEqualTo(2.2), reason: 'laterales centrales deformadas');
         // Marca compacta: como mucho el 66 % del ancho y el 22 % del alto útil.
         expect(d.logo.width, lessThanOrEqualTo(s.width * 0.661));

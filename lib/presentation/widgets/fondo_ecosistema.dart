@@ -11,6 +11,9 @@ import 'fondo_ia.dart';
 /// continúa idéntico al navegar entre apartados y abarca la barra de estado,
 /// los extremos y la barra inferior. En los interiores ([interior]) añade un
 /// velo azul noche para que paneles, campos, gráficos y textos se lean.
+/// Imagen del fondo común (portada e interiores).
+const recursoFondoInvernadero = 'assets/portada/fondo_invernadero.jpg';
+
 class FondoEcosistema extends StatelessWidget {
   const FondoEcosistema({super.key, this.interior = false});
 
@@ -21,7 +24,18 @@ class FondoEcosistema extends StatelessWidget {
     return IgnorePointer(
       child: ExcludeSemantics(
         child: Stack(fit: StackFit.expand, children: [
-          FondoIA(intensidad: estiloActual.resplandor ? estiloActual.intensidad : 0.3),
+          // El fondo del diseño de referencia (invernadero bio-tecnológico),
+          // sin carpetas, reconstruido por IA y ampliado ×4. Si faltara, el
+          // fondo vectorial equivalente.
+          Image.asset(
+            recursoFondoInvernadero,
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+            filterQuality: FilterQuality.medium,
+            excludeFromSemantics: true,
+            errorBuilder: (context, error, pila) =>
+                FondoIA(intensidad: estiloActual.resplandor ? estiloActual.intensidad : 0.3),
+          ),
           if (interior)
             const DecoratedBox(
               decoration: BoxDecoration(

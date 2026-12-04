@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
 import '../widgets/estilo.dart';
+import '../widgets/fondo_ecosistema.dart';
 import '../widgets/portada/carpeta_holografica.dart';
 import '../widgets/portada/conexiones_portada.dart';
 import '../widgets/portada/distribucion_portada.dart';
@@ -31,6 +32,7 @@ const recursosPortada = [
   'assets/portada/esc_suplementacion.jpg',
   'assets/portada/esc_dietaActual.jpg',
   'assets/portada/robot_ia.png',
+  recursoFondoInvernadero,
   'assets/portada/esc_misDietas.jpg',
   'assets/portada/esc_compra.jpg',
   'assets/portada/esc_evolucion.jpg',
@@ -167,7 +169,9 @@ class PantallaInicio extends StatelessWidget {
                         carpeta: e.key,
                         texto: rot.textos[e.key]!,
                         tamRotulo: rot.tam[e.key]!,
-                        pestanaIzquierda: true,
+                        // Pestaña a la izquierda o a la derecha según el diseño
+                        // de referencia (derecha en la columna derecha).
+                        pestanaIzquierda: !const {Carpeta.informes, Carpeta.misDietas, Carpeta.evolucion}.contains(e.key),
                         unidad: unidadPortada(d),
                         resumen: interactiva ? resumenesPortada[e.key] : null,
                         // Portada limpia: abre el apartado. Vista interactiva:
@@ -395,8 +399,8 @@ class PantallaInicio extends StatelessWidget {
 double unidadPortada(DistribucionPortada d) =>
     d.carpetas.values.map((r) => math.min(r.width, r.height)).reduce(math.min);
 
-/// Rótulos de la portada: el MISMO estilo (Montserrat Black, blanco con
-/// contorno y sombra) y exactamente el MISMO tamaño en las 7 carpetas.
+/// Rótulos de la portada con el estilo del diseño de referencia (Montserrat
+/// Bold blanca con sombra suave) y su misma proporción de tamaño.
 ({Map<Carpeta, String> textos, Map<Carpeta, double> tam}) rotulosPortada(DistribucionPortada d) {
   // En carpetas apaisadas el título va en dos líneas equilibradas como
   // mucho (así INFORMES CLÍNICOS PERSONALES no obliga a encoger a todas).
@@ -424,14 +428,19 @@ double unidadPortada(DistribucionPortada d) =>
               : e.key.tituloPortada),
   };
   final u = unidadPortada(d);
-  // EXACTAMENTE el mismo tamaño en las 7 carpetas: el mayor con el que cabe
-  // el título más exigente en su zona de título (25 % de la cara).
-  final comun = d.carpetas.entries
-      .map((e) => CarpetaHolografica.tamanoQueCabe(textos[e.key]!, e.value.size, pestanaIzquierda: true, unidad: u))
-      .reduce(math.min)
-      .clamp(9.0, 34.0)
-      .toDouble();
-  final tam = <Carpeta, double>{for (final c in d.carpetas.keys) c: comun};
+  // Tamaño como en el diseño de referencia: la altura de la letra es ~7,5 %
+  // del alto de cada carpeta (DIETA ACTUAL, la más alta, lleva la mayor), sin
+  // pasar de lo que cabe en su zona de título.
+  final tam = <Carpeta, double>{
+    for (final e in d.carpetas.entries)
+      e.key: math
+          .min(
+            CarpetaHolografica.tamanoQueCabe(textos[e.key]!, e.value.size, pestanaIzquierda: true, unidad: u),
+            e.value.height * 0.075,
+          )
+          .clamp(9.0, 40.0)
+          .toDouble(),
+  };
   return (textos: textos, tam: tam);
 }
 

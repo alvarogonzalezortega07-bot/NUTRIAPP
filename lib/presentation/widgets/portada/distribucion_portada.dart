@@ -133,15 +133,18 @@ class DistribucionPortada {
 
     var cab = cabecera(math.max(60.0, math.min(entre, marcaMax)));
 
-    // Composición por filas (prompt de portada interactiva):
-    // - fila superior: PERFIL NUTRICIONAL e INFORMES CLÍNICOS PERSONALES;
-    // - fila central: SUPLEMENTACIÓN · DIETA ACTUAL (la protagonista,
-    //   notoriamente más grande) · MIS DIETAS;
-    // - fila inferior: LISTA DE LA COMPRA y EVOLUCIÓN Y PROGRESO;
+    // Composición por filas con las PROPORCIONES del diseño de referencia
+    // (lienzo 704 × 1520):
+    // - fila superior: PERFIL NUTRICIONAL e INFORMES CLÍNICOS PERSONALES
+    //   (26 % del alto útil);
+    // - fila central: SUPLEMENTACIÓN · DIETA ACTUAL · MIS DIETAS (30 %); las
+    //   laterales miden el 82 % de DIETA ACTUAL y se alinean abajo con ella,
+    //   así DIETA ACTUAL sobresale por arriba (más alta y elevada);
+    // - fila inferior: LISTA DE LA COMPRA y EVOLUCIÓN Y PROGRESO (28 %);
     // - debajo, la ÚNICA plataforma de IA.
     ({double disponible, double cw}) espacio(double fin) {
       final disponible = h - abajo - fin - estadoAlto - g * 1.6;
-      return (disponible: disponible, cw: math.min(anchoUtil - 2 * m, disponible * 1.2));
+      return (disponible: disponible, cw: math.min(anchoUtil - 2 * m, disponible * 0.85));
     }
 
     // En pantallas altas la marca puede crecer (hasta el 58 % del ancho).
@@ -155,36 +158,31 @@ class DistribucionPortada {
     final izq = xc - cw / 2, der = xc + cw / 2;
     final y1 = cab.fin + g * 0.3;
     final sup = (cw - g) / 2;
-    // Filas superior e inferior (iguales) y fila central, que manda.
-    final iaMin = math.max(disp * 0.13, 60.0);
-    // Filas superior e inferior compactas pero no apaisadas en exceso
-    // (ancho ≤ 1,8 × alto) para que sus ilustraciones se vean grandes.
-    var h1 = math.max(disp * 0.205, sup / 1.8);
-    var hm = math.min(disp * 0.38, disp - 2 * h1 - iaMin - 2.3 * g);
-    if (hm < h1 * 1.2) {
-      h1 = (disp - iaMin - 2.3 * g) / 3.2;
-      hm = h1 * 1.2;
-    }
+    // Reparto del alto (26/30/28) con un mínimo para la plataforma IA.
+    final iaMin = math.max(disp * 0.11, 52.0);
+    final paraFilas = disp - iaMin - 2.3 * g;
+    final f = math.min(1.0, paraFilas / (disp * 0.84));
+    final h1 = disp * 0.26 * f, hm = disp * 0.30 * f, h3 = disp * 0.28 * f;
     final y2 = y1 + h1 + g;
     final y3 = y2 + hm + g;
-    // Laterales de la fila central: un cuarto del ancho; DIETA ACTUAL el resto.
-    final lado = math.max(cw * 0.23, 80.0);
+    // Fila central: laterales al 27,5 % del ancho; DIETA ACTUAL el resto.
+    final lado = math.max(cw * 0.275, 80.0);
     final centro = cw - 2 * lado - 2 * g;
-    final hl = hm * 0.88;
-    final yl = y2 + (hm - hl) / 2;
+    final hl = hm * 0.82;
+    final yl = y2 + hm - hl;
     final carpetas = <Carpeta, Rect>{
       Carpeta.perfil: Rect.fromLTWH(izq, y1, sup, h1),
       Carpeta.informes: Rect.fromLTWH(der - sup, y1, sup, h1),
       Carpeta.suplementacion: Rect.fromLTWH(izq, yl, lado, hl),
       Carpeta.dietaActual: Rect.fromLTWH(xc - centro / 2, y2, centro, hm),
       Carpeta.misDietas: Rect.fromLTWH(der - lado, yl, lado, hl),
-      Carpeta.compra: Rect.fromLTWH(izq, y3, sup, h1),
-      Carpeta.evolucion: Rect.fromLTWH(der - sup, y3, sup, h1),
+      Carpeta.compra: Rect.fromLTWH(izq, y3, sup, h3),
+      Carpeta.evolucion: Rect.fromLTWH(der - sup, y3, sup, h3),
     };
     // Plataforma de IA, abajo, centrada, hasta el final de la zona.
     final finZona = y1 + disp;
-    final anchoIa = math.min(cw * 0.7, (finZona - y3 - h1) * 3.2);
-    final holograma = Rect.fromLTRB(xc - anchoIa / 2, y3 + h1 + g * 0.3, xc + anchoIa / 2, finZona);
+    final anchoIa = math.min(cw * 0.7, (finZona - y3 - h3) * 3.2);
+    final holograma = Rect.fromLTRB(xc - anchoIa / 2, y3 + h3 + g * 0.3, xc + anchoIa / 2, finZona);
     final fin = holograma.bottom;
     final estado = Rect.fromLTWH(xc - cw * 0.45, fin + g * 0.6, cw * 0.9, estadoAlto);
     return DistribucionPortada._(
