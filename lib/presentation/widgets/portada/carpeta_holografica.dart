@@ -98,7 +98,7 @@ class CarpetaHolografica extends StatefulWidget {
     )..layout();
     final g = _Geometria(s, pestanaIzquierda, unidad);
     // El rótulo ocupa la zona de título (25 % de la cara) con margen.
-    final porAncho = g.panel.width * 0.88 / (tp.width / 100);
+    final porAncho = g.panel.width * 0.92 / (tp.width / 100);
     final porAlto = g.panel.height * fraccionTitulo * 0.82 / (tp.height / 100);
     tp.dispose();
     return math.min(porAncho, porAlto);
@@ -347,8 +347,12 @@ class IlustracionCarpeta extends StatelessWidget {
             final t = tamanoIlustracion[imagen] ?? const Size(1000, 1000);
             // Zona visual (75 %) con margen de seguridad: la ilustración se ve
             // ENTERA (contain), sin cortar cabeza, pies, cesta ni plataforma.
-            final zonaTop = tituloArriba ? h * fraccionTitulo : 0.0;
-            final zonaBottom = tituloArriba ? h : h * (1 - fraccionTitulo);
+            // Si la carpeta es apaisada (la ilustración queda limitada por el
+            // alto), el dibujo puede asomar bajo el borde de la zona de título
+            // (hasta un 40 % de ella), nunca bajo el texto en sí.
+            final solape = (w / h > 1.25) ? fraccionTitulo * 0.4 : 0.0;
+            final zonaTop = tituloArriba ? h * (fraccionTitulo - solape) : 0.0;
+            final zonaBottom = tituloArriba ? h : h * (1 - fraccionTitulo + solape);
             final pad = math.min(w, zonaBottom - zonaTop) * 0.04;
             final aw = w - 2 * pad, ah = zonaBottom - zonaTop - 2 * pad;
             final esc = math.min(aw / t.width, ah / t.height);

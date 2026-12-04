@@ -157,7 +157,9 @@ class DistribucionPortada {
     final sup = (cw - g) / 2;
     // Filas superior e inferior (iguales) y fila central, que manda.
     final iaMin = math.max(disp * 0.13, 60.0);
-    var h1 = math.max(disp * 0.205, sup / 2.5);
+    // Filas superior e inferior compactas pero no apaisadas en exceso
+    // (ancho ≤ 1,8 × alto) para que sus ilustraciones se vean grandes.
+    var h1 = math.max(disp * 0.205, sup / 1.8);
     var hm = math.min(disp * 0.38, disp - 2 * h1 - iaMin - 2.3 * g);
     if (hm < h1 * 1.2) {
       h1 = (disp - iaMin - 2.3 * g) / 3.2;
