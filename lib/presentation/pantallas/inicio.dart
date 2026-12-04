@@ -30,6 +30,7 @@ const recursosPortada = [
   'assets/portada/esc_informes.jpg',
   'assets/portada/esc_suplementacion.jpg',
   'assets/portada/esc_dietaActual.jpg',
+  'assets/portada/robot_ia.png',
   'assets/portada/esc_misDietas.jpg',
   'assets/portada/esc_compra.jpg',
   'assets/portada/esc_evolucion.jpg',
@@ -173,6 +174,22 @@ class PantallaInicio extends StatelessWidget {
                         // primero su vista rápida. Pulsación larga: vista rápida.
                         alPulsar: interactiva ? () => _vistaRapida(context, e.key) : () => alAbrir(e.key),
                         alMantener: () => _vistaRapida(context, e.key),
+                      ),
+                    ),
+                  // Robot asistente IA asomando por la esquina superior derecha de
+                  // DIETA ACTUAL (del diseño de referencia), sin bloquear toques.
+                  if (d.carpetas[Carpeta.dietaActual] case final r?)
+                    Positioned(
+                      left: r.right - r.width * 0.26,
+                      top: r.top - d.separacion * 0.7,
+                      width: r.width * 0.30,
+                      height: r.width * 0.30 * 1.05,
+                      child: IgnorePointer(
+                        child: Image.asset('assets/portada/robot_ia.png',
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.medium,
+                            excludeFromSemantics: true,
+                            errorBuilder: (context, error, pila) => const SizedBox()),
                       ),
                     ),
                   Positioned.fromRect(
@@ -373,21 +390,13 @@ class PantallaInicio extends StatelessWidget {
   }
 }
 
-/// Rótulos de la portada: texto real, en mayúsculas y con saltos de línea
-/// intencionados (nunca palabras partidas con guion). Cada rótulo se ajusta
-/// al tamaño de su carpeta (como en el diseño), sin pasar de 1,4 veces el
-/// menor de su grupo (superiores o laterales) para que el conjunto quede
-/// armónico; DIETA ACTUAL, la protagonista, va mayor y en cursiva.
 /// Medida común de las carpetas (lado menor de la más pequeña): todas
 /// comparten radio de esquina, pestaña y borde.
 double unidadPortada(DistribucionPortada d) =>
     d.carpetas.values.map((r) => math.min(r.width, r.height)).reduce(math.min);
 
 /// Rótulos de la portada: el MISMO estilo (Montserrat Black, blanco con
-/// contorno y sombreado) y el mismo tamaño PROPORCIONAL en todas las
-/// carpetas: un 11,5 % del lado medio (raíz del área) de cada una, sin pasar
-/// de lo que cabe. Las carpetas de igual tamaño llevan exactamente la misma
-/// letra (la menor de su grupo), así ningún título destaca sobre su pareja.
+/// contorno y sombra) y exactamente el MISMO tamaño en las 7 carpetas.
 ({Map<Carpeta, String> textos, Map<Carpeta, double> tam}) rotulosPortada(DistribucionPortada d) {
   // En carpetas apaisadas el título va en dos líneas equilibradas como
   // mucho (así INFORMES CLÍNICOS PERSONALES no obliga a encoger a todas).
@@ -415,24 +424,14 @@ double unidadPortada(DistribucionPortada d) =>
               : e.key.tituloPortada),
   };
   final u = unidadPortada(d);
-  final propio = <Carpeta, double>{
-    for (final e in d.carpetas.entries)
-      e.key: math
-          .min(
-            CarpetaHolografica.tamanoQueCabe(textos[e.key]!, e.value.size, pestanaIzquierda: true, unidad: u),
-            0.115 * math.sqrt(e.value.width * e.value.height),
-          )
-          .clamp(9.0, 40.0)
-          .toDouble(),
-  };
-  String grupo(Rect r) => '${r.width.round()}x${r.height.round()}';
-  final tam = <Carpeta, double>{
-    for (final e in d.carpetas.entries)
-      e.key: d.carpetas.entries
-          .where((o) => grupo(o.value) == grupo(e.value))
-          .map((o) => propio[o.key]!)
-          .reduce(math.min),
-  };
+  // EXACTAMENTE el mismo tamaño en las 7 carpetas: el mayor con el que cabe
+  // el título más exigente en su zona de título (25 % de la cara).
+  final comun = d.carpetas.entries
+      .map((e) => CarpetaHolografica.tamanoQueCabe(textos[e.key]!, e.value.size, pestanaIzquierda: true, unidad: u))
+      .reduce(math.min)
+      .clamp(9.0, 34.0)
+      .toDouble();
+  final tam = <Carpeta, double>{for (final c in d.carpetas.keys) c: comun};
   return (textos: textos, tam: tam);
 }
 
