@@ -162,8 +162,8 @@ class CarpetaHolografica extends StatefulWidget {
       textAlign: TextAlign.center,
     )..layout();
     final cara = caraDe(s, carpeta);
-    final porAncho = cara.width * 0.88 / (tp.width / 100);
-    final porAlto = cara.height * fraccionTitulo * 0.80 / (tp.height / 100);
+    final porAncho = cara.width * 0.94 / (tp.width / 100);
+    final porAlto = cara.height * fraccionTitulo / (tp.height / 100);
     tp.dispose();
     return math.min(porAncho, porAlto);
   }
@@ -181,18 +181,25 @@ class CarpetaHolografica extends StatefulWidget {
   State<CarpetaHolografica> createState() => _EstadoCarpeta();
 
   /// Colocación de la ilustración y del rótulo dentro de la cara de cristal:
-  /// zona de título (abajo; arriba en LISTA DE LA COMPRA y EVOLUCIÓN) y la
-  /// ilustración ENTERA en el resto.
+  /// la franja del título mide lo que ocupa el texto (abajo; arriba en LISTA
+  /// DE LA COMPRA y EVOLUCIÓN) y la ilustración, ENTERA, ocupa todo el resto
+  /// de la cara con un margen mínimo: nunca sobresale de la carpeta.
   static ({Rect ilustracion, Rect rotulo, double radio}) colocacion(
       Size s, Carpeta carpeta, String texto, double tamRotulo,
       {bool pestanaIzquierda = false, double? unidad}) {
     final cara = caraDe(s, carpeta);
-    final zona = cara.height * fraccionTitulo;
-    final m = math.max(3.0, cara.shortestSide * 0.045);
+    final tp = TextPainter(
+      text: TextSpan(text: texto, style: estiloRotulo(tamRotulo)),
+      textDirection: TextDirection.ltr,
+      textAlign: TextAlign.center,
+    )..layout();
+    final m = math.max(2.0, cara.shortestSide * 0.025);
+    final zona = math.min(tp.height + m * 1.6, cara.height * (fraccionTitulo + 0.06));
+    tp.dispose();
     final arriba = tituloArriba(carpeta);
     final rotulo = arriba
-        ? Rect.fromLTRB(cara.left + m, cara.top + m * 0.5, cara.right - m, cara.top + zona)
-        : Rect.fromLTRB(cara.left + m, cara.bottom - zona, cara.right - m, cara.bottom - m * 0.5);
+        ? Rect.fromLTRB(cara.left + m, cara.top + m * 0.6, cara.right - m, cara.top + zona)
+        : Rect.fromLTRB(cara.left + m, cara.bottom - zona, cara.right - m, cara.bottom - m * 0.6);
     final ilustracion = arriba
         ? Rect.fromLTRB(cara.left + m, cara.top + zona, cara.right - m, cara.bottom - m)
         : Rect.fromLTRB(cara.left + m, cara.top + m, cara.right - m, cara.bottom - zona);

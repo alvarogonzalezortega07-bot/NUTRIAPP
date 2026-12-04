@@ -424,17 +424,17 @@ double unidadPortada(DistribucionPortada d) =>
               ? dosLineas(e.key.tituloPortada)
               : e.key.tituloPortada),
   };
-  // Tamaño como en el diseño de referencia: la altura de la letra es ~7,5 %
-  // del alto de cada carpeta (DIETA ACTUAL, la más alta, lleva la mayor), sin
-  // pasar de lo que cabe en su zona de título.
+  // Títulos grandes y proporcionados a cada carpeta: hasta el 10 % de su alto
+  // (DIETA ACTUAL, la más alta, lleva el mayor), sin pasar de lo que cabe a
+  // lo ancho de la cara ni del 22 % de su alto.
   final tam = <Carpeta, double>{
     for (final e in d.carpetas.entries)
       e.key: math
           .min(
             CarpetaHolografica.tamanoQueCabe(textos[e.key]!, e.value.size, carpeta: e.key),
-            e.value.height * 0.075,
+            e.value.height * 0.10,
           )
-          .clamp(9.0, 40.0)
+          .clamp(9.0, 46.0)
           .toDouble(),
   };
   return (textos: textos, tam: tam);
