@@ -212,9 +212,11 @@ class CarpetaHolografica extends StatefulWidget {
     // - título ARRIBA (COMPRA, EVOLUCIÓN): la cara entera; el título queda
     //   sobre el sombreado de la parte alta del dibujo.
     // EVOLUCIÓN: el dibujo empieza justo bajo el título (nunca lo tapa).
-    final zonaDibujo = carpeta == Carpeta.evolucion
-        ? Rect.fromLTRB(cara.left, rotulo.bottom, cara.right, cara.bottom)
-        : (arriba ? cara : Rect.fromLTRB(cara.left, cara.top, cara.right, rotulo.top - m * 0.4));
+    // Zona del dibujo: toda la cara salvo la franja del título (debajo del
+    // título si va arriba, encima si va abajo). El dibujo nunca la pisa.
+    final zonaDibujo = arriba
+        ? Rect.fromLTRB(cara.left + m * 0.5, rotulo.bottom, cara.right - m * 0.5, cara.bottom - m * 0.5)
+        : Rect.fromLTRB(cara.left + m * 0.5, cara.top + m * 0.5, cara.right - m * 0.5, rotulo.top - m * 0.4);
     // Con el título arriba el dibujo se dimensiona para el hueco que va de
     // la mitad del título al fondo: solo su parte alta queda bajo el título
     // sombreado y el motivo principal se ve entero.
@@ -246,17 +248,12 @@ class CarpetaHolografica extends StatefulWidget {
         : (h <= medida.height || arriba ? medida.center.dy - h / 2 : medida.top);
     var ilustracion = Rect.fromLTWH(x, y, w, h);
     var zonaFinal = zonaDibujo;
-    if (carpeta == Carpeta.evolucion) {
-      // COMPLETO y centrado bajo el título (se ve la base), lo más grande
-      // que cabe a lo ancho de la carpeta.
+    if (carpeta != Carpeta.perfil) {
+      // Diseño COMPLETO (sin recortes): lo más grande que cabe entero en su
+      // zona, centrado.
       final e = math.min(zonaDibujo.width / tam.width, zonaDibujo.height / tam.height);
       ilustracion = Rect.fromCenter(center: zonaDibujo.center, width: tam.width * e, height: tam.height * e);
-    } else if (carpeta == Carpeta.informes) {
-      // A todo el ancho de la carpeta y hacia abajo, hasta el título.
-      final e = zonaDibujo.width / tam.width, he = tam.height * e;
-      ilustracion = Rect.fromLTWH(zonaDibujo.left, he <= zonaDibujo.height ? zonaDibujo.bottom - he : zonaDibujo.top,
-          zonaDibujo.width, he);
-    } else if (carpeta == Carpeta.perfil) {
+    } else {
       final r = _perfilSinAdn(s, tam, Rect.fromLTRB(cara.left, cara.top + m, cara.right - m, zonaDibujo.bottom));
       ilustracion = r.ilustracion;
       zonaFinal = Rect.fromLTRB(r.visibleIzquierda, zonaDibujo.top, zonaDibujo.right, zonaDibujo.bottom);
@@ -368,7 +365,7 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: const [Colors.white, Colors.white, Colors.transparent],
-                              stops: [0, CarpetaHolografica.tituloArriba(c) ? 1.0 : 0.9, 1],
+                              stops: const [0, 1, 1],
                             ).createShader(r),
                             child: ClipRect(
                             child: Stack(clipBehavior: Clip.hardEdge, children: [

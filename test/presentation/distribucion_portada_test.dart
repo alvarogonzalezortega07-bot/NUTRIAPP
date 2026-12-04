@@ -161,40 +161,24 @@ void main() {
         expect(dentro(sitio.rotulo, cara), isTrue, reason: '$nombre: el título se sale de la cara');
         // Ilustración ajustada a la carpeta: llena todo el ancho de la cara
         // o (en carpetas muy apaisadas) su alto completo.
-        // Cubre su zona (ancho y alto) salvo que llegue al recorte lateral
-        // máximo (23 %), y con el título abajo no pasa por debajo de él.
-        final z = CarpetaHolografica.tituloArriba(c.key)
-            ? Rect.fromLTRB(cara.left, sitio.rotulo.center.dy, cara.right, cara.bottom)
-            : sitio.zona;
-        // Cubre su zona salvo por los topes (recorte lateral ≤ 23 %, sobrante
-        // de alto ≤ 12 %, para que el motivo se vea entero).
-        final llena = (sitio.ilustracion.width >= z.width - 0.01 && sitio.ilustracion.height >= z.height - 0.01) ||
-            sitio.ilustracion.width >= z.width * 1.299 ||
-            sitio.ilustracion.height >= z.height * 1.119;
-        // (PERFIL se coloca por su hélice de ADN sobre la del marco.)
-        if (!const {Carpeta.perfil, Carpeta.evolucion, Carpeta.informes}.contains(c.key)) {
-          expect(sitio.ilustracion.height, lessThanOrEqualTo(z.height * (c.key == Carpeta.dietaActual ? 1.251 : 1.121)), reason: '$nombre: dibujo demasiado recortado');
-        }
-        if (!CarpetaHolografica.tituloArriba(c.key)) {
-          expect(z.bottom, lessThanOrEqualTo(sitio.rotulo.top + 0.01), reason: '$nombre: el dibujo pisa el título');
-        }
-        if (c.key == Carpeta.evolucion) {
-          // Completo y centrado bajo el título.
-          expect(dentro(sitio.ilustracion, sitio.zona.inflate(0.01)), isTrue, reason: '$nombre: EVOLUCIÓN incompleta');
-          expect(sitio.zona.top, greaterThanOrEqualTo(sitio.rotulo.bottom - 0.01), reason: '$nombre: tapa el título');
-          expect(sitio.ilustracion.center.dx, closeTo(cara.center.dx, 0.01));
-        } else if (c.key == Carpeta.informes) {
-          expect(sitio.ilustracion.width, closeTo(cara.width, 0.01), reason: '$nombre: INFORMES no llena el ancho');
-        } else if (c.key != Carpeta.perfil) {
-          expect(llena, isTrue, reason: '$nombre: la ilustración no llena la carpeta');
-          expect(sitio.ilustracion.center.dx, closeTo(cara.center.dx, 0.01), reason: '$nombre: no centrada');
+        // Diseño COMPLETO, sin pisar el título: dentro de su zona, lo más
+        // grande posible (llena el ancho o el alto de la zona).
+        final z = sitio.zona;
+        if (CarpetaHolografica.tituloArriba(c.key)) {
+          expect(z.top, greaterThanOrEqualTo(sitio.rotulo.bottom - 0.01), reason: '$nombre: pisa el título');
         } else {
-          // PERFIL completo por encima del título, sin su hélice (oculta a
-          // la izquierda de la zona visible).
+          expect(z.bottom, lessThanOrEqualTo(sitio.rotulo.top + 0.01), reason: '$nombre: pisa el título');
+        }
+        if (c.key != Carpeta.perfil) {
+          expect(dentro(sitio.ilustracion, z.inflate(0.01)), isTrue, reason: '$nombre: dibujo recortado');
+          final llena = sitio.ilustracion.width >= z.width - 0.02 || sitio.ilustracion.height >= z.height - 0.02;
+          expect(llena, isTrue, reason: '$nombre: dibujo más pequeño de lo que cabe');
+        } else {
+          // PERFIL completo (cabeza y pies), sin su hélice duplicada.
           expect(sitio.ilustracion.top, greaterThanOrEqualTo(cara.top - 0.01), reason: '$nombre: cabeza cortada');
-          expect(sitio.ilustracion.bottom, lessThanOrEqualTo(sitio.zona.bottom + 0.01), reason: '$nombre: pies cortados');
+          expect(sitio.ilustracion.bottom, lessThanOrEqualTo(z.bottom + 0.01), reason: '$nombre: pies cortados');
           expect(sitio.ilustracion.right, lessThanOrEqualTo(cara.right + 0.01));
-          expect(sitio.zona.left, greaterThan(sitio.ilustracion.left), reason: '$nombre: se ve la hélice del dibujo');
+          expect(z.left, greaterThan(sitio.ilustracion.left), reason: '$nombre: se ve la hélice del dibujo');
         }
         expect(sitio.cara, cara);
         expect(cara.width, greaterThanOrEqualTo(tam.width * 0.85), reason: '$nombre: cara estrecha');
