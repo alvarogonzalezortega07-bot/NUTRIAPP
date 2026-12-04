@@ -345,7 +345,9 @@ class IlustracionCarpeta extends StatelessWidget {
               child: Image.asset(
                 imagen,
                 fit: BoxFit.cover,
-                alignment: tituloArriba ? const Alignment(0, 0.25) : const Alignment(0, -0.2),
+                // Si hay que recortar, se recorta sobre todo la franja del título
+                // (fondo liso), nunca la cabeza ni la base del dibujo.
+                alignment: tituloArriba ? const Alignment(0, 0.85) : const Alignment(0, -0.85),
                 filterQuality: FilterQuality.medium,
                 excludeFromSemantics: true,
                 errorBuilder: (context, error, pila) => FittedBox(child: Icon(icono, color: Colors.white)),
