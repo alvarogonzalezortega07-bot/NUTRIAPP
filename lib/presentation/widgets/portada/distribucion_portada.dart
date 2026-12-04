@@ -218,7 +218,9 @@ class DistribucionPortada {
     // Laterales lo más cuadradas posible (ancho ≤ 1,6 × alto); DIETA ACTUAL
     // se queda con el ancho restante.
     final lado = math.min((anchoUtil - 2 * m - anchoUtil * 0.30 - 2 * g) / 2, hs * 1.6);
-    final centro = math.min(anchoUtil - 2 * m - 2 * lado - 2 * g, columna * 1.3);
+    // DIETA ACTUAL con la proporción de su carpeta del diseño (ancho ≤ 1,2 ×
+    // alto): el marco exacto apenas se estira.
+    final centro = math.min(anchoUtil - 2 * m - 2 * lado - 2 * g, columna * 0.66 * 1.2);
     final total = 2 * lado + centro + 2 * g;
     final xc = x0 + anchoUtil / 2;
     final izq = xc - total / 2;
