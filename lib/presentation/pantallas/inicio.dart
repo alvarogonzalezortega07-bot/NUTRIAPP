@@ -180,10 +180,10 @@ class PantallaInicio extends StatelessWidget {
                   // DIETA ACTUAL (del diseño de referencia), sin bloquear toques.
                   if (d.carpetas[Carpeta.dietaActual] case final r?)
                     Positioned(
-                      left: r.right - r.width * 0.26,
+                      left: r.right - math.min(r.width * 0.30, r.height * 0.36) * 0.87,
                       top: r.top - d.separacion * 0.7,
-                      width: r.width * 0.30,
-                      height: r.width * 0.30 * 1.05,
+                      width: math.min(r.width * 0.30, r.height * 0.36),
+                      height: math.min(r.width * 0.30, r.height * 0.36) * 1.15,
                       child: IgnorePointer(
                         child: Image.asset('assets/portada/robot_ia.png',
                             fit: BoxFit.contain,
