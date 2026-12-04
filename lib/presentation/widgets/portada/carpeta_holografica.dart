@@ -294,7 +294,7 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                             child: Image.asset(
                               CarpetaHolografica.ilustracionDe(c),
                               fit: BoxFit.fill,
-                              filterQuality: FilterQuality.medium,
+                              filterQuality: FilterQuality.high,
                               excludeFromSemantics: true,
                               errorBuilder: (context, error, pila) => FittedBox(child: Icon(c.icono, color: Colors.white)),
                             ),

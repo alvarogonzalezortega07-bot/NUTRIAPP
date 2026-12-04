@@ -160,7 +160,10 @@ class DistribucionPortada {
     // escaladas al espacio disponible. Si la pantalla no tiene la proporción
     // del diseño se ensancha hasta 1,6 veces (los marcos no se deforman: solo
     // se estira su franja central).
-    const x0d = 42.0, x1d = 731.0, y0d = 60.0, y1d = 1366.0;
+    // Carpetas un 5 % mayores que en el lienzo (sobre su centro), ocupando
+    // parte de los huecos, para que el título quepa sin tapar el dibujo.
+    const crecer = 1.05;
+    const x0d = 38.0, x1d = 735.0, y0d = 54.0, y1d = 1366.0;
     const xcd = (x0d + x1d) / 2;
     final a = esp.cw / (x1d - x0d), b = disp / (y1d - y0d);
     final s0 = math.min(a, b);
@@ -179,7 +182,10 @@ class DistribucionPortada {
         Carpeta.compra,
         Carpeta.evolucion,
       ])
-        c: mapa(PiezaCarpeta.de(c).referencia),
+        c: mapa(Rect.fromCenter(
+            center: PiezaCarpeta.de(c).referencia.center,
+            width: PiezaCarpeta.de(c).referencia.width * crecer,
+            height: PiezaCarpeta.de(c).referencia.height * crecer)),
     };
     final holograma = mapa(PiezaCarpeta.plataformaReferencia);
     final cw = (x1d - x0d) * sx;

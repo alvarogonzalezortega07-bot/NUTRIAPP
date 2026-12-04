@@ -21,6 +21,9 @@ const _meses = [
 String tituloDietaDelMes(DateTime fecha) =>
     'DIETA - ${_meses[fecha.month - 1]} ${fecha.year}';
 
+/// Robot asistente IA del diseño de DIETA ACTUAL.
+const recursoRobotIa = 'assets/portada/robot_ia.png';
+
 /// Carpetas de la portada.
 const carpetasPortada = [
   Carpeta.perfil,
@@ -43,6 +46,7 @@ final recursosPortada = [
   'assets/portada/esc_suplementacion.jpg',
   'assets/portada/esc_dietaActual.jpg',
   recursoPlataformaIa,
+  recursoRobotIa,
   for (final c in carpetasPortada) 'assets/portada/carpeta_${c.name}.webp',
   for (final c in carpetasPortada) 'assets/portada/ilu_${c.name}.webp',
   recursoFondoInvernadero,
@@ -191,6 +195,22 @@ class PantallaInicio extends StatelessWidget {
                         // primero su vista rápida. Pulsación larga: vista rápida.
                         alPulsar: interactiva ? () => _vistaRapida(context, e.key) : () => alAbrir(e.key),
                         alMantener: () => _vistaRapida(context, e.key),
+                      ),
+                    ),
+                  // Robot asistente IA asomando por la esquina superior derecha de
+                  // DIETA ACTUAL, como en el diseño de la carpeta; no bloquea toques.
+                  if (d.carpetas[Carpeta.dietaActual] case final r?)
+                    Positioned(
+                      left: r.right - r.width * 0.27 * 0.80,
+                      top: r.top - r.width * 0.27 * 0.30,
+                      width: r.width * 0.27,
+                      height: r.width * 0.27 * 1.15,
+                      child: IgnorePointer(
+                        child: Image.asset(recursoRobotIa,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.high,
+                            excludeFromSemantics: true,
+                            errorBuilder: (context, error, pila) => const SizedBox()),
                       ),
                     ),
                   Positioned.fromRect(
@@ -399,7 +419,7 @@ double unidadPortada(DistribucionPortada d) =>
 /// Rótulos de la portada con el estilo del diseño de referencia (Montserrat
 /// Bold blanca con sombra suave) y su misma proporción de tamaño.
 ({Map<Carpeta, String> textos, Map<Carpeta, double> tam}) rotulosPortada(DistribucionPortada d) {
-  // El título va en dos líneas equilibradas como
+  // En carpetas apaisadas el título va en dos líneas equilibradas como
   // mucho (así INFORMES CLÍNICOS PERSONALES no obliga a encoger a todas).
   String dosLineas(String t) {
     final palabras = t.replaceAll('\n', ' ').split(' ');
@@ -420,7 +440,7 @@ double unidadPortada(DistribucionPortada d) =>
     for (final e in d.carpetas.entries)
       e.key: d.modo == ModoPortada.horizontal && e.key != Carpeta.dietaActual
           ? e.key.tituloPortada.replaceAll('\n', ' ')
-          : ('\n'.allMatches(e.key.tituloPortada).length >= 2
+          : (e.value.width / e.value.height >= 1.4 && '\n'.allMatches(e.key.tituloPortada).length >= 2
               ? dosLineas(e.key.tituloPortada)
               : e.key.tituloPortada),
   };
