@@ -181,9 +181,9 @@ class CarpetaHolografica extends StatefulWidget {
   State<CarpetaHolografica> createState() => _EstadoCarpeta();
 
   /// Colocación de la ilustración y del rótulo dentro de la cara de cristal:
-  /// la franja del título mide lo que ocupa el texto (abajo; arriba en LISTA
-  /// DE LA COMPRA y EVOLUCIÓN) y la ilustración, ENTERA, ocupa todo el resto
-  /// de la cara con un margen mínimo: nunca sobresale de la carpeta.
+  /// la ilustración, ENTERA, ocupa toda la cara (sin sobresalir de la
+  /// carpeta) pegada al lado contrario del título; la franja del título
+  /// (abajo; arriba en LISTA DE LA COMPRA y EVOLUCIÓN) va superpuesta.
   static ({Rect ilustracion, Rect rotulo, double radio}) colocacion(
       Size s, Carpeta carpeta, String texto, double tamRotulo,
       {bool pestanaIzquierda = false, double? unidad}) {
@@ -200,9 +200,11 @@ class CarpetaHolografica extends StatefulWidget {
     final rotulo = arriba
         ? Rect.fromLTRB(cara.left + m, cara.top + m * 0.6, cara.right - m, cara.top + zona)
         : Rect.fromLTRB(cara.left + m, cara.bottom - zona, cara.right - m, cara.bottom - m * 0.6);
-    final ilustracion = arriba
-        ? Rect.fromLTRB(cara.left + m, cara.top + zona, cara.right - m, cara.bottom - m)
-        : Rect.fromLTRB(cara.left + m, cara.top + m, cara.right - m, cara.bottom - zona);
+    // Como en el diseño del usuario: la ilustración ocupa TODA la cara de
+    // cristal (margen mínimo) y el título va encima de su parte baja (o alta
+    // en Compra y Evolución), legible por su sombra.
+    final mi = math.max(1.5, cara.shortestSide * 0.015);
+    final ilustracion = cara.deflate(mi);
     return (ilustracion: ilustracion, rotulo: rotulo, radio: cara.shortestSide * 0.1);
   }
 
@@ -261,6 +263,7 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                       child: Image.asset(
                         CarpetaHolografica.ilustracionDe(c),
                         fit: BoxFit.contain,
+                        alignment: CarpetaHolografica.tituloArriba(c) ? Alignment.bottomCenter : Alignment.topCenter,
                         filterQuality: FilterQuality.medium,
                         excludeFromSemantics: true,
                         errorBuilder: (context, error, pila) => FittedBox(child: Icon(c.icono, color: Colors.white)),

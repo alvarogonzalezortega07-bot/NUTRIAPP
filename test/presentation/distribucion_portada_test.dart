@@ -146,8 +146,8 @@ void main() {
       expect(d.boton, greaterThanOrEqualTo(48));
       expect(d.logo.width, greaterThanOrEqualTo(100));
 
-      // Marco exacto del diseño: la ilustración y el título van dentro de
-      // la cara de cristal, en zonas separadas, y la ilustración es grande.
+      // Marco exacto del diseño: la ilustración ocupa toda la cara de cristal
+      // y el título va encima, ambos dentro de la carpeta.
       final rot = rotulosPortada(d);
       for (final c in d.carpetas.entries) {
         final tam = c.value.size;
@@ -160,9 +160,9 @@ void main() {
         expect(dentro(cara, caja), isTrue, reason: '$nombre: la cara se sale de la carpeta');
         expect(dentro(sitio.ilustracion, cara), isTrue, reason: '$nombre: la ilustración se sale de la cara');
         expect(dentro(sitio.rotulo, cara), isTrue, reason: '$nombre: el título se sale de la cara');
-        expect(sitio.ilustracion.intersect(sitio.rotulo).height, lessThanOrEqualTo(0.5),
-            reason: '$nombre: título encima de la ilustración');
-        expect(sitio.ilustracion.height, greaterThanOrEqualTo(cara.height * 0.65), reason: '$nombre: ilustración baja');
+        // Ilustración a tamaño de la cara completa, como en el diseño.
+        expect(sitio.ilustracion.width, greaterThanOrEqualTo(cara.width * 0.96), reason: '$nombre: ilustración estrecha');
+        expect(sitio.ilustracion.height, greaterThanOrEqualTo(cara.height * 0.96), reason: '$nombre: ilustración baja');
         expect(cara.width, greaterThanOrEqualTo(tam.width * 0.85), reason: '$nombre: cara estrecha');
       }
     });
