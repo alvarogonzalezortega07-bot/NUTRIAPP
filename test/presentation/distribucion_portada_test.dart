@@ -174,7 +174,13 @@ void main() {
           // a lo ancho o a lo alto.
           final t = Rect.fromLTRB(cara.left + cara.width * cajaDis.left, cara.top + cara.height * cajaDis.top,
               cara.left + cara.width * cajaDis.right, cara.top + cara.height * cajaDis.bottom);
-          expect(dentro(sitio.ilustracion, cara.inflate(0.01)), isTrue, reason: '$nombre: dibujo recortado');
+          // Entero a lo alto (a lo ancho, solo SUPLEMENTACIÓN deja fuera sus
+          // adornos laterales, como en su diseño).
+          expect(sitio.ilustracion.top >= cara.top - 0.01 && sitio.ilustracion.bottom <= cara.bottom + 0.01, isTrue,
+              reason: '$nombre: dibujo recortado');
+          if (c.key != Carpeta.suplementacion) {
+            expect(dentro(sitio.ilustracion, cara.inflate(0.01)), isTrue, reason: '$nombre: dibujo recortado');
+          }
           expect(sitio.ilustracion.width >= t.width - 0.02 || sitio.ilustracion.height >= cara.height * 0.98 - 0.02, isTrue,
               reason: '$nombre: más pequeño que en el diseño');
         } else {

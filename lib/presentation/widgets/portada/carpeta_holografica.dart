@@ -291,7 +291,9 @@ class CarpetaHolografica extends StatefulWidget {
     Carpeta.evolucion: Rect.fromLTRB(0.03, 0.20, 0.94, 0.90),
     Carpeta.compra: Rect.fromLTRB(0.05, 0.17, 0.97, 0.93),
     Carpeta.informes: Rect.fromLTRB(0.06, 0.04, 0.96, 0.74),
-    Carpeta.suplementacion: Rect.fromLTRB(0.08, 0.10, 0.95, 0.85),
+    // SUPLEMENTACIÓN: en su diseño el blíster y el bote llenan el ancho; las
+    // hojas y cápsulas sueltas de los lados del dibujo quedan fuera del cristal.
+    Carpeta.suplementacion: Rect.fromLTRB(-0.12, 0.08, 1.12, 0.86),
   };
 
   /// Tamaño en píxeles de cada ilustración exacta (`ilu_<c>.webp`).
