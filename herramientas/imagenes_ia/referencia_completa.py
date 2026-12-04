@@ -104,6 +104,17 @@ def main():
     os.makedirs(salida, exist_ok=True)
     torch.set_num_threads(os.cpu_count() or 4)
     up = ModelLoader().load_from_file(os.environ.get("ESRGAN", "RealESRGAN_x4plus.pth")).model.eval()
+    # Interiores ya limpios (título borrado con relleno clásico de OpenCV,
+    # que en estas franjas de fondo liso es más fiel que la IA): solo se
+    # amplían ×4. Ver herramientas/referencia/limpios/.
+    limpios = "herramientas/referencia/limpios"
+    if os.environ.get("SOLO_AMPLIAR") and os.path.isdir(limpios):
+        for f in sorted(os.listdir(limpios)):
+            nombre = os.path.splitext(f)[0]
+            grande = ampliar(up, Image.open(os.path.join(limpios, f)))
+            grande.save(os.path.join(salida, f"esc_{nombre}.jpg"), quality=92, optimize=True, progressive=True)
+            print(nombre, "->", grande.size, flush=True)
+        return
     pipe = StableDiffusionInpaintPipeline.from_pretrained(
         os.environ.get("MODELO", "Lykon/dreamshaper-8-inpainting"), torch_dtype=torch.float32, safety_checker=None
     )
