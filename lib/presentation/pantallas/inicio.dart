@@ -389,11 +389,30 @@ double unidadPortada(DistribucionPortada d) =>
 /// de lo que cabe. Las carpetas de igual tamaño llevan exactamente la misma
 /// letra (la menor de su grupo), así ningún título destaca sobre su pareja.
 ({Map<Carpeta, String> textos, Map<Carpeta, double> tam}) rotulosPortada(DistribucionPortada d) {
+  // En carpetas apaisadas el título va en dos líneas equilibradas como
+  // mucho (así INFORMES CLÍNICOS PERSONALES no obliga a encoger a todas).
+  String dosLineas(String t) {
+    final palabras = t.replaceAll('\n', ' ').split(' ');
+    if (palabras.length < 2) return palabras.join(' ');
+    var mejor = '', dif = 1 << 30;
+    for (var i = 1; i < palabras.length; i++) {
+      final a = palabras.sublist(0, i).join(' '), b = palabras.sublist(i).join(' ');
+      final dd = (a.length - b.length).abs();
+      if (dd < dif) {
+        dif = dd;
+        mejor = '$a\n$b';
+      }
+    }
+    return mejor;
+  }
+
   final textos = {
-    for (final c in d.carpetas.keys)
-      c: d.modo == ModoPortada.horizontal && c != Carpeta.dietaActual
-          ? c.tituloPortada.replaceAll('\n', ' ')
-          : c.tituloPortada,
+    for (final e in d.carpetas.entries)
+      e.key: d.modo == ModoPortada.horizontal && e.key != Carpeta.dietaActual
+          ? e.key.tituloPortada.replaceAll('\n', ' ')
+          : (e.value.width / e.value.height >= 1.4 && '\n'.allMatches(e.key.tituloPortada).length >= 2
+              ? dosLineas(e.key.tituloPortada)
+              : e.key.tituloPortada),
   };
   final u = unidadPortada(d);
   final propio = <Carpeta, double>{
