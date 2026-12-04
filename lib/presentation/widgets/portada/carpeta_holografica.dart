@@ -441,15 +441,14 @@ class _Resumen extends StatelessWidget {
 /// Rótulo de la carpeta: letra Montserrat gruesa, blanca, con contorno
 /// oscuro y brillo del color de la carpeta (como en el diseño).
 class _Rotulo extends StatelessWidget {
-  const _Rotulo(this.texto, this.col, this.tam, {this.cursiva = false});
+  const _Rotulo(this.texto, this.col, this.tam);
   final String texto;
   final ColoresCarpeta col;
   final double tam;
-  final bool cursiva;
 
   @override
   Widget build(BuildContext context) {
-    final estilo = CarpetaHolografica.estiloRotulo(tam, cursiva: cursiva);
+    final estilo = CarpetaHolografica.estiloRotulo(tam);
     return MediaQuery.withNoTextScaling(
       child: FittedBox(
         fit: BoxFit.scaleDown,
