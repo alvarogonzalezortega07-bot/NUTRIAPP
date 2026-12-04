@@ -211,7 +211,10 @@ class CarpetaHolografica extends StatefulWidget {
     // - título ABAJO: todo el fondo por encima del título (sin pisarlo);
     // - título ARRIBA (COMPRA, EVOLUCIÓN): la cara entera; el título queda
     //   sobre el sombreado de la parte alta del dibujo.
-    final zonaDibujo = arriba ? cara : Rect.fromLTRB(cara.left, cara.top, cara.right, rotulo.top - m * 0.4);
+    // EVOLUCIÓN: el dibujo empieza justo bajo el título (nunca lo tapa).
+    final zonaDibujo = carpeta == Carpeta.evolucion
+        ? Rect.fromLTRB(cara.left, rotulo.bottom, cara.right, cara.bottom)
+        : (arriba ? cara : Rect.fromLTRB(cara.left, cara.top, cara.right, rotulo.top - m * 0.4));
     // Con el título arriba el dibujo se dimensiona para el hueco que va de
     // la mitad del título al fondo: solo su parte alta queda bajo el título
     // sombreado y el motivo principal se ve entero.
@@ -242,6 +245,12 @@ class CarpetaHolografica extends StatefulWidget {
         ? medida.bottom - h
         : (h <= medida.height || arriba ? medida.center.dy - h / 2 : medida.top);
     var ilustracion = Rect.fromLTWH(x, y, w, h);
+    if (carpeta == Carpeta.evolucion) {
+      // A todo el ancho de la carpeta, con el título como límite superior;
+      // si sobra alto, el dibujo baja hasta el fondo.
+      final we = cara.width, he = we * tam.height / tam.width;
+      ilustracion = Rect.fromLTWH(cara.left, math.max(zonaDibujo.top, zonaDibujo.bottom - he), we, he);
+    }
     if (carpeta == Carpeta.perfil) ilustracion = _perfilSobreAdn(s, tam);
     return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, zona: zonaDibujo, radio: cara.shortestSide * 0.1);
   }

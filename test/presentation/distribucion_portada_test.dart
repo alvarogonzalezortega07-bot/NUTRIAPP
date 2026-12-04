@@ -172,13 +172,17 @@ void main() {
             sitio.ilustracion.width >= z.width * 1.299 ||
             sitio.ilustracion.height >= z.height * 1.119;
         // (PERFIL se coloca por su hélice de ADN sobre la del marco.)
-        if (c.key != Carpeta.perfil) {
+        if (c.key != Carpeta.perfil && c.key != Carpeta.evolucion) {
           expect(sitio.ilustracion.height, lessThanOrEqualTo(z.height * (c.key == Carpeta.dietaActual ? 1.251 : 1.121)), reason: '$nombre: dibujo demasiado recortado');
         }
         if (!CarpetaHolografica.tituloArriba(c.key)) {
           expect(z.bottom, lessThanOrEqualTo(sitio.rotulo.top + 0.01), reason: '$nombre: el dibujo pisa el título');
         }
-        if (c.key != Carpeta.perfil) {
+        if (c.key == Carpeta.evolucion) {
+          expect(sitio.ilustracion.width, closeTo(cara.width, 0.01), reason: '$nombre: EVOLUCIÓN no llena el ancho');
+          expect(sitio.ilustracion.top, greaterThanOrEqualTo(sitio.rotulo.bottom - 0.01), reason: '$nombre: tapa el título');
+          expect(sitio.zona.top, greaterThanOrEqualTo(sitio.rotulo.bottom - 0.01), reason: '$nombre: zona bajo el título');
+        } else if (c.key != Carpeta.perfil) {
           expect(llena, isTrue, reason: '$nombre: la ilustración no llena la carpeta');
           expect(sitio.ilustracion.center.dx, closeTo(cara.center.dx, 0.01), reason: '$nombre: no centrada');
         } else {
