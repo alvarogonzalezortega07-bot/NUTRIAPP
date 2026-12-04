@@ -161,7 +161,14 @@ void main() {
         expect(dentro(sitio.rotulo, cara), isTrue, reason: '$nombre: el título se sale de la cara');
         // Ilustración ajustada a la carpeta: llena todo el ancho de la cara
         // o (en carpetas muy apaisadas) su alto completo.
-        final llena = sitio.ilustracion.width >= cara.width - 0.01 || sitio.ilustracion.height >= cara.height * 1.299;
+        // Cubre su zona (ancho y alto) salvo que llegue al recorte lateral
+        // máximo (23 %), y con el título abajo no pasa por debajo de él.
+        final z = sitio.zona;
+        final llena = (sitio.ilustracion.width >= z.width - 0.01 && sitio.ilustracion.height >= z.height - 0.01) ||
+            sitio.ilustracion.width >= z.width * 1.299;
+        if (!CarpetaHolografica.tituloArriba(c.key)) {
+          expect(z.bottom, lessThanOrEqualTo(sitio.rotulo.top + 0.01), reason: '$nombre: el dibujo pisa el título');
+        }
         expect(llena, isTrue, reason: '$nombre: la ilustración no llena la carpeta');
         expect(sitio.ilustracion.center.dx, closeTo(cara.center.dx, 0.01), reason: '$nombre: no centrada');
         expect(sitio.cara, cara);

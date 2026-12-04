@@ -189,7 +189,7 @@ class CarpetaHolografica extends StatefulWidget {
   /// la ilustración, ENTERA, ocupa toda la cara (sin sobresalir de la
   /// carpeta) pegada al lado contrario del título; la franja del título
   /// (abajo; arriba en LISTA DE LA COMPRA y EVOLUCIÓN) va superpuesta.
-  static ({Rect ilustracion, Rect rotulo, Rect cara, double radio}) colocacion(
+  static ({Rect ilustracion, Rect rotulo, Rect cara, Rect zona, double radio}) colocacion(
       Size s, Carpeta carpeta, String texto, double tamRotulo,
       {bool pestanaIzquierda = false, double? unidad}) {
     final cara = caraDe(s, carpeta);
@@ -205,33 +205,26 @@ class CarpetaHolografica extends StatefulWidget {
     final rotulo = arriba
         ? Rect.fromLTRB(cara.left + m, cara.top + m * 0.6, cara.right - m, cara.top + zona)
         : Rect.fromLTRB(cara.left + m, cara.bottom - zona, cara.right - m, cara.bottom - m * 0.6);
-    // La ilustración llena TODO el ancho de la cara (sin deformarse); si con
-    // ese ancho quedara más alta que la cara, se limita al 130 % de su alto
-    // (lo que sobra queda recortado bajo el título, como en el diseño).
+    // Zona del dibujo:
+    // - título ABAJO: todo el fondo por encima del título (sin pisarlo);
+    // - título ARRIBA (COMPRA, EVOLUCIÓN): la cara entera; el título queda
+    //   sobre el sombreado de la parte alta del dibujo.
+    final zonaDibujo = arriba ? cara : Rect.fromLTRB(cara.left, cara.top, cara.right, rotulo.top - m * 0.4);
     final tam = tamanoIlustracionExacta[carpeta] ?? const Size(1, 1);
-    // Como en los diseños individuales, el dibujo también llena el ALTO del
-    // hueco libre (hasta la mitad de la franja del título): se amplía hasta
-    // cubrirlo, recortando como mucho un 20 % de los lados (DIETA ACTUAL, que
-    // deja aire bajo el plato en su diseño, casi nada).
-    final zonaAlto = cara.height - (zona - (zona - m) * 0.5);
-    final porAncho = cara.width / tam.width;
-    var esc = math.max(porAncho, zonaAlto / tam.height);
-    esc = math.min(esc, porAncho * (carpeta == Carpeta.dietaActual ? 1.05 : 1.25));
-    if (tam.height * esc > cara.height * 1.30) esc = cara.height * 1.30 / tam.height;
+    // El dibujo CUBRE su zona (sin deformarse); para no perder sus motivos,
+    // recorta como mucho un 23 % del ancho. Lo que pase del alto se recorta.
+    final porAncho = zonaDibujo.width / tam.width;
+    final esc = math.min(math.max(porAncho, zonaDibujo.height / tam.height), porAncho * 1.30);
     final w = tam.width * esc, h = tam.height * esc;
-    final x = cara.center.dx - w / 2;
-    // Si queda más baja que el hueco libre, se centra en él (sin pisar el
-    // título); si es más alta, se pega arriba (título abajo).
-    final libreArriba = arriba ? rotulo.bottom : cara.top;
-    final libreAbajo = arriba ? cara.bottom : rotulo.top;
-    // Con el título arriba (COMPRA, EVOLUCIÓN) el dibujo se centra en el
-    // hueco libre aunque sea más alto, para que el motivo principal no quede
-    // bajo el título.
-    final y = h <= libreAbajo - libreArriba || arriba
-        ? (arriba ? math.max(cara.bottom - h, (libreArriba + libreAbajo) / 2 - h / 2) : (libreArriba + libreAbajo) / 2 - h / 2)
-        : cara.top;
+    final x = zonaDibujo.center.dx - w / 2;
+    // Título abajo: pegado arriba (cabezas y motivos altos visibles).
+    // Título arriba: pegado abajo (el motivo, bajo el título).
+    // Si no llega a cubrir el alto, se centra en la zona.
+    final y = h <= zonaDibujo.height
+        ? zonaDibujo.center.dy - h / 2
+        : (arriba ? zonaDibujo.bottom - h : zonaDibujo.top);
     final ilustracion = Rect.fromLTWH(x, y, w, h);
-    return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, radio: cara.shortestSide * 0.1);
+    return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, zona: zonaDibujo, radio: cara.shortestSide * 0.1);
   }
 
   /// Tamaño en píxeles de cada ilustración exacta (`ilu_<c>.webp`).
@@ -305,10 +298,16 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(sitio.radio),
                       child: Stack(clipBehavior: Clip.hardEdge, children: [
+                        // Dibujo recortado a su zona (con el título abajo, nunca
+                        // pasa por debajo del título).
+                        Positioned.fromRect(
+                          rect: sitio.zona.shift(-sitio.cara.topLeft),
+                          child: ClipRect(
+                            child: Stack(clipBehavior: Clip.hardEdge, children: [
                         // Sombra proyectada del dibujo: relieve 3D sobre el cristal.
                         Positioned.fromRect(
                           rect: sitio.ilustracion
-                              .shift(-sitio.cara.topLeft)
+                              .shift(-sitio.zona.topLeft)
                               .shift(Offset(0, sitio.ilustracion.height * (0.025 + 0.02 * realce))),
                           child: ImageFiltered(
                             imageFilter: ui.ImageFilter.blur(
@@ -328,7 +327,7 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                         if (c == Carpeta.informes)
                           Positioned.fill(child: CustomPaint(painter: _PintorPulso(sitio.cara.size))),
                         Positioned.fromRect(
-                          rect: sitio.ilustracion.shift(-sitio.cara.topLeft),
+                          rect: sitio.ilustracion.shift(-sitio.zona.topLeft),
                           child: Transform.scale(
                             scale: 1 + 0.04 * realce,
                             child: Image.asset(
@@ -338,6 +337,9 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                               excludeFromSemantics: true,
                               errorBuilder: (context, error, pila) => FittedBox(child: Icon(c.icono, color: Colors.white)),
                             ),
+                          ),
+                        ),
+                            ]),
                           ),
                         ),
                         // Sombreado suave bajo el título para que se lea.

@@ -26,17 +26,17 @@ class DistribucionPortada {
   /// (como en sus diseños individuales) para que el título quepa bajo el
   /// dibujo, y la plataforma IA más compacta.
   static const disenoPortada = <Carpeta, Rect>{
-    Carpeta.perfil: Rect.fromLTRB(44, 60, 364, 420),
-    Carpeta.informes: Rect.fromLTRB(409, 60, 729, 420),
-    Carpeta.suplementacion: Rect.fromLTRB(40, 530, 226, 852),
-    Carpeta.dietaActual: Rect.fromLTRB(246, 448, 527, 890),
-    Carpeta.misDietas: Rect.fromLTRB(547, 530, 733, 852),
-    Carpeta.compra: Rect.fromLTRB(42, 922, 362, 1252),
-    Carpeta.evolucion: Rect.fromLTRB(411, 922, 731, 1252),
+    Carpeta.perfil: Rect.fromLTRB(44, 60, 364, 442),
+    Carpeta.informes: Rect.fromLTRB(409, 60, 729, 442),
+    Carpeta.suplementacion: Rect.fromLTRB(40, 500, 226, 876),
+    Carpeta.dietaActual: Rect.fromLTRB(246, 464, 527, 904),
+    Carpeta.misDietas: Rect.fromLTRB(547, 500, 733, 876),
+    Carpeta.compra: Rect.fromLTRB(42, 924, 362, 1276),
+    Carpeta.evolucion: Rect.fromLTRB(411, 924, 731, 1276),
   };
 
   /// Plataforma IA en ese lienzo (misma proporción que su recorte).
-  static const plataformaPortada = Rect.fromLTRB(266, 1262, 507, 1366);
+  static const plataformaPortada = Rect.fromLTRB(287, 1284, 486, 1366);
 
   DistribucionPortada._({
     required this.modo,
@@ -148,7 +148,7 @@ class DistribucionPortada {
       return (logoAncho: ancho, logo: logo, lema: lema, tamLema: tam, fin: lema.bottom + g * 0.5);
     }
 
-    var cab = cabecera(math.max(60.0, math.min(entre, marcaMax)));
+    final cab = cabecera(math.max(60.0, math.min(entre, marcaMax)));
 
     // Composición por filas con las PROPORCIONES del diseño de referencia
     // (lienzo 704 × 1520):
@@ -164,11 +164,7 @@ class DistribucionPortada {
       return (disponible: disponible, cw: math.min(anchoUtil - 2 * m, disponible * 0.85));
     }
 
-    // En pantallas altas la marca puede crecer (hasta el 58 % del ancho).
-    if (espacio(cab.fin).disponible > anchoUtil * 1.25) {
-      final nuevo = math.min(math.min(anchoUtil * 0.58, 360.0), entre / 0.31);
-      if (nuevo > cab.logoAncho + 4) cab = cabecera(nuevo);
-    }
+    // La marca ya no crece en pantallas altas: ese alto es para las carpetas.
     final esp = espacio(cab.fin);
     final disp = esp.disponible;
     // Composición EXACTA del diseño del usuario (lienzo 768 × 1376, imagen
@@ -183,7 +179,7 @@ class DistribucionPortada {
     final sx = math.min(a, s0 * 1.6);
     // La plataforma IA es un pulsador: nunca menos de 50 de alto (pauta de
     // accesibilidad de 48); si hace falta, las carpetas ceden ese espacio.
-    const altoPlat = 1366.0 - 1262.0, minPlat = 50.0;
+    const altoPlat = 1366.0 - 1284.0, minPlat = 50.0;
     var sy = math.min(b, s0 * 1.6);
     if (altoPlat * sy < minPlat) sy = math.min(sy, (disp - minPlat) / (y1d - y0d - altoPlat));
     final sobra = disp - ((y1d - y0d - altoPlat) * sy + math.max(altoPlat * sy, minPlat));
