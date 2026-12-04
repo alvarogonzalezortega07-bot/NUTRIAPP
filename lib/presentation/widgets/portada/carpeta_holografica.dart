@@ -319,7 +319,7 @@ class IlustracionCarpeta extends StatelessWidget {
   Widget build(BuildContext context) {
     final sombra = fraccionTitulo + 0.10;
     return LayoutBuilder(builder: (context, r) {
-      final h = r.maxHeight, w = r.maxWidth;
+      final h = r.maxHeight;
       return ClipRRect(
         borderRadius: BorderRadius.circular(radio),
         child: Stack(fit: StackFit.expand, children: [
