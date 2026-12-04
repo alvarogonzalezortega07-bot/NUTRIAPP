@@ -1,0 +1,41 @@
+name: Carpetas y fondo exactos de la referencia
+
+on:
+  push:
+    branches: [main]
+    paths: ["herramientas/imagenes_ia/referencia_completa.py", "herramientas/referencia/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Dependencias
+        run: |
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.4.1
+          pip install -q diffusers==0.30.3 transformers==4.44.2 accelerate==0.34.2 spandrel==0.4.0 pillow numpy opencv-python-headless==4.10.0.84
+          curl -sL -o RealESRGAN_x4plus.pth https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-dreamshaper8-inpainting
+      - name: Generar
+        run: |
+          set -o pipefail
+          python herramientas/imagenes_ia/referencia_completa.py salida 2>&1 | grep -v Warning | tail -n 40
+      - name: Publicar en la rama referencia-completa
+        run: |
+          cd salida
+          git init -q -b referencia-completa
+          git config user.name "nutriapp-ci"
+          git config user.email "ci@nutriapp.local"
+          git add -A && git commit -qm "Referencia completa · ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" referencia-completa
