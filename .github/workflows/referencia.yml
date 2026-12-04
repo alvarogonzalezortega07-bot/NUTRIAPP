@@ -3,7 +3,7 @@ name: Ilustraciones de la referencia (ampliadas)
 on:
   push:
     branches: [main]
-    paths: ["herramientas/imagenes_ia/ampliar_referencia.py", "herramientas/referencia/**"]
+    paths: ["herramientas/imagenes_ia/ampliar_referencia.py", "herramientas/referencia/portada_referencia.jpg", "herramientas/referencia/limpios/**"]
   workflow_dispatch:
 
 permissions:

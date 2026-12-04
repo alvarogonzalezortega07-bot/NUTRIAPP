@@ -3,7 +3,7 @@ name: Carpetas y fondo exactos de la referencia
 on:
   push:
     branches: [main]
-    paths: ["herramientas/imagenes_ia/referencia_completa.py", "herramientas/referencia/**"]
+    paths: ["herramientas/imagenes_ia/referencia_completa.py", "herramientas/referencia/portada_referencia.jpg", "herramientas/referencia/limpios/**"]
 
 env:
   SOLO_AMPLIAR: "1"
