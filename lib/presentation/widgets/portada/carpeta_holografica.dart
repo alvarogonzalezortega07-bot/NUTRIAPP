@@ -101,7 +101,12 @@ class CarpetaHolografica extends StatefulWidget {
     this.unidad,
     this.alMantener,
     this.resumen,
+    this.hud = const [],
   });
+
+  /// Paneles de datos del diseño (PERFIL: IMC y masa magra REALES del perfil;
+  /// vacío si aún no hay datos: nunca se inventan cifras).
+  final List<(String, String, double)> hud;
 
   /// Pulsación larga: vista rápida de la sección.
   final VoidCallback? alMantener;
@@ -287,6 +292,28 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(sitio.radio),
                       child: Stack(clipBehavior: Clip.hardEdge, children: [
+                        // Sombra proyectada del dibujo: relieve 3D sobre el cristal.
+                        Positioned.fromRect(
+                          rect: sitio.ilustracion
+                              .shift(-sitio.cara.topLeft)
+                              .shift(Offset(0, sitio.ilustracion.height * (0.025 + 0.02 * realce))),
+                          child: ImageFiltered(
+                            imageFilter: ui.ImageFilter.blur(
+                                sigmaX: sitio.ilustracion.shortestSide * 0.022,
+                                sigmaY: sitio.ilustracion.shortestSide * 0.022),
+                            child: Image.asset(
+                              CarpetaHolografica.ilustracionDe(c),
+                              fit: BoxFit.fill,
+                              color: Colors.black.withValues(alpha: 0.55),
+                              colorBlendMode: BlendMode.srcIn,
+                              excludeFromSemantics: true,
+                              errorBuilder: (context, error, pila) => const SizedBox(),
+                            ),
+                          ),
+                        ),
+                        // Detalles del diseño individual de cada carpeta.
+                        if (c == Carpeta.informes)
+                          Positioned.fill(child: CustomPaint(painter: _PintorPulso(sitio.cara.size))),
                         Positioned.fromRect(
                           rect: sitio.ilustracion.shift(-sitio.cara.topLeft),
                           child: Transform.scale(
@@ -322,6 +349,31 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                     ),
                   ),
                 ),
+                // PERFIL: paneles de datos (IMC y masa magra) arriba a la derecha.
+                if (w0.hud.isNotEmpty)
+                  Positioned(
+                    right: sitio.cara.width * 0.035 + (s.width - sitio.cara.right),
+                    top: sitio.cara.top + sitio.cara.height * 0.05,
+                    width: sitio.cara.width * 0.40,
+                    child: IgnorePointer(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                        for (final h in w0.hud)
+                          Padding(
+                            padding: EdgeInsets.only(bottom: sitio.cara.height * 0.03),
+                            child: _PanelHud(etiqueta: h.$1, valor: h.$2, fraccion: h.$3, alto: sitio.cara.height * 0.105, color: col.neon),
+                          ),
+                      ]),
+                    ),
+                  ),
+                // MIS DIETAS: gorro de cocinero sobre la pestaña.
+                if (c == Carpeta.misDietas)
+                  Positioned(
+                    left: sitio.cara.left + sitio.cara.width * 0.04,
+                    top: sitio.cara.top - sitio.cara.width * 0.20,
+                    width: sitio.cara.width * 0.20,
+                    height: sitio.cara.width * 0.18,
+                    child: const IgnorePointer(child: CustomPaint(painter: _PintorGorro())),
+                  ),
                 Positioned.fromRect(
                   rect: sitio.rotulo,
                   child: IgnorePointer(
@@ -649,4 +701,127 @@ class _Rotulo extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Panel de cristal con un dato (estilo HUD del diseño de PERFIL).
+class _PanelHud extends StatelessWidget {
+  const _PanelHud({required this.etiqueta, required this.valor, required this.fraccion, required this.alto, required this.color});
+  final String etiqueta;
+  final String valor;
+  final double fraccion;
+  final double alto;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = alto * 0.36;
+    return Container(
+      height: alto,
+      padding: EdgeInsets.symmetric(horizontal: alto * 0.22, vertical: alto * 0.10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(alto * 0.22),
+        color: const Color(0xFF0A2A4A).withValues(alpha: 0.55),
+        border: Border.all(color: color.withValues(alpha: 0.85), width: 1),
+        boxShadow: [BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: alto * 0.25)],
+      ),
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text('$etiqueta: $valor',
+              maxLines: 1,
+              style: TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w600, fontSize: t, color: Colors.white, height: 1)),
+        ),
+        SizedBox(height: alto * 0.10),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(alto),
+          child: SizedBox(
+            height: alto * 0.10,
+            child: Stack(children: [
+              Positioned.fill(child: ColoredBox(color: Colors.white.withValues(alpha: 0.18))),
+              FractionallySizedBox(
+                widthFactor: fraccion.clamp(0.0, 1.0),
+                child: ColoredBox(color: color),
+              ),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Trazos de electrocardiograma rojos con brillo (diseño de INFORMES).
+class _PintorPulso extends CustomPainter {
+  _PintorPulso(this.cara);
+  final Size cara;
+
+  void _pulso(Canvas canvas, Offset o, double w, double h) {
+    final p = Path()..moveTo(o.dx, o.dy);
+    const pts = <Offset>[
+      Offset(0.30, 0), Offset(0.38, -0.35), Offset(0.44, 0.25), Offset(0.52, -1.0),
+      Offset(0.60, 0.55), Offset(0.66, 0), Offset(1.0, 0),
+    ];
+    for (final q in pts) {
+      p.lineTo(o.dx + q.dx * w, o.dy + q.dy * h);
+    }
+    final brillo = Paint()
+      ..color = const Color(0xFFFF3B3B).withValues(alpha: 0.55)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = h * 0.22
+      ..strokeJoin = StrokeJoin.round
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, h * 0.18);
+    final linea = Paint()
+      ..color = const Color(0xFFFF6A5A)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1.2, h * 0.07)
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(p, brillo);
+    canvas.drawPath(p, linea);
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final h = size.height * 0.07;
+    _pulso(canvas, Offset(size.width * 0.06, size.height * 0.11), size.width * 0.26, h);
+    _pulso(canvas, Offset(size.width * 0.58, size.height * 0.07), size.width * 0.22, h * 0.8);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PintorPulso o) => o.cara != cara;
+}
+
+/// Gorro de cocinero de trazo blanco luminoso (diseño de MIS DIETAS).
+class _PintorGorro extends CustomPainter {
+  const _PintorGorro();
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final w = s.width, h = s.height;
+    final p = Path()
+      ..moveTo(w * 0.24, h * 0.62)
+      ..cubicTo(w * 0.02, h * 0.60, w * 0.02, h * 0.22, w * 0.26, h * 0.28)
+      ..cubicTo(w * 0.28, h * 0.02, w * 0.72, h * 0.02, w * 0.74, h * 0.28)
+      ..cubicTo(w * 0.98, h * 0.22, w * 0.98, h * 0.60, w * 0.76, h * 0.62)
+      ..lineTo(w * 0.74, h * 0.92)
+      ..lineTo(w * 0.26, h * 0.92)
+      ..close()
+      ..moveTo(w * 0.26, h * 0.76)
+      ..lineTo(w * 0.74, h * 0.76);
+    final brillo = Paint()
+      ..color = Colors.white.withValues(alpha: 0.35)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = w * 0.09
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.05);
+    final linea = Paint()
+      ..color = Colors.white.withValues(alpha: 0.85)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = math.max(1.0, w * 0.045)
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(p, brillo);
+    canvas.drawPath(p, linea);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PintorGorro o) => false;
 }

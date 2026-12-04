@@ -4,6 +4,8 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/dieta/plan.dart';
+import '../../domain/motor/calculadora.dart';
+import '../../domain/perfil/perfil.dart';
 import '../tema/carpetas.dart';
 import '../widgets/estilo.dart';
 import '../widgets/fondo_ecosistema.dart';
@@ -23,6 +25,23 @@ String tituloDietaDelMes(DateTime fecha) =>
 
 /// Robot asistente IA del diseño de DIETA ACTUAL.
 const recursoRobotIa = 'assets/portada/robot_ia.png';
+
+/// Paneles de datos de la carpeta PERFIL (como en su diseño): IMC y masa
+/// magra calculados con el motor a partir del perfil guardado. Sin datos no
+/// se muestra nada (nunca se inventan cifras).
+List<(String, String, double)> hudPerfil(PerfilNutricional? p) {
+  final peso = p?.pesoKg, altura = p?.alturaCm;
+  if (peso == null || altura == null || peso <= 0 || altura <= 0) return const [];
+  final imc = const CalculadoraNutricional().imc(peso, altura);
+  String n(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
+  final res = <(String, String, double)>[('IMC', n(imc), ((imc - 15) / 20).clamp(0.0, 1.0))];
+  final mlg = p?.masaLibreGrasaKg;
+  if (mlg != null && mlg > 0 && mlg < peso) {
+    final pct = mlg / peso * 100;
+    res.add(('Masa magra', '${pct.round()} %', pct / 100));
+  }
+  return res;
+}
 
 /// Carpetas de la portada.
 const carpetasPortada = [
@@ -122,6 +141,7 @@ class PantallaInicio extends StatelessWidget {
     this.alAvisos,
     this.hayAvisos = false,
     this.version = '',
+    this.datosPerfil,
   });
 
   final ValueChanged<Carpeta> alAbrir;
@@ -131,6 +151,9 @@ class PantallaInicio extends StatelessWidget {
   final VoidCallback? alAvisos;
   final bool hayAvisos;
   final String version;
+
+  /// Perfil guardado: da los datos REALES de los paneles de PERFIL.
+  final Future<PerfilNutricional?>? datosPerfil;
 
   /// Plan vigente del mes (para mostrar su estado real bajo el holograma).
   final Future<PlanMensual?>? planDelMes;
@@ -182,7 +205,26 @@ class PantallaInicio extends StatelessWidget {
                   for (final e in d.carpetas.entries)
                     Positioned.fromRect(
                       rect: e.value,
-                      child: CarpetaHolografica(
+                      child: e.key == Carpeta.perfil && datosPerfil != null
+                          ? FutureBuilder<PerfilNutricional?>(
+                              future: datosPerfil,
+                              builder: (context, f) => CarpetaHolografica(
+                        carpeta: e.key,
+                        texto: rot.textos[e.key]!,
+                        tamRotulo: rot.tam[e.key]!,
+                        // Pestaña a la izquierda o a la derecha según el diseño
+                        // de referencia (derecha en la columna derecha).
+                        pestanaIzquierda: !const {Carpeta.informes, Carpeta.misDietas, Carpeta.evolucion}.contains(e.key),
+                        unidad: unidadPortada(d),
+                        resumen: interactiva ? resumenesPortada[e.key] : null,
+                        // Portada limpia: abre el apartado. Vista interactiva:
+                        // primero su vista rápida. Pulsación larga: vista rápida.
+                        alPulsar: interactiva ? () => _vistaRapida(context, e.key) : () => alAbrir(e.key),
+                        alMantener: () => _vistaRapida(context, e.key),
+                        hud: hudPerfil(f.data),
+                      ),
+                            )
+                          : CarpetaHolografica(
                         carpeta: e.key,
                         texto: rot.textos[e.key]!,
                         tamRotulo: rot.tam[e.key]!,

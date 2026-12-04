@@ -261,6 +261,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
             fecha: widget.reloj(),
             alBuscarAlimentos: _abrirAlimentos,
             planDelMes: widget.dependencias.dietas.planDelMes(widget.reloj()),
+            datosPerfil: widget.dependencias.perfiles.cargar(),
             alAjustes: _abrirAjustes,
             alAvisos: _abrirAvisos,
             hayAvisos: _hayAvisos,

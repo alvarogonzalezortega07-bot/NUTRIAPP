@@ -22,6 +22,23 @@ enum ModoPortada {
 /// cada elemento a partir del espacio disponible (áreas seguras incluidas),
 /// con límites de proporción para que ninguna carpeta quede deformada.
 class DistribucionPortada {
+  /// Composición vertical sobre el lienzo del diseño (768 × 1376): mismas
+  /// columnas que las carpetas vacías del usuario, pero carpetas MÁS ALTAS
+  /// (como en sus diseños individuales) para que el título quepa bajo el
+  /// dibujo, y la plataforma IA más compacta.
+  static const disenoPortada = <Carpeta, Rect>{
+    Carpeta.perfil: Rect.fromLTRB(44, 60, 364, 420),
+    Carpeta.informes: Rect.fromLTRB(409, 60, 729, 420),
+    Carpeta.suplementacion: Rect.fromLTRB(40, 530, 226, 852),
+    Carpeta.dietaActual: Rect.fromLTRB(246, 448, 527, 890),
+    Carpeta.misDietas: Rect.fromLTRB(547, 530, 733, 852),
+    Carpeta.compra: Rect.fromLTRB(42, 922, 362, 1252),
+    Carpeta.evolucion: Rect.fromLTRB(411, 922, 731, 1252),
+  };
+
+  /// Plataforma IA en ese lienzo (misma proporción que su recorte).
+  static const plataformaPortada = Rect.fromLTRB(266, 1262, 507, 1366);
+
   DistribucionPortada._({
     required this.modo,
     required this.alto,
@@ -160,10 +177,7 @@ class DistribucionPortada {
     // escaladas al espacio disponible. Si la pantalla no tiene la proporción
     // del diseño se ensancha hasta 1,6 veces (los marcos no se deforman: solo
     // se estira su franja central).
-    // Carpetas un 5 % mayores que en el lienzo (sobre su centro), ocupando
-    // parte de los huecos, para que el título quepa sin tapar el dibujo.
-    const crecer = 1.05;
-    const x0d = 38.0, x1d = 735.0, y0d = 54.0, y1d = 1366.0;
+    const x0d = 40.0, x1d = 733.0, y0d = 60.0, y1d = 1366.0;
     const xcd = (x0d + x1d) / 2;
     final a = esp.cw / (x1d - x0d), b = disp / (y1d - y0d);
     final s0 = math.min(a, b);
@@ -172,22 +186,8 @@ class DistribucionPortada {
     final y1 = cab.fin + g * 0.3 + sobra * 0.5;
     Rect mapa(Rect r) => Rect.fromLTRB(
         xc + (r.left - xcd) * sx, y1 + (r.top - y0d) * sy, xc + (r.right - xcd) * sx, y1 + (r.bottom - y0d) * sy);
-    final carpetas = <Carpeta, Rect>{
-      for (final c in const [
-        Carpeta.perfil,
-        Carpeta.informes,
-        Carpeta.suplementacion,
-        Carpeta.dietaActual,
-        Carpeta.misDietas,
-        Carpeta.compra,
-        Carpeta.evolucion,
-      ])
-        c: mapa(Rect.fromCenter(
-            center: PiezaCarpeta.de(c).referencia.center,
-            width: PiezaCarpeta.de(c).referencia.width * crecer,
-            height: PiezaCarpeta.de(c).referencia.height * crecer)),
-    };
-    final holograma = mapa(PiezaCarpeta.plataformaReferencia);
+    final carpetas = {for (final e in disenoPortada.entries) e.key: mapa(e.value)};
+    final holograma = mapa(plataformaPortada);
     final cw = (x1d - x0d) * sx;
     final fin = holograma.bottom;
     final estado = Rect.fromLTWH(xc - cw * 0.45, fin + g * 0.6, cw * 0.9, estadoAlto);
