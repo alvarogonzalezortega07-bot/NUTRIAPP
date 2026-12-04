@@ -157,7 +157,10 @@ class DistribucionPortada {
     // Las carpetas superiores e inferiores conservan casi la proporción de
     // las del diseño (ancho ≤ 1,3 × alto): así sus escenas a sangre apenas se
     // recortan también en tableta.
-    final cw = math.min(esp.cw, 2.6 * disp * 0.26 * math.min(1.0, (disp - math.max(disp * 0.11, 52.0) - 2.3 * g) / (disp * 0.84)) + g);
+    // (Nunca tan estrecho que una carpeta baje de 80 dp de ancho.)
+    final cw = math.max(
+        math.min(esp.cw, 2.6 * disp * 0.26 * math.min(1.0, (disp - math.max(disp * 0.11, 52.0) - 2.3 * g) / (disp * 0.84)) + g),
+        math.min(esp.cw, 330 + 2 * g));
     final izq = xc - cw / 2, der = xc + cw / 2;
     final y1 = cab.fin + g * 0.3;
     final sup = (cw - g) / 2;
