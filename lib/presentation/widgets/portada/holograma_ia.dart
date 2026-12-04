@@ -89,6 +89,61 @@ class PintorNucleoIa extends CustomPainter {
             ..strokeWidth = i == 0 ? 2.2 : 1.2
             ..color = Color.lerp(_cian, Colors.white, i * 0.15)!.withValues(alpha: (0.85 - i * 0.15) * k));
     }
+    // Pedestal metálico (como la plataforma IA inferior del diseño de
+    // referencia): disco con canto de metal y filo de luz ámbar y cian.
+    final disco = Rect.fromCenter(center: base - Offset(0, alto * 0.05), width: ancho * 0.62, height: alto * 0.62);
+    final grueso = alto * 0.28;
+    final canto = Path()
+      ..addArc(disco, 0, math.pi)
+      ..lineTo(disco.left, disco.center.dy + grueso)
+      ..arcTo(disco.shift(Offset(0, grueso)), math.pi, -math.pi, false)
+      ..close();
+    canvas.drawPath(
+        canto,
+        Paint()
+          ..shader = const LinearGradient(colors: [
+            Color(0xFF1B2A44),
+            Color(0xFF8FA7C4),
+            Color(0xFFDDE8F5),
+            Color(0xFF6E86A6),
+            Color(0xFF16233A),
+          ], stops: [0, 0.3, 0.5, 0.7, 1])
+              .createShader(disco.inflate(grueso)));
+    // Filo de luz en la base del canto: ámbar a los lados, cian en el centro.
+    canvas.drawArc(
+        disco.shift(Offset(0, grueso)),
+        0,
+        math.pi,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3)
+          ..shader = LinearGradient(colors: [
+            const Color(0xFFFFB13B).withValues(alpha: 0.95 * k),
+            _cian.withValues(alpha: 0.95 * k),
+            const Color(0xFFFFB13B).withValues(alpha: 0.95 * k),
+          ]).createShader(disco));
+    // Cara superior del disco, de cristal oscuro con anillo de luz.
+    canvas.drawOval(
+        disco,
+        Paint()
+          ..shader = RadialGradient(colors: [
+            const Color(0xFF2A6FB8).withValues(alpha: 0.95),
+            const Color(0xFF0A1C38).withValues(alpha: 0.98),
+          ]).createShader(disco));
+    canvas.drawOval(
+        disco.deflate(disco.height * 0.12),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2
+          ..color = _cian.withValues(alpha: 0.9 * k));
+    canvas.drawOval(
+        disco,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.4
+          ..color = Colors.white.withValues(alpha: 0.7 * k));
     // Marcas de escala en el anillo exterior.
     final marca = Paint()
       ..strokeWidth = 1.4
