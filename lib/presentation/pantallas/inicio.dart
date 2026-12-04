@@ -32,7 +32,7 @@ double _topeRobot(DistribucionPortada d, Rect dieta) {
   final inf = d.carpetas[Carpeta.informes];
   final w = dieta.shortestSide * 0.30;
   final izq = dieta.right - w * 0.72, der = izq + w;
-  if (inf == null || inf.left > der || inf.right < izq || inf.top > dieta.top) return double.negativeInfinity;
+  if (inf == null || inf.left > der || inf.right < izq || inf.bottom > dieta.top + 1) return double.negativeInfinity;
   return inf.bottom + 2;
 }
 
