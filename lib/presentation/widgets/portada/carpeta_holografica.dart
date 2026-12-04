@@ -42,7 +42,15 @@ class CarpetaHolografica extends StatefulWidget {
     required this.tamRotulo,
     this.pestanaIzquierda = false,
     this.unidad,
+    this.alMantener,
+    this.resumen,
   });
+
+  /// Pulsación larga: vista rápida de la sección.
+  final VoidCallback? alMantener;
+
+  /// Resumen rápido que se muestra en la vista interactiva (null = oculto).
+  final String? resumen;
 
   /// Medida común de la portada (lado menor de la carpeta más pequeña): con
   /// ella todas las carpetas tienen exactamente el mismo radio de esquina,
@@ -140,7 +148,7 @@ class CarpetaHolografica extends StatefulWidget {
 
   /// Como en el diseño de referencia: LISTA DE LA COMPRA y EVOLUCIÓN llevan
   /// el título arriba; las demás, abajo.
-  static bool tituloArriba(Carpeta c) => c == Carpeta.compra || c == Carpeta.evolucion;
+  static bool tituloArriba(Carpeta c) => false;
 
   /// Panel de cristal (sin la pestaña) de una carpeta de tamaño [s].
   static Rect panelDe(Size s, {bool pestanaIzquierda = false, double? unidad}) =>
@@ -149,10 +157,16 @@ class CarpetaHolografica extends StatefulWidget {
 
 class _EstadoCarpeta extends State<CarpetaHolografica> {
   bool _pulsada = false;
+  bool _encima = false;
+  bool _foco = false;
 
   void _pulsar(bool v) {
     if (_pulsada != v) setState(() => _pulsada = v);
   }
+
+  /// Con el puntero encima (ratón o lápiz) o con el foco del teclado, la
+  /// carpeta se eleva, su neón se intensifica y la ilustración se anima.
+  bool get _realzada => _encima || _foco;
 
   @override
   Widget build(BuildContext context) {
@@ -169,16 +183,17 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
         onTap: w0.alPulsar,
         excludeSemantics: true,
         child: TweenAnimationBuilder<double>(
-          tween: Tween(end: _pulsada ? 1 : 0),
-          duration: const Duration(milliseconds: 90),
+          tween: Tween(end: _pulsada ? 1 : (_realzada ? -0.4 : 0)),
+          duration: Duration(milliseconds: _pulsada ? 90 : 180),
           curve: Curves.easeOut,
           builder: (context, hundido, _) {
             final dy = g.prof * hundido;
+            final realce = (-hundido / 0.4).clamp(0.0, 1.0);
             return Stack(clipBehavior: Clip.none, children: [
               Positioned.fill(
                 child: RepaintBoundary(
                   child: CustomPaint(
-                      painter: _PintorCarpeta(g, col, estiloActual.resplandor, estiloActual.intensidad, hundido)),
+                      painter: _PintorCarpeta(g, col, estiloActual.resplandor, estiloActual.intensidad, hundido, realce)),
                 ),
               ),
               // Imagen que cubre toda la cara, con el sombreado del rótulo.
@@ -191,14 +206,26 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                   tituloArriba: CarpetaHolografica.tituloArriba(w0.carpeta),
                   fraccionTitulo: (sitio.rotulo.height / sitio.ilustracion.height).clamp(0.0, 0.5),
                   colores: col,
+                  realce: realce,
                 ),
               ),
               Positioned.fromRect(
                 rect: sitio.rotulo.shift(Offset(0, dy)),
                 child: Align(
                     alignment: CarpetaHolografica.tituloArriba(w0.carpeta) ? Alignment.topCenter : Alignment.bottomCenter,
-                    child: _Rotulo(w0.texto, col, w0.tamRotulo, cursiva: w0.carpeta == Carpeta.dietaActual)),
+                    child: _Rotulo(w0.texto, col, w0.tamRotulo)),
               ),
+              // Vista interactiva: resumen rápido en una píldora de cristal.
+              if (w0.resumen != null)
+                Positioned(
+                  left: sitio.ilustracion.left + 6,
+                  width: sitio.ilustracion.width - 12,
+                  top: sitio.ilustracion.top + 6 + dy,
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: _Resumen(texto: w0.resumen!, color: col.neon, tam: (w0.tamRotulo * 0.62).clamp(9.0, 13.0)),
+                  ),
+                ),
               Positioned.fill(
                 child: Material(
                   type: MaterialType.transparency,
@@ -208,6 +235,11 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                     onTapDown: (_) => _pulsar(true),
                     onTapUp: (_) => _pulsar(false),
                     onTapCancel: () => _pulsar(false),
+                    onLongPress: w0.alMantener,
+                    onHover: (v) => setState(() => _encima = v),
+                    onFocusChange: (v) => setState(() => _foco = v),
+                    focusColor: col.neon.withValues(alpha: 0.10),
+                    hoverColor: Colors.transparent,
                     customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(g.radio)),
                     splashColor: col.neon.withValues(alpha: 0.22),
                     highlightColor: Colors.transparent,
@@ -239,7 +271,12 @@ class IlustracionCarpeta extends StatelessWidget {
     required this.colores,
     this.tituloArriba = false,
     this.fraccionTitulo = 0.25,
+    this.realce = 0,
   });
+
+  /// 0–1: carpeta realzada (puntero encima o foco): la ilustración crece un
+  /// poco y sube ligeramente.
+  final double realce;
 
   final String imagen;
   final IconData icono;
@@ -308,7 +345,11 @@ class IlustracionCarpeta extends StatelessWidget {
                 top: cy - ih / 2,
                 width: iw,
                 height: ih,
-                child: ShaderMask(
+                child: Transform.translate(
+                  offset: Offset(0, -h * 0.015 * realce),
+                  child: Transform.scale(
+                  scale: 1 + 0.05 * realce,
+                  child: ShaderMask(
                   blendMode: BlendMode.dstIn,
                   shaderCallback: (r) => LinearGradient(
                     colors: const [Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
@@ -330,6 +371,8 @@ class IlustracionCarpeta extends StatelessWidget {
                       errorBuilder: (context, error, pila) => FittedBox(child: Icon(icono, color: Colors.white)),
                     ),
                   ),
+                ),
+                ),
                 ),
               ),
             ]);
@@ -361,6 +404,38 @@ class IlustracionCarpeta extends StatelessWidget {
       );
     });
   }
+}
+
+/// Píldora de resumen rápido (vista interactiva de la portada).
+class _Resumen extends StatelessWidget {
+  const _Resumen({required this.texto, required this.color, required this.tam});
+
+  final String texto;
+  final Color color;
+  final double tam;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: EdgeInsets.symmetric(horizontal: tam * 0.7, vertical: tam * 0.35),
+        decoration: BoxDecoration(
+          color: const Color(0xD9061428),
+          borderRadius: BorderRadius.circular(tam),
+          border: Border.all(color: color.withValues(alpha: 0.9), width: 1.1),
+          boxShadow: [BoxShadow(color: color.withValues(alpha: 0.45), blurRadius: 8)],
+        ),
+        child: Text(
+          texto,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontFamily: 'Montserrat',
+            fontWeight: FontWeight.w700,
+            fontSize: tam,
+            height: 1.15,
+            color: Colors.white,
+          ),
+        ),
+      );
 }
 
 /// Rótulo de la carpeta: letra Montserrat gruesa, blanca, con contorno
@@ -452,7 +527,10 @@ class _Geometria {
 }
 
 class _PintorCarpeta extends CustomPainter {
-  _PintorCarpeta(this.g, this.c, this.resplandor, this.intensidad, [this.hundido = 0]);
+  _PintorCarpeta(this.g, this.c, this.resplandor, this.intensidad, [this.hundido = 0, this.realce = 0]);
+
+  /// 0–1: realzada (puntero encima o foco): neón exterior más intenso.
+  final double realce;
   final _Geometria g;
   final ColoresCarpeta c;
   final bool resplandor;
@@ -479,8 +557,8 @@ class _PintorCarpeta extends CustomPainter {
     canvas.drawPath(
         g.trasera.shift(Offset(0, prof * 0.5)),
         Paint()
-          ..color = c.neon.withValues(alpha: 0.85 * k)
-          ..maskFilter = MaskFilter.blur(BlurStyle.outer, (w * 0.05).clamp(5.0, 20.0)));
+          ..color = c.neon.withValues(alpha: math.min(1.0, 0.85 * k * (1 + 0.5 * realce)))
+          ..maskFilter = MaskFilter.blur(BlurStyle.outer, (w * 0.05).clamp(5.0, 20.0) * (1 + 0.6 * realce)));
     // Cuerpo del pulsador: el grosor bajo la cara, del tono profundo al casi
     // negro, con un filo de neón en la base.
     final oscuro = Color.lerp(c.abajo, Colors.black, 0.45)!;
@@ -641,6 +719,7 @@ class _PintorCarpeta extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PintorCarpeta o) =>
+      o.realce != realce ||
       o.g.s != g.s ||
       o.g.u != g.u ||
       o.c != c ||

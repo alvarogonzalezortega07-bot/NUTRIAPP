@@ -35,6 +35,70 @@ class PintorConexiones extends CustomPainter {
     final xL = dieta.left - g / 2, xR = dieta.right + g / 2;
     final c = holograma.topLeft + PintorNucleoIa.centroChip(holograma.size);
     final rc = PintorNucleoIa.radioChip(holograma.size);
+    Color neonDe(Carpeta k) => ColoresCarpeta.de(k).neon;
+    void tramo(Offset a, Offset b, [Color col = _cian]) => out.add((a, b, col));
+    // Composición por filas (vertical): hay carpetas por debajo de DIETA
+    // ACTUAL. Buses horizontales en los huecos entre filas, buses verticales
+    // a los lados de DIETA ACTUAL y, desde la fila inferior, bajadas hasta el
+    // chip de la plataforma IA.
+    final debajo = carpetas.entries
+        .where((e) => e.key != Carpeta.dietaActual && e.value.top >= dieta.bottom - 1)
+        .toList();
+    if (debajo.isNotEmpty) {
+      final encima = carpetas.entries
+          .where((e) => e.key != Carpeta.dietaActual && e.value.bottom <= dieta.top + 1)
+          .toList();
+      final yA = dieta.top - g / 2, yB = dieta.bottom + g / 2;
+      double minX(List<MapEntry<Carpeta, Rect>> l) => l.map((e) => e.value.center.dx).fold(xL, math.min);
+      double maxX(List<MapEntry<Carpeta, Rect>> l) => l.map((e) => e.value.center.dx).fold(xR, math.max);
+      // Verticales a ambos lados de DIETA ACTUAL.
+      tramo(Offset(xL, yA), Offset(xL, yB));
+      tramo(Offset(xR, yA), Offset(xR, yB));
+      // Bus superior y bajadas de la fila superior y de DIETA ACTUAL.
+      if (encima.isNotEmpty) {
+        tramo(Offset(minX(encima), yA), Offset(maxX(encima), yA));
+        for (final e in encima) {
+          tramo(Offset(e.value.center.dx, e.value.bottom), Offset(e.value.center.dx, yA), neonDe(e.key));
+        }
+      }
+      tramo(Offset(dieta.center.dx, yA), Offset(dieta.center.dx, dieta.top), neonDe(Carpeta.dietaActual));
+      // Bus inferior y subidas de la fila inferior y de DIETA ACTUAL.
+      tramo(Offset(minX(debajo), yB), Offset(maxX(debajo), yB));
+      tramo(Offset(dieta.center.dx, dieta.bottom), Offset(dieta.center.dx, yB), neonDe(Carpeta.dietaActual));
+      for (final e in debajo) {
+        tramo(Offset(e.value.center.dx, yB), Offset(e.value.center.dx, e.value.top), neonDe(e.key));
+        // Bajada hasta la altura del chip y entrada lateral en él.
+        final x = e.value.center.dx;
+        if (c.dy > e.value.bottom) {
+          tramo(Offset(x, e.value.bottom), Offset(x, c.dy), neonDe(e.key));
+          final borde = x < c.dx ? c.dx - rc * 1.05 : c.dx + rc * 1.05;
+          tramo(Offset(x, c.dy), Offset(borde, c.dy), neonDe(e.key));
+        }
+      }
+      // Laterales de la fila central: al bus y al borde de la pantalla.
+      for (final e in carpetas.entries) {
+        if (e.key == Carpeta.dietaActual || encima.any((x) => x.key == e.key) || debajo.any((x) => x.key == e.key)) {
+          continue;
+        }
+        final r = e.value, y = r.center.dy;
+        if (r.right <= dieta.left + 1) {
+          tramo(Offset(r.right, y), Offset(xL, y), neonDe(e.key));
+          tramo(Offset(0, y), Offset(r.left, y), neonDe(e.key));
+        } else {
+          tramo(Offset(r.left, y), Offset(xR, y), neonDe(e.key));
+          tramo(Offset(r.right, y), Offset(s.width, y), neonDe(e.key));
+        }
+      }
+      // Enlaces entre las parejas de cada fila por su hueco central.
+      for (final fila in [encima, debajo]) {
+        if (fila.length == 2) {
+          final a = fila[0].value, b = fila[1].value;
+          final iz = a.left < b.left ? a : b, de = a.left < b.left ? b : a;
+          tramo(Offset(iz.right, iz.center.dy), Offset(de.left, de.center.dy));
+        }
+      }
+      return out;
+    }
     final izquierda = carpetas.entries.where((e) => e.key != Carpeta.dietaActual && e.value.right <= dieta.left + 1).toList();
     final derecha = carpetas.entries.where((e) => e.key != Carpeta.dietaActual && e.value.left >= dieta.right - 1).toList();
     final arriba = carpetas.entries

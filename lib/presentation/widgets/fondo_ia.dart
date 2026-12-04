@@ -2,21 +2,19 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-/// Fondo de NUTRIAPP con el estilo del diseño de referencia del usuario:
-/// placa de circuitos azul tecnológico con luz cian.
+/// Fondo «invernadero bio-tecnológico» de NUTRIAPP (solarpunk /
+/// eco-cyberpunk), común a la portada y a todos los apartados (allí con un
+/// velo encima): un único ecosistema.
 ///
-/// - azul eléctrico intenso con un foco de luz en la parte alta (detrás de
-///   la marca) y bordes más profundos;
-/// - pistas de circuito en ángulo recto con sus pastillas brillantes, más
-///   densas en los laterales;
-/// - rejilla fina de cuadrícula tecnológica;
-/// - destellos horizontales de luz cian y ámbar a la altura de las
-///   plataformas «IA» y suelo luminoso al pie;
-/// - chispas y bokeh.
-///
-/// Se dibuja con Flutter a la resolución de cada pantalla (siempre nítido),
-/// determinista y sin animación. Es el mismo fondo en la portada y en todos
-/// los apartados (allí con un velo encima): un único ecosistema.
+/// Escena dibujada con Flutter a la resolución de cada pantalla (siempre
+/// nítida), determinista y sin animación:
+/// - cielo nocturno azul petróleo que se aclara a turquesa y esmeralda;
+/// - cúpulas geodésicas de cristal de un laboratorio botánico futurista,
+///   con su entramado de luz y reflejos;
+/// - pistas de circuito turquesa con pastillas brillantes;
+/// - plantas bioluminiscentes (helechos, hojas y lianas con nervios de luz)
+///   que crecen desde los laterales y el suelo;
+/// - niebla esmeralda al pie, esporas de luz y bokeh.
 class FondoIA extends StatelessWidget {
   const FondoIA({super.key, this.intensidad = 1});
 
@@ -34,9 +32,10 @@ class PintorFondoIA extends CustomPainter {
 
   final double intensidad;
 
-  static const _cian = Color(0xFF39E6FF);
-  static const _azul = Color(0xFF2F8BFF);
-  static const _ambar = Color(0xFFFFB547);
+  static const _turquesa = Color(0xFF2CF2E0);
+  static const _cian = Color(0xFF3AD8FF);
+  static const _esmeralda = Color(0xFF2BFF8E);
+  static const _lima = Color(0xFFB6FF5C);
 
   @override
   void paint(Canvas canvas, Size s) {
@@ -44,164 +43,258 @@ class PintorFondoIA extends CustomPainter {
     final r = Offset.zero & s;
     final k = 0.45 + 0.55 * intensidad.clamp(0.0, 1.0);
     final ref = math.min(w, h);
-    final rnd = math.Random(704);
+    final rnd = math.Random(2027);
 
-    // 1. Azul eléctrico con el centro y la parte alta más luminosos.
+    // 1. Cielo: azul petróleo arriba, turquesa en el centro, esmeralda abajo.
     canvas.drawRect(
         r,
         Paint()
-          ..shader = const RadialGradient(
-            center: Alignment(0, -0.35),
-            radius: 1.15,
-            colors: [Color(0xFF1C6FD6), Color(0xFF0E4BA8), Color(0xFF082F78), Color(0xFF041A48)],
-            stops: [0, 0.35, 0.7, 1],
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF021226), Color(0xFF04304A), Color(0xFF07424F), Color(0xFF063A35), Color(0xFF02201C)],
+            stops: [0, 0.32, 0.55, 0.8, 1],
           ).createShader(r));
-    // Foco de luz detrás de la marca.
-    final foco = Offset(w / 2, h * 0.06);
-    canvas.drawCircle(
-        foco,
-        ref * 0.7,
-        Paint()
-          ..shader = RadialGradient(colors: [
-            const Color(0xFF8FF3FF).withValues(alpha: 0.45 * k),
-            _cian.withValues(alpha: 0.12 * k),
-            Colors.transparent,
-          ], stops: const [0, 0.4, 1])
-              .createShader(Rect.fromCircle(center: foco, radius: ref * 0.7)));
 
-    // 2. Cuadrícula fina.
-    final cuad = Paint()
-      ..strokeWidth = 0.6
-      ..color = const Color(0xFF7FD8FF).withValues(alpha: 0.07 * k);
-    final paso = math.max(16.0, ref * 0.045);
-    for (var x = 0.0; x < w; x += paso) {
-      canvas.drawLine(Offset(x, 0), Offset(x, h), cuad);
-    }
-    for (var y = 0.0; y < h; y += paso) {
-      canvas.drawLine(Offset(0, y), Offset(w, y), cuad);
-    }
-
-    // 3. Pistas de circuito en ángulo recto (más en los laterales).
-    final pista = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final halo = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
-    final pad = Paint();
-    for (var i = 0; i < 46; i++) {
-      final izquierda = i.isEven;
-      // Concentradas en el 30 % de cada lado.
-      var x = izquierda ? rnd.nextDouble() * w * 0.3 : w - rnd.nextDouble() * w * 0.3;
-      var y = rnd.nextDouble() * h;
-      final p = Path()..moveTo(x, y);
-      final tramos = 2 + rnd.nextInt(3);
-      for (var t = 0; t < tramos; t++) {
-        if (t.isEven) {
-          y += (rnd.nextBool() ? 1 : -1) * paso * (1 + rnd.nextInt(4));
-        } else {
-          final dx = paso * (1 + rnd.nextInt(3));
-          x += izquierda ? dx : -dx;
-          // Codo a 45° antes del tramo horizontal.
-          p.lineTo(x - (izquierda ? dx * 0.3 : -dx * 0.3), y);
-        }
-        p.lineTo(x, y);
-      }
-      final a = 0.18 + rnd.nextDouble() * 0.30;
-      halo
-        ..strokeWidth = 4
-        ..color = _cian.withValues(alpha: a * 0.6 * k);
-      canvas.drawPath(p, halo);
-      pista
-        ..strokeWidth = 1.2
-        ..color = Color.lerp(_cian, Colors.white, 0.2)!.withValues(alpha: a * k);
-      canvas.drawPath(p, pista);
-      pad.color = Colors.white.withValues(alpha: (a + 0.3).clamp(0, 1) * k);
-      canvas.drawCircle(Offset(x, y), 2.2, pad);
+    // 2. Luz ambiental: halos turquesa (centro alto) y esmeralda (pie).
+    void halo(Offset c, double rx, double ry, Color col, double a) {
+      canvas.save();
+      canvas.translate(c.dx, c.dy);
+      canvas.scale(1, ry / rx);
       canvas.drawCircle(
-          Offset(x, y),
-          5,
+          Offset.zero,
+          rx,
+          Paint()
+            ..shader = RadialGradient(colors: [col.withValues(alpha: a * k), col.withValues(alpha: 0)])
+                .createShader(Rect.fromCircle(center: Offset.zero, radius: rx)));
+      canvas.restore();
+    }
+
+    halo(Offset(w * 0.5, h * 0.16), w * 0.75, h * 0.20, _cian, 0.30);
+    halo(Offset(w * 0.5, h * 0.62), w * 0.80, h * 0.30, _turquesa, 0.16);
+    halo(Offset(w * 0.5, h * 0.98), w * 0.95, h * 0.22, _esmeralda, 0.30);
+
+    // 3. Estrellas tenues en lo alto (el cielo visto a través del cristal).
+    final estrella = Paint();
+    for (var i = 0; i < 110; i++) {
+      estrella.color = Colors.white.withValues(alpha: (0.08 + rnd.nextDouble() * 0.4) * k);
+      canvas.drawCircle(
+          Offset(rnd.nextDouble() * w, rnd.nextDouble() * h * 0.45), 0.4 + rnd.nextDouble() * 0.8, estrella);
+    }
+
+    // 4. Cúpulas geodésicas de cristal (una grande al fondo y dos laterales).
+    void cupula(Offset base, double radio, double alpha) {
+      final rect = Rect.fromCircle(center: base, radius: radio);
+      final arco = Path()
+        ..moveTo(base.dx - radio, base.dy)
+        ..arcTo(rect, math.pi, math.pi, false)
+        ..close();
+      canvas.drawPath(
+          arco,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                _cian.withValues(alpha: 0.10 * alpha * k),
+                _turquesa.withValues(alpha: 0.05 * alpha * k),
+                _esmeralda.withValues(alpha: 0.10 * alpha * k),
+              ],
+            ).createShader(rect));
+      // Entramado: meridianos y paralelos de la cúpula.
+      final linea = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.0
+        ..color = _turquesa.withValues(alpha: 0.30 * alpha * k);
+      for (var i = 1; i < 8; i++) {
+        final f = math.cos(i * math.pi / 8);
+        canvas.drawArc(Rect.fromCenter(center: base, width: radio * 2 * f.abs(), height: radio * 2), math.pi,
+            math.pi, false, linea);
+      }
+      for (var j = 1; j < 6; j++) {
+        final y = base.dy - radio * math.sin(j * math.pi / 12);
+        final x = radio * math.cos(j * math.pi / 12);
+        canvas.drawLine(Offset(base.dx - x, y), Offset(base.dx + x, y), linea);
+      }
+      // Contorno brillante de la cúpula.
+      canvas.drawArc(
+          rect,
+          math.pi,
+          math.pi,
+          false,
           Paint()
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 1
-            ..color = _cian.withValues(alpha: a * k));
-    }
-
-    // 4. Destellos horizontales de luz (como en las plataformas «IA»).
-    void destello(double y, Color col, double largo, double a) {
-      final rr = Rect.fromCenter(center: Offset(w / 2, y), width: w * largo, height: ref * 0.012);
-      canvas.drawRect(
-          rr.inflate(ref * 0.01),
+            ..strokeWidth = 2.2
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3)
+            ..color = _cian.withValues(alpha: 0.65 * alpha * k));
+      // Reflejo curvo en el cristal.
+      canvas.drawArc(
+          rect.deflate(radio * 0.12),
+          math.pi * 1.12,
+          math.pi * 0.28,
+          false,
           Paint()
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, ref * 0.012)
-            ..shader = LinearGradient(colors: [
-              Colors.transparent,
-              col.withValues(alpha: a * k),
-              Colors.white.withValues(alpha: a * 0.8 * k),
-              col.withValues(alpha: a * k),
-              Colors.transparent,
-            ], stops: const [0, 0.3, 0.5, 0.7, 1])
-                .createShader(rr));
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = radio * 0.03
+            ..strokeCap = StrokeCap.round
+            ..color = Colors.white.withValues(alpha: 0.18 * alpha * k));
     }
 
-    destello(h * 0.62, _cian, 1.0, 0.35);
-    destello(h * 0.885, _ambar, 1.1, 0.45);
-    destello(h * 0.905, _cian, 0.9, 0.40);
+    final suelo = h * 0.90;
+    cupula(Offset(w * 0.5, suelo), math.max(w, h * 0.55) * 0.62, 1.0);
+    cupula(Offset(w * 0.06, suelo), ref * 0.42, 0.8);
+    cupula(Offset(w * 0.94, suelo), ref * 0.40, 0.8);
 
-    // 5. Suelo luminoso al pie, con rejilla en perspectiva.
-    final horizonte = h * 0.86;
-    final suelo = Rect.fromLTRB(0, horizonte, w, h);
+    // 5. Pistas de circuito turquesa desde los laterales.
+    final pista = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3
+      ..strokeCap = StrokeCap.round;
+    final pastilla = Paint();
+    for (var i = 0; i < 18; i++) {
+      final izquierda = i.isEven;
+      final y0 = h * (0.08 + 0.05 * i) + rnd.nextDouble() * 10;
+      final largo = w * (0.06 + rnd.nextDouble() * 0.12);
+      final codo = largo * (0.4 + rnd.nextDouble() * 0.3);
+      final sube = (rnd.nextDouble() - 0.5) * ref * 0.08;
+      final x0 = izquierda ? 0.0 : w;
+      final sg = izquierda ? 1.0 : -1.0;
+      final fin = Offset(x0 + sg * largo, y0 + sube);
+      pista.color = _turquesa.withValues(alpha: 0.32 * k);
+      canvas.drawPath(
+          Path()
+            ..moveTo(x0, y0)
+            ..lineTo(x0 + sg * codo, y0)
+            ..lineTo(x0 + sg * (codo + sube.abs()), y0 + sube)
+            ..lineTo(fin.dx, fin.dy),
+          pista);
+      pastilla.color = _turquesa.withValues(alpha: 0.9 * k);
+      canvas.drawCircle(fin, 2.4, pastilla);
+      canvas.drawCircle(
+          fin,
+          6,
+          Paint()
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3)
+            ..color = _turquesa.withValues(alpha: 0.5 * k));
+    }
+
+    // 6. Plantas bioluminiscentes.
+    void hoja(Offset base, double largo, double angulo, double ancho, Color col) {
+      canvas.save();
+      canvas.translate(base.dx, base.dy);
+      canvas.rotate(angulo);
+      final p = Path()
+        ..moveTo(0, 0)
+        ..quadraticBezierTo(ancho, -largo * 0.45, 0, -largo)
+        ..quadraticBezierTo(-ancho, -largo * 0.45, 0, 0)
+        ..close();
+      canvas.drawPath(
+          p,
+          Paint()
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, ancho * 0.6)
+            ..color = col.withValues(alpha: 0.35 * k));
+      canvas.drawPath(
+          p,
+          Paint()
+            ..shader = LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              colors: [
+                const Color(0xFF0B5A3C).withValues(alpha: 0.95),
+                Color.lerp(col, Colors.white, 0.1)!.withValues(alpha: 0.85),
+              ],
+            ).createShader(Rect.fromLTWH(-ancho, -largo, ancho * 2, largo)));
+      // Nervio central y nervios laterales de luz.
+      final nervio = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.8, ancho * 0.06)
+        ..color = Colors.white.withValues(alpha: 0.75 * k);
+      canvas.drawLine(Offset.zero, Offset(0, -largo * 0.95), nervio);
+      for (var j = 1; j < 5; j++) {
+        final y = -largo * j / 5.5;
+        final a = ancho * 0.55 * (1 - (j / 5.5 - 0.45).abs());
+        canvas.drawLine(Offset(0, y), Offset(a, y - largo * 0.06), nervio);
+        canvas.drawLine(Offset(0, y), Offset(-a, y - largo * 0.06), nervio);
+      }
+      canvas.restore();
+    }
+
+    void planta(Offset base, double escala, bool izquierda) {
+      final sg = izquierda ? 1.0 : -1.0;
+      // Helecho: abanico de hojas.
+      for (var i = 0; i < 7; i++) {
+        final ang = sg * (-0.95 + i * 0.30) + (rnd.nextDouble() - 0.5) * 0.12;
+        final largo = escala * (0.55 + rnd.nextDouble() * 0.45);
+        final col = [_esmeralda, _turquesa, _lima][i % 3];
+        hoja(base, largo, ang, largo * 0.20, col);
+      }
+      // Liana con frutos de luz.
+      final liana = Path()..moveTo(base.dx, base.dy);
+      var p = base;
+      for (var i = 0; i < 5; i++) {
+        final q = p + Offset(sg * escala * 0.12, -escala * 0.28);
+        liana.quadraticBezierTo(p.dx - sg * escala * 0.15, (p.dy + q.dy) / 2, q.dx, q.dy);
+        p = q;
+        canvas.drawCircle(
+            q,
+            escala * 0.025,
+            Paint()
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, escala * 0.02)
+              ..color = _lima.withValues(alpha: 0.9 * k));
+      }
+      canvas.drawPath(
+          liana,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = math.max(1.2, escala * 0.012)
+            ..color = _esmeralda.withValues(alpha: 0.55 * k));
+    }
+
+    final escalaPlanta = ref * 0.30;
+    planta(Offset(-ref * 0.02, h * 0.995), escalaPlanta, true);
+    planta(Offset(w + ref * 0.02, h * 0.995), escalaPlanta * 0.95, false);
+    planta(Offset(-ref * 0.03, h * 0.55), escalaPlanta * 0.6, true);
+    planta(Offset(w + ref * 0.03, h * 0.50), escalaPlanta * 0.6, false);
+    // Brotes pequeños a lo largo del suelo.
+    for (var i = 0; i < 9; i++) {
+      final x = w * (0.08 + i * 0.105);
+      hoja(Offset(x, h), ref * (0.05 + rnd.nextDouble() * 0.05), (rnd.nextDouble() - 0.5) * 0.9, ref * 0.018,
+          i.isEven ? _esmeralda : _turquesa);
+    }
+
+    // 7. Niebla esmeralda al pie.
+    final niebla = Rect.fromLTWH(0, h * 0.82, w, h * 0.18);
     canvas.drawRect(
-        suelo,
+        niebla,
         Paint()
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [_azul.withValues(alpha: 0.30 * k), const Color(0xFF031540).withValues(alpha: 0.7)],
-          ).createShader(suelo));
-    final rejilla = Paint()..strokeWidth = 1;
-    for (var i = -16; i <= 16; i++) {
-      rejilla.color = _cian.withValues(alpha: (0.22 - i.abs() * 0.01).clamp(0.04, 0.22) * k);
-      canvas.drawLine(Offset(w / 2 + i * w * 0.03, horizonte), Offset(w / 2 + i * w * 0.15, h), rejilla);
-    }
-    for (var j = 1; j <= 8; j++) {
-      final t = math.pow(j / 8, 1.8).toDouble();
-      rejilla.color = _cian.withValues(alpha: (0.08 + 0.14 * t) * k);
-      final y = horizonte + (h - horizonte) * t;
-      canvas.drawLine(Offset(0, y), Offset(w, y), rejilla);
-    }
+            colors: [_esmeralda.withValues(alpha: 0), _esmeralda.withValues(alpha: 0.16 * k)],
+          ).createShader(niebla));
 
-    // 6. Viñeta azul profunda en los bordes.
-    canvas.drawRect(
-        r,
-        Paint()
-          ..shader = RadialGradient(
-            radius: 0.95,
-            colors: [Colors.transparent, const Color(0xFF020C2C).withValues(alpha: 0.55)],
-            stops: const [0.6, 1],
-          ).createShader(r));
-
-    // 7. Bokeh y chispas.
-    for (var i = 0; i < 24; i++) {
+    // 8. Esporas de luz y bokeh.
+    for (var i = 0; i < 60; i++) {
       final p = Offset(rnd.nextDouble() * w, rnd.nextDouble() * h);
-      final rad = ref * (0.006 + rnd.nextDouble() * 0.022);
+      final rad = 0.8 + rnd.nextDouble() * 2.2;
+      final col = [_esmeralda, _turquesa, _lima, _cian][i % 4];
+      canvas.drawCircle(
+          p,
+          rad * 2.4,
+          Paint()
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, rad * 1.5)
+            ..color = col.withValues(alpha: 0.45 * k));
+      canvas.drawCircle(p, rad * 0.6, Paint()..color = Colors.white.withValues(alpha: 0.85 * k));
+    }
+    for (var i = 0; i < 18; i++) {
+      final p = Offset(rnd.nextDouble() * w, rnd.nextDouble() * h);
+      final rad = ref * (0.008 + rnd.nextDouble() * 0.025);
       canvas.drawCircle(
           p,
           rad,
           Paint()
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, rad * 0.6)
-            ..color = (i % 3 == 0 ? _ambar : _cian).withValues(alpha: (0.12 + rnd.nextDouble() * 0.22) * k));
-    }
-    final chispa = Paint()..strokeWidth = 1;
-    for (var i = 0; i < 18; i++) {
-      final p = Offset(rnd.nextDouble() * w, rnd.nextDouble() * h);
-      final t = 3.0 + rnd.nextDouble() * 6;
-      chispa.color = Colors.white.withValues(alpha: 0.75 * k);
-      canvas.drawLine(p - Offset(t, 0), p + Offset(t, 0), chispa);
-      canvas.drawLine(p - Offset(0, t), p + Offset(0, t), chispa);
-      canvas.drawCircle(p, 1.4, Paint()..color = Colors.white.withValues(alpha: 0.95 * k));
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, rad * 0.7)
+            ..color = (i.isEven ? _turquesa : _esmeralda).withValues(alpha: (0.08 + rnd.nextDouble() * 0.14) * k));
     }
   }
 

@@ -22,13 +22,13 @@ enum Carpeta {
   suplementacion('SUPLEMENTACIÓN', 'Suplementos',
       'Evaluación mensual con evidencia', Icons.medication_rounded,
       Color(0xFFFFB02E), Color(0xFFE2580B)),
-  // Coral: progreso y composición corporal (color propio, sin repetir).
+  // Verde azulado / turquesa: progreso y composición corporal.
   evolucion('EVOLUCIÓN Y PROGRESO', 'Evolución',
       'Mediciones, tendencias y proyecciones', Icons.monitor_heart_rounded,
-      Color(0xFFFF6B5E), Color(0xFFC4231E)),
-  // Azul índigo: cesta de la compra.
+      Color(0xFF2EE6D0), Color(0xFF07867F)),
+  // Azul eléctrico: cesta de la compra.
   compra('LISTA DE LA COMPRA', 'Compra', 'Cantidades del plan vigente',
-      Icons.shopping_basket_rounded, Color(0xFF6E86FF), Color(0xFF2430C4));
+      Icons.shopping_basket_rounded, Color(0xFF3AA8FF), Color(0xFF1246E0));
 
   const Carpeta(this.titulo, this.etiquetaCorta, this.descripcion, this.icono,
       this.colorClaro, this.colorOscuro);

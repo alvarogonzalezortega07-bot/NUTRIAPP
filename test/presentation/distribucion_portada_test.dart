@@ -113,16 +113,22 @@ void main() {
         final p = d.carpetas[Carpeta.perfil]!, i = d.carpetas[Carpeta.informes]!;
         // Sin huecos gigantes entre la marca y las carpetas.
         expect(p.top - d.cabecera.bottom, lessThan(s.height * 0.12), reason: 'hueco bajo la marca');
-        // Carpetas laterales agrandadas en vertical (más altas que anchas).
-        // Carpetas laterales lo más cuadradas posible.
-        for (final k in [Carpeta.suplementacion, Carpeta.compra, Carpeta.misDietas, Carpeta.evolucion]) {
-          final r = d.carpetas[k]!;
-          expect(r.height / r.width, inInclusiveRange(0.85, 1.35), reason: '$k no es casi cuadrada (${r.size})');
-        }
-        expect(p.width, greaterThan(izq.width));
+        // Filas del prompt: superior (2), central (3, DIETA ACTUAL la mayor),
+        // inferior (2) y, debajo, la única plataforma de IA.
+        final compra = d.carpetas[Carpeta.compra]!, evo = d.carpetas[Carpeta.evolucion]!;
         expect(i.left, greaterThan(p.right));
         expect(izq.top, greaterThan(p.bottom));
-        expect(d.carpetas[Carpeta.compra]!.top, greaterThan(izq.bottom));
+        expect(dietaR.top, greaterThan(p.bottom));
+        expect(compra.top, greaterThan(dietaR.bottom), reason: 'LISTA DE LA COMPRA en la fila inferior');
+        expect(evo.top, greaterThan(dietaR.bottom), reason: 'EVOLUCIÓN en la fila inferior');
+        expect(evo.left, greaterThan(compra.right));
+        expect(d.holograma.top, greaterThan(compra.bottom), reason: 'plataforma IA bajo la fila inferior');
+        // La central, notoriamente más grande que las superiores e inferiores.
+        for (final k in [Carpeta.perfil, Carpeta.informes, Carpeta.compra, Carpeta.evolucion]) {
+          final r = d.carpetas[k]!;
+          expect(dietaR.height, greaterThan(r.height * 1.15), reason: 'DIETA ACTUAL más alta que $k');
+        }
+        expect(izq.height / izq.width, lessThanOrEqualTo(2.2), reason: 'laterales centrales deformadas');
         // Marca compacta: como mucho el 66 % del ancho y el 22 % del alto útil.
         expect(d.logo.width, lessThanOrEqualTo(s.width * 0.661));
         expect(d.logo.height, lessThanOrEqualTo(util * 0.22));

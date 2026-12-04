@@ -146,6 +146,60 @@ class PintorNucleoIa extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.4
           ..color = Colors.white.withValues(alpha: 0.7 * k));
+    // Vegetación y energía alrededor del pedestal: hojas bioluminiscentes
+    // que brotan a ambos lados y chispas de energía esmeralda.
+    void hojaIa(Offset base, double largo, double angulo) {
+      canvas.save();
+      canvas.translate(base.dx, base.dy);
+      canvas.rotate(angulo);
+      final ancho = largo * 0.28;
+      final hojaP = Path()
+        ..moveTo(0, 0)
+        ..quadraticBezierTo(ancho, -largo * 0.45, 0, -largo)
+        ..quadraticBezierTo(-ancho, -largo * 0.45, 0, 0)
+        ..close();
+      canvas.drawPath(
+          hojaP,
+          Paint()
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, ancho * 0.5)
+            ..color = const Color(0xFF2BFF8E).withValues(alpha: 0.5 * k));
+      canvas.drawPath(
+          hojaP,
+          Paint()
+            ..shader = const LinearGradient(
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              colors: [Color(0xFF0B6B45), Color(0xFF7DFF9E)],
+            ).createShader(Rect.fromLTWH(-ancho, -largo, ancho * 2, largo)));
+      canvas.drawLine(
+          Offset.zero,
+          Offset(0, -largo * 0.92),
+          Paint()
+            ..strokeWidth = math.max(0.8, largo * 0.03)
+            ..color = Colors.white.withValues(alpha: 0.8 * k));
+      canvas.restore();
+    }
+
+    final hojaL = math.min(rc * 1.25, h * 0.45);
+    for (final (dx, ang, f) in [
+      (-0.50, -0.95, 1.0),
+      (-0.42, -0.45, 0.8),
+      (-0.56, -1.35, 0.65),
+      (0.50, 0.95, 1.0),
+      (0.42, 0.45, 0.8),
+      (0.56, 1.35, 0.65),
+    ]) {
+      hojaIa(Offset(disco.center.dx + disco.width * dx, disco.center.dy + grueso * 0.6), hojaL * f, ang);
+    }
+    final chispa = Paint();
+    final rndIa = math.Random(7);
+    for (var i = 0; i < 14; i++) {
+      final a = rndIa.nextDouble() * math.pi;
+      final rr = disco.width * (0.45 + rndIa.nextDouble() * 0.25);
+      final p = Offset(disco.center.dx + math.cos(a) * rr, disco.center.dy - math.sin(a) * rr * 0.55);
+      chispa.color = const Color(0xFF9DFFB8).withValues(alpha: (0.5 + rndIa.nextDouble() * 0.5) * k);
+      canvas.drawCircle(p, 1 + rndIa.nextDouble() * 1.6, chispa);
+    }
     // Marcas de escala en el anillo exterior.
     final marca = Paint()
       ..strokeWidth = 1.4
