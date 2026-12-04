@@ -201,11 +201,11 @@ class CarpetaHolografica extends StatefulWidget {
         ? Rect.fromLTRB(cara.left + m, cara.top + m * 0.6, cara.right - m, cara.top + zona)
         : Rect.fromLTRB(cara.left + m, cara.bottom - zona, cara.right - m, cara.bottom - m * 0.6);
     // La ilustración llena TODO el ancho de la cara (sin deformarse); si con
-    // ese ancho quedara más alta que la cara, se limita al 108 % de su alto
+    // ese ancho quedara más alta que la cara, se limita al 130 % de su alto
     // (lo que sobra queda recortado bajo el título, como en el diseño).
     final tam = tamanoIlustracionExacta[carpeta] ?? const Size(1, 1);
     var esc = cara.width / tam.width;
-    if (tam.height * esc > cara.height * 1.08) esc = cara.height * 1.08 / tam.height;
+    if (tam.height * esc > cara.height * 1.30) esc = cara.height * 1.30 / tam.height;
     final w = tam.width * esc, h = tam.height * esc;
     final x = cara.center.dx - w / 2;
     // Si queda más baja que el hueco libre, se centra en él (sin pisar el

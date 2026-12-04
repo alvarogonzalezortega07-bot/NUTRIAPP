@@ -161,7 +161,7 @@ void main() {
         expect(dentro(sitio.rotulo, cara), isTrue, reason: '$nombre: el título se sale de la cara');
         // Ilustración ajustada a la carpeta: llena todo el ancho de la cara
         // o (en carpetas muy apaisadas) su alto completo.
-        final llena = sitio.ilustracion.width >= cara.width - 0.01 || sitio.ilustracion.height >= cara.height * 1.079;
+        final llena = sitio.ilustracion.width >= cara.width - 0.01 || sitio.ilustracion.height >= cara.height * 1.299;
         expect(llena, isTrue, reason: '$nombre: la ilustración no llena la carpeta');
         expect(sitio.ilustracion.center.dx, closeTo(cara.center.dx, 0.01), reason: '$nombre: no centrada');
         expect(sitio.cara, cara);
