@@ -2,7 +2,6 @@ import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect, Size;
 
 import '../../tema/carpetas.dart';
-import 'carpeta_holografica.dart' show PiezaCarpeta;
 
 /// Orientación de la composición de la portada.
 enum ModoPortada {
