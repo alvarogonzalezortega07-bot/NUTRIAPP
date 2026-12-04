@@ -41,6 +41,7 @@ ILUSTRACIONES = {
     "compra": (26, 976, 363, 1314),
     "evolucion": (407, 990, 739, 1364),
 }
+ROBOT = (625, 255, 735, 370)  # robot de INFORMES en ilustraciones_sueltas.jpg
 FONDO_CARPETAS = (61, 45, 33)  # BGR del fondo liso
 
 
@@ -114,6 +115,28 @@ def main():
         rgba = recortar_alfa(separar(color, fondo, alfa))
         guardar(os.path.join(salida, f"ilu_{nombre}.webp"), rgba)
         print(f"ilu_{nombre}.webp", rgba.shape, flush=True)
+    # Robot IA completo (el de INFORMES) para DIETA ACTUAL: forma marcada a
+    # mano (cabeza, cuerpo, brazos y antena) para separarlo del monitor y que
+    # el visor oscuro quede opaco.
+    x0, y0, x1, y1 = ROBOT
+    forma = np.zeros(ilu.shape[:2], np.uint8)
+    def P(x, y):
+        return (int(580 + x / 3), int(260 + y / 3))
+    cv2.ellipse(forma, P(330, 92), (int(118 / 3), int(88 / 3)), 0, 0, 360, 255, -1)
+    cv2.ellipse(forma, P(305, 240), (int(72 / 3), int(72 / 3)), 0, 0, 360, 255, -1)
+    cv2.fillPoly(forma, [np.array([P(145, 115), P(200, 118), P(270, 165), P(255, 200), P(150, 145)])], 255)
+    cv2.fillPoly(forma, [np.array([P(360, 165), P(400, 170), P(445, 265), P(415, 285), P(355, 215)])], 255)
+    cv2.fillPoly(forma, [np.array([P(405, 0), P(440, 0), P(440, 30), P(425, 70), P(410, 60)])], 255)
+    interior = cv2.GaussianBlur(cv2.erode(forma, np.ones((5, 5), np.uint8)).astype(np.float32) / 255, (0, 0), 0.8)
+    borde = cv2.GaussianBlur(forma.astype(np.float32) / 255, (0, 0), 1.0)
+    alfa_r = np.maximum(alfa_ilu * borde, interior)[y0:y1, x0:x1]
+    w, h = round((x1 - x0) * 4), round((y1 - y0) * 4)
+    color = ampliar(up, ilu[y0:y1, x0:x1]).astype(np.float32)
+    fondo = cv2.resize(fondo_ilu[y0:y1, x0:x1], (w, h), interpolation=cv2.INTER_CUBIC)
+    alfa = cv2.resize(alfa_r, (w, h), interpolation=cv2.INTER_LINEAR)
+    rgba = recortar_alfa(separar(color, fondo, alfa))
+    guardar(os.path.join(salida, "robot_ia.webp"), rgba)
+    print("robot_ia.webp", rgba.shape, flush=True)
 
 
 if __name__ == "__main__":
