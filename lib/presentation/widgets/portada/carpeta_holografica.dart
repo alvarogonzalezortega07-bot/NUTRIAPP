@@ -245,7 +245,7 @@ class CarpetaHolografica extends StatefulWidget {
         ? medida.bottom - h
         : (h <= medida.height || arriba ? medida.center.dy - h / 2 : medida.top);
     var ilustracion = Rect.fromLTWH(x, y, w, h);
-    var zona = zonaDibujo;
+    var zonaFinal = zonaDibujo;
     if (carpeta == Carpeta.evolucion) {
       // COMPLETO y centrado bajo el título (se ve la base), lo más grande
       // que cabe a lo ancho de la carpeta.
@@ -259,9 +259,9 @@ class CarpetaHolografica extends StatefulWidget {
     } else if (carpeta == Carpeta.perfil) {
       final r = _perfilSinAdn(s, tam, Rect.fromLTRB(cara.left, cara.top + m, cara.right - m, zonaDibujo.bottom));
       ilustracion = r.ilustracion;
-      zona = Rect.fromLTRB(r.visibleIzquierda, zonaDibujo.top, zonaDibujo.right, zonaDibujo.bottom);
+      zonaFinal = Rect.fromLTRB(r.visibleIzquierda, zonaDibujo.top, zonaDibujo.right, zonaDibujo.bottom);
     }
-    return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, zona: zona, radio: cara.shortestSide * 0.1);
+    return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, zona: zonaFinal, radio: cara.shortestSide * 0.1);
   }
 
   /// Tamaño en píxeles de cada ilustración exacta (`ilu_<c>.webp`).
