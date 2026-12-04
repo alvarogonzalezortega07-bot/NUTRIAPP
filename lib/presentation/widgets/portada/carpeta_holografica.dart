@@ -168,7 +168,7 @@ class CarpetaHolografica extends StatefulWidget {
     )..layout();
     final cara = caraDe(s, carpeta);
     final porAncho = cara.width * 0.94 / (tp.width / 100);
-    final porAlto = cara.height * fraccionTitulo / (tp.height / 100);
+    final porAlto = cara.height * fraccionDe(texto) / (tp.height / 100);
     tp.dispose();
     return math.min(porAncho, porAlto);
   }
@@ -199,7 +199,7 @@ class CarpetaHolografica extends StatefulWidget {
       textAlign: TextAlign.center,
     )..layout();
     final m = math.max(2.0, cara.shortestSide * 0.025);
-    final zona = math.min(tp.height + m * 1.6, cara.height * (fraccionTitulo + 0.06));
+    final zona = math.min(tp.height + m * 1.6, cara.height * (fraccionDe(texto) + 0.06));
     tp.dispose();
     final arriba = tituloArriba(carpeta);
     final rotulo = arriba
@@ -249,6 +249,10 @@ class CarpetaHolografica extends StatefulWidget {
 
   /// Fracción de la cara reservada al título.
   static const fraccionTitulo = 0.22;
+
+  /// Los títulos de tres líneas (INFORMES CLÍNICOS PERSONALES) tienen más
+  /// alto, como en su diseño, para verse grandes.
+  static double fraccionDe(String texto) => '\n'.allMatches(texto).length >= 2 ? 0.32 : fraccionTitulo;
 }
 
 class _EstadoCarpeta extends State<CarpetaHolografica> {
