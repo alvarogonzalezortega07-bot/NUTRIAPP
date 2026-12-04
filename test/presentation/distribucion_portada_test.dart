@@ -171,12 +171,20 @@ void main() {
         final llena = (sitio.ilustracion.width >= z.width - 0.01 && sitio.ilustracion.height >= z.height - 0.01) ||
             sitio.ilustracion.width >= z.width * 1.299 ||
             sitio.ilustracion.height >= z.height * 1.119;
-        expect(sitio.ilustracion.height, lessThanOrEqualTo(z.height * 1.121), reason: '$nombre: dibujo demasiado recortado');
+        // (PERFIL se coloca por su hélice de ADN sobre la del marco.)
+        if (c.key != Carpeta.perfil) {
+          expect(sitio.ilustracion.height, lessThanOrEqualTo(z.height * 1.121), reason: '$nombre: dibujo demasiado recortado');
+        }
         if (!CarpetaHolografica.tituloArriba(c.key)) {
           expect(z.bottom, lessThanOrEqualTo(sitio.rotulo.top + 0.01), reason: '$nombre: el dibujo pisa el título');
         }
-        expect(llena, isTrue, reason: '$nombre: la ilustración no llena la carpeta');
-        expect(sitio.ilustracion.center.dx, closeTo(cara.center.dx, 0.01), reason: '$nombre: no centrada');
+        if (c.key != Carpeta.perfil) {
+          expect(llena, isTrue, reason: '$nombre: la ilustración no llena la carpeta');
+          expect(sitio.ilustracion.center.dx, closeTo(cara.center.dx, 0.01), reason: '$nombre: no centrada');
+        } else {
+          expect(sitio.ilustracion.height, greaterThan(z.height), reason: '$nombre: PERFIL no se amplía');
+          expect(sitio.ilustracion.center.dx, lessThan(cara.center.dx), reason: '$nombre: PERFIL no va a la izquierda');
+        }
         expect(sitio.cara, cara);
         expect(cara.width, greaterThanOrEqualTo(tam.width * 0.85), reason: '$nombre: cara estrecha');
       }

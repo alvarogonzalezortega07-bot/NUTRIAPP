@@ -167,7 +167,7 @@ class CarpetaHolografica extends StatefulWidget {
       textAlign: TextAlign.center,
     )..layout();
     final cara = caraDe(s, carpeta);
-    final porAncho = cara.width * 0.94 / (tp.width / 100);
+    final porAncho = cara.width * 0.96 / (tp.width * compresionDe(texto) / 100);
     final porAlto = cara.height * fraccionDe(texto) / (tp.height / 100);
     tp.dispose();
     return math.min(porAncho, porAlto);
@@ -219,15 +219,25 @@ class CarpetaHolografica extends StatefulWidget {
     // recorta como mucho un 23 % del ancho. Lo que pase del alto se recorta.
     final porAncho = medida.width / tam.width;
     // Y para que el motivo se vea completo, como mucho sobra un 12 % del alto.
-    final esc = math.min(math.min(math.max(porAncho, medida.height / tam.height), porAncho * 1.30),
+    // INFORMES y DIETA ACTUAL se amplían más (hasta casi el título).
+    final topeLateral = switch (carpeta) {
+      Carpeta.informes => 1.50,
+      Carpeta.dietaActual => 1.60,
+      _ => 1.30,
+    };
+    final esc = math.min(math.min(math.max(porAncho, medida.height / tam.height), porAncho * topeLateral),
         medida.height * 1.12 / tam.height);
     final w = tam.width * esc, h = tam.height * esc;
     final x = medida.center.dx - w / 2;
     // Título abajo: pegado arriba (cabezas y motivos altos visibles).
     // Título arriba: pegado abajo (el motivo, bajo el título).
     // Si no llega a cubrir el alto, se centra en la zona.
-    final y = h <= medida.height || arriba ? medida.center.dy - h / 2 : medida.top;
-    final ilustracion = Rect.fromLTWH(x, y, w, h);
+    // EVOLUCIÓN: el dibujo baja hasta el fondo de la carpeta.
+    final y = carpeta == Carpeta.evolucion
+        ? medida.bottom - h
+        : (h <= medida.height || arriba ? medida.center.dy - h / 2 : medida.top);
+    var ilustracion = Rect.fromLTWH(x, y, w, h);
+    if (carpeta == Carpeta.perfil) ilustracion = _perfilSobreAdn(s, tam);
     return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, zona: zonaDibujo, radio: cara.shortestSide * 0.1);
   }
 
@@ -241,6 +251,28 @@ class CarpetaHolografica extends StatefulWidget {
     Carpeta.compra: Size(823, 825),
     Carpeta.evolucion: Size(786, 908),
   };
+
+  /// PERFIL: el dibujo se amplía y se desplaza a la izquierda hasta que su
+  /// hélice de ADN coincide con la que ya trae el marco (una sola hélice).
+  /// Hélice del marco, en fracciones del cuerpo: x 0,069–0,228, y 0,204–0,790
+  /// (medida en carpetas_vacias.jpg); hélice del dibujo, en fracciones de
+  /// ilu_perfil.webp: x 0,085–0,254, y 0,149–0,777.
+  static Rect _perfilSobreAdn(Size s, Size tam) {
+    final p = PiezaCarpeta.de(Carpeta.perfil);
+    final bw = p.referencia.width, bh = p.referencia.height;
+    final k = math.min(s.width / bw, s.height / bh);
+    double mx(double f) => PiezaCarpeta.mapear(f * bw, bw, s.width, k);
+    double my(double f) => PiezaCarpeta.mapear(f * bh, bh, s.height, k);
+    final arriba = my(0.204), abajo = my(0.790);
+    final h = (abajo - arriba) / (0.777 - 0.149);
+    final w = h * tam.width / tam.height;
+    final centroAdn = (mx(0.069) + mx(0.228)) / 2;
+    return Rect.fromLTWH(centroAdn - w * (0.085 + 0.254) / 2, arriba - h * 0.149, w, h);
+  }
+
+  /// SUPLEMENTACIÓN: una sola palabra larga en una carpeta estrecha; se
+  /// estrecha un poco la letra para que el título se vea más grande.
+  static double compresionDe(String texto) => texto.trim() == 'SUPLEMENTACIÓN' ? 0.84 : 1.0;
 
   static bool tituloArriba(Carpeta c) => c == Carpeta.compra || c == Carpeta.evolucion;
 
@@ -356,6 +388,8 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                           ),
                           ),
                         ),
+                        if (c == Carpeta.misDietas)
+                          const Positioned.fill(child: CustomPaint(painter: _PintorDestellos())),
                         // Sombreado suave bajo el título para que se lea.
                         Positioned.fromRect(
                           rect: sitio.rotulo.shift(-sitio.cara.topLeft).inflate(sitio.rotulo.height * 0.25),
@@ -716,17 +750,18 @@ class _Rotulo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final estilo = CarpetaHolografica.estiloRotulo(tam);
+    final comp = CarpetaHolografica.compresionDe(texto);
     return MediaQuery.withNoTextScaling(
       child: FittedBox(
         fit: BoxFit.scaleDown,
-        child: Text(texto,
+        child: _Estrechar(factor: comp, child: Text(texto,
             textAlign: TextAlign.center,
             style: estilo.copyWith(color: Colors.white, shadows: [
               // Sombra paralela oscura suave (contraste) y un leve halo.
               Shadow(color: const Color(0xCC000814), offset: Offset(0, tam * 0.08), blurRadius: tam * 0.22),
               Shadow(color: const Color(0x99000814), blurRadius: tam * 0.5),
               Shadow(color: col.neon.withValues(alpha: 0.25), blurRadius: tam * 0.6),
-            ])),
+            ]))),
       ),
     );
   }
@@ -853,4 +888,62 @@ class _PintorGorro extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _PintorGorro o) => false;
+}
+
+/// Estrecha horizontalmente un texto por [factor] (mide el texto y lo
+/// encaja deformándolo solo a lo ancho).
+class _Estrechar extends StatelessWidget {
+  const _Estrechar({required this.factor, required this.child});
+  final double factor;
+  final Text child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (factor >= 1) return child;
+    final tp = TextPainter(
+      text: TextSpan(text: child.data, style: child.style),
+      textDirection: TextDirection.ltr,
+      textAlign: child.textAlign ?? TextAlign.center,
+    )..layout();
+    final w = tp.width, h = tp.height;
+    tp.dispose();
+    return SizedBox(width: w * factor, height: h, child: FittedBox(fit: BoxFit.fill, child: child));
+  }
+}
+
+/// Destellos de cuatro puntas y motas de luz (diseño de MIS DIETAS).
+class _PintorDestellos extends CustomPainter {
+  const _PintorDestellos();
+
+  void _estrella(Canvas canvas, Offset c, double r, Color color) {
+    final p = Path()
+      ..moveTo(c.dx, c.dy - r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r)
+      ..close();
+    canvas.drawCircle(c, r * 0.9, Paint()
+      ..color = color.withValues(alpha: 0.45)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.6));
+    canvas.drawPath(p, Paint()..color = color);
+    canvas.drawCircle(c, r * 0.14, Paint()..color = Colors.white);
+  }
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final u = s.shortestSide;
+    const oro = Color(0xFFFFD36A), rosa = Color(0xFFFF8AD8);
+    _estrella(canvas, Offset(s.width * 0.12, s.height * 0.70), u * 0.075, oro);
+    _estrella(canvas, Offset(s.width * 0.88, s.height * 0.10), u * 0.06, rosa);
+    _estrella(canvas, Offset(s.width * 0.86, s.height * 0.58), u * 0.045, oro);
+    _estrella(canvas, Offset(s.width * 0.20, s.height * 0.08), u * 0.035, Colors.white);
+    final mota = Paint()..color = Colors.white.withValues(alpha: 0.8);
+    for (final m in const [Offset(0.30, 0.78), Offset(0.74, 0.30), Offset(0.08, 0.40), Offset(0.92, 0.80)]) {
+      canvas.drawCircle(Offset(s.width * m.dx, s.height * m.dy), u * 0.012, mota);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PintorDestellos o) => false;
 }
