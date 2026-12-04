@@ -26,6 +26,16 @@ String tituloDietaDelMes(DateTime fecha) =>
 /// Robot asistente IA del diseño de DIETA ACTUAL.
 const recursoRobotIa = 'assets/portada/robot_ia.webp';
 
+/// Límite superior del robot de DIETA ACTUAL: justo bajo INFORMES cuando
+/// esa carpeta queda encima del robot (vertical); sin límite si no.
+double _topeRobot(DistribucionPortada d, Rect dieta) {
+  final inf = d.carpetas[Carpeta.informes];
+  final w = dieta.shortestSide * 0.30;
+  final izq = dieta.right - w * 0.72, der = izq + w;
+  if (inf == null || inf.left > der || inf.right < izq || inf.top > dieta.top) return double.negativeInfinity;
+  return inf.bottom + 2;
+}
+
 /// Paneles de datos de la carpeta PERFIL (como en su diseño): IMC y masa
 /// magra calculados con el motor a partir del perfil guardado. Sin datos no
 /// se muestra nada (nunca se inventan cifras).
@@ -249,8 +259,7 @@ class PantallaInicio extends StatelessWidget {
                       // INFORMES, 417 × 436) saludando desde la esquina.
                       left: r.right - r.shortestSide * 0.30 * 0.72,
                       // Nunca sube sobre la carpeta de INFORMES (su título).
-                      top: math.max(r.top - r.shortestSide * 0.30 * 0.42,
-                          (d.carpetas[Carpeta.informes]?.bottom ?? double.negativeInfinity) + 2),
+                      top: math.max(r.top - r.shortestSide * 0.30 * 0.42, _topeRobot(d, r)),
                       width: r.shortestSide * 0.30,
                       height: r.shortestSide * 0.30 * 436 / 417,
                       child: IgnorePointer(
