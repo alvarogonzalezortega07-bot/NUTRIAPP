@@ -168,7 +168,7 @@ class DistribucionPortada {
     final y2 = y1 + h1 + g;
     final y3 = y2 + hm + g;
     // Laterales de la fila central: un cuarto del ancho; DIETA ACTUAL el resto.
-    final lado = math.max(cw * 0.25, 80.0);
+    final lado = math.max(cw * 0.23, 80.0);
     final centro = cw - 2 * lado - 2 * g;
     final hl = hm * 0.88;
     final yl = y2 + (hm - hl) / 2;
