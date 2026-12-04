@@ -1,0 +1,28 @@
+name: Revision visual aislada
+on:
+  push:
+    branches: [revision-cuatro-carpetas]
+permissions:
+  contents: read
+jobs:
+  capturas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+        continue-on-error: true
+      - run: flutter test capturas --update-goldens
+        env:
+          CI: "true"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: revision-visual-cuatro-carpetas
+          path: capturas/salida/
+          retention-days: 7
