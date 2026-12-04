@@ -399,7 +399,7 @@ double unidadPortada(DistribucionPortada d) =>
 /// Rótulos de la portada con el estilo del diseño de referencia (Montserrat
 /// Bold blanca con sombra suave) y su misma proporción de tamaño.
 ({Map<Carpeta, String> textos, Map<Carpeta, double> tam}) rotulosPortada(DistribucionPortada d) {
-  // En carpetas apaisadas el título va en dos líneas equilibradas como
+  // El título va en dos líneas equilibradas como
   // mucho (así INFORMES CLÍNICOS PERSONALES no obliga a encoger a todas).
   String dosLineas(String t) {
     final palabras = t.replaceAll('\n', ' ').split(' ');
@@ -420,7 +420,7 @@ double unidadPortada(DistribucionPortada d) =>
     for (final e in d.carpetas.entries)
       e.key: d.modo == ModoPortada.horizontal && e.key != Carpeta.dietaActual
           ? e.key.tituloPortada.replaceAll('\n', ' ')
-          : (e.value.width / e.value.height >= 1.4 && '\n'.allMatches(e.key.tituloPortada).length >= 2
+          : ('\n'.allMatches(e.key.tituloPortada).length >= 2
               ? dosLineas(e.key.tituloPortada)
               : e.key.tituloPortada),
   };
