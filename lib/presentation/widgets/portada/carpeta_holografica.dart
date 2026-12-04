@@ -209,12 +209,13 @@ class CarpetaHolografica extends StatefulWidget {
     final w = tam.width * esc, h = tam.height * esc;
     final x = cara.center.dx - w / 2;
     // Si queda más baja que el hueco libre, se centra en él (sin pisar el
-    // título); si es más alta, se pega al lado contrario al título.
+    // título); si es más alta, se pega arriba (título abajo).
     final libreArriba = arriba ? rotulo.bottom : cara.top;
     final libreAbajo = arriba ? cara.bottom : rotulo.top;
-    final y = h <= libreAbajo - libreArriba
-        ? (libreArriba + libreAbajo) / 2 - h / 2
-        : (arriba ? cara.bottom - h : cara.top);
+    // Con el título arriba (COMPRA, EVOLUCIÓN) el dibujo se centra en el
+    // hueco libre aunque sea más alto, para que el motivo principal no quede
+    // bajo el título.
+    final y = h <= libreAbajo - libreArriba || arriba ? (libreArriba + libreAbajo) / 2 - h / 2 : cara.top;
     final ilustracion = Rect.fromLTWH(x, y, w, h);
     return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, radio: cara.shortestSide * 0.1);
   }
