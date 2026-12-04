@@ -91,8 +91,10 @@ class PintorNucleoIa extends CustomPainter {
     }
     // Pedestal metálico (como la plataforma IA inferior del diseño de
     // referencia): disco con canto de metal y filo de luz ámbar y cian.
-    final disco = Rect.fromCenter(center: base - Offset(0, alto * 0.05), width: ancho * 0.62, height: alto * 0.62);
-    final grueso = alto * 0.28;
+    // El chip «IA» se apoya en el centro del disco.
+    final disco = Rect.fromCenter(
+        center: Offset(c.dx, c.dy + rc * 1.05), width: math.min(w * 0.9, rc * 4.2), height: rc * 1.15);
+    final grueso = rc * 0.32;
     final canto = Path()
       ..addArc(disco, 0, math.pi)
       ..lineTo(disco.left, disco.center.dy + grueso)
