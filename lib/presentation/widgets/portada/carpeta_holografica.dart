@@ -209,7 +209,14 @@ class CarpetaHolografica extends StatefulWidget {
     // ese ancho quedara más alta que la cara, se limita al 130 % de su alto
     // (lo que sobra queda recortado bajo el título, como en el diseño).
     final tam = tamanoIlustracionExacta[carpeta] ?? const Size(1, 1);
-    var esc = cara.width / tam.width;
+    // Como en los diseños individuales, el dibujo también llena el ALTO del
+    // hueco libre (hasta la mitad de la franja del título): se amplía hasta
+    // cubrirlo, recortando como mucho un 20 % de los lados (DIETA ACTUAL, que
+    // deja aire bajo el plato en su diseño, casi nada).
+    final zonaAlto = cara.height - (zona - (zona - m) * 0.5);
+    final porAncho = cara.width / tam.width;
+    var esc = math.max(porAncho, zonaAlto / tam.height);
+    esc = math.min(esc, porAncho * (carpeta == Carpeta.dietaActual ? 1.05 : 1.25));
     if (tam.height * esc > cara.height * 1.30) esc = cara.height * 1.30 / tam.height;
     final w = tam.width * esc, h = tam.height * esc;
     final x = cara.center.dx - w / 2;
@@ -220,7 +227,9 @@ class CarpetaHolografica extends StatefulWidget {
     // Con el título arriba (COMPRA, EVOLUCIÓN) el dibujo se centra en el
     // hueco libre aunque sea más alto, para que el motivo principal no quede
     // bajo el título.
-    final y = h <= libreAbajo - libreArriba || arriba ? (libreArriba + libreAbajo) / 2 - h / 2 : cara.top;
+    final y = h <= libreAbajo - libreArriba || arriba
+        ? (arriba ? math.max(cara.bottom - h, (libreArriba + libreAbajo) / 2 - h / 2) : (libreArriba + libreAbajo) / 2 - h / 2)
+        : cara.top;
     final ilustracion = Rect.fromLTWH(x, y, w, h);
     return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, radio: cara.shortestSide * 0.1);
   }
@@ -354,13 +363,13 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                   Positioned(
                     right: sitio.cara.width * 0.035 + (s.width - sitio.cara.right),
                     top: sitio.cara.top + sitio.cara.height * 0.05,
-                    width: sitio.cara.width * 0.40,
+                    width: sitio.cara.width * 0.46,
                     child: IgnorePointer(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                         for (final h in w0.hud)
                           Padding(
                             padding: EdgeInsets.only(bottom: sitio.cara.height * 0.03),
-                            child: _PanelHud(etiqueta: h.$1, valor: h.$2, fraccion: h.$3, alto: sitio.cara.height * 0.105, color: col.neon),
+                            child: _PanelHud(etiqueta: h.$1, valor: h.$2, fraccion: h.$3, alto: sitio.cara.height * 0.13, color: col.neon),
                           ),
                       ]),
                     ),
