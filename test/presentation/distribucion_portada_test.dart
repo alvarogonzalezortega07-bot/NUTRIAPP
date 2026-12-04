@@ -166,8 +166,12 @@ void main() {
         final z = CarpetaHolografica.tituloArriba(c.key)
             ? Rect.fromLTRB(cara.left, sitio.rotulo.center.dy, cara.right, cara.bottom)
             : sitio.zona;
+        // Cubre su zona salvo por los topes (recorte lateral ≤ 23 %, sobrante
+        // de alto ≤ 12 %, para que el motivo se vea entero).
         final llena = (sitio.ilustracion.width >= z.width - 0.01 && sitio.ilustracion.height >= z.height - 0.01) ||
-            sitio.ilustracion.width >= z.width * 1.299;
+            sitio.ilustracion.width >= z.width * 1.299 ||
+            sitio.ilustracion.height >= z.height * 1.119;
+        expect(sitio.ilustracion.height, lessThanOrEqualTo(z.height * 1.121), reason: '$nombre: dibujo demasiado recortado');
         if (!CarpetaHolografica.tituloArriba(c.key)) {
           expect(z.bottom, lessThanOrEqualTo(sitio.rotulo.top + 0.01), reason: '$nombre: el dibujo pisa el título');
         }

@@ -218,15 +218,15 @@ class CarpetaHolografica extends StatefulWidget {
     // El dibujo CUBRE su zona (sin deformarse); para no perder sus motivos,
     // recorta como mucho un 23 % del ancho. Lo que pase del alto se recorta.
     final porAncho = medida.width / tam.width;
-    final esc = math.min(math.max(porAncho, medida.height / tam.height), porAncho * 1.30);
+    // Y para que el motivo se vea completo, como mucho sobra un 12 % del alto.
+    final esc = math.min(math.min(math.max(porAncho, medida.height / tam.height), porAncho * 1.30),
+        medida.height * 1.12 / tam.height);
     final w = tam.width * esc, h = tam.height * esc;
     final x = medida.center.dx - w / 2;
     // Título abajo: pegado arriba (cabezas y motivos altos visibles).
     // Título arriba: pegado abajo (el motivo, bajo el título).
     // Si no llega a cubrir el alto, se centra en la zona.
-    final y = h <= medida.height
-        ? medida.center.dy - h / 2
-        : (arriba ? medida.bottom - h : medida.top);
+    final y = h <= medida.height || arriba ? medida.center.dy - h / 2 : medida.top;
     final ilustracion = Rect.fromLTWH(x, y, w, h);
     return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, zona: zonaDibujo, radio: cara.shortestSide * 0.1);
   }
@@ -306,7 +306,16 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                         // pasa por debajo del título).
                         Positioned.fromRect(
                           rect: sitio.zona.shift(-sitio.cara.topLeft),
-                          child: ClipRect(
+                          child: ShaderMask(
+                            // Borde inferior fundido (sin corte seco junto al título).
+                            blendMode: BlendMode.dstIn,
+                            shaderCallback: (r) => LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: const [Colors.white, Colors.white, Colors.transparent],
+                              stops: [0, CarpetaHolografica.tituloArriba(c) ? 1.0 : 0.9, 1],
+                            ).createShader(r),
+                            child: ClipRect(
                             child: Stack(clipBehavior: Clip.hardEdge, children: [
                         // Sombra proyectada del dibujo: relieve 3D sobre el cristal.
                         Positioned.fromRect(
@@ -344,6 +353,7 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                           ),
                         ),
                             ]),
+                          ),
                           ),
                         ),
                         // Sombreado suave bajo el título para que se lea.
