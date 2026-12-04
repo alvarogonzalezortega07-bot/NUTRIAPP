@@ -4,6 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../estilo.dart';
 
+/// Plataforma IA recortada del diseño del usuario.
+const recursoPlataformaIa = 'assets/portada/plataforma_ia.webp';
+
 /// Núcleo de inteligencia artificial de la portada, 100 % vectorial: base
 /// holográfica elíptica con anillos de luz, haz ascendente y chip «IA» en el
 /// centro. Es el nodo al que se conectan todas las carpetas. Al pulsarlo se
@@ -23,9 +26,17 @@ class HologramaIa extends StatelessWidget {
         onTap: alPulsar,
         excludeSemantics: true,
         child: Stack(children: [
+          // Plataforma IA EXACTA del diseño del usuario (imagen de las
+          // carpetas vacías); la versión vectorial queda de respaldo.
           Positioned.fill(
-            child: RepaintBoundary(
-              child: CustomPaint(painter: PintorNucleoIa(estiloActual.resplandor ? estiloActual.intensidad : 0.3)),
+            child: Image.asset(
+              recursoPlataformaIa,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+              excludeFromSemantics: true,
+              errorBuilder: (context, error, pila) => RepaintBoundary(
+                child: CustomPaint(painter: PintorNucleoIa(estiloActual.resplandor ? estiloActual.intensidad : 0.3)),
+              ),
             ),
           ),
           Positioned.fill(

@@ -1,10 +1,9 @@
 import 'dart:math' as math;
-import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../tema/carpetas.dart';
-import '../estilo.dart';
 
 /// Colores de cristal y neón de cada carpeta, medidos sobre el diseño de
 /// referencia (bordes del panel, fuera de la ilustración): arriba el tono
@@ -29,10 +28,68 @@ class ColoresCarpeta {
       };
 }
 
-/// Carpeta holográfica de la portada en 3D, a modo de pulsador, dibujada con
-/// Flutter (nítida a cualquier tamaño): cuerpo con grosor y sombra, pestaña,
-/// cara de cristal con bisel y borde de neón. Al pulsarla se hunde. Dentro,
-/// la ilustración en alta resolución (sin deformar) y el rótulo como texto.
+/// Pieza EXACTA de las imágenes del usuario para una carpeta:
+/// - el marco (carpeta vacía con sus enredaderas y adornos) recortado de
+///   herramientas/referencia/carpetas_vacias.jpg, ampliado y sin fondo
+///   (assets/portada/carpeta_<c>.webp);
+/// - la ilustración recortada de ilustraciones_sueltas.jpg
+///   (assets/portada/ilu_<c>.webp).
+class PiezaCarpeta {
+  const PiezaCarpeta(this.cuerpo, this.cara, this.referencia);
+
+  /// Fracciones del marco que ocupa el cuerpo de la carpeta (de la pestaña
+  /// a la base); lo que queda fuera son adornos que sobresalen.
+  final Rect cuerpo;
+
+  /// Cara de cristal (bajo la pestaña, dentro del neón), en fracciones del
+  /// cuerpo.
+  final Rect cara;
+
+  /// Cuerpo en píxeles del lienzo de referencia (768 × 1376): fija la
+  /// composición vertical de la portada.
+  final Rect referencia;
+
+  static const _piezas = <Carpeta, PiezaCarpeta>{
+    Carpeta.perfil: PiezaCarpeta(Rect.fromLTRB(0.0632, 0.0596, 0.9828, 0.9621),
+        Rect.fromLTRB(0.0250, 0.1021, 0.9781, 0.9790), Rect.fromLTRB(44, 62, 364, 395)),
+    Carpeta.informes: PiezaCarpeta(Rect.fromLTRB(0.0554, 0.0643, 0.8997, 0.9625),
+        Rect.fromLTRB(0.0219, 0.1015, 0.9812, 0.9791), Rect.fromLTRB(407, 60, 727, 395)),
+    Carpeta.suplementacion: PiezaCarpeta(Rect.fromLTRB(0.1838, 0.1344, 0.9658, 0.9274),
+        Rect.fromLTRB(0.0273, 0.0610, 0.9781, 0.9831), Rect.fromLTRB(43, 510, 226, 805)),
+    Carpeta.dietaActual: PiezaCarpeta(Rect.fromLTRB(0.0500, 0.0202, 0.9400, 0.9507),
+        Rect.fromLTRB(0.0262, 0.0361, 0.9438, 0.9759), Rect.fromLTRB(253, 437, 520, 852)),
+    Carpeta.misDietas: PiezaCarpeta(Rect.fromLTRB(0.0284, 0.0289, 0.9100, 0.9743),
+        Rect.fromLTRB(0.0269, 0.0578, 0.9785, 0.9830), Rect.fromLTRB(542, 511, 728, 805)),
+    Carpeta.compra: PiezaCarpeta(Rect.fromLTRB(0.0688, 0.0361, 0.9750, 0.9307),
+        Rect.fromLTRB(0.0172, 0.0707, 0.9862, 0.9832), Rect.fromLTRB(42, 885, 332, 1182)),
+    Carpeta.evolucion: PiezaCarpeta(Rect.fromLTRB(0.0512, 0.0393, 0.9337, 0.9396),
+        Rect.fromLTRB(0.0171, 0.0671, 0.9863, 0.9832), Rect.fromLTRB(438, 884, 731, 1182)),
+  };
+
+  static PiezaCarpeta de(Carpeta c) => _piezas[c] ?? _piezas[Carpeta.perfil]!;
+
+  /// Plataforma IA en el lienzo de referencia (recorte de plataforma_ia.webp).
+  static const plataformaReferencia = Rect.fromLTRB(185, 1193, 583, 1366);
+
+  /// Fracción de cada lado que se conserva sin estirar (esquinas, pestaña y
+  /// curvas): si la caja no tiene la proporción exacta de la carpeta, solo
+  /// se estira la franja central y el marco nunca se deforma.
+  static const fijo = 0.30;
+
+  /// Lleva una coordenada [u] del cuerpo (0..[largo], misma unidad que
+  /// [largo]) a la caja de destino de tamaño [destino] con escala [k].
+  static double mapear(double u, double largo, double destino, double k) {
+    final a = largo * fijo, b = largo * (1 - fijo);
+    if (u <= a) return u * k;
+    if (u >= b) return destino - (largo - u) * k;
+    final da = a * k, db = destino - (largo - b) * k;
+    return da + (u - a) / (b - a) * (db - da);
+  }
+}
+
+/// Carpeta de la portada a modo de pulsador: el marco EXACTO del diseño del
+/// usuario (cristal, neón, enredaderas), su ilustración encima y el rótulo
+/// como texto. Al pulsarla se hunde; con el puntero o el foco se eleva.
 class CarpetaHolografica extends StatefulWidget {
   const CarpetaHolografica({
     super.key,
@@ -52,28 +109,29 @@ class CarpetaHolografica extends StatefulWidget {
   /// Resumen rápido que se muestra en la vista interactiva (null = oculto).
   final String? resumen;
 
-  /// Medida común de la portada (lado menor de la carpeta más pequeña): con
-  /// ella todas las carpetas tienen exactamente el mismo radio de esquina,
-  /// la misma pestaña y el mismo grosor de borde.
+  /// Se conservan por compatibilidad: el marco del diseño ya trae su pestaña.
   final double? unidad;
+  final bool pestanaIzquierda;
 
   final Carpeta carpeta;
   final VoidCallback alPulsar;
-  final bool pestanaIzquierda;
 
-  /// Rótulo (con sus saltos de línea) y tamaño de letra: el mismo para todas
-  /// las carpetas de la portada (lo calcula [tamanoComun]).
+  /// Rótulo (con sus saltos de línea) y tamaño de letra.
   final String texto;
   final double tamRotulo;
 
+  /// Escena a sangre (barra inferior, cabeceras y vista rápida).
   static String imagenDe(Carpeta c) => 'assets/portada/esc_${c.name}.jpg';
 
+  /// Marco exacto de la carpeta (imagen 1 del usuario).
+  static String marcoDe(Carpeta c) => 'assets/portada/carpeta_${c.name}.webp';
+
+  /// Ilustración exacta (imagen 2 del usuario).
+  static String ilustracionDe(Carpeta c) => 'assets/portada/ilu_${c.name}.webp';
 
   /// Estilo único de los rótulos de la portada.
   static TextStyle estiloRotulo(double tam, {bool cursiva = false}) => TextStyle(
         fontFamily: 'Montserrat',
-        // Como en el diseño de referencia: sans geométrica en negrita (no
-        // «black»), blanca, interlineado compacto.
         fontWeight: FontWeight.w700,
         fontStyle: cursiva ? FontStyle.italic : FontStyle.normal,
         fontSize: tam,
@@ -81,37 +139,40 @@ class CarpetaHolografica extends StatefulWidget {
         letterSpacing: 0.3,
       );
 
-  /// Zona interior útil (dentro del panel de cristal) de una carpeta.
-  static Rect interiorDe(Size s, {bool pestanaIzquierda = false, double? unidad}) {
-    final g = _Geometria(s, pestanaIzquierda, unidad);
-    final pad = math.max(4.0, math.min(s.width, g.panel.height) * 0.07);
-    return g.panel.deflate(pad);
+  /// Cara de cristal de la carpeta [c] dibujada en una caja de tamaño [s]
+  /// (con el mismo mapeo sin deformación que el marco).
+  static Rect caraDe(Size s, Carpeta c) {
+    final p = PiezaCarpeta.de(c);
+    final bw = p.referencia.width, bh = p.referencia.height;
+    final k = math.min(s.width / bw, s.height / bh);
+    return Rect.fromLTRB(
+      PiezaCarpeta.mapear(p.cara.left * bw, bw, s.width, k),
+      PiezaCarpeta.mapear(p.cara.top * bh, bh, s.height, k),
+      PiezaCarpeta.mapear(p.cara.right * bw, bw, s.width, k),
+      PiezaCarpeta.mapear(p.cara.bottom * bh, bh, s.height, k),
+    );
   }
 
-  /// Mayor tamaño de letra con el que [texto] cabe en la carpeta [s] dejando
-  /// al menos dos tercios del alto interior para la ilustración (como en el
-  /// diseño, el rótulo se superpone a la parte baja del dibujo).
+  /// Mayor tamaño de letra con el que [texto] cabe en la zona de título.
   static double tamanoQueCabe(String texto, Size s,
-      {bool pestanaIzquierda = false, bool cursiva = false, double? unidad}) {
+      {bool pestanaIzquierda = false, bool cursiva = false, double? unidad, Carpeta carpeta = Carpeta.perfil}) {
     final tp = TextPainter(
       text: TextSpan(text: texto, style: estiloRotulo(100, cursiva: cursiva)),
       textDirection: TextDirection.ltr,
       textAlign: TextAlign.center,
     )..layout();
-    final g = _Geometria(s, pestanaIzquierda, unidad);
-    // El rótulo ocupa la zona de título (25 % de la cara) con margen.
-    final porAncho = g.panel.width * 0.92 / (tp.width / 100);
-    final porAlto = g.panel.height * fraccionTitulo * 0.82 / (tp.height / 100);
+    final cara = caraDe(s, carpeta);
+    final porAncho = cara.width * 0.88 / (tp.width / 100);
+    final porAlto = cara.height * fraccionTitulo * 0.80 / (tp.height / 100);
     tp.dispose();
     return math.min(porAncho, porAlto);
   }
 
-  /// Tamaño común para todas las carpetas (el que permite que quepa el
-  /// rótulo más exigente), entre 9 y 30.
+  /// Tamaño común para todas las carpetas, entre 9 y 34.
   static double tamanoComun(Map<Carpeta, (String, Size, bool)> carpetas) {
     var t = 30.0;
-    for (final e in carpetas.values) {
-      t = math.min(t, tamanoQueCabe(e.$1, e.$2, pestanaIzquierda: e.$3));
+    for (final e in carpetas.entries) {
+      t = math.min(t, tamanoQueCabe(e.value.$1, e.value.$2, carpeta: e.key));
     }
     return t.clamp(9.0, 34.0);
   }
@@ -119,46 +180,29 @@ class CarpetaHolografica extends StatefulWidget {
   @override
   State<CarpetaHolografica> createState() => _EstadoCarpeta();
 
-  /// Alto reservado al rótulo dentro de la carpeta.
-  static double altoRotuloDe(String texto, double tamRotulo, Rect interior) =>
-      math.min(tamRotulo * texto.split('\n').length + 4, interior.height * 0.40);
-
-  /// Colocación de la imagen y del rótulo en una carpeta de tamaño [s]
-  /// (la usan el dibujo y las pruebas).
-  ///
-  /// La imagen cubre toda la cara de la carpeta y llega casi a los bordes
-  /// (un filo fino de cristal y neón queda alrededor). El rótulo va ENCIMA
-  /// de la imagen, en su parte baja, sobre un sombreado oscuro que lo hace
-  /// perfectamente legible.
+  /// Colocación de la ilustración y del rótulo dentro de la cara de cristal:
+  /// zona de título (abajo; arriba en LISTA DE LA COMPRA y EVOLUCIÓN) y la
+  /// ilustración ENTERA en el resto.
   static ({Rect ilustracion, Rect rotulo, double radio}) colocacion(
       Size s, Carpeta carpeta, String texto, double tamRotulo,
       {bool pestanaIzquierda = false, double? unidad}) {
-    final g = _Geometria(s, pestanaIzquierda, unidad);
-    final filo = math.max(2.0, g.u * 0.035);
-    final imagen = g.panel.deflate(filo);
-    // Dos zonas integradas: ilustración (75 %) y título (25 %, abajo; arriba
-    // en LISTA DE LA COMPRA y EVOLUCIÓN, como en el diseño de referencia).
-    final zona = imagen.height * fraccionTitulo;
-    final margen = math.max(4.0, imagen.width * 0.04);
+    final cara = caraDe(s, carpeta);
+    final zona = cara.height * fraccionTitulo;
+    final m = math.max(3.0, cara.shortestSide * 0.045);
     final arriba = tituloArriba(carpeta);
-    final top = arriba ? imagen.top : imagen.bottom - zona;
-    return (
-      ilustracion: imagen,
-      rotulo: Rect.fromLTRB(imagen.left + margen, top, imagen.right - margen, top + zona),
-      radio: math.max(2.0, g.radio - filo),
-    );
+    final rotulo = arriba
+        ? Rect.fromLTRB(cara.left + m, cara.top + m * 0.5, cara.right - m, cara.top + zona)
+        : Rect.fromLTRB(cara.left + m, cara.bottom - zona, cara.right - m, cara.bottom - m * 0.5);
+    final ilustracion = arriba
+        ? Rect.fromLTRB(cara.left + m, cara.top + zona, cara.right - m, cara.bottom - m)
+        : Rect.fromLTRB(cara.left + m, cara.top + m, cara.right - m, cara.bottom - zona);
+    return (ilustracion: ilustracion, rotulo: rotulo, radio: cara.shortestSide * 0.1);
   }
 
-  /// Como en el diseño de referencia: LISTA DE LA COMPRA y EVOLUCIÓN llevan
-  /// el título arriba; las demás, abajo.
   static bool tituloArriba(Carpeta c) => c == Carpeta.compra || c == Carpeta.evolucion;
 
   /// Fracción de la cara reservada al título.
-  static const fraccionTitulo = 0.23;
-
-  /// Panel de cristal (sin la pestaña) de una carpeta de tamaño [s].
-  static Rect panelDe(Size s, {bool pestanaIzquierda = false, double? unidad}) =>
-      _Geometria(s, pestanaIzquierda, unidad).panel;
+  static const fraccionTitulo = 0.22;
 }
 
 class _EstadoCarpeta extends State<CarpetaHolografica> {
@@ -170,22 +214,20 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
     if (_pulsada != v) setState(() => _pulsada = v);
   }
 
-  /// Con el puntero encima (ratón o lápiz) o con el foco del teclado, la
-  /// carpeta se eleva, su neón se intensifica y la ilustración se anima.
   bool get _realzada => _encima || _foco;
 
   @override
   Widget build(BuildContext context) {
     final w0 = widget;
-    final col = ColoresCarpeta.de(w0.carpeta);
+    final c = w0.carpeta;
+    final col = ColoresCarpeta.de(c);
     return LayoutBuilder(builder: (context, r) {
-      final w = r.maxWidth, h = r.maxHeight;
-      final g = _Geometria(Size(w, h), w0.pestanaIzquierda, w0.unidad);
-      final sitio = CarpetaHolografica.colocacion(Size(w, h), w0.carpeta, w0.texto, w0.tamRotulo,
-          pestanaIzquierda: w0.pestanaIzquierda, unidad: w0.unidad);
+      final s = Size(r.maxWidth, r.maxHeight);
+      final sitio = CarpetaHolografica.colocacion(s, c, w0.texto, w0.tamRotulo);
+      final prof = math.min(s.width, s.height) * 0.035;
       return Semantics(
         button: true,
-        label: w0.carpeta.titulo,
+        label: c.titulo,
         onTap: w0.alPulsar,
         excludeSemantics: true,
         child: TweenAnimationBuilder<double>(
@@ -193,84 +235,178 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
           duration: Duration(milliseconds: _pulsada ? 90 : 180),
           curve: Curves.easeOut,
           builder: (context, hundido, _) {
-            final dy = g.prof * hundido;
             final realce = (-hundido / 0.4).clamp(0.0, 1.0);
-            return Stack(clipBehavior: Clip.none, children: [
-              Positioned.fill(
-                child: RepaintBoundary(
-                  child: CustomPaint(
-                      painter: _PintorCarpeta(g, col, estiloActual.resplandor, estiloActual.intensidad, hundido, realce,
-                          w0.carpeta == Carpeta.dietaActual)),
+            return Transform.translate(
+              offset: Offset(0, prof * hundido),
+              child: Stack(clipBehavior: Clip.none, children: [
+                // Marco exacto del diseño (sobresalen enredaderas y adornos).
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: _Marco(asset: CarpetaHolografica.marcoDe(c), pieza: PiezaCarpeta.de(c), realce: realce),
+                  ),
                 ),
-              ),
-              // Imagen que cubre toda la cara, con el sombreado del rótulo.
-              Positioned.fromRect(
-                rect: sitio.ilustracion.shift(Offset(0, dy)),
-                child: IlustracionCarpeta(
-                  imagen: CarpetaHolografica.imagenDe(w0.carpeta),
-                  icono: w0.carpeta.icono,
-                  radio: sitio.radio,
-                  tituloArriba: CarpetaHolografica.tituloArriba(w0.carpeta),
-                  fraccionTitulo: (sitio.rotulo.height / sitio.ilustracion.height).clamp(0.0, 0.5),
-                  colores: col,
-                  realce: realce,
-                ),
-              ),
-              Positioned.fromRect(
-                rect: sitio.rotulo.shift(Offset(0, dy)),
-                child: Align(
-                    alignment: CarpetaHolografica.tituloArriba(w0.carpeta) ? Alignment.topCenter : Alignment.bottomCenter,
-                    child: _Rotulo(w0.texto, col, w0.tamRotulo)),
-              ),
-              // Accesorios botánicos y bio-tecnológicos abrazando el contorno.
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: Transform.translate(
-                    offset: Offset(0, dy),
-                    child: CustomPaint(
-                      painter: _PintorBotanico(g, col, w0.carpeta.index, estiloActual.resplandor ? estiloActual.intensidad : 0.3),
+                // Ilustración exacta, entera, sobre la cara de cristal.
+                Positioned.fromRect(
+                  rect: sitio.ilustracion,
+                  child: IgnorePointer(
+                    child: Transform.scale(
+                      scale: 1 + 0.04 * realce,
+                      child: Image.asset(
+                        CarpetaHolografica.ilustracionDe(c),
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.medium,
+                        excludeFromSemantics: true,
+                        errorBuilder: (context, error, pila) => FittedBox(child: Icon(c.icono, color: Colors.white)),
+                      ),
                     ),
                   ),
                 ),
-              ),
-              // Vista interactiva: resumen rápido en una píldora de cristal.
-              if (w0.resumen != null)
-                Positioned(
-                  left: sitio.ilustracion.left + 6,
-                  width: sitio.ilustracion.width - 12,
-                  top: sitio.ilustracion.top + 6 + dy,
-                  child: Align(
-                    alignment: Alignment.topLeft,
-                    child: _Resumen(texto: w0.resumen!, color: col.neon, tam: (w0.tamRotulo * 0.62).clamp(9.0, 13.0)),
+                Positioned.fromRect(
+                  rect: sitio.rotulo,
+                  child: IgnorePointer(
+                    child: Align(
+                      alignment: CarpetaHolografica.tituloArriba(c) ? Alignment.topCenter : Alignment.bottomCenter,
+                      child: _Rotulo(w0.texto, col, w0.tamRotulo),
+                    ),
                   ),
                 ),
-              Positioned.fill(
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    key: Key('portada_${w0.carpeta.name}'),
-                    onTap: w0.alPulsar,
-                    onTapDown: (_) => _pulsar(true),
-                    onTapUp: (_) => _pulsar(false),
-                    onTapCancel: () => _pulsar(false),
-                    onLongPress: w0.alMantener,
-                    onHover: (v) => setState(() => _encima = v),
-                    onFocusChange: (v) => setState(() => _foco = v),
-                    focusColor: col.neon.withValues(alpha: 0.10),
-                    hoverColor: Colors.transparent,
-                    customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(g.radio)),
-                    splashColor: col.neon.withValues(alpha: 0.22),
-                    highlightColor: Colors.transparent,
+                if (w0.resumen != null)
+                  Positioned(
+                    left: sitio.ilustracion.left,
+                    width: sitio.ilustracion.width,
+                    top: sitio.ilustracion.top,
+                    child: Align(
+                      alignment: Alignment.topLeft,
+                      child: _Resumen(texto: w0.resumen!, color: col.neon, tam: (w0.tamRotulo * 0.62).clamp(9.0, 13.0)),
+                    ),
+                  ),
+                Positioned.fill(
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(
+                      key: Key('portada_${c.name}'),
+                      onTap: w0.alPulsar,
+                      onTapDown: (_) => _pulsar(true),
+                      onTapUp: (_) => _pulsar(false),
+                      onTapCancel: () => _pulsar(false),
+                      onLongPress: w0.alMantener,
+                      onHover: (v) => setState(() => _encima = v),
+                      onFocusChange: (v) => setState(() => _foco = v),
+                      focusColor: col.neon.withValues(alpha: 0.10),
+                      hoverColor: Colors.transparent,
+                      customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(sitio.radio * 2)),
+                      splashColor: col.neon.withValues(alpha: 0.22),
+                      highlightColor: Colors.transparent,
+                    ),
                   ),
                 ),
-              ),
-            ]);
+              ]),
+            );
           },
         ),
       );
     });
   }
 }
+
+/// Marco de la carpeta: la imagen exacta del diseño, colocada de modo que su
+/// cuerpo coincide con la caja y los adornos sobresalen; esquinas y pestaña
+/// sin deformar (solo se estira la franja central si hace falta).
+class _Marco extends StatefulWidget {
+  const _Marco({required this.asset, required this.pieza, required this.realce});
+  final String asset;
+  final PiezaCarpeta pieza;
+  final double realce;
+
+  @override
+  State<_Marco> createState() => _EstadoMarco();
+}
+
+class _EstadoMarco extends State<_Marco> {
+  ImageStream? _flujo;
+  ui.Image? _imagen;
+  late final _oyente = ImageStreamListener((info, _) {
+    if (!mounted) {
+      info.dispose();
+      return;
+    }
+    setState(() {
+      _imagen?.dispose();
+      _imagen = info.image;
+    });
+  }, onError: (error, pila) {});
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolver();
+  }
+
+  @override
+  void didUpdateWidget(_Marco anterior) {
+    super.didUpdateWidget(anterior);
+    if (anterior.asset != widget.asset) _resolver();
+  }
+
+  void _resolver() {
+    final nuevo = AssetImage(widget.asset).resolve(createLocalImageConfiguration(context));
+    if (nuevo.key == _flujo?.key) return;
+    _flujo?.removeListener(_oyente);
+    _flujo = nuevo..addListener(_oyente);
+  }
+
+  @override
+  void dispose() {
+    _flujo?.removeListener(_oyente);
+    _imagen?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final img = _imagen;
+    if (img == null) return const SizedBox.expand();
+    return CustomPaint(painter: _PintorMarco(img, widget.pieza.cuerpo, widget.realce), size: Size.infinite);
+  }
+}
+
+class _PintorMarco extends CustomPainter {
+  _PintorMarco(this.img, this.cuerpo, this.realce);
+  final ui.Image img;
+  final Rect cuerpo;
+  final double realce;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pw = img.width.toDouble(), ph = img.height.toDouble();
+    final bx0 = cuerpo.left * pw, by0 = cuerpo.top * ph, bx1 = cuerpo.right * pw, by1 = cuerpo.bottom * ph;
+    final bw = bx1 - bx0, bh = by1 - by0;
+    final k = math.min(size.width / bw, size.height / bh);
+    const f = PiezaCarpeta.fijo;
+    final sx = [0.0, bx0 + bw * f, bx1 - bw * f, pw];
+    final sy = [0.0, by0 + bh * f, by1 - bh * f, ph];
+    final dx = [-bx0 * k, bw * f * k, size.width - bw * f * k, size.width + (pw - bx1) * k];
+    final dy = [-by0 * k, bh * f * k, size.height - bh * f * k, size.height + (ph - by1) * k];
+    final p = Paint()
+      ..filterQuality = FilterQuality.medium
+      ..isAntiAlias = false;
+    if (realce > 0) {
+      // Realce: el neón brilla un poco más.
+      final b = 1 + 0.18 * realce;
+      p.colorFilter = ColorFilter.matrix(<double>[b, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, b, 0, 0, 0, 0, 0, 1, 0]);
+    }
+    for (var i = 0; i < 3; i++) {
+      for (var j = 0; j < 3; j++) {
+        canvas.drawImageRect(img, Rect.fromLTRB(sx[i], sy[j], sx[i + 1], sy[j + 1]),
+            Rect.fromLTRB(dx[i], dy[j], dx[i + 1], dy[j + 1]), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PintorMarco o) => o.img != img || o.cuerpo != cuerpo || o.realce != realce;
+}
+
 
 /// Cara de una carpeta con su ilustración, como en el diseño de referencia:
 /// - fondo: la propia ilustración ampliada y desenfocada, teñida con el
@@ -452,410 +588,4 @@ class _Rotulo extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Forma de la carpeta: parte trasera con pestaña y panel delantero.
-class _Geometria {
-  _Geometria(this.s, this.izquierda, [double? unidad]) {
-    final w = s.width;
-    // Con [unidad] común, todas las carpetas comparten radio, pestaña y
-    // borde: la misma forma, solo cambia el tamaño.
-    u = math.min(unidad ?? math.min(w, s.height), math.min(w, s.height));
-    // Esquinas muy redondeadas: unos 24–28 dp en tableta (proporcionales en
-    // carpetas pequeñas).
-    radio = (u * 0.17).clamp(10.0, 28.0);
-    // Grosor del pulsador 3D: la cara ocupa el alto menos este grosor.
-    prof = (u * 0.085).clamp(5.0, 16.0);
-    final h = s.height - prof;
-    pestana = (u * 0.10).clamp(7.0, 22.0);
-    final anchoPestana = math.min(w * 0.42, u * 0.95);
-    // Transición en S suave entre la pestaña y el cuerpo (sin escalón).
-    final rampa = pestana * 2.4;
-    final yCuerpo = pestana;
-    final rt = math.min(radio, pestana * 1.6); // radio de la pestaña
-    final p = Path()
-      ..moveTo(0, yCuerpo + radio)
-      ..lineTo(0, rt)
-      ..arcToPoint(Offset(rt, 0), radius: Radius.circular(rt))
-      ..lineTo(anchoPestana, 0)
-      ..cubicTo(anchoPestana + rampa * 0.5, 0, anchoPestana + rampa * 0.5, yCuerpo, anchoPestana + rampa, yCuerpo)
-      ..lineTo(w - radio, yCuerpo)
-      ..arcToPoint(Offset(w, yCuerpo + radio), radius: Radius.circular(radio))
-      ..lineTo(w, h - radio)
-      ..arcToPoint(Offset(w - radio, h), radius: Radius.circular(radio))
-      ..lineTo(radio, h)
-      ..arcToPoint(Offset(0, h - radio), radius: Radius.circular(radio))
-      ..close();
-    // Pestaña a la derecha en las carpetas de la columna derecha (espejo).
-    trasera = izquierda
-        ? p
-        : p.transform(Float64List.fromList([-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, w, 0, 0, 1]));
-    // Zona de contenido: el cuerpo de la carpeta bajo la pestaña.
-    panel = Rect.fromLTRB(0, yCuerpo, w, h);
-  }
-
-  final Size s;
-  final bool izquierda;
-  late final double u;
-  late final double radio;
-  late final double prof;
-  late final double pestana;
-  late final Path trasera;
-  late final Rect panel;
-
-  RRect get panelR => RRect.fromRectAndRadius(panel, Radius.circular(radio));
-}
-
-/// Hojas bioluminiscentes, brotes y una enredadera con circuito de luz que
-/// abrazan el contorno de la carpeta (integrándola en el invernadero del
-/// fondo). Cada carpeta lleva una composición distinta según [semilla].
-class _PintorBotanico extends CustomPainter {
-  _PintorBotanico(this.g, this.c, this.semilla, this.intensidad);
-
-  final _Geometria g;
-  final ColoresCarpeta c;
-  final int semilla;
-  final double intensidad;
-
-  static const _hojaClara = Color(0xFF7DFFB0);
-  static const _hojaOscura = Color(0xFF0E6B45);
-
-  void _hoja(Canvas canvas, Offset base, double largo, double angulo, double k) {
-    canvas.save();
-    canvas.translate(base.dx, base.dy);
-    canvas.rotate(angulo);
-    final ancho = largo * 0.36;
-    final p = Path()
-      ..moveTo(0, 0)
-      ..quadraticBezierTo(ancho, -largo * 0.45, 0, -largo)
-      ..quadraticBezierTo(-ancho, -largo * 0.45, 0, 0)
-      ..close();
-    canvas.drawPath(
-        p,
-        Paint()
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, ancho * 0.45)
-          ..color = _hojaClara.withValues(alpha: 0.55 * k));
-    canvas.drawPath(
-        p,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            colors: [_hojaOscura, _hojaClara],
-          ).createShader(Rect.fromLTWH(-ancho, -largo, ancho * 2, largo)));
-    canvas.drawLine(
-        Offset.zero,
-        Offset(0, -largo * 0.9),
-        Paint()
-          ..strokeWidth = math.max(0.7, largo * 0.05)
-          ..color = Colors.white.withValues(alpha: 0.8 * k));
-    canvas.restore();
-  }
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final k = 0.5 + 0.5 * intensidad.clamp(0.0, 1.0);
-    final w = s.width;
-    final top = g.pestana, bajo = g.panel.bottom;
-    final hoja = (g.u * 0.13).clamp(7.0, 20.0);
-    final borde = (g.u * 0.015).clamp(1.4, 3.4);
-    final derecha = semilla.isEven;
-    // Enredadera: recorre una esquina superior y baja por el lateral,
-    // cruzando el filo (por fuera y por dentro), con hojas y brotes de luz.
-    final x0 = derecha ? w * 0.60 : w * 0.06;
-    final xEsq = derecha ? w + borde : -borde;
-    final yFin = top + (bajo - top) * 0.42;
-    final p = Path()..moveTo(x0, (derecha ? top : 0) - borde);
-    const pasos = 7;
-    final puntos = <Offset>[];
-    for (var i = 1; i <= pasos; i++) {
-      final t = i / pasos;
-      // Primero a lo largo del borde superior, después por el lateral.
-      final o = (i.isEven ? 1.0 : -1.0) * borde * 1.4;
-      final q = t < 0.45
-          ? Offset(x0 + (xEsq - x0) * (t / 0.45), (derecha ? top : 0) + o)
-          : Offset(xEsq + o, (derecha ? top : 0) + (yFin - (derecha ? top : 0)) * ((t - 0.45) / 0.55));
-      puntos.add(q);
-    }
-    var prev = Offset(x0, (derecha ? top : 0) - borde);
-    for (final q in puntos) {
-      final m = Offset((prev.dx + q.dx) / 2, (prev.dy + q.dy) / 2);
-      p.quadraticBezierTo(prev.dx, prev.dy, m.dx, m.dy);
-      prev = q;
-    }
-    p.lineTo(prev.dx, prev.dy);
-    canvas.drawPath(
-        p,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = borde * 1.6
-          ..strokeCap = StrokeCap.round
-          ..color = _hojaOscura.withValues(alpha: 0.95));
-    canvas.drawPath(
-        p,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = borde * 0.6
-          ..strokeCap = StrokeCap.round
-          ..color = _hojaClara.withValues(alpha: 0.85 * k));
-    for (var i = 0; i < puntos.length; i++) {
-      final q = puntos[i];
-      if (i.isOdd) {
-        final ang = (derecha ? 1 : -1) * (0.6 + 0.3 * (i % 3)) + (i < 3 ? -1.2 : 0.4) * (derecha ? 1 : -1);
-        _hoja(canvas, q, hoja * (0.8 + 0.1 * (i % 3)), ang, k);
-      } else {
-        canvas.drawCircle(
-            q,
-            borde * 1.3,
-            Paint()
-              ..maskFilter = MaskFilter.blur(BlurStyle.normal, borde)
-              ..color = const Color(0xFFD6FF7A).withValues(alpha: 0.95 * k));
-      }
-    }
-    // Brote en la esquina inferior contraria.
-    final base = Offset(derecha ? borde : w - borde, bajo - borde);
-    final sg = derecha ? -1.0 : 1.0;
-    _hoja(canvas, base, hoja * 1.15, sg * 0.35, k);
-    _hoja(canvas, base, hoja * 0.95, sg * 0.95, k);
-    _hoja(canvas, base, hoja * 0.75, sg * -0.25, k);
-    // Pista de circuito luminosa a lo largo del borde inferior.
-    final yC = bajo + borde * 0.5;
-    final xa = derecha ? w * 0.18 : w * 0.52, xb = derecha ? w * 0.48 : w * 0.82;
-    canvas.drawLine(
-        Offset(xa, yC),
-        Offset(xb, yC),
-        Paint()
-          ..strokeWidth = borde * 0.9
-          ..color = c.neon.withValues(alpha: 0.9 * k));
-    for (final x in [xa, xb]) {
-      canvas.drawCircle(Offset(x, yC), borde * 1.5, Paint()..color = Colors.white.withValues(alpha: 0.95 * k));
-      canvas.drawCircle(
-          Offset(x, yC),
-          borde * 3,
-          Paint()
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, borde * 1.5)
-            ..color = c.neon.withValues(alpha: 0.8 * k));
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _PintorBotanico o) =>
-      o.g.s != g.s || o.g.u != g.u || o.semilla != semilla || o.intensidad != intensidad || o.c != c;
-}
-
-class _PintorCarpeta extends CustomPainter {
-  _PintorCarpeta(this.g, this.c, this.resplandor, this.intensidad,
-      [this.hundido = 0, this.realce = 0, this.destacada = false]);
-
-  /// DIETA ACTUAL: más elevada (sombra más larga y halo mayor).
-  final bool destacada;
-
-  /// 0–1: realzada (puntero encima o foco): neón exterior más intenso.
-  final double realce;
-  final _Geometria g;
-  final ColoresCarpeta c;
-  final bool resplandor;
-  final double intensidad;
-
-  /// 0 = en reposo, 1 = pulsada (la cara baja todo el grosor).
-  final double hundido;
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final w = s.width;
-    final borde = (g.u * 0.015).clamp(1.4, 3.4);
-    final k = resplandor ? (0.55 + 0.45 * intensidad) : 0.25;
-    final prof = g.prof;
-    final dy = prof * hundido;
-
-    // Sombra proyectada sobre el fondo (se encoge al pulsar).
-    final elev = destacada ? 1.9 : 1.0;
-    canvas.drawPath(
-        g.trasera.shift(Offset(0, prof * (1.6 - 0.6 * hundido) * elev)),
-        Paint()
-          ..color = Colors.black.withValues(alpha: 0.55 - 0.2 * hundido)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, prof * (1.6 - 0.8 * hundido) * elev));
-    // Resplandor exterior de neón.
-    canvas.drawPath(
-        g.trasera.shift(Offset(0, prof * 0.5)),
-        Paint()
-          ..color = c.neon.withValues(alpha: math.min(1.0, 0.85 * k * (1 + 0.5 * realce)))
-          ..maskFilter = MaskFilter.blur(
-              BlurStyle.outer, (w * 0.05).clamp(5.0, 20.0) * (1 + 0.6 * realce) * (destacada ? 1.4 : 1.0)));
-    // Cuerpo del pulsador: el grosor bajo la cara, del tono profundo al casi
-    // negro, con un filo de neón en la base.
-    final oscuro = Color.lerp(c.abajo, Colors.black, 0.45)!;
-    final lateral = Color.lerp(c.abajo, Colors.black, 0.15)!;
-    final pasos = math.max(2, (prof - dy).ceil());
-    for (var i = pasos; i >= 1; i--) {
-      final t = i / pasos;
-      canvas.drawPath(
-          g.trasera.shift(Offset(0, dy + (prof - dy) * t)), Paint()..color = Color.lerp(lateral, oscuro, t)!);
-    }
-    canvas.drawPath(
-        g.trasera.shift(Offset(0, prof)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = borde
-          ..color = c.neon.withValues(alpha: 0.55));
-
-    // La cara (pestaña + cristal) baja al pulsar.
-    canvas.save();
-    canvas.translate(0, dy);
-
-    // Parte trasera (pestaña) más oscura.
-    canvas.drawPath(
-        g.trasera,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color.lerp(c.arriba, Colors.white, 0.18)!, c.abajo],
-          ).createShader(Offset.zero & s));
-    canvas.drawPath(
-        g.trasera,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = borde
-          ..color = Color.lerp(c.neon, Colors.white, 0.25)!);
-
-    // Panel delantero de cristal.
-    // La cara es la silueta orgánica completa (pestaña integrada).
-    final cara = g.trasera;
-    final rp = g.panel;
-    canvas.drawPath(
-        cara,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            // Vivo arriba, profundo en el centro y de nuevo luminoso abajo
-            // (luz atrapada en el cristal), como en el diseño.
-            colors: [c.arriba, Color.lerp(c.arriba, c.abajo, 0.6)!, c.abajo, Color.lerp(c.abajo, c.arriba, 0.55)!],
-            stops: const [0, 0.30, 0.64, 1],
-          ).createShader(rp));
-    // Reflejo central del cristal.
-    canvas.drawPath(
-        cara,
-        Paint()
-          ..shader = RadialGradient(
-            center: const Alignment(0, -0.35),
-            radius: 0.85,
-            colors: [Colors.white.withValues(alpha: 0.08), Colors.white.withValues(alpha: 0)],
-          ).createShader(rp));
-    // Brillo interior del borde (luz atrapada en el cristal).
-    canvas.save();
-    canvas.clipPath(cara);
-    // Doble resplandor: neón interior (la mitad interna del trazo, recortado).
-    canvas.drawPath(
-        cara,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = borde * 7
-          ..color = c.neon.withValues(alpha: 0.80)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, borde * 2.5));
-    // Resplandor inferior del cristal.
-    final pie = Rect.fromLTWH(rp.left, rp.bottom - rp.height * 0.20, rp.width, rp.height * 0.20);
-    canvas.drawRect(
-        pie,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            colors: [c.neon.withValues(alpha: 0.35), c.neon.withValues(alpha: 0)],
-          ).createShader(pie));
-    // Banda de brillo superior.
-    final banda = Rect.fromLTWH(rp.left, rp.top, rp.width, rp.height * 0.34);
-    canvas.drawRect(
-        banda,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.white.withValues(alpha: 0.13), Colors.white.withValues(alpha: 0)],
-          ).createShader(banda));
-    canvas.restore();
-    // Bordes del panel: neón y filo blanco.
-    canvas.drawPath(
-        cara,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = borde * 1.9
-          ..color = c.neon);
-    // Bisel interno brillante (cristal grueso iluminado): filo blanco por
-    // dentro del contorno.
-    canvas.save();
-    canvas.clipPath(cara);
-    canvas.drawPath(
-        cara,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = borde * 3.2
-          ..color = Colors.white.withValues(alpha: 0.6)
-          ..maskFilter = MaskFilter.blur(BlurStyle.normal, borde * 0.5));
-    canvas.restore();
-    // Destello del filo superior.
-    final yTop = rp.top + borde * 0.3;
-    canvas.drawLine(
-        Offset(rp.left + g.radio, yTop),
-        Offset(rp.right - g.radio, yTop),
-        Paint()
-          ..strokeWidth = borde
-          ..shader = LinearGradient(colors: [
-            Colors.white.withValues(alpha: 0),
-            Colors.white.withValues(alpha: 0.95),
-            Colors.white.withValues(alpha: 0),
-          ]).createShader(Rect.fromLTWH(rp.left, yTop - 1, rp.width, 2)));
-    // Bisel: luz en el filo superior izquierdo y sombra en el inferior.
-    canvas.save();
-    canvas.clipPath(cara);
-    canvas.drawPath(
-        cara,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = borde * 5
-          ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Colors.white.withValues(alpha: 0.55),
-              Colors.white.withValues(alpha: 0),
-              Colors.black.withValues(alpha: 0),
-              Colors.black.withValues(alpha: 0.35),
-            ],
-            stops: const [0, 0.35, 0.65, 1],
-          ).createShader(rp));
-    // Reflejo diagonal holográfico (iridiscente) en la cara.
-    final reflejo = Path()
-      ..moveTo(rp.left + rp.width * 0.05, rp.top)
-      ..lineTo(rp.left + rp.width * 0.38, rp.top)
-      ..lineTo(rp.left + rp.width * 0.12, rp.bottom)
-      ..lineTo(rp.left - rp.width * 0.20, rp.bottom)
-      ..close();
-    canvas.drawPath(
-        reflejo,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Colors.white.withValues(alpha: 0.16),
-              const Color(0xFF9EF6FF).withValues(alpha: 0.05),
-              const Color(0xFFFF9BF0).withValues(alpha: 0.0),
-            ],
-          ).createShader(rp));
-    canvas.restore();
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _PintorCarpeta o) =>
-      o.realce != realce ||
-      o.destacada != destacada ||
-      o.g.s != g.s ||
-      o.g.u != g.u ||
-      o.c != c ||
-      o.resplandor != resplandor ||
-      o.intensidad != intensidad ||
-      o.hundido != hundido;
 }

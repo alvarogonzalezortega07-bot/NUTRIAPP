@@ -131,7 +131,6 @@ void main() {
           expect(dietaR.height, greaterThan(d.carpetas[k]!.height), reason: 'DIETA ACTUAL más alta que $k');
         }
         expect(izq.top, greaterThan(dietaR.top + 1), reason: 'DIETA ACTUAL sobresale por arriba');
-        expect(izq.bottom, closeTo(dietaR.bottom, 0.5), reason: 'laterales alineadas abajo');
         expect(izq.height / izq.width, lessThanOrEqualTo(2.2), reason: 'laterales centrales deformadas');
         // Marca compacta: como mucho el 66 % del ancho y el 22 % del alto útil.
         expect(d.logo.width, lessThanOrEqualTo(s.width * 0.661));
@@ -147,27 +146,45 @@ void main() {
       expect(d.boton, greaterThanOrEqualTo(48));
       expect(d.logo.width, greaterThanOrEqualTo(100));
 
-      // Imágenes: cubren toda la cara de la carpeta, casi hasta los bordes,
-      // y el título va encima, dentro de la imagen.
+      // Marco exacto del diseño: la ilustración y el título van dentro de
+      // la cara de cristal, en zonas separadas, y la ilustración es grande.
       final rot = rotulosPortada(d);
-      final u = unidadPortada(d);
       for (final c in d.carpetas.entries) {
         final tam = c.value.size;
-        final panel = CarpetaHolografica.panelDe(tam, pestanaIzquierda: true, unidad: u);
-        final sitio = CarpetaHolografica.colocacion(tam, c.key, rot.textos[c.key]!, rot.tam[c.key]!,
-            pestanaIzquierda: true, unidad: u);
-        final il = sitio.ilustracion;
+        final cara = CarpetaHolografica.caraDe(tam, c.key);
+        final sitio = CarpetaHolografica.colocacion(tam, c.key, rot.textos[c.key]!, rot.tam[c.key]!);
         final nombre = '${e.key} ${c.key.name}';
-        expect(panel.contains(il.topLeft) && panel.contains(il.bottomRight - const Offset(0.01, 0.01)), isTrue,
-            reason: '$nombre: la imagen se sale de la cara');
-        expect(il.width, greaterThanOrEqualTo(panel.width * 0.88), reason: '$nombre: imagen estrecha');
-        expect(il.height, greaterThanOrEqualTo(panel.height * 0.86), reason: '$nombre: imagen baja');
-        expect(il.contains(sitio.rotulo.topLeft) && il.contains(sitio.rotulo.bottomRight - const Offset(0.01, 0.01)),
-            isTrue,
-            reason: '$nombre: el título debe ir encima de la imagen');
+        final caja = Offset.zero & tam;
+        bool dentro(Rect a, Rect b) =>
+            b.contains(a.topLeft) && b.contains(a.bottomRight - const Offset(0.01, 0.01));
+        expect(dentro(cara, caja), isTrue, reason: '$nombre: la cara se sale de la carpeta');
+        expect(dentro(sitio.ilustracion, cara), isTrue, reason: '$nombre: la ilustración se sale de la cara');
+        expect(dentro(sitio.rotulo, cara), isTrue, reason: '$nombre: el título se sale de la cara');
+        expect(sitio.ilustracion.intersect(sitio.rotulo).height, lessThanOrEqualTo(0.5),
+            reason: '$nombre: título encima de la ilustración');
+        expect(sitio.ilustracion.height, greaterThanOrEqualTo(cara.height * 0.65), reason: '$nombre: ilustración baja');
+        expect(cara.width, greaterThanOrEqualTo(tam.width * 0.85), reason: '$nombre: cara estrecha');
       }
     });
   }
+
+  test('marcos, ilustraciones y plataforma IA exactos del diseño del usuario', () {
+    for (final c in carpetasPortada) {
+      for (final ruta in [CarpetaHolografica.marcoDe(c), CarpetaHolografica.ilustracionDe(c)]) {
+        final b = File(ruta).readAsBytesSync();
+        expect(String.fromCharCodes(b.sublist(0, 4)), 'RIFF', reason: ruta);
+        expect(String.fromCharCodes(b.sublist(8, 12)), 'WEBP', reason: ruta);
+        expect(b.length, greaterThan(20000), reason: '$ruta demasiado pequeña');
+      }
+      // El mapeo del marco conserva las esquinas: con la proporción exacta
+      // del diseño la cara es la fracción indicada del cuerpo.
+      final p = PiezaCarpeta.de(c);
+      final cara = CarpetaHolografica.caraDe(p.referencia.size, c);
+      expect(cara.left, closeTo(p.cara.left * p.referencia.width, 0.01));
+      expect(cara.bottom, closeTo(p.cara.bottom * p.referencia.height, 0.01));
+    }
+    expect(File('assets/portada/plataforma_ia.webp').existsSync(), isTrue);
+  });
 
   test('imágenes de las carpetas: JPEG ampliados (≥ 680 px)', () {
     for (final c in Carpeta.values) {

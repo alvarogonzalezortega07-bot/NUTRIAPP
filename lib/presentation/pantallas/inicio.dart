@@ -21,6 +21,17 @@ const _meses = [
 String tituloDietaDelMes(DateTime fecha) =>
     'DIETA - ${_meses[fecha.month - 1]} ${fecha.year}';
 
+/// Carpetas de la portada.
+const carpetasPortada = [
+  Carpeta.perfil,
+  Carpeta.informes,
+  Carpeta.suplementacion,
+  Carpeta.dietaActual,
+  Carpeta.misDietas,
+  Carpeta.compra,
+  Carpeta.evolucion,
+];
+
 /// Recursos gráficos de la portada (para precargarlos en pruebas y capturas).
 const recursosPortada = [
   'assets/portada/m_logo.png',
@@ -31,7 +42,9 @@ const recursosPortada = [
   'assets/portada/esc_informes.jpg',
   'assets/portada/esc_suplementacion.jpg',
   'assets/portada/esc_dietaActual.jpg',
-  'assets/portada/robot_ia.png',
+  recursoPlataformaIa,
+  for (final c in carpetasPortada) 'assets/portada/carpeta_${c.name}.webp',
+  for (final c in carpetasPortada) 'assets/portada/ilu_${c.name}.webp',
   recursoFondoInvernadero,
   'assets/portada/esc_misDietas.jpg',
   'assets/portada/esc_compra.jpg',
@@ -178,22 +191,6 @@ class PantallaInicio extends StatelessWidget {
                         // primero su vista rápida. Pulsación larga: vista rápida.
                         alPulsar: interactiva ? () => _vistaRapida(context, e.key) : () => alAbrir(e.key),
                         alMantener: () => _vistaRapida(context, e.key),
-                      ),
-                    ),
-                  // Robot asistente IA asomando por la esquina superior derecha de
-                  // DIETA ACTUAL (del diseño de referencia), sin bloquear toques.
-                  if (d.carpetas[Carpeta.dietaActual] case final r?)
-                    Positioned(
-                      left: r.right - math.min(r.width * 0.30, r.height * 0.36) * 0.87,
-                      top: r.top - d.separacion * 0.7,
-                      width: math.min(r.width * 0.30, r.height * 0.36),
-                      height: math.min(r.width * 0.30, r.height * 0.36) * 1.15,
-                      child: IgnorePointer(
-                        child: Image.asset('assets/portada/robot_ia.png',
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.medium,
-                            excludeFromSemantics: true,
-                            errorBuilder: (context, error, pila) => const SizedBox()),
                       ),
                     ),
                   Positioned.fromRect(
@@ -427,7 +424,6 @@ double unidadPortada(DistribucionPortada d) =>
               ? dosLineas(e.key.tituloPortada)
               : e.key.tituloPortada),
   };
-  final u = unidadPortada(d);
   // Tamaño como en el diseño de referencia: la altura de la letra es ~7,5 %
   // del alto de cada carpeta (DIETA ACTUAL, la más alta, lleva la mayor), sin
   // pasar de lo que cabe en su zona de título.
@@ -435,7 +431,7 @@ double unidadPortada(DistribucionPortada d) =>
     for (final e in d.carpetas.entries)
       e.key: math
           .min(
-            CarpetaHolografica.tamanoQueCabe(textos[e.key]!, e.value.size, pestanaIzquierda: true, unidad: u),
+            CarpetaHolografica.tamanoQueCabe(textos[e.key]!, e.value.size, carpeta: e.key),
             e.value.height * 0.075,
           )
           .clamp(9.0, 40.0)

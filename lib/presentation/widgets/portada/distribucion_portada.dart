@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show Offset, Rect, Size;
 
 import '../../tema/carpetas.dart';
+import 'carpeta_holografica.dart' show PiezaCarpeta;
 
 /// Orientación de la composición de la portada.
 enum ModoPortada {
@@ -154,41 +155,34 @@ class DistribucionPortada {
     }
     final esp = espacio(cab.fin);
     final disp = esp.disponible;
-    // Las carpetas superiores e inferiores conservan casi la proporción de
-    // las del diseño (ancho ≤ 1,3 × alto): así sus escenas a sangre apenas se
-    // recortan también en tableta.
-    // (Nunca tan estrecho que una carpeta baje de 80 dp de ancho.)
-    final cw = math.max(
-        math.min(esp.cw, 2.6 * disp * 0.26 * math.min(1.0, (disp - math.max(disp * 0.11, 52.0) - 2.3 * g) / (disp * 0.84)) + g),
-        math.min(esp.cw, 330 + 2 * g));
-    final izq = xc - cw / 2, der = xc + cw / 2;
-    final y1 = cab.fin + g * 0.3;
-    final sup = (cw - g) / 2;
-    // Reparto del alto (26/30/28) con un mínimo para la plataforma IA.
-    final iaMin = math.max(disp * 0.11, 52.0);
-    final paraFilas = disp - iaMin - 2.3 * g;
-    final f = math.min(1.0, paraFilas / (disp * 0.84));
-    final h1 = disp * 0.26 * f, hm = disp * 0.30 * f, h3 = disp * 0.28 * f;
-    final y2 = y1 + h1 + g;
-    final y3 = y2 + hm + g;
-    // Fila central: laterales al 27,5 % del ancho; DIETA ACTUAL el resto.
-    final lado = math.max(cw * 0.275, 80.0);
-    final centro = cw - 2 * lado - 2 * g;
-    final hl = hm * 0.82;
-    final yl = y2 + hm - hl;
+    // Composición EXACTA del diseño del usuario (lienzo 768 × 1376, imagen
+    // de las carpetas vacías): cada carpeta y la plataforma IA en su sitio,
+    // escaladas al espacio disponible. Si la pantalla no tiene la proporción
+    // del diseño se ensancha hasta 1,6 veces (los marcos no se deforman: solo
+    // se estira su franja central).
+    const x0d = 42.0, x1d = 731.0, y0d = 60.0, y1d = 1366.0;
+    const xcd = (x0d + x1d) / 2;
+    final a = esp.cw / (x1d - x0d), b = disp / (y1d - y0d);
+    final s0 = math.min(a, b);
+    final sx = math.min(a, s0 * 1.6), sy = math.min(b, s0 * 1.6);
+    final sobra = disp - (y1d - y0d) * sy;
+    final y1 = cab.fin + g * 0.3 + sobra * 0.5;
+    Rect mapa(Rect r) => Rect.fromLTRB(
+        xc + (r.left - xcd) * sx, y1 + (r.top - y0d) * sy, xc + (r.right - xcd) * sx, y1 + (r.bottom - y0d) * sy);
     final carpetas = <Carpeta, Rect>{
-      Carpeta.perfil: Rect.fromLTWH(izq, y1, sup, h1),
-      Carpeta.informes: Rect.fromLTWH(der - sup, y1, sup, h1),
-      Carpeta.suplementacion: Rect.fromLTWH(izq, yl, lado, hl),
-      Carpeta.dietaActual: Rect.fromLTWH(xc - centro / 2, y2, centro, hm),
-      Carpeta.misDietas: Rect.fromLTWH(der - lado, yl, lado, hl),
-      Carpeta.compra: Rect.fromLTWH(izq, y3, sup, h3),
-      Carpeta.evolucion: Rect.fromLTWH(der - sup, y3, sup, h3),
+      for (final c in const [
+        Carpeta.perfil,
+        Carpeta.informes,
+        Carpeta.suplementacion,
+        Carpeta.dietaActual,
+        Carpeta.misDietas,
+        Carpeta.compra,
+        Carpeta.evolucion,
+      ])
+        c: mapa(PiezaCarpeta.de(c).referencia),
     };
-    // Plataforma de IA, abajo, centrada, hasta el final de la zona.
-    final finZona = y1 + disp;
-    final anchoIa = math.min(cw * 0.7, (finZona - y3 - h3) * 3.2);
-    final holograma = Rect.fromLTRB(xc - anchoIa / 2, y3 + h3 + g * 0.3, xc + anchoIa / 2, finZona);
+    final holograma = mapa(PiezaCarpeta.plataformaReferencia);
+    final cw = (x1d - x0d) * sx;
     final fin = holograma.bottom;
     final estado = Rect.fromLTWH(xc - cw * 0.45, fin + g * 0.6, cw * 0.9, estadoAlto);
     return DistribucionPortada._(
