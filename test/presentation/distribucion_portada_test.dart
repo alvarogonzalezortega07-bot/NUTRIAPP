@@ -158,15 +158,28 @@ void main() {
         bool dentro(Rect a, Rect b) =>
             b.contains(a.topLeft) && b.contains(a.bottomRight - const Offset(0.01, 0.01));
         expect(dentro(cara, caja), isTrue, reason: '$nombre: la cara se sale de la carpeta');
-        expect(dentro(sitio.ilustracion, cara), isTrue, reason: '$nombre: la ilustración se sale de la cara');
         expect(dentro(sitio.rotulo, cara), isTrue, reason: '$nombre: el título se sale de la cara');
-        // Ilustración a tamaño de la cara completa, como en el diseño.
-        expect(sitio.ilustracion.width, greaterThanOrEqualTo(cara.width * 0.96), reason: '$nombre: ilustración estrecha');
-        expect(sitio.ilustracion.height, greaterThanOrEqualTo(cara.height * 0.96), reason: '$nombre: ilustración baja');
+        // Ilustración ajustada a la carpeta: llena todo el ancho de la cara
+        // o (en carpetas muy apaisadas) su alto completo.
+        final llena = sitio.ilustracion.width >= cara.width - 0.01 || sitio.ilustracion.height >= cara.height * 1.079;
+        expect(llena, isTrue, reason: '$nombre: la ilustración no llena la carpeta');
+        expect(sitio.ilustracion.center.dx, closeTo(cara.center.dx, 0.01), reason: '$nombre: no centrada');
+        expect(sitio.cara, cara);
         expect(cara.width, greaterThanOrEqualTo(tam.width * 0.85), reason: '$nombre: cara estrecha');
       }
     });
   }
+
+  test('tamaños de las ilustraciones exactas coinciden con los WebP', () {
+    for (final e in CarpetaHolografica.tamanoIlustracionExacta.entries) {
+      final b = File(CarpetaHolografica.ilustracionDe(e.key)).readAsBytesSync();
+      // Cabecera VP8X: ancho y alto del lienzo (24 bits, menos 1).
+      expect(String.fromCharCodes(b.sublist(12, 16)), 'VP8X');
+      final w = 1 + b[24] + (b[25] << 8) + (b[26] << 16);
+      final h = 1 + b[27] + (b[28] << 8) + (b[29] << 16);
+      expect(Size(w.toDouble(), h.toDouble()), e.value, reason: e.key.name);
+    }
+  });
 
   test('marcos, ilustraciones y plataforma IA exactos del diseño del usuario', () {
     for (final c in carpetasPortada) {

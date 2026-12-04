@@ -184,7 +184,7 @@ class CarpetaHolografica extends StatefulWidget {
   /// la ilustración, ENTERA, ocupa toda la cara (sin sobresalir de la
   /// carpeta) pegada al lado contrario del título; la franja del título
   /// (abajo; arriba en LISTA DE LA COMPRA y EVOLUCIÓN) va superpuesta.
-  static ({Rect ilustracion, Rect rotulo, double radio}) colocacion(
+  static ({Rect ilustracion, Rect rotulo, Rect cara, double radio}) colocacion(
       Size s, Carpeta carpeta, String texto, double tamRotulo,
       {bool pestanaIzquierda = false, double? unidad}) {
     final cara = caraDe(s, carpeta);
@@ -200,13 +200,35 @@ class CarpetaHolografica extends StatefulWidget {
     final rotulo = arriba
         ? Rect.fromLTRB(cara.left + m, cara.top + m * 0.6, cara.right - m, cara.top + zona)
         : Rect.fromLTRB(cara.left + m, cara.bottom - zona, cara.right - m, cara.bottom - m * 0.6);
-    // Como en el diseño del usuario: la ilustración ocupa TODA la cara de
-    // cristal (margen mínimo) y el título va encima de su parte baja (o alta
-    // en Compra y Evolución), legible por su sombra.
-    final mi = math.max(1.5, cara.shortestSide * 0.015);
-    final ilustracion = cara.deflate(mi);
-    return (ilustracion: ilustracion, rotulo: rotulo, radio: cara.shortestSide * 0.1);
+    // La ilustración llena TODO el ancho de la cara (sin deformarse); si con
+    // ese ancho quedara más alta que la cara, se limita al 108 % de su alto
+    // (lo que sobra queda recortado bajo el título, como en el diseño).
+    final tam = tamanoIlustracionExacta[carpeta] ?? const Size(1, 1);
+    var esc = cara.width / tam.width;
+    if (tam.height * esc > cara.height * 1.08) esc = cara.height * 1.08 / tam.height;
+    final w = tam.width * esc, h = tam.height * esc;
+    final x = cara.center.dx - w / 2;
+    // Si queda más baja que el hueco libre, se centra en él (sin pisar el
+    // título); si es más alta, se pega al lado contrario al título.
+    final libreArriba = arriba ? rotulo.bottom : cara.top;
+    final libreAbajo = arriba ? cara.bottom : rotulo.top;
+    final y = h <= libreAbajo - libreArriba
+        ? (libreArriba + libreAbajo) / 2 - h / 2
+        : (arriba ? cara.bottom - h : cara.top);
+    final ilustracion = Rect.fromLTWH(x, y, w, h);
+    return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, radio: cara.shortestSide * 0.1);
   }
+
+  /// Tamaño en píxeles de cada ilustración exacta (`ilu_<c>.webp`).
+  static const tamanoIlustracionExacta = <Carpeta, Size>{
+    Carpeta.perfil: Size(885, 955),
+    Carpeta.informes: Size(840, 674),
+    Carpeta.suplementacion: Size(667, 671),
+    Carpeta.dietaActual: Size(733, 658),
+    Carpeta.misDietas: Size(591, 628),
+    Carpeta.compra: Size(823, 825),
+    Carpeta.evolucion: Size(786, 908),
+  };
 
   static bool tituloArriba(Carpeta c) => c == Carpeta.compra || c == Carpeta.evolucion;
 
@@ -254,20 +276,48 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                     child: _Marco(asset: CarpetaHolografica.marcoDe(c), pieza: PiezaCarpeta.de(c), realce: realce),
                   ),
                 ),
-                // Ilustración exacta, entera, sobre la cara de cristal.
+                // Ilustración exacta AJUSTADA a la cara de cristal (como en el
+                // diseño del usuario): llena el ancho de la carpeta, pegada al
+                // lado contrario al título y recortada por la propia cara, de
+                // modo que nunca sobresale; el título va encima.
                 Positioned.fromRect(
-                  rect: sitio.ilustracion,
+                  rect: sitio.cara,
                   child: IgnorePointer(
-                    child: Transform.scale(
-                      scale: 1 + 0.04 * realce,
-                      child: Image.asset(
-                        CarpetaHolografica.ilustracionDe(c),
-                        fit: BoxFit.contain,
-                        alignment: CarpetaHolografica.tituloArriba(c) ? Alignment.bottomCenter : Alignment.topCenter,
-                        filterQuality: FilterQuality.medium,
-                        excludeFromSemantics: true,
-                        errorBuilder: (context, error, pila) => FittedBox(child: Icon(c.icono, color: Colors.white)),
-                      ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(sitio.radio),
+                      child: Stack(clipBehavior: Clip.hardEdge, children: [
+                        Positioned.fromRect(
+                          rect: sitio.ilustracion.shift(-sitio.cara.topLeft),
+                          child: Transform.scale(
+                            scale: 1 + 0.04 * realce,
+                            child: Image.asset(
+                              CarpetaHolografica.ilustracionDe(c),
+                              fit: BoxFit.fill,
+                              filterQuality: FilterQuality.medium,
+                              excludeFromSemantics: true,
+                              errorBuilder: (context, error, pila) => FittedBox(child: Icon(c.icono, color: Colors.white)),
+                            ),
+                          ),
+                        ),
+                        // Sombreado suave bajo el título para que se lea.
+                        Positioned.fromRect(
+                          rect: sitio.rotulo.shift(-sitio.cara.topLeft).inflate(sitio.rotulo.height * 0.25),
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: CarpetaHolografica.tituloArriba(c) ? Alignment.topCenter : Alignment.bottomCenter,
+                                end: CarpetaHolografica.tituloArriba(c) ? Alignment.bottomCenter : Alignment.topCenter,
+                                colors: [
+                                  Colors.black.withValues(alpha: 0.42),
+                                  Colors.black.withValues(alpha: 0.18),
+                                  Colors.transparent,
+                                ],
+                                stops: const [0, 0.6, 1],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ]),
                     ),
                   ),
                 ),
@@ -282,9 +332,9 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                 ),
                 if (w0.resumen != null)
                   Positioned(
-                    left: sitio.ilustracion.left,
-                    width: sitio.ilustracion.width,
-                    top: sitio.ilustracion.top,
+                    left: sitio.cara.left + 4,
+                    width: sitio.cara.width - 8,
+                    top: sitio.cara.top + 4,
                     child: Align(
                       alignment: Alignment.topLeft,
                       child: _Resumen(texto: w0.resumen!, color: col.neon, tam: (w0.tamRotulo * 0.62).clamp(9.0, 13.0)),
