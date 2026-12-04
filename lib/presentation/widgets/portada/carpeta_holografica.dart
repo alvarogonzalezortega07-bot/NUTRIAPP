@@ -210,19 +210,23 @@ class CarpetaHolografica extends StatefulWidget {
     // - título ARRIBA (COMPRA, EVOLUCIÓN): la cara entera; el título queda
     //   sobre el sombreado de la parte alta del dibujo.
     final zonaDibujo = arriba ? cara : Rect.fromLTRB(cara.left, cara.top, cara.right, rotulo.top - m * 0.4);
+    // Con el título arriba el dibujo se dimensiona para el hueco que va de
+    // la mitad del título al fondo: solo su parte alta queda bajo el título
+    // sombreado y el motivo principal se ve entero.
+    final medida = arriba ? Rect.fromLTRB(cara.left, rotulo.center.dy, cara.right, cara.bottom) : zonaDibujo;
     final tam = tamanoIlustracionExacta[carpeta] ?? const Size(1, 1);
     // El dibujo CUBRE su zona (sin deformarse); para no perder sus motivos,
     // recorta como mucho un 23 % del ancho. Lo que pase del alto se recorta.
-    final porAncho = zonaDibujo.width / tam.width;
-    final esc = math.min(math.max(porAncho, zonaDibujo.height / tam.height), porAncho * 1.30);
+    final porAncho = medida.width / tam.width;
+    final esc = math.min(math.max(porAncho, medida.height / tam.height), porAncho * 1.30);
     final w = tam.width * esc, h = tam.height * esc;
-    final x = zonaDibujo.center.dx - w / 2;
+    final x = medida.center.dx - w / 2;
     // Título abajo: pegado arriba (cabezas y motivos altos visibles).
     // Título arriba: pegado abajo (el motivo, bajo el título).
     // Si no llega a cubrir el alto, se centra en la zona.
-    final y = h <= zonaDibujo.height
-        ? zonaDibujo.center.dy - h / 2
-        : (arriba ? zonaDibujo.bottom - h : zonaDibujo.top);
+    final y = h <= medida.height
+        ? medida.center.dy - h / 2
+        : (arriba ? medida.bottom - h : medida.top);
     final ilustracion = Rect.fromLTWH(x, y, w, h);
     return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, zona: zonaDibujo, radio: cara.shortestSide * 0.1);
   }

@@ -163,7 +163,9 @@ void main() {
         // o (en carpetas muy apaisadas) su alto completo.
         // Cubre su zona (ancho y alto) salvo que llegue al recorte lateral
         // máximo (23 %), y con el título abajo no pasa por debajo de él.
-        final z = sitio.zona;
+        final z = CarpetaHolografica.tituloArriba(c.key)
+            ? Rect.fromLTRB(cara.left, sitio.rotulo.center.dy, cara.right, cara.bottom)
+            : sitio.zona;
         final llena = (sitio.ilustracion.width >= z.width - 0.01 && sitio.ilustracion.height >= z.height - 0.01) ||
             sitio.ilustracion.width >= z.width * 1.299;
         if (!CarpetaHolografica.tituloArriba(c.key)) {
