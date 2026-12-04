@@ -381,10 +381,10 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                 // MIS DIETAS: gorro de cocinero sobre la pestaña.
                 if (c == Carpeta.misDietas)
                   Positioned(
-                    left: sitio.cara.left + sitio.cara.width * 0.04,
-                    top: sitio.cara.top - sitio.cara.width * 0.20,
-                    width: sitio.cara.width * 0.20,
-                    height: sitio.cara.width * 0.18,
+                    left: sitio.cara.left + sitio.cara.shortestSide * 0.04,
+                    top: sitio.cara.top - sitio.cara.shortestSide * 0.17,
+                    width: sitio.cara.shortestSide * 0.17,
+                    height: sitio.cara.shortestSide * 0.15,
                     child: const IgnorePointer(child: CustomPaint(painter: _PintorGorro())),
                   ),
                 Positioned.fromRect(

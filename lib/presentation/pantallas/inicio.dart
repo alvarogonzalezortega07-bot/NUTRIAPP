@@ -243,10 +243,12 @@ class PantallaInicio extends StatelessWidget {
                   // DIETA ACTUAL, como en el diseño de la carpeta; no bloquea toques.
                   if (d.carpetas[Carpeta.dietaActual] case final r?)
                     Positioned(
-                      left: r.right - r.width * 0.27 * 0.80,
-                      top: r.top - r.width * 0.27 * 0.30,
-                      width: r.width * 0.27,
-                      height: r.width * 0.27 * 1.15,
+                      // Tamaño según el lado menor: igual de discreto en
+                      // vertical que en la carpeta ancha de la tableta.
+                      left: r.right - r.shortestSide * 0.27 * 0.80,
+                      top: r.top - r.shortestSide * 0.27 * 0.30,
+                      width: r.shortestSide * 0.27,
+                      height: r.shortestSide * 0.27 * 1.15,
                       child: IgnorePointer(
                         child: Image.asset(recursoRobotIa,
                             fit: BoxFit.contain,
