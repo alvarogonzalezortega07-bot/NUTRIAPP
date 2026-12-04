@@ -249,14 +249,19 @@ class CarpetaHolografica extends StatefulWidget {
     var ilustracion = Rect.fromLTWH(x, y, w, h);
     var zonaFinal = zonaDibujo;
     final objetivo = cajaDisenoUsuario[carpeta];
-    if (carpeta == Carpeta.perfil) {
-      // Como en su diseño: la figura ocupa casi todo el alto de la cara (la
-      // cabeza arriba, los pies bajo el título sombreado), a la derecha de la
-      // hélice del marco; la hélice del dibujo queda oculta (solo se ve una).
-      final r = _perfilSinAdn(
-          s, tam, Rect.fromLTRB(cara.left, cara.top + m * 0.5, cara.right - m * 0.5, cara.top + cara.height * 0.92));
-      ilustracion = r.ilustracion;
-      zonaFinal = Rect.fromLTRB(r.visibleIzquierda, cara.top, cara.right, cara.bottom);
+    if (carpeta == Carpeta.perfil ||
+        carpeta == Carpeta.dietaActual ||
+        carpeta == Carpeta.compra ||
+        carpeta == Carpeta.evolucion) {
+      // Revisión visual: conservar todos los motivos del recurso original.
+      // No modificar el marco, el rótulo ni las dimensiones del pulsador.
+      final e = math.min(zonaDibujo.width / tam.width,
+          zonaDibujo.height / tam.height);
+      ilustracion = Rect.fromCenter(
+          center: zonaDibujo.center,
+          width: tam.width * e,
+          height: tam.height * e);
+      zonaFinal = zonaDibujo;
     } else if (objetivo != null) {
       // Mismo tamaño y sitio que en el diseño individual de la carpeta (caja
       // medida en la imagen del usuario, en fracciones de la cara): el dibujo
@@ -429,7 +434,12 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                         Positioned.fromRect(
                           rect: sitio.ilustracion.shift(-sitio.zona.topLeft),
                           child: Transform.scale(
-                            scale: 1 + 0.04 * realce,
+                            scale: (c == Carpeta.perfil ||
+                                c == Carpeta.dietaActual ||
+                                c == Carpeta.compra ||
+                                c == Carpeta.evolucion)
+                            ? 1.0
+                            : 1 + 0.04 * realce,
                             child: Image.asset(
                               CarpetaHolografica.ilustracionDe(c),
                               fit: BoxFit.fill,
