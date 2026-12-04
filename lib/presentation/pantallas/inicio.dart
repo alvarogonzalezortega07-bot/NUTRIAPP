@@ -248,7 +248,9 @@ class PantallaInicio extends StatelessWidget {
                       // Robot COMPLETO (cabeza, brazos, cuerpo y antena; el de
                       // INFORMES, 417 × 436) saludando desde la esquina.
                       left: r.right - r.shortestSide * 0.30 * 0.72,
-                      top: r.top - r.shortestSide * 0.30 * 0.42,
+                      // Nunca sube sobre la carpeta de INFORMES (su título).
+                      top: math.max(r.top - r.shortestSide * 0.30 * 0.42,
+                          (d.carpetas[Carpeta.informes]?.bottom ?? double.negativeInfinity) + 2),
                       width: r.shortestSide * 0.30,
                       height: r.shortestSide * 0.30 * 436 / 417,
                       child: IgnorePointer(
