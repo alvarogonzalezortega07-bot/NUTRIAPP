@@ -1,0 +1,37 @@
+name: Carpetas e ilustraciones exactas
+
+on:
+  push:
+    branches: [main]
+    paths: ["herramientas/imagenes_ia/carpetas_exactas.py", "herramientas/referencia/carpetas_vacias.jpg", "herramientas/referencia/ilustraciones_sueltas.jpg"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Dependencias
+        run: |
+          pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.4.1
+          pip install -q spandrel==0.4.0 pillow numpy opencv-python-headless==4.10.0.84
+          curl -sL -o RealESRGAN_x4plus.pth https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth
+      - name: Generar
+        run: |
+          set -o pipefail
+          python herramientas/imagenes_ia/carpetas_exactas.py salida 2>&1 | tail -n 30
+      - name: Publicar en la rama carpetas-exactas
+        run: |
+          cd salida
+          git init -q -b carpetas-exactas
+          git config user.name "nutriapp-ci"
+          git config user.email "ci@nutriapp.local"
+          git add -A && git commit -qm "Carpetas exactas · ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" carpetas-exactas
