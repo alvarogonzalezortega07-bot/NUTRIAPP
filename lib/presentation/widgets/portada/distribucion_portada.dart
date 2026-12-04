@@ -180,13 +180,21 @@ class DistribucionPortada {
     const xcd = (x0d + x1d) / 2;
     final a = esp.cw / (x1d - x0d), b = disp / (y1d - y0d);
     final s0 = math.min(a, b);
-    final sx = math.min(a, s0 * 1.6), sy = math.min(b, s0 * 1.6);
-    final sobra = disp - (y1d - y0d) * sy;
+    final sx = math.min(a, s0 * 1.6);
+    // La plataforma IA es un pulsador: nunca menos de 50 de alto (pauta de
+    // accesibilidad de 48); si hace falta, las carpetas ceden ese espacio.
+    const altoPlat = 1366.0 - 1262.0, minPlat = 50.0;
+    var sy = math.min(b, s0 * 1.6);
+    if (altoPlat * sy < minPlat) sy = math.min(sy, (disp - minPlat) / (y1d - y0d - altoPlat));
+    final sobra = disp - ((y1d - y0d - altoPlat) * sy + math.max(altoPlat * sy, minPlat));
     final y1 = cab.fin + g * 0.3 + sobra * 0.5;
     Rect mapa(Rect r) => Rect.fromLTRB(
         xc + (r.left - xcd) * sx, y1 + (r.top - y0d) * sy, xc + (r.right - xcd) * sx, y1 + (r.bottom - y0d) * sy);
     final carpetas = {for (final e in disenoPortada.entries) e.key: mapa(e.value)};
-    final holograma = mapa(plataformaPortada);
+    final plat = mapa(plataformaPortada);
+    final hPlat = math.max(plat.height, minPlat);
+    final holograma = Rect.fromCenter(
+        center: Offset(plat.center.dx, plat.top + hPlat / 2), width: math.max(plat.width, hPlat * 2.3), height: hPlat);
     final cw = (x1d - x0d) * sx;
     final fin = holograma.bottom;
     final estado = Rect.fromLTWH(xc - cw * 0.45, fin + g * 0.6, cw * 0.9, estadoAlto);
