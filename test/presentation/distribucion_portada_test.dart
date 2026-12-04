@@ -174,8 +174,8 @@ void main() {
           // a lo ancho o a lo alto.
           final t = Rect.fromLTRB(cara.left + cara.width * cajaDis.left, cara.top + cara.height * cajaDis.top,
               cara.left + cara.width * cajaDis.right, cara.top + cara.height * cajaDis.bottom);
-          expect(dentro(sitio.ilustracion, t.inflate(0.01)), isTrue, reason: '$nombre: fuera de su caja');
-          expect(sitio.ilustracion.width >= t.width - 0.02 || sitio.ilustracion.height >= t.height - 0.02, isTrue,
+          expect(dentro(sitio.ilustracion, cara.inflate(0.01)), isTrue, reason: '$nombre: dibujo recortado');
+          expect(sitio.ilustracion.width >= t.width - 0.02 || sitio.ilustracion.height >= cara.height * 0.98 - 0.02, isTrue,
               reason: '$nombre: más pequeño que en el diseño');
         } else {
           // DIETA ACTUAL y MIS DIETAS: completos sin pisar el título.

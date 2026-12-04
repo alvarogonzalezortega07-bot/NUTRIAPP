@@ -264,8 +264,16 @@ class CarpetaHolografica extends StatefulWidget {
       // su sombreado, como en el diseño.
       final t = Rect.fromLTRB(cara.left + cara.width * objetivo.left, cara.top + cara.height * objetivo.top,
           cara.left + cara.width * objetivo.right, cara.top + cara.height * objetivo.bottom);
-      final e = math.min(t.width / tam.width, t.height / tam.height);
-      ilustracion = Rect.fromCenter(center: t.center, width: tam.width * e, height: tam.height * e);
+      // Manda el ANCHO del diseño (nuestras caras son algo más bajas que las
+      // de sus imágenes); el alto solo limita para que el dibujo quepa entero
+      // en la cara. Se ancla al lado contrario al título y, si hace falta, el
+      // título queda sobre el borde del dibujo con su sombreado (como en el
+      // diseño).
+      final e = math.min(t.width / tam.width, cara.height * 0.98 / tam.height);
+      final w = tam.width * e, h = tam.height * e;
+      final y0 = arriba ? t.bottom - h : t.top;
+      final y = y0.clamp(cara.top + cara.height * 0.01, math.max(cara.top + cara.height * 0.01, cara.bottom - h - cara.height * 0.01));
+      ilustracion = Rect.fromLTWH(t.center.dx - w / 2, y.toDouble(), w, h);
       zonaFinal = cara;
     } else {
       // Diseño COMPLETO (sin recortes): lo más grande que cabe entero en su
