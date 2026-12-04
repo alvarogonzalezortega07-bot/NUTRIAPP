@@ -304,13 +304,13 @@ class IlustracionCarpeta extends StatelessWidget {
   /// Tamaño en píxeles de cada ilustración (comprobado por la prueba
   /// «imágenes de las carpetas»).
   static const tamanoIlustracion = <String, Size>{
-    'assets/portada/esc_perfil.jpg': Size(1200, 996),
-    'assets/portada/esc_informes.jpg': Size(1240, 876),
-    'assets/portada/esc_suplementacion.jpg': Size(704, 796),
-    'assets/portada/esc_dietaActual.jpg': Size(824, 504),
-    'assets/portada/esc_misDietas.jpg': Size(724, 808),
-    'assets/portada/esc_compra.jpg': Size(1168, 992),
-    'assets/portada/esc_evolucion.jpg': Size(1168, 992),
+    'assets/portada/esc_perfil.jpg': Size(1152, 1216),
+    'assets/portada/esc_informes.jpg': Size(1200, 1224),
+    'assets/portada/esc_suplementacion.jpg': Size(656, 1128),
+    'assets/portada/esc_dietaActual.jpg': Size(864, 1408),
+    'assets/portada/esc_misDietas.jpg': Size(680, 1160),
+    'assets/portada/esc_compra.jpg': Size(1168, 1336),
+    'assets/portada/esc_evolucion.jpg': Size(1200, 1336),
   };
   final bool tituloArriba;
   final double fraccionTitulo;

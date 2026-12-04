@@ -36,6 +36,19 @@ class FondoEcosistema extends StatelessWidget {
             errorBuilder: (context, error, pila) =>
                 FondoIA(intensidad: estiloActual.resplandor ? estiloActual.intensidad : 0.3),
           ),
+          // Tono nocturno azul del diseño de referencia (el centro reconstruido
+          // por la IA queda algo más claro): velo suave en la portada.
+          if (!interior)
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x14031226), Color(0x5C031226), Color(0x47031226), Color(0x1A031226)],
+                  stops: [0, 0.4, 0.75, 1],
+                ),
+              ),
+            ),
           if (interior)
             const DecoratedBox(
               decoration: BoxDecoration(
