@@ -173,7 +173,7 @@ void main() {
             sitio.ilustracion.height >= z.height * 1.119;
         // (PERFIL se coloca por su hélice de ADN sobre la del marco.)
         if (c.key != Carpeta.perfil) {
-          expect(sitio.ilustracion.height, lessThanOrEqualTo(z.height * 1.121), reason: '$nombre: dibujo demasiado recortado');
+          expect(sitio.ilustracion.height, lessThanOrEqualTo(z.height * (c.key == Carpeta.dietaActual ? 1.251 : 1.121)), reason: '$nombre: dibujo demasiado recortado');
         }
         if (!CarpetaHolografica.tituloArriba(c.key)) {
           expect(z.bottom, lessThanOrEqualTo(sitio.rotulo.top + 0.01), reason: '$nombre: el dibujo pisa el título');

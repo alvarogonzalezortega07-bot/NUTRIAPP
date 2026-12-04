@@ -167,7 +167,7 @@ class CarpetaHolografica extends StatefulWidget {
       textAlign: TextAlign.center,
     )..layout();
     final cara = caraDe(s, carpeta);
-    final porAncho = cara.width * 0.96 / (tp.width * compresionDe(texto) / 100);
+    final porAncho = cara.width * (compresionDe(texto) < 1 ? 0.985 : 0.96) / (tp.width * compresionDe(texto) / 100);
     final porAlto = cara.height * fraccionDe(texto) / (tp.height / 100);
     tp.dispose();
     return math.min(porAncho, porAlto);
@@ -202,9 +202,11 @@ class CarpetaHolografica extends StatefulWidget {
     final zona = math.min(tp.height + m * 1.6, cara.height * (fraccionDe(texto) + 0.06));
     tp.dispose();
     final arriba = tituloArriba(carpeta);
+    // (El título estrechado de SUPLEMENTACIÓN usa todo el ancho de la cara.)
+    final mx = compresionDe(texto) < 1 ? 1.0 : m;
     final rotulo = arriba
-        ? Rect.fromLTRB(cara.left + m, cara.top + m * 0.6, cara.right - m, cara.top + zona)
-        : Rect.fromLTRB(cara.left + m, cara.bottom - zona, cara.right - m, cara.bottom - m * 0.6);
+        ? Rect.fromLTRB(cara.left + mx, cara.top + m * 0.6, cara.right - mx, cara.top + zona)
+        : Rect.fromLTRB(cara.left + mx, cara.bottom - zona, cara.right - mx, cara.bottom - m * 0.6);
     // Zona del dibujo:
     // - título ABAJO: todo el fondo por encima del título (sin pisarlo);
     // - título ARRIBA (COMPRA, EVOLUCIÓN): la cara entera; el título queda
@@ -222,11 +224,14 @@ class CarpetaHolografica extends StatefulWidget {
     // INFORMES y DIETA ACTUAL se amplían más (hasta casi el título).
     final topeLateral = switch (carpeta) {
       Carpeta.informes => 1.50,
-      Carpeta.dietaActual => 1.60,
+      Carpeta.dietaActual => 1.80,
       _ => 1.30,
     };
-    final esc = math.min(math.min(math.max(porAncho, medida.height / tam.height), porAncho * topeLateral),
-        medida.height * 1.12 / tam.height);
+    // DIETA ACTUAL llega casi al título: su parte baja (solo trazos tenues
+    // del circuito) puede quedar recortada.
+    final topeAlto = carpeta == Carpeta.dietaActual ? 1.25 : 1.12;
+    final esc = math.min(math.min(math.max(porAncho, medida.height * (carpeta == Carpeta.dietaActual ? 1.2 : 1) / tam.height), porAncho * topeLateral),
+        medida.height * topeAlto / tam.height);
     final w = tam.width * esc, h = tam.height * esc;
     final x = medida.center.dx - w / 2;
     // Título abajo: pegado arriba (cabezas y motivos altos visibles).
@@ -272,7 +277,7 @@ class CarpetaHolografica extends StatefulWidget {
 
   /// SUPLEMENTACIÓN: una sola palabra larga en una carpeta estrecha; se
   /// estrecha un poco la letra para que el título se vea más grande.
-  static double compresionDe(String texto) => texto.trim() == 'SUPLEMENTACIÓN' ? 0.84 : 1.0;
+  static double compresionDe(String texto) => texto.trim() == 'SUPLEMENTACIÓN' ? 0.76 : 1.0;
 
   static bool tituloArriba(Carpeta c) => c == Carpeta.compra || c == Carpeta.evolucion;
 
