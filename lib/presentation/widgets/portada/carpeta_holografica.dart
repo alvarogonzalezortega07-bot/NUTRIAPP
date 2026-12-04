@@ -248,18 +248,43 @@ class CarpetaHolografica extends StatefulWidget {
         : (h <= medida.height || arriba ? medida.center.dy - h / 2 : medida.top);
     var ilustracion = Rect.fromLTWH(x, y, w, h);
     var zonaFinal = zonaDibujo;
-    if (carpeta != Carpeta.perfil) {
+    final objetivo = cajaDisenoUsuario[carpeta];
+    if (carpeta == Carpeta.perfil) {
+      // Como en su diseño: la figura ocupa casi todo el alto de la cara (la
+      // cabeza arriba, los pies bajo el título sombreado), a la derecha de la
+      // hélice del marco; la hélice del dibujo queda oculta (solo se ve una).
+      final r = _perfilSinAdn(
+          s, tam, Rect.fromLTRB(cara.left, cara.top + m * 0.5, cara.right - m * 0.5, cara.top + cara.height * 0.92));
+      ilustracion = r.ilustracion;
+      zonaFinal = Rect.fromLTRB(r.visibleIzquierda, cara.top, cara.right, cara.bottom);
+    } else if (objetivo != null) {
+      // Mismo tamaño y sitio que en el diseño individual de la carpeta (caja
+      // medida en la imagen del usuario, en fracciones de la cara): el dibujo
+      // entero, lo más grande que cabe en esa caja; el título va encima con
+      // su sombreado, como en el diseño.
+      final t = Rect.fromLTRB(cara.left + cara.width * objetivo.left, cara.top + cara.height * objetivo.top,
+          cara.left + cara.width * objetivo.right, cara.top + cara.height * objetivo.bottom);
+      final e = math.min(t.width / tam.width, t.height / tam.height);
+      ilustracion = Rect.fromCenter(center: t.center, width: tam.width * e, height: tam.height * e);
+      zonaFinal = cara;
+    } else {
       // Diseño COMPLETO (sin recortes): lo más grande que cabe entero en su
       // zona, centrado.
       final e = math.min(zonaDibujo.width / tam.width, zonaDibujo.height / tam.height);
       ilustracion = Rect.fromCenter(center: zonaDibujo.center, width: tam.width * e, height: tam.height * e);
-    } else {
-      final r = _perfilSinAdn(s, tam, Rect.fromLTRB(cara.left, cara.top + m, cara.right - m, zonaDibujo.bottom));
-      ilustracion = r.ilustracion;
-      zonaFinal = Rect.fromLTRB(r.visibleIzquierda, zonaDibujo.top, zonaDibujo.right, zonaDibujo.bottom);
     }
     return (ilustracion: ilustracion, rotulo: rotulo, cara: cara, zona: zonaFinal, radio: cara.shortestSide * 0.1);
   }
+
+  /// Caja que ocupa el dibujo en el diseño individual de cada carpeta que
+  /// envió el usuario, en fracciones de la cara de cristal (medida sobre sus
+  /// imágenes: del primer al último motivo, sin el título).
+  static const cajaDisenoUsuario = <Carpeta, Rect>{
+    Carpeta.evolucion: Rect.fromLTRB(0.03, 0.20, 0.94, 0.90),
+    Carpeta.compra: Rect.fromLTRB(0.05, 0.17, 0.97, 0.93),
+    Carpeta.informes: Rect.fromLTRB(0.06, 0.04, 0.96, 0.74),
+    Carpeta.suplementacion: Rect.fromLTRB(0.08, 0.10, 0.95, 0.85),
+  };
 
   /// Tamaño en píxeles de cada ilustración exacta (`ilu_<c>.webp`).
   static const tamanoIlustracionExacta = <Carpeta, Size>{
@@ -287,7 +312,7 @@ class CarpetaHolografica extends StatefulWidget {
     final e = math.min(r.width / (tam.width * (1 - oculto)), r.height / tam.height);
     final w = tam.width * e, h = tam.height * e;
     final visible = r.center.dx - w * (1 - oculto) / 2;
-    return (ilustracion: Rect.fromLTWH(visible - w * oculto, r.center.dy - h / 2, w, h), visibleIzquierda: visible);
+    return (ilustracion: Rect.fromLTWH(visible - w * oculto, r.top, w, h), visibleIzquierda: visible);
   }
 
   /// SUPLEMENTACIÓN: una sola palabra larga en una carpeta estrecha; se

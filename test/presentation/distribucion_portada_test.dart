@@ -161,24 +161,26 @@ void main() {
         expect(dentro(sitio.rotulo, cara), isTrue, reason: '$nombre: el título se sale de la cara');
         // Ilustración ajustada a la carpeta: llena todo el ancho de la cara
         // o (en carpetas muy apaisadas) su alto completo.
-        // Diseño COMPLETO, sin pisar el título: dentro de su zona, lo más
-        // grande posible (llena el ancho o el alto de la zona).
         final z = sitio.zona;
-        if (CarpetaHolografica.tituloArriba(c.key)) {
-          expect(z.top, greaterThanOrEqualTo(sitio.rotulo.bottom - 0.01), reason: '$nombre: pisa el título');
-        } else {
-          expect(z.bottom, lessThanOrEqualTo(sitio.rotulo.top + 0.01), reason: '$nombre: pisa el título');
-        }
-        if (c.key != Carpeta.perfil) {
-          expect(dentro(sitio.ilustracion, z.inflate(0.01)), isTrue, reason: '$nombre: dibujo recortado');
-          final llena = sitio.ilustracion.width >= z.width - 0.02 || sitio.ilustracion.height >= z.height - 0.02;
-          expect(llena, isTrue, reason: '$nombre: dibujo más pequeño de lo que cabe');
-        } else {
-          // PERFIL completo (cabeza y pies), sin su hélice duplicada.
+        final cajaDis = CarpetaHolografica.cajaDisenoUsuario[c.key];
+        if (c.key == Carpeta.perfil) {
+          // Figura completa (cabeza dentro de la cara), grande, sin su hélice.
           expect(sitio.ilustracion.top, greaterThanOrEqualTo(cara.top - 0.01), reason: '$nombre: cabeza cortada');
-          expect(sitio.ilustracion.bottom, lessThanOrEqualTo(z.bottom + 0.01), reason: '$nombre: pies cortados');
+          expect(sitio.ilustracion.bottom, lessThanOrEqualTo(cara.bottom + 0.01), reason: '$nombre: se sale');
           expect(sitio.ilustracion.right, lessThanOrEqualTo(cara.right + 0.01));
           expect(z.left, greaterThan(sitio.ilustracion.left), reason: '$nombre: se ve la hélice del dibujo');
+        } else if (cajaDis != null) {
+          // Tamaño del diseño individual: entero dentro de su caja y llenándola
+          // a lo ancho o a lo alto.
+          final t = Rect.fromLTRB(cara.left + cara.width * cajaDis.left, cara.top + cara.height * cajaDis.top,
+              cara.left + cara.width * cajaDis.right, cara.top + cara.height * cajaDis.bottom);
+          expect(dentro(sitio.ilustracion, t.inflate(0.01)), isTrue, reason: '$nombre: fuera de su caja');
+          expect(sitio.ilustracion.width >= t.width - 0.02 || sitio.ilustracion.height >= t.height - 0.02, isTrue,
+              reason: '$nombre: más pequeño que en el diseño');
+        } else {
+          // DIETA ACTUAL y MIS DIETAS: completos sin pisar el título.
+          expect(z.bottom, lessThanOrEqualTo(sitio.rotulo.top + 0.01), reason: '$nombre: pisa el título');
+          expect(dentro(sitio.ilustracion, z.inflate(0.01)), isTrue, reason: '$nombre: dibujo recortado');
         }
         expect(sitio.cara, cara);
         expect(cara.width, greaterThanOrEqualTo(tam.width * 0.85), reason: '$nombre: cara estrecha');
