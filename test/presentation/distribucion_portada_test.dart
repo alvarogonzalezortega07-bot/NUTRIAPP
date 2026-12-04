@@ -184,6 +184,7 @@ void main() {
       // Ilustraciones del diseño de referencia ampliadas ×4 (Real-ESRGAN).
       expect(math.max(ancho, alto), greaterThanOrEqualTo(680), reason: ruta);
       expect(math.min(ancho, alto), greaterThanOrEqualTo(470), reason: ruta);
+      expect(Size(ancho.toDouble(), alto.toDouble()), IlustracionCarpeta.tamanoIlustracion[ruta], reason: ruta);
     }
     for (final n in ['perfil', 'informes', 'suplementacion', 'dietaActual', 'misDietas', 'compra', 'evolucion']) {
       expect(File('assets/portada/esc_$n.jpg').existsSync(), isTrue, reason: 'falta esc_$n.jpg');

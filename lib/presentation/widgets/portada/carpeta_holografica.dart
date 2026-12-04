@@ -245,6 +245,18 @@ class IlustracionCarpeta extends StatelessWidget {
   final IconData icono;
   final double radio;
   final ColoresCarpeta colores;
+
+  /// Tamaño en píxeles de cada ilustración (comprobado por la prueba
+  /// «imágenes de las carpetas»).
+  static const tamanoIlustracion = <String, Size>{
+    'assets/portada/esc_perfil.jpg': Size(1200, 896),
+    'assets/portada/esc_informes.jpg': Size(1224, 872),
+    'assets/portada/esc_suplementacion.jpg': Size(696, 812),
+    'assets/portada/esc_dietaActual.jpg': Size(896, 480),
+    'assets/portada/esc_misDietas.jpg': Size(688, 800),
+    'assets/portada/esc_compra.jpg': Size(1160, 1000),
+    'assets/portada/esc_evolucion.jpg': Size(1152, 992),
+  };
   final bool tituloArriba;
   final double fraccionTitulo;
 
@@ -277,20 +289,51 @@ class IlustracionCarpeta extends StatelessWidget {
                   errorBuilder: (context, error, pila) => const SizedBox()),
             ),
           ),
-          // Ilustración entera, grande.
-          Positioned(
-            left: w * 0.03,
-            right: w * 0.03,
-            top: h * (tituloArriba ? libre : 0.03),
-            bottom: h * (tituloArriba ? 0.03 : libre),
-            child: Image.asset(
-              imagen,
-              fit: BoxFit.contain,
-              filterQuality: FilterQuality.medium,
-              excludeFromSemantics: true,
-              errorBuilder: (context, error, pila) => FittedBox(child: Icon(icono, color: Colors.white)),
-            ),
-          ),
+          // Ilustración grande, con los bordes fundidos en el cristal (sin
+          // recuadro): ocupa casi toda la cara y puede recortarse un poco
+          // (como mucho un 35 % más que «entera») para llenarla.
+          Builder(builder: (context) {
+            final t = tamanoIlustracion[imagen] ?? const Size(1000, 1000);
+            final contener = math.min(w / t.width, h / t.height);
+            final cubrir = math.max(w / t.width, h / t.height);
+            final esc = math.min(cubrir, contener * 1.35);
+            final iw = t.width * esc, ih = t.height * esc;
+            // Centro vertical: en la zona que deja libre el título.
+            final zonaTop = tituloArriba ? h * libre : 0.0;
+            final zonaBottom = tituloArriba ? h : h * (1 - libre);
+            final cy = ih >= h ? h / 2 : ((zonaTop + zonaBottom) / 2).clamp(ih / 2, h - ih / 2);
+            return Stack(clipBehavior: Clip.hardEdge, children: [
+              Positioned(
+                left: (w - iw) / 2,
+                top: cy - ih / 2,
+                width: iw,
+                height: ih,
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (r) => LinearGradient(
+                    colors: const [Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
+                    stops: [0, iw > w ? 0.0 : 0.10, iw > w ? 1.0 : 0.90, 1],
+                  ).createShader(r),
+                  child: ShaderMask(
+                    blendMode: BlendMode.dstIn,
+                    shaderCallback: (r) => LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: const [Color(0x00FFFFFF), Color(0xFFFFFFFF), Color(0xFFFFFFFF), Color(0x00FFFFFF)],
+                      stops: [0, ih > h ? 0.0 : 0.10, ih > h ? 1.0 : 0.90, 1],
+                    ).createShader(r),
+                    child: Image.asset(
+                      imagen,
+                      fit: BoxFit.fill,
+                      filterQuality: FilterQuality.medium,
+                      excludeFromSemantics: true,
+                      errorBuilder: (context, error, pila) => FittedBox(child: Icon(icono, color: Colors.white)),
+                    ),
+                  ),
+                ),
+              ),
+            ]);
+          }),
           // Sombreado del título.
           DecoratedBox(
             decoration: BoxDecoration(
