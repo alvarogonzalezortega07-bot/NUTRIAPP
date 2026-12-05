@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../ai/motor_analisis.dart';
+import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
 import '../../domain/dieta/plan.dart';
 import '../../domain/evolucion/medicion.dart';
@@ -132,7 +133,8 @@ class ServicioInterpretacionImc {
       m.length,
       if (m.isNotEmpty) m.last.fecha.toIso8601String(),
       if (m.isNotEmpty) m.last.grasaPct,
-      for (final d in pc?.documentos ?? const []) '${d.id}:${d.paginasAnalizadas}:${d.estado.name}',
+      for (final DocumentoClinico d in pc?.documentos ?? const <DocumentoClinico>[])
+        '${d.id}:${d.paginasAnalizadas}:${d.estado.name}',
     ].join('|');
     // FNV-1a de 32 bits (determinista, sin dependencias).
     var h = 0x811c9dc5;

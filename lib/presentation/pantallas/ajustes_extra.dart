@@ -179,7 +179,7 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
                 final m => 'Carga ${(m.cargaMs / 1000).toStringAsFixed(1)} s · comprobación '
                     '${(m.pruebaMs / 1000).toStringAsFixed(1)} s · ${m.motor}',
               }),
-          const _Dato('⚡', 'Arranque', 'Se carga en memoria al abrir la app y se comprueba con una inferencia corta.'),
+          const _Dato('⚡', 'Arranque', 'No retrasa la app: se comprueba con una inferencia corta una vez por versión, se carga al usarla y se libera tras 3 min sin uso.'),
           const _Dato('🔎', 'Lectura rápida', 'Las analíticas se leen al instante con el motor; Gemma solo analiza lo clínico.'),
           const _Dato('🔒', 'Privacidad', 'Todo se procesa en el teléfono: ningún informe sale del dispositivo.'),
           const SizedBox(height: 6),
