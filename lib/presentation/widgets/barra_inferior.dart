@@ -143,8 +143,8 @@ class _PintorBarra extends CustomPainter {
 IconData iconoBarra(Carpeta c) => switch (c) {
       Carpeta.perfil => Icons.accessibility_new_rounded, // cuerpo / composición
       Carpeta.informes => Icons.monitor_heart_rounded, // informes clínicos
-      Carpeta.suplementacion => Icons.medication_rounded, // cápsulas
-      Carpeta.dietaActual => Icons.rice_bowl_rounded, // plato 🥗
+      Carpeta.suplementacion => Icons.medication_liquid_rounded, // suplementos
+      Carpeta.dietaActual => Icons.restaurant_rounded, // plato: cubiertos 🥗
       Carpeta.misDietas => Icons.menu_book_rounded, // recetario
       Carpeta.evolucion => Icons.trending_up_rounded, // progreso
       Carpeta.compra => Icons.shopping_basket_rounded,
@@ -212,7 +212,7 @@ class _Elemento extends StatelessWidget {
                 child: Icon(
                   iconoBarra(c),
                   color: Colors.white,
-                  size: alto * 0.30,
+                  size: alto * 0.32,
                   shadows: [Shadow(color: c.colorClaro, blurRadius: 8), const Shadow(color: Color(0x99000814), blurRadius: 2)],
                 ),
               ),
