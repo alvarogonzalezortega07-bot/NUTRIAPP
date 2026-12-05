@@ -269,9 +269,13 @@ class CarpetaHolografica extends StatefulWidget {
       // en la cara. Se ancla al lado contrario al título y, si hace falta, el
       // título queda sobre el borde del dibujo con su sombreado (como en el
       // diseño).
-      final e = math.min(t.width / tam.width, cara.height * 0.98 / tam.height);
+      // EVOLUCIÓN (como su diseño): el dibujo empieza justo bajo el título
+      // (cabeza del corredor y punta de la flecha visibles) y nunca lo pisa.
+      final bajoTitulo = carpeta == Carpeta.evolucion;
+      final altoMax = bajoTitulo ? cara.bottom - rotulo.bottom - cara.height * 0.015 : cara.height * 0.98;
+      final e = math.min(t.width / tam.width, altoMax / tam.height);
       final w = tam.width * e, h = tam.height * e;
-      final y0 = arriba ? t.bottom - h : t.top;
+      final y0 = bajoTitulo ? rotulo.bottom : (arriba ? t.bottom - h : t.top);
       final y = y0.clamp(cara.top + cara.height * 0.01, math.max(cara.top + cara.height * 0.01, cara.bottom - h - cara.height * 0.01));
       ilustracion = Rect.fromLTWH(t.center.dx - w / 2, y.toDouble(), w, h);
       zonaFinal = cara;
@@ -288,7 +292,7 @@ class CarpetaHolografica extends StatefulWidget {
   /// envió el usuario, en fracciones de la cara de cristal (medida sobre sus
   /// imágenes: del primer al último motivo, sin el título).
   static const cajaDisenoUsuario = <Carpeta, Rect>{
-    Carpeta.evolucion: Rect.fromLTRB(0.03, 0.20, 0.94, 0.90),
+    Carpeta.evolucion: Rect.fromLTRB(0.02, 0.20, 0.98, 0.97),
     Carpeta.compra: Rect.fromLTRB(0.05, 0.17, 0.97, 0.93),
     Carpeta.informes: Rect.fromLTRB(0.06, 0.04, 0.96, 0.74),
     // SUPLEMENTACIÓN: en su diseño el blíster y el bote llenan el ancho; las
@@ -304,7 +308,7 @@ class CarpetaHolografica extends StatefulWidget {
     Carpeta.dietaActual: Size(733, 658),
     Carpeta.misDietas: Size(591, 628),
     Carpeta.compra: Size(823, 825),
-    Carpeta.evolucion: Size(786, 908),
+    Carpeta.evolucion: Size(786, 680),
   };
 
   /// PERFIL: el dibujo se ve COMPLETO (cabeza y pies) por encima del título,
@@ -430,12 +434,19 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                           rect: sitio.ilustracion.shift(-sitio.zona.topLeft),
                           child: Transform.scale(
                             scale: 1 + 0.04 * realce,
-                            child: Image.asset(
-                              CarpetaHolografica.ilustracionDe(c),
-                              fit: BoxFit.fill,
-                              filterQuality: FilterQuality.high,
-                              excludeFromSemantics: true,
-                              errorBuilder: (context, error, pila) => FittedBox(child: Icon(c.icono, color: Colors.white)),
+                            child: ColorFiltered(
+                              // EVOLUCIÓN: el holograma translúcido se aviva (más
+                              // opaco y luminoso), como en su diseño.
+                              colorFilter: ColorFilter.matrix(c == Carpeta.evolucion
+                                  ? const <double>[1.12, 0, 0, 0, 6, 0, 1.12, 0, 0, 6, 0, 0, 1.12, 0, 8, 0, 0, 0, 1.45, 0]
+                                  : const <double>[1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0]),
+                              child: Image.asset(
+                                CarpetaHolografica.ilustracionDe(c),
+                                fit: BoxFit.fill,
+                                filterQuality: FilterQuality.high,
+                                excludeFromSemantics: true,
+                                errorBuilder: (context, error, pila) => FittedBox(child: Icon(c.icono, color: Colors.white)),
+                              ),
                             ),
                           ),
                         ),
@@ -445,7 +456,9 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                         ),
                         if (c == Carpeta.misDietas)
                           const Positioned.fill(child: CustomPaint(painter: _PintorDestellos())),
-                        // Sombreado suave bajo el título para que se lea.
+                        // Sombreado suave bajo el título para que se lea (en
+                        // EVOLUCIÓN el dibujo ya no pasa por debajo: sin velo).
+                        if (c != Carpeta.evolucion)
                         Positioned.fromRect(
                           rect: sitio.rotulo.shift(-sitio.cara.topLeft).inflate(sitio.rotulo.height * 0.25),
                           child: DecoratedBox(

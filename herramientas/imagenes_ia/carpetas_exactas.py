@@ -41,6 +41,7 @@ ILUSTRACIONES = {
     "compra": (26, 976, 363, 1314),
     "evolucion": (407, 990, 739, 1364),
 }
+SIN_REFLEJO = {"evolucion": 680 / 908}  # fracción del alto que se conserva
 ROBOT = (625, 255, 735, 370)  # robot de INFORMES en ilustraciones_sueltas.jpg
 FONDO_CARPETAS = (61, 45, 33)  # BGR del fondo liso
 
@@ -113,6 +114,11 @@ def main():
         fondo = cv2.resize(fondo_ilu[y0:y1, x0:x1], (w, h), interpolation=cv2.INTER_CUBIC)
         alfa = cv2.resize(pluma(alfa_ilu[y0:y1, x0:x1], 12), (w, h), interpolation=cv2.INTER_LINEAR)
         rgba = recortar_alfa(separar(color, fondo, alfa))
+        if nombre in SIN_REFLEJO:
+            # Sin el reflejo bajo la plataforma (no aparece en su diseño).
+            corte = round(rgba.shape[0] * SIN_REFLEJO[nombre])
+            rgba = rgba[:corte].copy()
+            rgba[-12:, :, 3] = (rgba[-12:, :, 3] * np.linspace(1, 0, 12)[:, None]).astype(np.uint8)
         guardar(os.path.join(salida, f"ilu_{nombre}.webp"), rgba)
         print(f"ilu_{nombre}.webp", rgba.shape, flush=True)
     # Robot IA completo (el de INFORMES) para DIETA ACTUAL: forma marcada a

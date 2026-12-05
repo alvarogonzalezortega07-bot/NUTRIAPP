@@ -181,8 +181,14 @@ void main() {
           if (c.key != Carpeta.suplementacion) {
             expect(dentro(sitio.ilustracion, cara.inflate(0.01)), isTrue, reason: '$nombre: dibujo recortado');
           }
-          expect(sitio.ilustracion.width >= t.width - 0.02 || sitio.ilustracion.height >= cara.height * 0.98 - 0.02, isTrue,
+          final altoMax = c.key == Carpeta.evolucion
+              ? cara.bottom - sitio.rotulo.bottom - cara.height * 0.015
+              : cara.height * 0.98;
+          expect(sitio.ilustracion.width >= t.width - 0.02 || sitio.ilustracion.height >= altoMax - 0.02, isTrue,
               reason: '$nombre: más pequeño que en el diseño');
+          if (c.key == Carpeta.evolucion) {
+            expect(sitio.ilustracion.top, greaterThanOrEqualTo(sitio.rotulo.bottom - 0.01), reason: '$nombre: pisa el título');
+          }
         } else {
           // DIETA ACTUAL y MIS DIETAS: completos sin pisar el título.
           expect(z.bottom, lessThanOrEqualTo(sitio.rotulo.top + 0.01), reason: '$nombre: pisa el título');
