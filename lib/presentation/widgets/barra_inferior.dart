@@ -198,8 +198,8 @@ class _Elemento extends StatelessWidget {
               // decodificar y nítido a cualquier tamaño.
               Container(
                 key: Key('icono_barra_${c.name}'),
-                height: alto * 0.46,
-                width: alto * 0.46 * 1.22,
+                height: alto * 0.54,
+                width: alto * 0.54 * 1.2,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(alto * 0.12),
                   gradient: LinearGradient(
@@ -214,9 +214,9 @@ class _Elemento extends StatelessWidget {
                       color: activa ? Color.lerp(c.colorClaro, Colors.white, 0.35)! : c.colorClaro.withValues(alpha: 0.75),
                       width: activa ? 1.8 : 1.1),
                 ),
-                padding: EdgeInsets.all(alto * 0.025),
+                padding: EdgeInsets.all(alto * 0.01),
                 alignment: Alignment.center,
-                child: IconoBarraColor(carpeta: c, tamano: alto * 0.41, activo: activa),
+                child: IconoBarraColor(carpeta: c, tamano: alto * 0.5, activo: activa),
               ),
               const SizedBox(height: 2),
               Flexible(
