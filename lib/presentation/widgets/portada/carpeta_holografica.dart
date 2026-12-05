@@ -309,8 +309,8 @@ class CarpetaHolografica extends StatefulWidget {
     Carpeta.evolucion: Size(786, 680),
   };
 
-  /// PERFIL: coloca el dibujo para que su hélice de ADN coincida con la del
-  /// marco, sin cortar la cabeza ni el escáner.
+  /// PERFIL: el dibujo rellena toda la cara, con su hélice de ADN centrada
+  /// sobre la del marco y la cabeza entera.
   /// Hélice del marco, en fracciones del cuerpo: x 0,069–0,228, y 0,204–0,790
   /// (medida en carpetas_vacias.jpg). En ilu_perfil.webp: hélice x 0,085–0,254
   /// y 0,149–0,777; cabeza desde y 0,03; borde derecho del escáner x 0,98.
@@ -324,13 +324,15 @@ class CarpetaHolografica extends StatefulWidget {
     final cx = (mx(0.069) + mx(0.228)) / 2, cy = (adnArriba + adnAbajo) / 2;
     const fx = (0.085 + 0.254) / 2, fy = (0.149 + 0.777) / 2;
     final asp = tam.width / tam.height;
-    // Alto que hace coincidir las dos hélices…
-    var h = (adnAbajo - adnArriba) / (0.777 - 0.149);
-    // …sin que el escáner se salga por la derecha ni la cabeza por arriba.
-    h = math.min(h, (cara.right - cara.width * 0.01 - cx) / ((0.98 - fx) * asp));
-    h = math.min(h, (cy - cara.top - cara.height * 0.01) / (fy - 0.03));
+    // El dibujo RELLENA todo el fondo de la cara (a lo ancho y a lo alto), al
+    // menos tan grande como para que las dos hélices coincidan.
+    final h = math.max((adnAbajo - adnArriba) / (0.777 - 0.149), math.max(cara.width / asp, cara.height * 1.04));
     final w = h * asp;
-    return Rect.fromLTWH(cx - fx * w, cy - fy * h, w, h);
+    // Su hélice centrada sobre la del marco, sin dejar huecos a los lados…
+    final x = (cx - fx * w).clamp(cara.right - w, cara.left);
+    // …y la cabeza entera arriba (empieza en y 0,03 del dibujo).
+    final y = cara.top - h * 0.02;
+    return Rect.fromLTWH(x.toDouble(), y, w, h);
   }
 
   /// SUPLEMENTACIÓN: una sola palabra larga en una carpeta estrecha; se

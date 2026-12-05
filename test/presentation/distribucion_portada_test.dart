@@ -164,14 +164,14 @@ void main() {
         final z = sitio.zona;
         final cajaDis = CarpetaHolografica.cajaDisenoUsuario[c.key];
         if (c.key == Carpeta.perfil) {
-          // Como su diseño: dibujo grande con la cabeza dentro de la cara y el
-          // escáner sin salirse por la derecha (los pies pueden quedar bajo el
-          // título sombreado).
+          // Como su diseño: dibujo que rellena la cara con la cabeza dentro
+          // (los pies quedan bajo el título sombreado).
           expect(sitio.ilustracion.top + sitio.ilustracion.height * 0.03, greaterThanOrEqualTo(cara.top - 0.01),
               reason: '$nombre: cabeza cortada');
-          expect(sitio.ilustracion.left + sitio.ilustracion.width * 0.98, lessThanOrEqualTo(cara.right + 0.01),
-              reason: '$nombre: escáner cortado');
-          expect(sitio.ilustracion.height, greaterThan(cara.height * 0.75), reason: '$nombre: PERFIL pequeño');
+          // Rellena todo el fondo de la cara.
+          expect(sitio.ilustracion.left, lessThanOrEqualTo(cara.left + 0.01), reason: '$nombre: hueco a la izquierda');
+          expect(sitio.ilustracion.right, greaterThanOrEqualTo(cara.right - 0.01), reason: '$nombre: hueco a la derecha');
+          expect(sitio.ilustracion.bottom, greaterThanOrEqualTo(cara.bottom - 0.01), reason: '$nombre: hueco abajo');
         } else if (cajaDis != null) {
           // Tamaño del diseño individual: entero dentro de su caja y llenándola
           // a lo ancho o a lo alto.

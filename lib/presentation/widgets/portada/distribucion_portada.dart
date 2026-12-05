@@ -29,16 +29,16 @@ class DistribucionPortada {
     Carpeta.perfil: Rect.fromLTRB(44, 60, 364, 442),
     Carpeta.informes: Rect.fromLTRB(409, 60, 729, 442),
     Carpeta.suplementacion: Rect.fromLTRB(40, 500, 226, 876),
-    Carpeta.dietaActual: Rect.fromLTRB(246, 464, 527, 904),
+    Carpeta.dietaActual: Rect.fromLTRB(246, 464, 527, 934),
     Carpeta.misDietas: Rect.fromLTRB(547, 500, 733, 876),
     // LISTA DE LA COMPRA y EVOLUCIÓN: más estrechas (más cuadradas) y algo
     // más abajo, a petición del usuario.
-    Carpeta.compra: Rect.fromLTRB(61, 944, 343, 1296),
-    Carpeta.evolucion: Rect.fromLTRB(430, 944, 712, 1296),
+    Carpeta.compra: Rect.fromLTRB(61, 968, 343, 1320),
+    Carpeta.evolucion: Rect.fromLTRB(430, 968, 712, 1320),
   };
 
   /// Plataforma IA en ese lienzo (misma proporción que su recorte).
-  static const plataformaPortada = Rect.fromLTRB(309, 1302, 464, 1366);
+  static const plataformaPortada = Rect.fromLTRB(309, 1326, 464, 1390);
 
   DistribucionPortada._({
     required this.modo,
@@ -174,14 +174,14 @@ class DistribucionPortada {
     // escaladas al espacio disponible. Si la pantalla no tiene la proporción
     // del diseño se ensancha hasta 1,6 veces (los marcos no se deforman: solo
     // se estira su franja central).
-    const x0d = 40.0, x1d = 733.0, y0d = 60.0, y1d = 1366.0;
+    const x0d = 40.0, x1d = 733.0, y0d = 60.0, y1d = 1390.0;
     const xcd = (x0d + x1d) / 2;
     final a = esp.cw / (x1d - x0d), b = disp / (y1d - y0d);
     final s0 = math.min(a, b);
     final sx = math.min(a, s0 * 1.6);
     // La plataforma IA es un pulsador: nunca menos de 50 de alto (pauta de
     // accesibilidad de 48); si hace falta, las carpetas ceden ese espacio.
-    const altoPlat = 1366.0 - 1302.0, minPlat = 50.0;
+    const altoPlat = 1390.0 - 1326.0, minPlat = 50.0;
     var sy = math.min(b, s0 * 1.6);
     if (altoPlat * sy < minPlat) sy = math.min(sy, (disp - minPlat) / (y1d - y0d - altoPlat));
     final sobra = disp - ((y1d - y0d - altoPlat) * sy + math.max(altoPlat * sy, minPlat));
