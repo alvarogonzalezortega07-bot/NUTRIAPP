@@ -3,7 +3,7 @@ name: Imágenes IA de las carpetas
 on:
   push:
     branches: [main]
-    paths: ["herramientas/imagenes_ia/**"]
+    paths: ["herramientas/imagenes_ia/generar.py", "herramientas/imagenes_ia/semillas.json"]
   workflow_dispatch:
 
 permissions:
