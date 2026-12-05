@@ -329,10 +329,12 @@ class CarpetaHolografica extends StatefulWidget {
     final h = math.max((adnAbajo - adnArriba) / (0.777 - 0.149), math.max(cara.width / asp, cara.height * 1.04));
     final w = h * asp;
     // Su hélice centrada sobre la del marco, sin dejar huecos a los lados…
-    final x = (cx - fx * w).clamp(cara.right - w, cara.left);
+    // (min/max en vez de clamp: con w ≈ ancho de la cara los límites pueden
+    // cruzarse por redondeo y clamp lanzaría un error).
+    final x = math.max(cara.right - w, math.min(cx - fx * w, cara.left));
     // …y la cabeza entera arriba (empieza en y 0,03 del dibujo).
     final y = cara.top - h * 0.02;
-    return Rect.fromLTWH(x.toDouble(), y, w, h);
+    return Rect.fromLTWH(x, y, w, h);
   }
 
   /// SUPLEMENTACIÓN: una sola palabra larga en una carpeta estrecha; se
