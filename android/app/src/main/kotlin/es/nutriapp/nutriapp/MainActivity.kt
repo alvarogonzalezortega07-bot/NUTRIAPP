@@ -5,6 +5,7 @@ import android.content.Intent
 import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
 
 /**
@@ -16,6 +17,9 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         canalesNuevos(flutterEngine)
+        // Estado real de la conexión (sin red / red sin Internet / conectada).
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/red")
+            .setStreamHandler(Red(applicationContext))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/actualizador")
             .setMethodCallHandler { call, result ->
                 try {

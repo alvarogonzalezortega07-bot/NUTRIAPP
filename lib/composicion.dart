@@ -2,11 +2,13 @@ import 'application/ajustes/servicio_ajustes.dart';
 import 'data/ajustes/repositorio_ajustes_cifrado.dart';
 import 'application/sistema/servicio_sistema.dart';
 import 'data/sistema/sistema_android.dart';
+import 'data/sistema/red_android.dart';
+import 'application/sistema/estado_red.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
-import 'package:flutter/foundation.dart' show compute, kIsWeb;
+import 'package:flutter/foundation.dart' show ValueListenable, compute, kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:path_provider/path_provider.dart';
 
@@ -69,6 +71,7 @@ class Dependencias {
     required Future<BaseCompleta> Function() cargarBaseCompleta,
     ServicioAjustes? ajustes,
     this.sistema,
+    this.red,
     ServicioInstantaneas? instantaneas,
     this.registro = const RegistroCambiosNulo(),
     PlanificadorAvisos? planificadorAvisos,
@@ -114,6 +117,9 @@ class Dependencias {
 
   /// Requisitos del sistema (permiso, batería, inicio automático). Solo Android.
   final ServicioSistema? sistema;
+
+  /// Estado real de la conexión (solo Android; null en web y pruebas).
+  final ValueListenable<EstadoRed>? red;
 
   final RepositorioPerfil perfiles;
   final ServicioDietas dietas;
@@ -255,6 +261,7 @@ Dependencias crearDependencias() {
     cargarBaseCompleta: cargarBaseCompleta,
     ajustes: ServicioAjustes(repoAjustes),
     sistema: kIsWeb ? null : const SistemaAndroid(),
+    red: kIsWeb ? null : RedAndroid().estado,
     instantaneas: ServicioInstantaneas(datos: documentos, destino: instantaneas),
     registro: registro,
     planificadorAvisos: kIsWeb ? PlanificadorAvisosMemoria(concedido: false) : const PlanificadorAvisosAndroid(),

@@ -25,6 +25,7 @@ import 'presentation/tema/version.dart';
 import 'presentation/widgets/barra_inferior.dart';
 import 'presentation/widgets/comentario_ia.dart';
 import 'presentation/widgets/insignia_ia.dart';
+import 'presentation/widgets/aviso_sin_conexion.dart';
 import 'presentation/widgets/barra_superior.dart';
 import 'presentation/widgets/estilo.dart';
 import 'presentation/widgets/fondo_ecosistema.dart';
@@ -352,6 +353,10 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
                       ? InsigniaIa(servicio: widget.dependencias.clinico)
                       : null,
                 ),
+                // Sin conexión: aviso discreto en los interiores (la portada
+                // no cambia). Todo sigue funcionando y guardándose en local.
+                if (_activa != Carpeta.inicio && widget.dependencias.red != null)
+                  AvisoSinConexion(red: widget.dependencias.red!),
                 Expanded(
                   child: KeyedSubtree(
                     key: ValueKey('$_activa-$_generacion'),

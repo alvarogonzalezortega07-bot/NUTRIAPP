@@ -10,7 +10,9 @@ import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
 import 'package:nutriapp/presentation/pantallas/inicio.dart' show recursosPortada;
 import 'package:nutriapp/presentation/tema/carpetas.dart';
+import 'package:nutriapp/presentation/widgets/barra_inferior.dart';
 import 'package:nutriapp/presentation/widgets/icono_carpeta.dart';
+import 'package:nutriapp/presentation/widgets/iconos_barra.dart';
 
 import '../test/apoyo.dart';
 
@@ -51,6 +53,29 @@ Future<void> _captura(WidgetTester t, String nombre) async {
 
 void main() {
   setUpAll(_fuentes);
+
+  testWidgets('iconos de la barra inferior', (t) async {
+    await tamanoPrueba(t, const Size(900, 420));
+    await t.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      home: Scaffold(
+        backgroundColor: const Color(0xFF061B3B),
+        body: Column(children: [
+          const SizedBox(height: 16),
+          Wrap(spacing: 18, runSpacing: 12, alignment: WrapAlignment.center, children: [
+            for (final c in Carpeta.values)
+              Column(mainAxisSize: MainAxisSize.min, children: [
+                IconoBarraColor(carpeta: c, tamano: 120, activo: c == Carpeta.dietaActual),
+                Text(c.etiquetaCorta, style: const TextStyle(color: Colors.white)),
+              ]),
+          ]),
+          const Spacer(),
+          BarraInferior(activa: Carpeta.dietaActual, alSeleccionar: (_) {}),
+        ]),
+      ),
+    ));
+    await _captura(t, '00_barra_iconos');
+  });
 
   testWidgets('iconos de carpeta', (t) async {
     await tamanoPrueba(t, const Size(760, 300));

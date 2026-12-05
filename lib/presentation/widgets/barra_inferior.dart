@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
 import 'estilo.dart';
+import 'iconos_barra.dart';
 
 /// Barra inferior de cristal con los siete apartados de la portada y el
 /// botón INICIO central (casa de neón), igual en la portada y en los
@@ -139,7 +140,8 @@ class _PintorBarra extends CustomPainter {
   bool shouldRepaint(covariant _PintorBarra o) => o.alto != alto;
 }
 
-/// Icono de cada carpeta en la barra inferior, elegido por su tema.
+/// Icono Material de referencia de cada carpeta (accesibilidad y pruebas);
+/// la barra dibuja la versión colorida de [IconoBarraColor].
 IconData iconoBarra(Carpeta c) => switch (c) {
       Carpeta.perfil => Icons.accessibility_new_rounded, // cuerpo / composición
       Carpeta.informes => Icons.monitor_heart_rounded, // informes clínicos
@@ -190,31 +192,31 @@ class _Elemento extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Icono temático de la carpeta sobre una tesela de cristal de su
-              // color (más ligero que la miniatura fotográfica, que obligaba a
-              // decodificar imágenes de 1280 px en cada pantalla).
+              // Icono propio, colorido y luminoso, ligado al contenido de la
+              // carpeta, sobre una tesela de cristal oscuro de su color (los
+              // colores del icono resaltan). Vectorial: sin imágenes que
+              // decodificar y nítido a cualquier tamaño.
               Container(
-                height: alto * 0.42,
-                width: alto * 0.42 * 1.25,
+                key: Key('icono_barra_${c.name}'),
+                height: alto * 0.46,
+                width: alto * 0.46 * 1.22,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(alto * 0.11),
+                  borderRadius: BorderRadius.circular(alto * 0.12),
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                     colors: [
-                      Color.lerp(c.colorClaro, Colors.white, 0.10)!.withValues(alpha: 0.95),
-                      c.colorOscuro.withValues(alpha: 0.95),
+                      Color.lerp(c.colorOscuro, const Color(0xFF020A1C), 0.35)!,
+                      Color.lerp(c.colorOscuro, const Color(0xFF020A1C), 0.72)!,
                     ],
                   ),
-                  border: Border.all(color: Color.lerp(c.colorClaro, Colors.white, 0.45)!, width: 1.2),
+                  border: Border.all(
+                      color: activa ? Color.lerp(c.colorClaro, Colors.white, 0.35)! : c.colorClaro.withValues(alpha: 0.75),
+                      width: activa ? 1.8 : 1.1),
                 ),
+                padding: EdgeInsets.all(alto * 0.025),
                 alignment: Alignment.center,
-                child: Icon(
-                  iconoBarra(c),
-                  color: Colors.white,
-                  size: alto * 0.32,
-                  shadows: [Shadow(color: c.colorClaro, blurRadius: 8), const Shadow(color: Color(0x99000814), blurRadius: 2)],
-                ),
+                child: IconoBarraColor(carpeta: c, tamano: alto * 0.41, activo: activa),
               ),
               const SizedBox(height: 2),
               Flexible(

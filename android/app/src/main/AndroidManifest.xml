@@ -1,6 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Internet: actualizaciones automáticas y descarga del modelo Gemma. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Estado de la conexión (aviso «sin conexión»; la app sigue en local). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- Actualización automática: NUTRIAPP instala sus propias versiones nuevas
          (firmadas con el mismo certificado). -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>
