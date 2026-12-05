@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../application/evolucion/servicio_evolucion.dart';
 import '../../domain/evolucion/medicion.dart';
 import '../../domain/motor/modelos.dart';
+import '../../domain/motor/imc.dart';
 import '../tema/carpetas.dart';
 import '../../application/asistente/instrucciones.dart';
 import '../widgets/comentario_ia.dart';
@@ -223,19 +224,13 @@ class _Indicadores extends StatelessWidget {
           if (imc != null)
             _Medidor(
               titulo: 'IMC',
-              etiqueta: _n(imc) +
-                  (imc < 18.5
-                      ? ' · Bajo peso'
-                      : imc < 25
-                          ? ' · Normal'
-                          : imc < 30
-                              ? ' · Sobrepeso'
-                              : ' · Obesidad'),
+              etiqueta: '${_n(imc)} · ${categoriaImcOms(imc).etiqueta}',
               valor: imc,
               min: 15,
               max: 40,
               zonas: const [(18.5, _azul), (25, _verde), (30, _ambar), (40, _rojo)],
             ),
+          if (r.historialImc.length >= 2) _SerieImc(r.historialImc),
           if (ica != null)
             _Medidor(
               titulo: 'Cintura / altura',
@@ -659,3 +654,71 @@ class _HojaMedicionState extends State<_HojaMedicion> {
     );
   }
 }
+
+/// Evolución del IMC: un punto por medición, cada uno con su peso y la
+/// altura de entonces (misma fuente que PERFIL; nunca se reescriben).
+class _SerieImc extends StatelessWidget {
+  const _SerieImc(this.puntos);
+  final List<(DateTime, double)> puntos;
+
+  @override
+  Widget build(BuildContext context) {
+    final u = puntos.last.$2, p = puntos.first.$2;
+    final d = u - p;
+    return Padding(
+      key: const Key('serie_imc'),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(
+            'Evolución del IMC (${puntos.length} mediciones): '
+            '${_n(p)} → ${_n(u)} (${d >= 0 ? '+' : ''}${_n(d)})',
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF092A43))),
+        const SizedBox(height: 4),
+        SizedBox(height: 44, child: CustomPaint(painter: _PintorSerieImc(puntos))),
+      ]),
+    );
+  }
+}
+
+class _PintorSerieImc extends CustomPainter {
+  _PintorSerieImc(this.puntos);
+  final List<(DateTime, double)> puntos;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final vs = [for (final x in puntos) x.$2];
+    var lo = vs.reduce(math.min) - 0.5, hi = vs.reduce(math.max) + 0.5;
+    if (hi - lo < 1) {
+      lo -= 0.5;
+      hi += 0.5;
+    }
+    final t0 = puntos.first.$1.millisecondsSinceEpoch.toDouble();
+    final dt = math.max(1.0, puntos.last.$1.millisecondsSinceEpoch - t0);
+    Offset pto((DateTime, double) x) => Offset(
+        (x.$1.millisecondsSinceEpoch - t0) / dt * (s.width - 8) + 4,
+        s.height - 4 - (x.$2 - lo) / (hi - lo) * (s.height - 8));
+    // Franja normopeso (18,5–24,9) como referencia.
+    final yA = s.height - 4 - (25 - lo) / (hi - lo) * (s.height - 8);
+    final yB = s.height - 4 - (18.5 - lo) / (hi - lo) * (s.height - 8);
+    canvas.drawRect(Rect.fromLTRB(0, yA.clamp(0.0, s.height), s.width, yB.clamp(0.0, s.height)),
+        Paint()..color = const Color(0x2214A05A));
+    final camino = Path()..moveTo(pto(puntos.first).dx, pto(puntos.first).dy);
+    for (final x in puntos.skip(1)) {
+      camino.lineTo(pto(x).dx, pto(x).dy);
+    }
+    canvas.drawPath(
+        camino,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.4
+          ..strokeCap = StrokeCap.round
+          ..color = const Color(0xFF07867F));
+    for (final x in puntos) {
+      canvas.drawCircle(pto(x), 3, Paint()..color = const Color(0xFF2EE6D0));
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PintorSerieImc o) => o.puntos != puntos;
+}
+

@@ -4,7 +4,7 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/dieta/plan.dart';
-import '../../domain/motor/calculadora.dart';
+import '../../domain/motor/imc.dart';
 import '../../domain/perfil/perfil.dart';
 import '../tema/carpetas.dart';
 import '../widgets/estilo.dart';
@@ -40,9 +40,10 @@ double _topeRobot(DistribucionPortada d, Rect dieta) {
 /// magra calculados con el motor a partir del perfil guardado. Sin datos no
 /// se muestra nada (nunca se inventan cifras).
 List<(String, String, double)> hudPerfil(PerfilNutricional? p) {
-  final peso = p?.pesoKg, altura = p?.alturaCm;
-  if (peso == null || altura == null || peso <= 0 || altura <= 0) return const [];
-  final imc = const CalculadoraNutricional().imc(peso, altura);
+  // Misma función canónica que PERFIL y EVOLUCIÓN (peso/altura², OMS).
+  final r = evaluarImc(pesoKg: p?.pesoKg, alturaCm: p?.alturaCm).resultado;
+  if (r == null) return const [];
+  final peso = r.pesoKg, imc = r.valor;
   String n(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
   final res = <(String, String, double)>[('IMC', n(imc), ((imc - 15) / 20).clamp(0.0, 1.0))];
   final mlg = p?.masaLibreGrasaKg;

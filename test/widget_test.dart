@@ -169,7 +169,7 @@ void main() {
     expect(find.text('Cambios sin guardar'), findsOneWidget);
     await tester.tap(find.byKey(const Key('boton_guardar')));
     await tester.pumpAndSettle();
-    expect(find.text('Todo guardado'), findsOneWidget);
+    expect(find.text('Todo guardado en este dispositivo'), findsOneWidget);
 
     final guardado = await repo.cargar();
     expect(guardado!.edad, 35);

@@ -15,7 +15,12 @@ class ServicioDietas {
     required this.planes,
     required this.cargarBase,
     this.clinico,
+    this.ejecutor,
   });
+
+  /// Dónde se ejecuta el cálculo del plan (≈1 mes de menús). En la app va en
+  /// otro isolate para no congelar la interfaz; en las pruebas, en línea.
+  final Future<Resultado<PlanMensual>> Function(Resultado<PlanMensual> Function() trabajo)? ejecutor;
 
   /// Valoración de los informes clínicos analizados por la IA (si los hay).
   Future<PerfilClinico?> Function()? clinico;
@@ -84,14 +89,23 @@ class ServicioDietas {
       parametros = aplicarClinica(parametros, pc, base, pesoKg: perfil.pesoKg);
     }
     final previo = await planDelMes(ahora);
-    final r = gen.generar(parametros,
-        anio: ahora.year,
-        mes: ahora.month,
-        version: (previo?.version ?? 0) + 1,
-        ahora: ahora);
+    final trabajo = _trabajoGenerar(base, parametros, ahora, (previo?.version ?? 0) + 1);
+    final r = await _ejecutar(trabajo);
     final plan = r.valor;
     if (r.esValido && plan != null) await planes.guardar(plan);
     return r;
+  }
+
+  Future<Resultado<PlanMensual>> _ejecutar(Resultado<PlanMensual> Function() trabajo) async {
+    final ej = ejecutor;
+    if (ej == null) return trabajo();
+    try {
+      return await ej(trabajo);
+    } on Object {
+      // Si el isolate no está disponible, se calcula en línea (mismo
+      // resultado: el generador es determinista).
+      return trabajo();
+    }
   }
 
   Future<SustitucionInteligente> _sustitucion(PlanMensual plan) async =>
@@ -145,3 +159,10 @@ class ServicioDietas {
     return coberturaPlan(plan, await _obtenerBase(), sexo: p?.sexo, edad: p?.edad);
   }
 }
+
+/// Cierre sin referencias al servicio (solo datos puros), apto para
+/// ejecutarse en otro isolate.
+Resultado<PlanMensual> Function() _trabajoGenerar(
+        BaseAlimentos base, ParametrosDieta parametros, DateTime ahora, int version) =>
+    () => GeneradorDietas(base).generar(parametros,
+        anio: ahora.year, mes: ahora.month, version: version, ahora: ahora);

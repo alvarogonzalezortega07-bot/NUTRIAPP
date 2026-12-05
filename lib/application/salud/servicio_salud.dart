@@ -109,9 +109,7 @@ class ServicioSalud {
     final lecturas = await fuente.leer(inicio);
     final existentes = {for (final m in await evolucion.listar()) _clave(m.fecha)};
     final nuevas = agrupar(lecturas).where((m) => !existentes.contains(_clave(m.fecha))).toList();
-    for (final m in nuevas) {
-      await evolucion.anadir(m);
-    }
+    await evolucion.anadirVarias(nuevas);
     // Altura: solo si el perfil no la tiene (no se sobrescribe la del usuario).
     var altura = false;
     final alturas = lecturas.where((l) => l.tipo == 'altura' && l.valor > 1.0 && l.valor < 2.5).toList()

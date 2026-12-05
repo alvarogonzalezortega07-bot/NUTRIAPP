@@ -5,6 +5,7 @@
 library;
 
 import 'modelos.dart';
+import 'imc.dart';
 
 /// Rangos válidos de entrada. Fuera de ellos no se calcula.
 class LimitesEntrada {
@@ -59,12 +60,7 @@ class CalculadoraNutricional {
   }
 
   /// Categorías de la OMS para adultos.
-  CategoriaImc categoriaImc(double valor) {
-    if (valor < 18.5) return CategoriaImc.bajoPeso;
-    if (valor < 25) return CategoriaImc.normopeso;
-    if (valor < 30) return CategoriaImc.sobrepeso;
-    return CategoriaImc.obesidad;
-  }
+  CategoriaImc categoriaImc(double valor) => categoriaImcOms(valor);
 
   double tmbMifflinStJeor(DatosCorporales d) {
     final base = 10 * d.pesoKg + 6.25 * d.alturaCm - 5 * d.edad;

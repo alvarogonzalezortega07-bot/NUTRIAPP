@@ -2,6 +2,7 @@
 /// cálculos orientativos. Dart puro.
 library;
 
+import '../motor/imc.dart';
 import '../motor/modelos.dart';
 
 class Medicion {
@@ -15,6 +16,7 @@ class Medicion {
     this.grasaVisceral,
     this.nota,
     this.origen = 'manual',
+    this.alturaCm,
   });
 
   final DateTime fecha;
@@ -33,6 +35,30 @@ class Medicion {
   final String? nota;
   final String origen;
 
+  /// Altura usada para el IMC de esta medición (la del perfil cuando se
+  /// registró). Las mediciones antiguas no la tienen: se usa la actual.
+  final double? alturaCm;
+
+  /// Copia con la altura usada (si aún no la tiene).
+  Medicion conAltura(double? altura) => (alturaCm != null || altura == null)
+      ? this
+      : Medicion(
+          fecha: fecha,
+          pesoKg: pesoKg,
+          cinturaCm: cinturaCm,
+          caderaCm: caderaCm,
+          grasaPct: grasaPct,
+          masaMuscularKg: masaMuscularKg,
+          grasaVisceral: grasaVisceral,
+          nota: nota,
+          origen: origen,
+          alturaCm: altura,
+        );
+
+  /// IMC de esta medición con su altura (o [alturaActualCm] si no la tiene).
+  EvaluacionImc imc({double? alturaActualCm}) =>
+      evaluarImc(pesoKg: pesoKg, alturaCm: alturaCm ?? alturaActualCm, fecha: fecha, origen: origen);
+
   String get id => fecha.toIso8601String();
 
   Map<String, Object?> aJson() => {
@@ -45,6 +71,7 @@ class Medicion {
         'grasa_visceral': grasaVisceral,
         'nota': nota,
         'origen': origen,
+        if (alturaCm != null) 'altura_cm': alturaCm,
       };
 
   static Medicion deJson(Map<String, Object?> j) => Medicion(
@@ -57,6 +84,7 @@ class Medicion {
         grasaVisceral: (j['grasa_visceral'] as num?)?.toInt(),
         nota: j['nota'] as String?,
         origen: (j['origen'] as String?) ?? 'manual',
+        alturaCm: (j['altura_cm'] as num?)?.toDouble(),
       );
 
   /// Validación de rangos plausibles (evita errores de tecleo).
@@ -124,6 +152,7 @@ class ResumenEvolucion {
     required this.cambioPct,
     this.ritmoKgSemana,
     this.imc,
+    this.historialImc = const [],
     this.cinturaAltura,
     this.cinturaCadera,
     this.avisos = const [],
@@ -138,6 +167,10 @@ class ResumenEvolucion {
   /// menos de 2 mediciones o abarcan menos de 7 días.
   final double? ritmoKgSemana;
   final double? imc;
+
+  /// IMC de cada medición en orden cronológico (cada una con su peso y su
+  /// altura de entonces; nunca se reescriben con el peso actual).
+  final List<(DateTime, double)> historialImc;
   final double? cinturaAltura;
   final double? cinturaCadera;
   final List<String> avisos;
@@ -175,7 +208,12 @@ class ResumenEvolucion {
       cambioKg: act.pesoKg - ini.pesoKg,
       cambioPct: (act.pesoKg - ini.pesoKg) / ini.pesoKg * 100,
       ritmoKgSemana: ritmo,
-      imc: h == null ? null : act.pesoKg / ((h / 100) * (h / 100)),
+      // IMC actual con la altura vigente del perfil (misma fuente que PERFIL).
+      imc: evaluarImc(pesoKg: act.pesoKg, alturaCm: h ?? act.alturaCm).resultado?.valor,
+      historialImc: [
+        for (final x in m)
+          if (x.imc(alturaActualCm: h).resultado case final r?) (x.fecha, r.valor),
+      ],
       cinturaAltura:
           (h == null || act.cinturaCm == null) ? null : act.cinturaCm! / h,
       cinturaCadera: (act.cinturaCm == null || act.caderaCm == null)

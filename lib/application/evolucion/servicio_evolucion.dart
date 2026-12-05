@@ -26,27 +26,63 @@ class ServicioEvolucion {
       List.of(await mediciones.listar())..sort((a, b) => b.fecha.compareTo(a.fecha));
 
   /// Añade una medición; si [actualizarPerfil], el peso pasa al perfil
-  /// (y con él a los cálculos y a la próxima dieta).
-  Future<void> anadir(Medicion m, {bool actualizarPerfil = true}) async {
+  /// (y con él a los cálculos, al IMC y a la próxima dieta). Cada medición
+  /// guarda la altura usada para su IMC.
+  Future<void> anadir(Medicion m, {bool actualizarPerfil = true}) =>
+      anadirVarias([m], actualizarPerfil: actualizarPerfil);
+
+  /// Añade varias mediciones con UNA sola escritura cifrada (importaciones de
+  /// Health Connect: antes se reescribía el archivo entero por cada pesada).
+  Future<void> anadirVarias(List<Medicion> nuevas, {bool actualizarPerfil = true}) async {
+    if (nuevas.isEmpty) return;
+    final p = await perfiles.cargar();
+    final ids = {for (final m in nuevas) m.id};
     final todas = [
       for (final x in await mediciones.listar())
-        if (x.id != m.id) x,
-      m,
+        if (!ids.contains(x.id)) x,
+      for (final m in nuevas) m.conAltura(p?.alturaCm),
     ];
     await mediciones.guardarTodas(todas);
-    if (actualizarPerfil) {
-      final p = await perfiles.cargar();
-      if (p != null) {
-        final ultima = todas.reduce((a, b) => a.fecha.isAfter(b.fecha) ? a : b);
-        if (ultima.id == m.id) await perfiles.guardar(p.copiar(pesoKg: () => m.pesoKg));
+    if (actualizarPerfil && p != null) {
+      final ultima = todas.reduce((a, b) => a.fecha.isAfter(b.fecha) ? a : b);
+      if (ids.contains(ultima.id) && ultima.pesoKg != p.pesoKg) {
+        await perfiles.guardar(p.copiar(pesoKg: () => ultima.pesoKg));
       }
     }
   }
 
-  Future<void> borrar(String id) async => mediciones.guardarTodas([
-        for (final x in await mediciones.listar())
-          if (x.id != id) x,
-      ]);
+  /// Registra en el historial el peso y la altura guardados desde PERFIL
+  /// (fuente única del IMC). No duplica: si ya hay una medición de hoy con
+  /// el mismo peso y la misma altura, no hace nada.
+  Future<void> registrarDesdePerfil({required double pesoKg, double? alturaCm, required DateTime fecha}) async {
+    final lista = await mediciones.listar();
+    final ultima = lista.isEmpty ? null : lista.reduce((a, b) => a.fecha.isAfter(b.fecha) ? a : b);
+    if (ultima != null && ultima.pesoKg == pesoKg && (ultima.alturaCm ?? alturaCm) == alturaCm) return;
+    await mediciones.guardarTodas([
+      ...lista,
+      Medicion(fecha: fecha, pesoKg: pesoKg, alturaCm: alturaCm, origen: 'perfil'),
+    ]);
+  }
+
+  /// Borra una medición. Si era la más reciente y el perfil tenía su peso,
+  /// el perfil vuelve al peso de la medición anterior (el IMC sigue al
+  /// historial real, nunca a una pesada borrada).
+  Future<void> borrar(String id) async {
+    final lista = await mediciones.listar();
+    final restantes = [
+      for (final x in lista)
+        if (x.id != id) x,
+    ];
+    await mediciones.guardarTodas(restantes);
+    final borrada = lista.where((x) => x.id == id).firstOrNull;
+    if (borrada == null || restantes.isEmpty) return;
+    final eraUltima = lista.every((x) => !x.fecha.isAfter(borrada.fecha));
+    final p = await perfiles.cargar();
+    if (eraUltima && p != null && p.pesoKg == borrada.pesoKg) {
+      final nueva = restantes.reduce((a, b) => a.fecha.isAfter(b.fecha) ? a : b);
+      await perfiles.guardar(p.copiar(pesoKg: () => nueva.pesoKg));
+    }
+  }
 
   Future<(ResumenEvolucion?, Sexo?)> resumen() async {
     final p = await perfiles.cargar();

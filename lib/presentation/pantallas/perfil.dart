@@ -2,12 +2,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../application/clinico/servicio_clinico.dart';
 import '../../application/informes/servicio_informes.dart';
+import '../../application/perfil/interpretacion_imc.dart';
 import '../../application/perfil/repositorio_perfil.dart';
 import '../../domain/alimentos/alimento.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
 import '../../domain/dieta/plan.dart';
 import '../../domain/motor/calculadora.dart';
 import '../../domain/motor/modelos.dart';
+import '../../domain/motor/imc.dart';
 import '../../domain/perfil/perfil.dart';
 import '../tema/carpetas.dart';
 import '../../application/evolucion/servicio_evolucion.dart';
@@ -15,6 +17,7 @@ import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/evolucion/medicion.dart';
 import '../widgets/estilo.dart';
 import 'perfil_paneles.dart';
+import '../widgets/panel_imc_ia.dart';
 import '../widgets/resumen_clinico.dart';
 
 /// Carpeta 1 — PERFIL NUTRICIONAL: datos, objetivos y preferencias, con
@@ -30,9 +33,13 @@ class PantallaPerfil extends StatefulWidget {
     this.evolucion,
     this.alAbrirEvolucion,
     this.alAbrirInformes,
+    this.interpretacionImc,
   });
 
   final RepositorioPerfil repositorio;
+
+  /// IMC del motor + interpretación contextual de Gemma (opcional).
+  final ServicioInterpretacionImc? interpretacionImc;
 
   /// Mediciones (composición corporal y evolución) y accesos relacionados.
   final ServicioEvolucion? evolucion;
@@ -63,6 +70,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   PerfilNutricional _perfil = const PerfilNutricional();
   bool _cargando = true;
   bool _cambios = false;
+  int _generacionImc = 0;
   String? _errorCarga;
   int _pestana = 0;
   TipoInstruccion _tipoNueva = TipoInstruccion.gusto;
@@ -159,10 +167,23 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
     final mensajero = ScaffoldMessenger.of(context);
     try {
       await widget.repositorio.guardar(_perfil);
+      // El peso y la altura guardados pasan al historial (IMC de cada fecha
+      // con su altura): PERFIL, EVOLUCIÓN y la portada leen la misma fuente.
+      final peso = _perfil.pesoKg;
+      if (peso != null && evaluarImc(pesoKg: peso, alturaCm: _perfil.alturaCm).calculado) {
+        await widget.evolucion?.registrarDesdePerfil(
+            pesoKg: peso, alturaCm: _perfil.alturaCm, fecha: widget.reloj());
+        final m = await widget.evolucion?.listar();
+        if (m != null && mounted) {
+          setState(() => _mediciones = List.of(m)..sort((a, b) => a.fecha.compareTo(b.fecha)));
+        }
+      }
       if (!mounted) return;
       setState(() => _cambios = false);
-      mensajero.showSnackBar(
-          const SnackBar(content: Text('Perfil guardado de forma cifrada.')));
+      _generacionImc++;
+      mensajero.showSnackBar(const SnackBar(
+          content: Text('Perfil guardado en este dispositivo (cifrado). '
+              'Se incluye en la copia automática de Android.')));
     } on Exception catch (e) {
       mensajero.showSnackBar(
           SnackBar(content: Text('No se pudo guardar el perfil: $e')));
@@ -270,12 +291,12 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       decoration: decoracionCristal(c.colorOscuro, radio: 18),
       child: Row(
         children: [
-          Icon(_cambios ? Icons.edit_note_rounded : Icons.cloud_done_rounded,
+          Icon(_cambios ? Icons.edit_note_rounded : Icons.phone_android_rounded,
               color: _cambios ? const Color(0xFFE2780B) : const Color(0xFF1E9E1A)),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              _cambios ? 'Cambios sin guardar' : 'Todo guardado',
+              _cambios ? 'Cambios sin guardar' : 'Todo guardado en este dispositivo',
               key: const Key('estado_guardado'),
               style: TextStyle(
                 fontWeight: FontWeight.w800,
@@ -346,10 +367,11 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   // ---------- Pestaña DATOS ----------
   List<Widget> _pestanaDatos() {
     final c = Carpeta.perfil;
-    final d = _perfil.datosCorporales;
     final ultima = _mediciones.isEmpty ? null : _mediciones.last;
-    final imc = d == null ? null : _calc.imc(d.pesoKg, d.alturaCm);
-    final cat = imc == null ? null : _calc.categoriaImc(imc);
+    // IMC canónico: solo peso y altura (OMS), recalculado al teclear.
+    final evalImc = evaluarImc(pesoKg: _perfil.pesoKg, alturaCm: _perfil.alturaCm);
+    final imc = evalImc.resultado?.valor;
+    final cat = evalImc.resultado?.categoria;
     final colorImc = switch (cat) {
       CategoriaImc.normopeso => const Color(0xFF1E9E1A),
       CategoriaImc.sobrepeso => const Color(0xFFE2780B),
@@ -390,7 +412,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
                 etiqueta: 'IMC',
                 valor: imc == null ? FichaDato.sinDatos : n(imc),
                 color: c.colorOscuro,
-                estado: cat?.etiqueta,
+                estado: cat?.etiqueta ?? evalImc.motivo,
                 colorEstado: colorImc),
             FichaDato(
                 icono: Icons.water_drop_rounded,
@@ -422,6 +444,11 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
             ),
         ]),
       ),
+      if (widget.interpretacionImc != null)
+        PanelImcIa(
+            key: ValueKey('imc_$_generacionImc'),
+            servicio: widget.interpretacionImc!,
+            color: c.colorOscuro),
       LayoutBuilder(builder: (context, r) {
         final comp = PanelComposicion(medicion: ultima, color: c.colorOscuro);
         final evo = PanelEvolucionMini(
@@ -590,7 +617,8 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
               style: const TextStyle(color: Color(0xFF9E1F4B))),
       ]);
     }
-    final imc = _calc.imc(datos.pesoKg, datos.alturaCm);
+    final imc = evaluarImc(pesoKg: datos.pesoKg, alturaCm: datos.alturaCm).resultado?.valor ??
+        _calc.imc(datos.pesoKg, datos.alturaCm);
     final gastoTotal =
         _calc.gastoEnergeticoTotal(valor.kcal, _perfil.actividad);
     return _tarjeta(titulo: 'RESULTADOS', hijos: [

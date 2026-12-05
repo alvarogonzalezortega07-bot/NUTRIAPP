@@ -4,6 +4,7 @@ import 'application/sistema/servicio_sistema.dart';
 import 'data/sistema/sistema_android.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
@@ -24,6 +25,7 @@ import 'application/dieta/servicio_dietas.dart';
 import 'application/evolucion/servicio_evolucion.dart';
 import 'application/hidratacion/servicio_hidratacion.dart';
 import 'application/informes/servicio_informes.dart';
+import 'application/perfil/interpretacion_imc.dart';
 import 'application/perfil/repositorio_perfil.dart';
 import 'data/cifrado/almacen_cifrado.dart';
 import 'data/actualizacion/actualizador_android.dart';
@@ -41,6 +43,7 @@ import 'data/evolucion/repositorio_mediciones_cifrado.dart';
 import 'data/hidratacion/repositorio_hidratacion_cifrado.dart';
 import 'data/informes/pdf_informe.dart';
 import 'data/informes/pdf_plan.dart';
+import 'data/perfil/repositorio_interpretacion_imc_cifrado.dart';
 import 'data/perfil/repositorio_perfil_cifrado.dart';
 import 'data/plataforma/almacen_clave_seguro.dart';
 import 'data/plataforma/canal_copias_sistema.dart';
@@ -70,6 +73,7 @@ class Dependencias {
     this.registro = const RegistroCambiosNulo(),
     PlanificadorAvisos? planificadorAvisos,
     FuenteSalud fuenteSalud = const FuenteSaludNula(),
+    RepositorioInterpretacionImc? repositorioInterpretacionImc,
   })  : _cargarBaseCompleta = cargarBaseCompleta,
         ajustes = ajustes ?? ServicioAjustes(RepositorioAjustesMemoria()),
         instantaneas = instantaneas ??
@@ -80,7 +84,18 @@ class Dependencias {
       planVigente: () => dietas.planDelMes(DateTime.now()),
     );
     salud = ServicioSalud(fuente: fuenteSalud, evolucion: evolucion, perfiles: perfiles);
+    interpretacionImc = ServicioInterpretacionImc(
+      ia: clinico.ia,
+      perfiles: perfiles,
+      repositorio: repositorioInterpretacionImc ?? RepositorioInterpretacionImcMemoria(),
+      evolucion: evolucion,
+      clinico: clinico.perfil,
+      planVigente: () => dietas.planDelMes(DateTime.now()),
+    );
   }
+
+  /// Interpretación contextual del IMC por Gemma (nunca cambia la cifra).
+  late final ServicioInterpretacionImc interpretacionImc;
 
   /// Copias diarias en instantáneas fechadas, verificadas e inmutables.
   final ServicioInstantaneas instantaneas;
@@ -125,6 +140,9 @@ class Dependencias {
       _baseCompleta ??= _cargarBaseCompleta();
 }
 
+BaseAlimentos _decodificarAlimentos(String texto) =>
+    BaseAlimentos.deJson(jsonDecode(texto) as Map<String, Object?>);
+
 BaseCompleta _decodificarBase(String texto) =>
     BaseCompleta.deJson(jsonDecode(texto) as Map<String, Object?>);
 
@@ -137,7 +155,8 @@ Future<BaseCompleta> cargarBaseCompleta() async {
 
 Future<BaseAlimentos> cargarBaseAlimentos() async {
   final texto = await rootBundle.loadString('assets/alimentos/alimentos_usda.json');
-  return BaseAlimentos.deJson(jsonDecode(texto) as Map<String, Object?>);
+  // Decodificación fuera del hilo de la interfaz (216 KB de JSON).
+  return compute(_decodificarAlimentos, texto);
 }
 
 /// En la vista previa web no se guardan datos sanitarios (memoria).
@@ -152,6 +171,7 @@ Dependencias crearDependencias() {
   final RepositorioClinico clinicoRepo;
   final CacheAsistente cacheAsistente;
   final RepositorioAjustes repoAjustes;
+  RepositorioInterpretacionImc repoImc = RepositorioInterpretacionImcMemoria();
   AlmacenInstantaneas instantaneas = AlmacenInstantaneasMemoria();
   RegistroCambios registro = const RegistroCambiosNulo();
   if (kIsWeb) {
@@ -184,6 +204,7 @@ Dependencias crearDependencias() {
     perfiles = RepositorioPerfilCifrado(almacen);
     planes = RepositorioPlanesCifrado(almacen);
     marcas = RepositorioMarcasCompraCifrado(almacen);
+    repoImc = RepositorioInterpretacionImcCifrado(almacen);
   }
   final motorIa = crearMotorIa();
   final clinico = ServicioClinico(
@@ -205,7 +226,9 @@ Dependencias crearDependencias() {
       perfiles: perfiles,
       planes: planes,
       cargarBase: cargarBaseAlimentos,
-      clinico: clinico.perfil);
+      clinico: clinico.perfil,
+      // El plan mensual se calcula en otro isolate: la interfaz no se congela.
+      ejecutor: kIsWeb ? null : (trabajo) => Isolate.run(trabajo));
   return Dependencias(
     perfiles: perfiles,
     dietas: dietas,
@@ -236,5 +259,6 @@ Dependencias crearDependencias() {
     registro: registro,
     planificadorAvisos: kIsWeb ? PlanificadorAvisosMemoria(concedido: false) : const PlanificadorAvisosAndroid(),
     fuenteSalud: kIsWeb ? const FuenteSaludNula() : const FuenteSaludAndroid(),
+    repositorioInterpretacionImc: repoImc,
   );
 }
