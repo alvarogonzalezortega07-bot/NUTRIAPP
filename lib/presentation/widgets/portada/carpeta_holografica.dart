@@ -851,7 +851,7 @@ class _PanelHud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = alto * 0.36;
+    final t = alto * 0.46;
     return Container(
       height: alto,
       padding: EdgeInsets.symmetric(horizontal: alto * 0.22, vertical: alto * 0.10),
