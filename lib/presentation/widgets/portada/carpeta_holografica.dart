@@ -862,12 +862,15 @@ class _PanelHud extends StatelessWidget {
         boxShadow: [BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: alto * 0.25)],
       ),
       child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text('$etiqueta: $valor',
-              maxLines: 1,
-              style: TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w600, fontSize: t, color: Colors.white, height: 1)),
+        // Flexible: el texto se encoge si el panel es muy bajo (sin desbordar).
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text('$etiqueta: $valor',
+                maxLines: 1,
+                style: TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w600, fontSize: t, color: Colors.white, height: 1)),
+          ),
         ),
         SizedBox(height: alto * 0.10),
         ClipRRect(
