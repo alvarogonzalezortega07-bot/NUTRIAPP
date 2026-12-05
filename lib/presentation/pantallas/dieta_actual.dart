@@ -5,6 +5,7 @@ import '../../application/hidratacion/servicio_hidratacion.dart';
 import '../../application/informes/servicio_informes.dart';
 import '../../domain/alimentos/alimento.dart';
 import '../../domain/dieta/plan.dart';
+import '../../domain/micronutrientes/cobertura.dart';
 import '../../domain/dieta/sustitucion.dart';
 import '../tema/carpetas.dart';
 import '../../application/asistente/instrucciones.dart';
@@ -36,6 +37,19 @@ class PantallaDietaActual extends StatefulWidget {
 }
 
 class _PantallaDietaActualState extends State<PantallaDietaActual> {
+  /// Cobertura de micronutrientes calculada una vez por plan (antes se
+  /// recalculaba en cada reconstrucción, con tirones al desplazar).
+  Future<List<Cobertura>>? _micros;
+  String? _microsPlan;
+
+  Future<List<Cobertura>> _microsDe(PlanMensual plan) {
+    if (_microsPlan != plan.id || _micros == null) {
+      _microsPlan = plan.id;
+      _micros = widget.servicio.coberturaMicros(plan);
+    }
+    return _micros!;
+  }
+
   bool _cargando = true;
   bool _generando = false;
   PlanMensual? _plan;
@@ -208,7 +222,7 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
           const SizedBox(height: 12),
           FutureBuilder(
             key: ValueKey('micros_${plan.id}'),
-            future: widget.servicio.coberturaMicros(plan),
+            future: _microsDe(plan),
             builder: (context, s) => s.hasData
                 ? PanelMicronutrientes(coberturas: s.data!)
                 : const SizedBox.shrink(),

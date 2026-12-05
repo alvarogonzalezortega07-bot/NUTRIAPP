@@ -310,9 +310,12 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           ServicioClinico s) async =>
       (await s.perfil(), await s.narrativa());
 
+  /// Se lee una vez (antes se releía en cada reconstrucción de la pantalla).
+  Future<(PerfilClinico, (String, DateTime)?)>? _clinicoFuturo;
+
   Widget _resumenClinico(ServicioClinico s) =>
       FutureBuilder<(PerfilClinico, (String, DateTime)?)>(
-        future: _datosClinicos(s),
+        future: _clinicoFuturo ??= _datosClinicos(s),
         builder: (context, snap) {
           final d = snap.data;
           if (d == null) return const SizedBox.shrink();
