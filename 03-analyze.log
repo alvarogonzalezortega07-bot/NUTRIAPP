@@ -1,0 +1,5 @@
+Analyzing NUTRIAPP...                                           
+
+   info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/presentation/widgets/portada/carpeta_holografica.dart:411:52 • prefer_const_constructors
+
+1 issue found. (ran in 13.8s)

@@ -1,0 +1,80 @@
+#16     testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#17     TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided 2 frames from dart:async and package:stack_trace)
+════════════════════════════════════════════════════════════════════════════════════════════════════
+══╡ EXCEPTION CAUGHT BY IMAGE RESOURCE SERVICE ╞════════════════════════════════════════════════════
+The following assertion was thrown image failed to precache:
+Unable to load asset: "assets/barra/evolucion.png".
+The asset does not exist or has empty data.
+
+When the exception was thrown, this was the stack:
+#0      PlatformAssetBundle.load (package:flutter/src/services/asset_bundle.dart:340:7)
+#1      PlatformAssetBundle.loadBuffer (package:flutter/src/services/asset_bundle.dart:367:36)
+#2      AssetBundleImageProvider._loadAsync (package:flutter/src/painting/image_provider.dart:788:33)
+#3      AssetBundleImageProvider.loadImage (package:flutter/src/painting/image_provider.dart:748:14)
+#4      ImageProvider.resolveStreamForKey.<anonymous closure> (package:flutter/src/painting/image_provider.dart:551:39)
+#5      ImageCache.putIfAbsent (package:flutter/src/painting/image_cache.dart:368:22)
+#6      ImageProvider.resolveStreamForKey (package:flutter/src/painting/image_provider.dart:548:81)
+#7      ImageProvider.resolve.<anonymous closure> (package:flutter/src/painting/image_provider.dart:384:9)
+#8      ImageProvider._createErrorHandlerAndKey.<anonymous closure> (package:flutter/src/painting/image_provider.dart:504:28)
+#9      SynchronousFuture.then (package:flutter/src/foundation/synchronous_future.dart:44:27)
+#10     ImageProvider._createErrorHandlerAndKey (package:flutter/src/painting/image_provider.dart:501:10)
+#11     ImageProvider.resolve (package:flutter/src/painting/image_provider.dart:381:5)
+#12     precacheImage (package:flutter/src/widgets/image.dart:129:39)
+#13     main.<anonymous closure>.<anonymous closure> (file:///home/runner/work/NUTRIAPP/NUTRIAPP/capturas/capturas_test.dart:197:19)
+<asynchronous suspension>
+<asynchronous suspension>
+#15     main.<anonymous closure> (file:///home/runner/work/NUTRIAPP/NUTRIAPP/capturas/capturas_test.dart:188:7)
+<asynchronous suspension>
+#16     testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#17     TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided 2 frames from dart:async and package:stack_trace)
+════════════════════════════════════════════════════════════════════════════════════════════════════
+══╡ EXCEPTION CAUGHT BY IMAGE RESOURCE SERVICE ╞════════════════════════════════════════════════════
+The following assertion was thrown image failed to precache:
+Unable to load asset: "assets/barra/compra.png".
+The asset does not exist or has empty data.
+
+When the exception was thrown, this was the stack:
+#0      PlatformAssetBundle.load (package:flutter/src/services/asset_bundle.dart:340:7)
+#1      PlatformAssetBundle.loadBuffer (package:flutter/src/services/asset_bundle.dart:367:36)
+#2      AssetBundleImageProvider._loadAsync (package:flutter/src/painting/image_provider.dart:788:33)
+#3      AssetBundleImageProvider.loadImage (package:flutter/src/painting/image_provider.dart:748:14)
+#4      ImageProvider.resolveStreamForKey.<anonymous closure> (package:flutter/src/painting/image_provider.dart:551:39)
+#5      ImageCache.putIfAbsent (package:flutter/src/painting/image_cache.dart:368:22)
+#6      ImageProvider.resolveStreamForKey (package:flutter/src/painting/image_provider.dart:548:81)
+#7      ImageProvider.resolve.<anonymous closure> (package:flutter/src/painting/image_provider.dart:384:9)
+#8      ImageProvider._createErrorHandlerAndKey.<anonymous closure> (package:flutter/src/painting/image_provider.dart:504:28)
+#9      SynchronousFuture.then (package:flutter/src/foundation/synchronous_future.dart:44:27)
+#10     ImageProvider._createErrorHandlerAndKey (package:flutter/src/painting/image_provider.dart:501:10)
+#11     ImageProvider.resolve (package:flutter/src/painting/image_provider.dart:381:5)
+#12     precacheImage (package:flutter/src/widgets/image.dart:129:39)
+#13     main.<anonymous closure>.<anonymous closure> (file:///home/runner/work/NUTRIAPP/NUTRIAPP/capturas/capturas_test.dart:197:19)
+<asynchronous suspension>
+<asynchronous suspension>
+#15     main.<anonymous closure> (file:///home/runner/work/NUTRIAPP/NUTRIAPP/capturas/capturas_test.dart:188:7)
+<asynchronous suspension>
+#16     testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#17     TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)
+<asynchronous suspension>
+<asynchronous suspension>
+(elided 2 frames from dart:async and package:stack_trace)
+════════════════════════════════════════════════════════════════════════════════════════════════════
+══╡ EXCEPTION CAUGHT BY FLUTTER TEST FRAMEWORK ╞════════════════════════════════════════════════════
+The following message was thrown:
+Multiple exceptions (9) were detected during the running of the current test, and at least one was
+unexpected.
+════════════════════════════════════════════════════════════════════════════════════════════════════
+Test failed. See exception logs above.
+The test description was: interiores movil_h
+
+::endgroup::
+
+::error::1 test passed, 20 failed.
