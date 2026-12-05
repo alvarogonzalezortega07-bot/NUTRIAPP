@@ -321,8 +321,8 @@ class CarpetaHolografica extends StatefulWidget {
     double mx(double f) => PiezaCarpeta.mapear(f * bw, bw, s.width, k);
     double my(double f) => PiezaCarpeta.mapear(f * bh, bh, s.height, k);
     final adnArriba = my(0.204), adnAbajo = my(0.790);
-    final cx = (mx(0.069) + mx(0.228)) / 2, cy = (adnArriba + adnAbajo) / 2;
-    const fx = (0.085 + 0.254) / 2, fy = (0.149 + 0.777) / 2;
+    final cx = (mx(0.069) + mx(0.228)) / 2;
+    const fx = (0.085 + 0.254) / 2;
     final asp = tam.width / tam.height;
     // El dibujo RELLENA todo el fondo de la cara (a lo ancho y a lo alto), al
     // menos tan grande como para que las dos hélices coincidan.
