@@ -268,6 +268,10 @@ class MotorGemma implements MotorAnalisis {
       (_memoria ??= _Memoria(this)).escuchar();
       return m;
     } on Object catch (e) {
+      // Un fallo de carga anula la comprobación guardada: «Lista» exige que
+      // el modelo cargue y responda de verdad.
+      _comprobada = false;
+      unawaited(_borrarComprobacion());
       if (_usarE2b) {
         _errorCarga = 'Gemma 4 E2B no se pudo cargar: $e';
         rethrow;
@@ -301,8 +305,15 @@ class MotorGemma implements MotorAnalisis {
   /// vez por sesión). Solo si supera la prueba el estado pasa a «Lista».
   @override
   Future<void> precalentar() async {
-    await _obtenerModelo();
     if (_comprobada) return;
+    // Ya comprobado en este dispositivo con este mismo modelo (huella) y esta
+    // misma versión de la app: no se carga al abrir (3,7 GB en memoria y la
+    // GPU ocupada mientras usas la app). Se cargará al primer uso real.
+    if (await _comprobacionGuardada()) {
+      _comprobada = true;
+      return;
+    }
+    await _obtenerModelo();
     final reloj = Stopwatch()..start();
     try {
       final r = await _enCola(() async {
@@ -318,11 +329,59 @@ class MotorGemma implements MotorAnalisis {
       _medicion = MedicionIa(cargaMs: _cargaMs, pruebaMs: reloj.elapsedMilliseconds, motor: _motor, medida: DateTime.now());
       _comprobada = true;
       _errorCarga = null;
+      await _guardarComprobacion();
     } on Object catch (e) {
       _errorCarga = 'La inferencia de comprobación no se superó ($e). Se reintentará.';
       rethrow;
     }
     await _limpiarModelosAntiguos();
+  }
+
+  /// Marca de comprobación superada: huella del modelo + versión de la app.
+  Future<File> _archivoComprobacion() async =>
+      File('${(await _carpeta()).path}${Platform.pathSeparator}.comprobada');
+
+  String get _claveComprobacion =>
+      '${_fijado.sha256}|${const String.fromEnvironment('NUTRIAPP_VERSION', defaultValue: 'desarrollo')}';
+
+  Future<bool> _comprobacionGuardada() async {
+    try {
+      final f = await _archivoComprobacion();
+      return await f.exists() &&
+          (await f.readAsString()).trim() == _claveComprobacion &&
+          await (await _descarga()).listo();
+    } on Object {
+      return false;
+    }
+  }
+
+  Future<void> _guardarComprobacion() async {
+    try {
+      final f = await _archivoComprobacion();
+      await f.parent.create(recursive: true);
+      await f.writeAsString(_claveComprobacion, flush: true);
+    } on Object {
+      // Sin marca: la próxima apertura vuelve a comprobar.
+    }
+  }
+
+  Future<void> _borrarComprobacion() async {
+    try {
+      final f = await _archivoComprobacion();
+      if (await f.exists()) await f.delete();
+    } on Object {
+      // Nada que borrar.
+    }
+  }
+
+  /// Tras [inactividad] sin generar, se libera el modelo (memoria y GPU
+  /// libres para la interfaz). Se vuelve a cargar solo en el siguiente uso.
+  static const inactividad = Duration(minutes: 3);
+  Timer? _temporizadorInactivo;
+
+  void _programarLiberacion() {
+    _temporizadorInactivo?.cancel();
+    _temporizadorInactivo = Timer(inactividad, () => unawaited(_liberar()));
   }
 
   /// Cuando ya se usa un modelo verificado y comprobado, borra archivos de
@@ -367,10 +426,12 @@ class MotorGemma implements MotorAnalisis {
   Future<String> _enCola(Future<String> Function() tarea) {
     final r = _cola.then((_) async {
       _generando++;
+      _temporizadorInactivo?.cancel();
       try {
         return await tarea();
       } finally {
         _generando--;
+        if (_generando == 0) _programarLiberacion();
       }
     });
     _cola = r.then((_) {}, onError: (_) {});

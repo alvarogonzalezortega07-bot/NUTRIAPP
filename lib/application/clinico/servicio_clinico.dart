@@ -220,7 +220,9 @@ class ServicioClinico {
       _preparacionIa = null;
       _avisar();
     }
-    // La IA queda cargada en memoria desde que se abre la app.
+    // Comprobación de la IA (una vez por versión de la app y modelo; si ya
+    // se superó, no se carga hasta el primer uso real y se libera tras unos
+    // minutos sin usarla).
     if (!_precalentado) {
       _precalentado = true;
       unawaited(ia.precalentar().catchError((Object _) {}));

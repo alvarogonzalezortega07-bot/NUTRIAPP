@@ -116,7 +116,7 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
     final i = _info;
     final prep = widget.clinico.preparacionIa;
     final (emoji, estado) = switch (i?.estado) {
-      EstadoIa.lista => ('🧠', 'Lista: modelo verificado, cargado y con la inferencia de comprobación superada'),
+      EstadoIa.lista => ('🧠', 'Lista: modelo verificado y con la inferencia de comprobación superada (se carga al usarla y se libera tras 3 min sin uso)'),
       EstadoIa.descargando => ('📥', 'Descargando el modelo (${i?.progreso ?? prep ?? 0} %)'),
       EstadoIa.noInstalada => ('📥', 'Preparando la descarga del modelo'),
       EstadoIa.verificando => ('🔎', 'Verificando la huella SHA-256 del modelo'),
