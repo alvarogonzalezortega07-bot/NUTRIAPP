@@ -371,7 +371,10 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
       final s = Size(r.maxWidth, r.maxHeight);
       final sitio = CarpetaHolografica.colocacion(s, c, w0.texto, w0.tamRotulo);
       final prof = math.min(s.width, s.height) * 0.035;
-      return Semantics(
+      // RepaintBoundary: cada carpeta (marco, sombra difuminada, dibujo) se
+      // pinta aparte; al pulsar o resaltar una no se repintan las demás.
+      return RepaintBoundary(
+          child: Semantics(
         button: true,
         label: c.titulo,
         onTap: w0.alPulsar,
@@ -557,7 +560,7 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
             );
           },
         ),
-      );
+      ));
     });
   }
 }

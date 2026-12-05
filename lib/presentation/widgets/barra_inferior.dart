@@ -139,6 +139,18 @@ class _PintorBarra extends CustomPainter {
   bool shouldRepaint(covariant _PintorBarra o) => o.alto != alto;
 }
 
+/// Icono de cada carpeta en la barra inferior, elegido por su tema.
+IconData iconoBarra(Carpeta c) => switch (c) {
+      Carpeta.perfil => Icons.accessibility_new_rounded, // cuerpo / composición
+      Carpeta.informes => Icons.monitor_heart_rounded, // informes clínicos
+      Carpeta.suplementacion => Icons.medication_rounded, // cápsulas
+      Carpeta.dietaActual => Icons.rice_bowl_rounded, // plato 🥗
+      Carpeta.misDietas => Icons.menu_book_rounded, // recetario
+      Carpeta.evolucion => Icons.trending_up_rounded, // progreso
+      Carpeta.compra => Icons.shopping_basket_rounded,
+      Carpeta.inicio => Icons.home_rounded,
+    };
+
 class _Elemento extends StatelessWidget {
   const _Elemento({
     super.key,
@@ -178,21 +190,30 @@ class _Elemento extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Miniatura de la imagen IA de la carpeta, con filo de su color.
+              // Icono temático de la carpeta sobre una tesela de cristal de su
+              // color (más ligero que la miniatura fotográfica, que obligaba a
+              // decodificar imágenes de 1280 px en cada pantalla).
               Container(
                 height: alto * 0.42,
                 width: alto * 0.42 * 1.25,
                 decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(alto * 0.09),
-                  border: Border.all(color: c.colorClaro.withValues(alpha: 0.9), width: 1.2),
+                  borderRadius: BorderRadius.circular(alto * 0.11),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.lerp(c.colorClaro, Colors.white, 0.10)!.withValues(alpha: 0.95),
+                      c.colorOscuro.withValues(alpha: 0.95),
+                    ],
+                  ),
+                  border: Border.all(color: Color.lerp(c.colorClaro, Colors.white, 0.45)!, width: 1.2),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(alto * 0.09 - 1.2),
-                  child: Image.asset(c.imagen,
-                      filterQuality: FilterQuality.medium,
-                      fit: BoxFit.cover,
-                      excludeFromSemantics: true,
-                      errorBuilder: (context, error, pila) => Icon(c.icono, color: Colors.white, size: 24)),
+                alignment: Alignment.center,
+                child: Icon(
+                  iconoBarra(c),
+                  color: Colors.white,
+                  size: alto * 0.30,
+                  shadows: [Shadow(color: c.colorClaro, blurRadius: 8), const Shadow(color: Color(0x99000814), blurRadius: 2)],
                 ),
               ),
               const SizedBox(height: 2),

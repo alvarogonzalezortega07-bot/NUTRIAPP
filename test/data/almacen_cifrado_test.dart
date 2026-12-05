@@ -23,6 +23,32 @@ void main() {
     expect(await a.leer('prueba'), {'texto': 'alergia confirmada', 'n': 3});
   });
 
+  test('caché de lectura: entrega copias y se renueva al guardar', () async {
+    final a = almacen(AlmacenClaveMemoria());
+    await a.guardar('c', {
+      'lista': [1, 2],
+      'm': {'x': 1}
+    });
+    final primera = (await a.leer('c'))!;
+    (primera['lista']! as List<Object?>).add(99);
+    (primera['m']! as Map<String, Object?>)['x'] = 5;
+    expect(await a.leer('c'), {
+      'lista': [1, 2],
+      'm': {'x': 1}
+    }, reason: 'modificar lo leído no altera la caché');
+    await a.guardar('c', {'lista': [3]});
+    expect(await a.leer('c'), {'lista': [3]});
+  });
+
+  test('documento grande: cifrado y descifrado en otro isolate', () async {
+    final clave = AlmacenClaveMemoria();
+    final grande = {'datos': List.generate(6000, (i) => 'elemento $i')};
+    await almacen(clave).guardar('g', grande);
+    expect(File('${dir.path}/g.cifrado').lengthSync(), greaterThan(AlmacenCifrado.umbralAislado));
+    // Otra instancia (sin caché) lo lee del archivo, descifrando en un isolate.
+    expect(await almacen(clave).leer('g'), grande);
+  });
+
   test('inexistente devuelve null', () async {
     expect(await almacen(AlmacenClaveMemoria()).leer('nada'), isNull);
   });
@@ -58,3 +84,4 @@ void main() {
     expect(p.sexo, Sexo.mujer);
   });
 }
+

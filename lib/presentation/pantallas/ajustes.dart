@@ -480,7 +480,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                     ClipRRect(
                       borderRadius: BorderRadius.circular(18),
                       child: Image.asset('assets/portada/esc_perfil.jpg',
-                          width: 220, height: 150, fit: BoxFit.cover, excludeFromSemantics: true),
+                          width: 220, height: 150, cacheWidth: 660, fit: BoxFit.cover, excludeFromSemantics: true),
                     ),
                   ],
                 ])),

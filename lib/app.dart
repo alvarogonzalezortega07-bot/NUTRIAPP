@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'application/suplementacion/servicio_suplementacion.dart';
 import 'application/actualizacion/servicio_actualizacion.dart';
 import 'composicion.dart';
+import 'domain/dieta/plan.dart';
+import 'domain/perfil/perfil.dart';
 import 'presentation/pantallas/ajustes.dart';
 import 'presentation/pantallas/alimentos.dart';
 import 'presentation/pantallas/compra.dart';
@@ -174,8 +176,17 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
 
   Carpeta get _activa => _historial.last;
 
+  /// Datos de la portada: se leen UNA vez al entrar en ella (antes se
+  /// releían y descifraban en cada reconstrucción, lo que frenaba la app).
+  Future<PlanMensual?>? _planInicio;
+  Future<PerfilNutricional?>? _perfilInicio;
+
   void _abrir(Carpeta c) {
     if (c == _activa) return;
+    if (c == Carpeta.inicio) {
+      _planInicio = null;
+      _perfilInicio = null;
+    }
     setState(() {
       if (c == Carpeta.inicio) {
         _historial
@@ -219,10 +230,16 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
           ..clear()
           ..add(Carpeta.inicio);
         _generacion++;
+        _planInicio = null;
+        _perfilInicio = null;
       });
     } else if (_activa == Carpeta.inicio) {
       // Refresca avisos de la portada (p. ej. copia automática activada).
-      setState(() => _generacion++);
+      setState(() {
+        _generacion++;
+        _planInicio = null;
+        _perfilInicio = null;
+      });
     }
   }
 
@@ -260,8 +277,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
             alAbrir: _abrir,
             fecha: widget.reloj(),
             alBuscarAlimentos: _abrirAlimentos,
-            planDelMes: widget.dependencias.dietas.planDelMes(widget.reloj()),
-            datosPerfil: widget.dependencias.perfiles.cargar(),
+            planDelMes: _planInicio ??= widget.dependencias.dietas.planDelMes(widget.reloj()),
+            datosPerfil: _perfilInicio ??= widget.dependencias.perfiles.cargar(),
             alAjustes: _abrirAjustes,
             alAvisos: _abrirAvisos,
             hayAvisos: _hayAvisos,
@@ -313,7 +330,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
       // Fondo único del ecosistema detrás de todo (barra de estado, contenido
       // y barra inferior): el mismo recurso en la portada y en los interiores.
       child: Stack(children: [
-        Positioned.fill(child: FondoEcosistema(interior: _activa != Carpeta.inicio)),
+        // RepaintBoundary: el fondo no se repinta al cambiar el contenido.
+        Positioned.fill(child: RepaintBoundary(child: FondoEcosistema(interior: _activa != Carpeta.inicio))),
         Scaffold(
         backgroundColor: Colors.transparent,
         // En la portada el contenido continúa bajo la barra inferior.
@@ -346,7 +364,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
           ],
         ),
         bottomNavigationBar:
-            BarraInferior(activa: _activa, alSeleccionar: _abrir),
+            RepaintBoundary(child: BarraInferior(activa: _activa, alSeleccionar: _abrir)),
       ),
       ]),
     );

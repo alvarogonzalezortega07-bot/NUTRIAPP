@@ -70,18 +70,11 @@ final recursosPortada = [
   'assets/portada/boton_inicio.png',
   'assets/portada/boton_avisos.png',
   'assets/portada/boton_ajustes.png',
-  'assets/portada/esc_perfil.jpg',
-  'assets/portada/esc_informes.jpg',
-  'assets/portada/esc_suplementacion.jpg',
-  'assets/portada/esc_dietaActual.jpg',
   recursoPlataformaIa,
   recursoRobotIa,
   for (final c in carpetasPortada) 'assets/portada/carpeta_${c.name}.webp',
   for (final c in carpetasPortada) 'assets/portada/ilu_${c.name}.webp',
   recursoFondoInvernadero,
-  'assets/portada/esc_misDietas.jpg',
-  'assets/portada/esc_compra.jpg',
-  'assets/portada/esc_evolucion.jpg',
 ];
 
 /// Portada de NUTRIAPP según el diseño de referencia, montada con piezas
@@ -319,7 +312,7 @@ class PantallaInicio extends StatelessWidget {
               ClipRRect(
                 borderRadius: BorderRadius.circular(14),
                 child: Image.asset(CarpetaHolografica.imagenDe(c),
-                    width: 84, height: 64, fit: BoxFit.cover, excludeFromSemantics: true),
+                    width: 84, height: 64, cacheWidth: 256, fit: BoxFit.cover, excludeFromSemantics: true),
               ),
               const SizedBox(width: 12),
               Expanded(

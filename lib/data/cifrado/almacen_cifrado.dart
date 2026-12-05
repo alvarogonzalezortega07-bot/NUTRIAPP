@@ -76,7 +76,6 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios 
   /// Cifra la clave de datos con la contraseña (Argon2id + AES-256-GCM).
   final CifradorCopias? cifradorRespaldo;
 
-  static final _algoritmo = AesGcm.with256bits();
   static const _version = 1;
   static const versionesHistorial = 10;
   static const _ext = '.cifrado';
@@ -119,7 +118,25 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios 
     }
   }
 
+  /// Clave en memoria: leerla del Keystore en cada lectura/escritura (canal
+  /// de plataforma) frenaba la interfaz. Se invalida al cambiar la clave.
+  List<int>? _claveEnMemoria;
+
+  Future<void> _escribirClave(List<int> k) async {
+    _claveEnMemoria = null;
+    _cache.clear();
+    await clave.escribir(k);
+  }
+
   Future<SecretKey> _obtenerClave() async {
+    final enMemoria = _claveEnMemoria;
+    if (enMemoria != null) return SecretKey(enMemoria);
+    final k = await _obtenerClaveSinCache();
+    _claveEnMemoria = await k.extractBytes();
+    return k;
+  }
+
+  Future<SecretKey> _obtenerClaveSinCache() async {
     final existente = await clave.leer();
     if (existente != null && existente.length == 32) {
       await _asegurarAuto(existente);
@@ -127,14 +144,14 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios 
     }
     final auto = await _leerAuto();
     if (auto != null) {
-      await clave.escribir(auto);
+      await _escribirClave(auto);
       _autoComprobado = true;
       return SecretKey(auto);
     }
     if (await _hayDatos()) throw const ClaveNoDisponible();
     final aleatorio = Random.secure();
     final nueva = List<int>.generate(32, (_) => aleatorio.nextInt(256));
-    await clave.escribir(nueva);
+    await _escribirClave(nueva);
     await _asegurarAuto(nueva);
     return SecretKey(nueva);
   }
@@ -160,17 +177,12 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios 
 
   @override
   Future<void> guardar(String nombre, Map<String, Object?> datos) async {
-    final secreto = await _obtenerClave();
-    final caja = await _algoritmo.encrypt(
-      utf8.encode(jsonEncode(datos)),
-      secretKey: secreto,
-    );
-    final contenido = jsonEncode({
-      'v': _version,
-      'nonce': base64Encode(caja.nonce),
-      'mac': base64Encode(caja.mac.bytes),
-      'datos': base64Encode(caja.cipherText),
-    });
+    final k = await (await _obtenerClave()).extractBytes();
+    _cache.remove(nombre);
+    // Documentos grandes: cifrado en otro isolate (interfaz fluida).
+    final json = jsonEncode(datos);
+    final contenido =
+        json.length >= umbralAislado ? await Isolate.run(() => _cifrarTexto(json, k)) : await _cifrarTexto(json, k);
     final archivo = await _archivo(nombre);
     final existia = await archivo.exists();
     final anterior = existia ? await _archivarVersion(nombre, archivo) : null;
@@ -266,18 +278,16 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios 
     return marca;
   }
 
+  /// Documentos grandes: el descifrado AES-GCM y el JSON (Dart puro) se
+  /// hacen en otro isolate para no congelar la interfaz.
+  static const umbralAislado = 24 * 1024;
+
   Future<Map<String, Object?>> _descifrarArchivo(File archivo) async {
     try {
-      final envoltorio =
-          jsonDecode(await archivo.readAsString()) as Map<String, Object?>;
-      final caja = SecretBox(
-        base64Decode(envoltorio['datos']! as String),
-        nonce: base64Decode(envoltorio['nonce']! as String),
-        mac: Mac(base64Decode(envoltorio['mac']! as String)),
-      );
-      final claro =
-          await _algoritmo.decrypt(caja, secretKey: await _obtenerClave());
-      return jsonDecode(utf8.decode(claro)) as Map<String, Object?>;
+      final texto = await archivo.readAsString();
+      final k = await (await _obtenerClave()).extractBytes();
+      if (texto.length < umbralAislado) return await _descifrarTexto(texto, k);
+      return await Isolate.run(() => _descifrarTexto(texto, k));
     } on SecretBoxAuthenticationError {
       throw const ErrorDescifrado(
           'El archivo está dañado o se cifró con otra clave.');
@@ -286,14 +296,56 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios 
     }
   }
 
+  static Future<Map<String, Object?>> _descifrarTexto(String texto, List<int> k) async {
+    final envoltorio = jsonDecode(texto) as Map<String, Object?>;
+    final caja = SecretBox(
+      base64Decode(envoltorio['datos']! as String),
+      nonce: base64Decode(envoltorio['nonce']! as String),
+      mac: Mac(base64Decode(envoltorio['mac']! as String)),
+    );
+    final claro = await AesGcm.with256bits().decrypt(caja, secretKey: SecretKeyData(k));
+    return jsonDecode(utf8.decode(claro)) as Map<String, Object?>;
+  }
+
+  static Future<String> _cifrarTexto(String json, List<int> k) async {
+    final caja = await AesGcm.with256bits().encrypt(utf8.encode(json), secretKey: SecretKeyData(k));
+    return jsonEncode({
+      'v': _version,
+      'nonce': base64Encode(caja.nonce),
+      'mac': base64Encode(caja.mac.bytes),
+      'datos': base64Encode(caja.cipherText),
+    });
+  }
+
+  /// Caché de documentos ya descifrados, validada con la fecha y el tamaño
+  /// del archivo (si otro proceso lo cambia, se vuelve a leer). Se entrega
+  /// siempre una COPIA para que nadie altere la caché.
+  final Map<String, ({DateTime fecha, int tamano, Map<String, Object?> datos})> _cache = {};
+
+  static Object? _copia(Object? v) => switch (v) {
+        Map<Object?, Object?>() => <String, Object?>{for (final e in v.entries) e.key! as String: _copia(e.value)},
+        List<Object?>() => [for (final x in v) _copia(x)],
+        _ => v,
+      };
+
   /// Lee un documento; si el archivo está dañado, recupera
   /// automáticamente la versión válida más reciente del historial.
   @override
   Future<Map<String, Object?>?> leer(String nombre) async {
     final archivo = await _archivo(nombre);
-    if (!await archivo.exists()) return null;
+    if (!await archivo.exists()) {
+      _cache.remove(nombre);
+      return null;
+    }
+    final st = await archivo.stat();
+    final c = _cache[nombre];
+    if (c != null && c.fecha == st.modified && c.tamano == st.size) {
+      return _copia(c.datos)! as Map<String, Object?>;
+    }
     try {
-      return await _descifrarArchivo(archivo);
+      final datos = await _descifrarArchivo(archivo);
+      _cache[nombre] = (fecha: st.modified, tamano: st.size, datos: datos);
+      return _copia(datos)! as Map<String, Object?>;
     } on ErrorDescifrado {
       for (final v in await versiones(nombre)) {
         try {
@@ -309,6 +361,7 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios 
   }
 
   Future<void> borrar(String nombre) async {
+    _cache.remove(nombre);
     final archivo = await _archivo(nombre);
     if (await archivo.exists()) await archivo.delete();
   }
@@ -390,7 +443,7 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios 
     }
     final auto = await _leerAuto();
     if (auto != null) {
-      await clave.escribir(auto); // dispositivo restaurado: recuperación sola
+      await _escribirClave(auto); // dispositivo restaurado: recuperación sola
       _autoComprobado = true;
       return EstadoClave.lista;
     }
@@ -422,7 +475,7 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios 
     try {
       final k = await _cifrador.descifrar(await f.readAsBytes(), contrasena);
       if (k.length != 32) return false;
-      await clave.escribir(k);
+      await _escribirClave(k);
       return true;
     } on ContrasenaIncorrecta {
       return false;

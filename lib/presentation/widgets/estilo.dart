@@ -299,6 +299,7 @@ class CarpetaNeon extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                     child: Image.asset(
                       carpeta.imagen,
+                      cacheWidth: 640, // tamaño de la carpeta, no 1280 px
                       fit: BoxFit.cover,
                       excludeFromSemantics: true,
                       errorBuilder: (context, error, pila) =>
@@ -1050,7 +1051,7 @@ class TarjetaHolograma extends StatelessWidget {
             ),
           ),
           // Imagen IA de la carpeta a toda la tarjeta.
-          Positioned.fill(child: Image.asset(imagen, fit: BoxFit.cover, excludeFromSemantics: true)),
+          Positioned.fill(child: Image.asset(imagen, cacheWidth: 900, fit: BoxFit.cover, excludeFromSemantics: true)),
         ]),
       ),
     );

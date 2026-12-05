@@ -122,6 +122,7 @@ class _Cupula extends StatelessWidget {
           ),
           Image.asset(
             'assets/portada/esc_${carpeta.name}.jpg',
+            cacheWidth: 360, // decodificada al tamaño del icono, no a 1280 px
             fit: BoxFit.cover,
             filterQuality: FilterQuality.high,
             semanticLabel: carpeta.etiquetaCorta,

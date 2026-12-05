@@ -132,6 +132,8 @@ class _CabeceraInterior extends StatelessWidget {
                           width: 44,
                           height: 38,
                           child: Image.asset('assets/portada/esc_${c.name}.jpg',
+                              // Decodificada al tamaño del icono (no a 1280 px).
+                              cacheWidth: 176,
                               fit: BoxFit.cover,
                               filterQuality: FilterQuality.medium,
                               excludeFromSemantics: true,
