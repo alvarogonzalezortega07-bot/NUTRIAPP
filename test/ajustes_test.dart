@@ -36,7 +36,7 @@ void main() {
     await tester.tap(find.byKey(const Key('ajuste_ia')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('estado_gemma')), findsOneWidget);
-    expect(find.textContaining('Lista: modelo verificado, cargado'), findsOneWidget);
+    expect(find.textContaining('Lista: modelo verificado y con la inferencia'), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('boton_probar_gemma')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('boton_probar_gemma')));
