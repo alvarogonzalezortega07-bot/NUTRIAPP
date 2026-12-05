@@ -250,13 +250,11 @@ class CarpetaHolografica extends StatefulWidget {
     var zonaFinal = zonaDibujo;
     final objetivo = cajaDisenoUsuario[carpeta];
     if (carpeta == Carpeta.perfil) {
-      // Como en su diseño: la figura ocupa casi todo el alto de la cara (la
-      // cabeza arriba, los pies bajo el título sombreado), a la derecha de la
-      // hélice del marco; la hélice del dibujo queda oculta (solo se ve una).
-      final r = _perfilSinAdn(
-          s, tam, Rect.fromLTRB(cara.left, cara.top + m * 0.5, cara.right - m * 0.5, cara.top + cara.height * 0.92));
-      ilustracion = r.ilustracion;
-      zonaFinal = Rect.fromLTRB(r.visibleIzquierda, cara.top, cara.right, cara.bottom);
+      // Como su diseño individual: el dibujo llena la cara entera (cabeza
+      // arriba, pies bajo el título sombreado) y su hélice de ADN cae sobre la
+      // del marco, de modo que se ve una sola.
+      ilustracion = _perfilSobreAdn(s, tam, cara);
+      zonaFinal = cara;
     } else if (objetivo != null) {
       // Mismo tamaño y sitio que en el diseño individual de la carpeta (caja
       // medida en la imagen del usuario, en fracciones de la cara): el dibujo
@@ -311,22 +309,28 @@ class CarpetaHolografica extends StatefulWidget {
     Carpeta.evolucion: Size(786, 680),
   };
 
-  /// PERFIL: el dibujo se ve COMPLETO (cabeza y pies) por encima del título,
-  /// a la derecha de la hélice de ADN del marco; la hélice propia del dibujo
-  /// (su 27 % izquierdo) queda oculta, así solo se ve una.
-  /// Hélice del marco, en fracciones del cuerpo: x 0,069–0,228 (medida en
-  /// carpetas_vacias.jpg); hélice del dibujo: x 0–0,27 de ilu_perfil.webp.
-  static ({Rect ilustracion, double visibleIzquierda}) _perfilSinAdn(Size s, Size tam, Rect hueco) {
+  /// PERFIL: coloca el dibujo para que su hélice de ADN coincida con la del
+  /// marco, sin cortar la cabeza ni el escáner.
+  /// Hélice del marco, en fracciones del cuerpo: x 0,069–0,228, y 0,204–0,790
+  /// (medida en carpetas_vacias.jpg). En ilu_perfil.webp: hélice x 0,085–0,254
+  /// y 0,149–0,777; cabeza desde y 0,03; borde derecho del escáner x 0,98.
+  static Rect _perfilSobreAdn(Size s, Size tam, Rect cara) {
     final p = PiezaCarpeta.de(Carpeta.perfil);
     final bw = p.referencia.width, bh = p.referencia.height;
     final k = math.min(s.width / bw, s.height / bh);
-    final izquierda = PiezaCarpeta.mapear(0.235 * bw, bw, s.width, k);
-    const oculto = 0.27;
-    final r = Rect.fromLTRB(izquierda, hueco.top, hueco.right, hueco.bottom);
-    final e = math.min(r.width / (tam.width * (1 - oculto)), r.height / tam.height);
-    final w = tam.width * e, h = tam.height * e;
-    final visible = r.center.dx - w * (1 - oculto) / 2;
-    return (ilustracion: Rect.fromLTWH(visible - w * oculto, r.top, w, h), visibleIzquierda: visible);
+    double mx(double f) => PiezaCarpeta.mapear(f * bw, bw, s.width, k);
+    double my(double f) => PiezaCarpeta.mapear(f * bh, bh, s.height, k);
+    final adnArriba = my(0.204), adnAbajo = my(0.790);
+    final cx = (mx(0.069) + mx(0.228)) / 2, cy = (adnArriba + adnAbajo) / 2;
+    const fx = (0.085 + 0.254) / 2, fy = (0.149 + 0.777) / 2;
+    final asp = tam.width / tam.height;
+    // Alto que hace coincidir las dos hélices…
+    var h = (adnAbajo - adnArriba) / (0.777 - 0.149);
+    // …sin que el escáner se salga por la derecha ni la cabeza por arriba.
+    h = math.min(h, (cara.right - cara.width * 0.01 - cx) / ((0.98 - fx) * asp));
+    h = math.min(h, (cy - cara.top - cara.height * 0.01) / (fy - 0.03));
+    final w = h * asp;
+    return Rect.fromLTWH(cx - fx * w, cy - fy * h, w, h);
   }
 
   /// SUPLEMENTACIÓN: una sola palabra larga en una carpeta estrecha; se
@@ -483,15 +487,16 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                 // PERFIL: paneles de datos (IMC y masa magra) arriba a la derecha.
                 if (w0.hud.isNotEmpty)
                   Positioned(
-                    right: sitio.cara.width * 0.035 + (s.width - sitio.cara.right),
-                    top: sitio.cara.top + sitio.cara.height * 0.05,
-                    width: sitio.cara.width * 0.46,
+                    // Como en su diseño: a la derecha, bajo la pestaña.
+                    right: sitio.cara.width * 0.07 + (s.width - sitio.cara.right),
+                    top: sitio.cara.top + sitio.cara.height * 0.10,
+                    width: sitio.cara.width * 0.38,
                     child: IgnorePointer(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
                         for (final h in w0.hud)
                           Padding(
                             padding: EdgeInsets.only(bottom: sitio.cara.height * 0.03),
-                            child: _PanelHud(etiqueta: h.$1, valor: h.$2, fraccion: h.$3, alto: sitio.cara.height * 0.13, color: col.neon),
+                            child: _PanelHud(etiqueta: h.$1, valor: h.$2, fraccion: h.$3, alto: sitio.cara.height * 0.105, color: col.neon),
                           ),
                       ]),
                     ),

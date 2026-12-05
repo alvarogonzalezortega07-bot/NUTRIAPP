@@ -31,12 +31,14 @@ class DistribucionPortada {
     Carpeta.suplementacion: Rect.fromLTRB(40, 500, 226, 876),
     Carpeta.dietaActual: Rect.fromLTRB(246, 464, 527, 904),
     Carpeta.misDietas: Rect.fromLTRB(547, 500, 733, 876),
-    Carpeta.compra: Rect.fromLTRB(42, 924, 362, 1276),
-    Carpeta.evolucion: Rect.fromLTRB(411, 924, 731, 1276),
+    // LISTA DE LA COMPRA y EVOLUCIÓN: más estrechas (más cuadradas) y algo
+    // más abajo, a petición del usuario.
+    Carpeta.compra: Rect.fromLTRB(61, 944, 343, 1296),
+    Carpeta.evolucion: Rect.fromLTRB(430, 944, 712, 1296),
   };
 
   /// Plataforma IA en ese lienzo (misma proporción que su recorte).
-  static const plataformaPortada = Rect.fromLTRB(287, 1284, 486, 1366);
+  static const plataformaPortada = Rect.fromLTRB(309, 1302, 464, 1366);
 
   DistribucionPortada._({
     required this.modo,
@@ -179,7 +181,7 @@ class DistribucionPortada {
     final sx = math.min(a, s0 * 1.6);
     // La plataforma IA es un pulsador: nunca menos de 50 de alto (pauta de
     // accesibilidad de 48); si hace falta, las carpetas ceden ese espacio.
-    const altoPlat = 1366.0 - 1284.0, minPlat = 50.0;
+    const altoPlat = 1366.0 - 1302.0, minPlat = 50.0;
     var sy = math.min(b, s0 * 1.6);
     if (altoPlat * sy < minPlat) sy = math.min(sy, (disp - minPlat) / (y1d - y0d - altoPlat));
     final sobra = disp - ((y1d - y0d - altoPlat) * sy + math.max(altoPlat * sy, minPlat));
