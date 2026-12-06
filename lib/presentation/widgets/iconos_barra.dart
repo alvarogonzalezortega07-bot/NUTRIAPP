@@ -4,12 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
 
-/// Iconos PROPIOS de la barra inferior (incluido INICIO) en estilo 2.5D
-/// bio-cyberpunk de interfaz de videojuego: insignia octogonal con canto en
-/// relieve, cristal oscuro del color de la carpeta, filo de neón, pistas de
-/// circuito y brote bioluminiscente; el símbolo va extruido (cara superior +
-/// costado) con luz de borde. Vectorial: idéntico en cualquier móvil o
-/// tableta, nítido a cualquier tamaño y sin imágenes que decodificar.
+/// Iconos PROPIOS de la barra inferior (incluido INICIO) en estilo ilustrado
+/// de fantasía científica bio-digital en 2.5D: cada tema (el título de su
+/// carpeta) se dibuja como un objeto con volumen sobre un islote flotante de
+/// musgo y cristal con raíces luminosas y esporas. SIN recuadro ni placa: el
+/// color de la carpeta solo aparece al pulsar (halo de luz detrás del icono).
+/// Vectorial: idéntico en cualquier móvil o tableta y sin imágenes.
 class IconoBarraColor extends StatelessWidget {
   const IconoBarraColor({super.key, required this.carpeta, required this.tamano, this.activo = false});
 
@@ -30,12 +30,11 @@ class PintorIconoBarra extends CustomPainter {
   final Carpeta carpeta;
   final bool activo;
 
-  static const _bio = Color(0xFF7CFFB2); // verde bioluminiscente
-  static const _cian = Color(0xFF3FF4FF);
-  static const _magenta = Color(0xFFFF3FD8);
+  static const _bio = Color(0xFF7CFFB2);
+  static const _cian = Color(0xFF5CF2FF);
+  static const _oro = Color(0xFFFFD36B);
 
-  Color get _claro => carpeta == Carpeta.inicio ? _cian : carpeta.colorClaro;
-  Color get _oscuro => carpeta == Carpeta.inicio ? const Color(0xFF0E3478) : carpeta.colorOscuro;
+  Color get _color => carpeta == Carpeta.inicio ? const Color(0xFF3FD8FF) : carpeta.colorClaro;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -43,10 +42,8 @@ class PintorIconoBarra extends CustomPainter {
     canvas.save();
     canvas.translate((size.width - 100 * k) / 2, (size.height - 100 * k) / 2);
     canvas.scale(k);
-    _insignia(canvas);
-    canvas.save();
-    // El símbolo flota un poco sobre la insignia (2.5D).
-    canvas.translate(0, -2);
+    if (activo) _aura(canvas);
+    _islote(canvas);
     switch (carpeta) {
       case Carpeta.perfil:
         _perfil(canvas);
@@ -65,137 +62,84 @@ class PintorIconoBarra extends CustomPainter {
       case Carpeta.inicio:
         _inicio(canvas);
     }
-    canvas.restore();
+    _esporas(canvas);
     canvas.restore();
   }
 
-  // ---------------------------------------------------------------- base
+  // ------------------------------------------------------------ comunes
 
-  /// Octógono achaflanado (marco típico de interfaz de videojuego).
-  static Path _octogono(Rect r, double ch) => Path()
-    ..moveTo(r.left + ch, r.top)
-    ..lineTo(r.right - ch, r.top)
-    ..lineTo(r.right, r.top + ch)
-    ..lineTo(r.right, r.bottom - ch)
-    ..lineTo(r.right - ch, r.bottom)
-    ..lineTo(r.left + ch, r.bottom)
-    ..lineTo(r.left, r.bottom - ch)
-    ..lineTo(r.left, r.top + ch)
-    ..close();
+  /// Halo del color de la carpeta (solo en el acceso pulsado). Sin bordes.
+  void _aura(Canvas c) {
+    const r = Rect.fromLTWH(-6, -4, 112, 104);
+    c.drawOval(
+        r,
+        Paint()
+          ..shader = RadialGradient(colors: [
+            _color.withValues(alpha: 0.75),
+            _color.withValues(alpha: 0.28),
+            _color.withValues(alpha: 0),
+          ], stops: const [0, 0.5, 1])
+              .createShader(r));
+  }
 
-  void _insignia(Canvas c) {
-    const cara = Rect.fromLTWH(6, 4, 88, 86);
-    final placa = _octogono(cara, 18);
-    // Resplandor exterior (más intenso si el acceso está activo).
-    c.drawPath(
-        placa,
+  /// Islote flotante 2.5D: cara de musgo, canto de cristal y raíces de luz.
+  void _islote(Canvas c) {
+    const sup = Rect.fromLTWH(14, 76, 72, 14);
+    // Sombra flotante.
+    c.drawOval(
+        const Rect.fromLTWH(24, 94, 52, 5),
         Paint()
-          ..color = _claro.withValues(alpha: activo ? 0.85 : 0.45)
-          ..maskFilter = MaskFilter.blur(BlurStyle.outer, activo ? 9 : 5));
-    // Canto en relieve: la placa extruida hacia abajo.
-    for (var d = 7.0; d > 0; d -= 1) {
-      c.drawPath(placa.shift(Offset(0, d)), Paint()..color = Color.lerp(_oscuro, Colors.black, 0.55 + d * 0.03)!);
-    }
-    // Cara de cristal oscuro tintado.
-    c.drawPath(
-        placa,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.lerp(_oscuro, const Color(0xFF02101F), 0.30)!,
-              Color.lerp(_oscuro, const Color(0xFF010812), 0.78)!,
-            ],
-          ).createShader(cara));
-    c.save();
-    c.clipPath(placa);
-    // Pistas de circuito bio.
-    final pista = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1
-      ..color = _bio.withValues(alpha: 0.35);
-    c.drawPath(
-        Path()
-          ..moveTo(6, 70)
-          ..lineTo(20, 70)
-          ..lineTo(28, 78)
-          ..lineTo(28, 92)
-          ..moveTo(94, 30)
-          ..lineTo(82, 30)
-          ..lineTo(76, 22)
-          ..lineTo(76, 4)
-          ..moveTo(94, 62)
-          ..lineTo(86, 62)
-          ..lineTo(80, 68),
-        pista);
-    for (final p in const [Offset(28, 78), Offset(76, 22), Offset(80, 68), Offset(20, 70)]) {
-      c.drawCircle(p, 1.8, Paint()..color = _bio.withValues(alpha: 0.8));
-    }
-    // Barrido de luz diagonal del cristal.
-    c.drawPath(
-        Path()
-          ..moveTo(6, 4)
-          ..lineTo(56, 4)
-          ..lineTo(6, 50)
-          ..close(),
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.center,
-            colors: [Colors.white.withValues(alpha: 0.20), Colors.white.withValues(alpha: 0)],
-          ).createShader(cara));
-    c.restore();
-    // Filo de neón: color de la carpeta → cian → magenta.
-    c.drawPath(
-        placa,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = activo ? 3.4 : 2.6
-          ..shader = SweepGradient(
-            colors: [_claro, _cian, _magenta.withValues(alpha: 0.9), _claro],
-            stops: const [0, 0.4, 0.7, 1],
-          ).createShader(cara));
-    c.drawPath(
-        _octogono(cara.deflate(3.5), 15.5),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.8
-          ..color = Colors.white.withValues(alpha: 0.30));
-    // Marcas HUD en las esquinas achaflanadas.
-    final hud = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round
-      ..color = Colors.white.withValues(alpha: 0.85);
-    c.drawLine(const Offset(9, 18), const Offset(17, 9), hud);
-    c.drawLine(const Offset(83, 85), const Offset(91, 76), hud);
-    // Brote bioluminiscente en la esquina inferior izquierda.
-    final brote = Path()
-      ..moveTo(10, 84)
-      ..cubicTo(10, 72, 18, 66, 26, 66)
-      ..cubicTo(24, 76, 18, 82, 10, 84)
+          ..color = const Color(0x66000814)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5));
+    // Cuerpo de cristal/roca (cono invertido).
+    final cuerpo = Path()
+      ..moveTo(14, 83)
+      ..quadraticBezierTo(30, 99, 50, 97)
+      ..quadraticBezierTo(70, 99, 86, 83)
       ..close();
     c.drawPath(
-        brote,
+        cuerpo,
         Paint()
-          ..color = _bio.withValues(alpha: 0.7)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
-    c.drawPath(brote, Paint()..color = _bio);
-    c.drawLine(const Offset(11, 83), const Offset(23, 69), _trazo(const Color(0xFF0E7A40), 1.2));
-    // Indicador activo: led superior.
-    if (activo) {
-      final led = RRect.fromRectAndRadius(const Rect.fromLTWH(38, 1, 24, 5), const Radius.circular(3));
-      c.drawRRect(
-          led,
-          Paint()
-            ..color = _claro
-            ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 5));
-      c.drawRRect(led, Paint()..color = Colors.white);
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF1A4B6E), Color(0xFF0A1F3A)],
+          ).createShader(const Rect.fromLTWH(14, 83, 72, 16)));
+    // Vetas de cristal.
+    c.drawLine(const Offset(40, 86), const Offset(44, 95), _trazo(_cian.withValues(alpha: 0.7), 1.2));
+    c.drawLine(const Offset(60, 86), const Offset(57, 94), _trazo(_cian.withValues(alpha: 0.5), 1.0));
+    // Raíces luminosas colgando.
+    for (final (x, l) in const [(32.0, 6.0), (50.0, 9.0), (66.0, 5.0)]) {
+      c.drawLine(Offset(x, 92), Offset(x + 1, 92 + l), _trazo(_bio.withValues(alpha: 0.8), 1.3));
+      c.drawCircle(Offset(x + 1, 92 + l), 1.4, Paint()..color = _bio);
+    }
+    // Cara superior de musgo.
+    c.drawOval(
+        sup,
+        Paint()
+          ..shader = const RadialGradient(
+            center: Alignment(-0.3, -0.5),
+            colors: [Color(0xFFB6FF7A), Color(0xFF2FB15A), Color(0xFF136E3A)],
+          ).createShader(sup));
+    c.drawOval(sup, _trazo(activo ? _color : _bio.withValues(alpha: 0.7), activo ? 1.6 : 1.0));
+    // Briznas de hierba.
+    for (final x in const [19.0, 24.0, 77.0, 82.0]) {
+      c.drawLine(Offset(x, 83), Offset(x + 1.5, 78), _trazo(const Color(0xFF9CFF6B), 1.2));
     }
   }
 
-  // ------------------------------------------------------------ utilidades
+  /// Esporas/partículas de luz flotando.
+  void _esporas(Canvas c) {
+    for (final (x, y, r) in const [(12.0, 30.0, 1.6), (88.0, 22.0, 1.8), (90.0, 58.0, 1.3), (10.0, 62.0, 1.2)]) {
+      c.drawCircle(
+          Offset(x, y),
+          r * 2.2,
+          Paint()
+            ..color = _cian.withValues(alpha: 0.35)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+      c.drawCircle(Offset(x, y), r, Paint()..color = Colors.white);
+    }
+  }
 
   static Paint _trazo(Color c, double w) => Paint()
     ..style = PaintingStyle.stroke
@@ -204,19 +148,19 @@ class PintorIconoBarra extends CustomPainter {
     ..strokeJoin = StrokeJoin.round
     ..color = c;
 
-  /// Pieza 2.5D: costado extruido [prof] unidades hacia abajo, cara con
-  /// degradado, luz de borde y halo de neón.
+  /// Pieza ilustrada 2.5D: costado extruido, cara con degradado, brillo de
+  /// volumen, contorno de tinta suave y halo luminoso opcional.
   static void _pieza(Canvas c, Path p, List<Color> cara,
-      {double prof = 4, Color? costado, Color? neon, bool brillo = true}) {
+      {double prof = 3, Color? neon, bool brillo = true, Color? tinta}) {
     final b = p.getBounds();
-    final lado = costado ?? Color.lerp(cara.last, Colors.black, 0.55)!;
     if (neon != null) {
       c.drawPath(
           p,
           Paint()
-            ..color = neon.withValues(alpha: 0.75)
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5));
+            ..color = neon.withValues(alpha: 0.7)
+            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
     }
+    final lado = Color.lerp(cara.last, const Color(0xFF020A1C), 0.5)!;
     for (var d = prof; d > 0; d -= 0.75) {
       c.drawPath(p.shift(Offset(0, d)), Paint()..color = lado);
     }
@@ -228,13 +172,11 @@ class PintorIconoBarra extends CustomPainter {
     if (brillo) {
       c.save();
       c.clipPath(p);
-      c.drawRect(
-          Rect.fromLTWH(b.left, b.top, b.width, b.height * 0.42),
+      c.drawOval(
+          Rect.fromLTWH(b.left + b.width * 0.08, b.top + b.height * 0.04, b.width * 0.55, b.height * 0.35),
           Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Colors.white.withValues(alpha: 0.38), Colors.white.withValues(alpha: 0)],
+            ..shader = RadialGradient(
+              colors: [Colors.white.withValues(alpha: 0.55), Colors.white.withValues(alpha: 0)],
             ).createShader(b));
       c.restore();
     }
@@ -243,171 +185,253 @@ class PintorIconoBarra extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 1.1
-          ..color = Colors.white.withValues(alpha: 0.55));
+          ..color = tinta ?? Color.lerp(cara.last, const Color(0xFF020A1C), 0.35)!);
   }
+
+  static Path _circ(double x, double y, double r) => Path()..addOval(Rect.fromCircle(center: Offset(x, y), radius: r));
 
   static Path _rr(double l, double t, double w, double h, double r) =>
       Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(l, t, w, h), Radius.circular(r)));
 
-  static Path _circ(double x, double y, double r) => Path()..addOval(Rect.fromCircle(center: Offset(x, y), radius: r));
-
-  // --------------------------------------------------------------- símbolos
-
-  /// PERFIL: busto con visor, anillo de escaneo y barras de datos.
-  void _perfil(Canvas c) {
-    c.drawOval(const Rect.fromLTWH(20, 64, 44, 12), _trazo(_cian.withValues(alpha: 0.8), 1.6));
-    final cuerpo = Path()
-      ..moveTo(22, 72)
-      ..cubicTo(22, 54, 30, 46, 42, 46)
-      ..cubicTo(54, 46, 62, 54, 62, 72)
-      ..close();
-    _pieza(c, cuerpo, const [Color(0xFF9CF6FF), Color(0xFF1E8BFF), Color(0xFF0A3FB0)], neon: _cian);
-    _pieza(c, _circ(42, 32, 11), const [Color(0xFFE6FDFF), Color(0xFF46D2FF), Color(0xFF0E5ED8)], neon: _cian);
-    final visor = RRect.fromRectAndRadius(const Rect.fromLTWH(33, 29, 18, 5), const Radius.circular(2.5));
-    c.drawRRect(
-        visor,
-        Paint()
-          ..color = _magenta
-          ..maskFilter = const MaskFilter.blur(BlurStyle.outer, 3));
-    c.drawRRect(visor, Paint()..color = _magenta);
-    const barras = [
-      (66.0, 56.0, Color(0xFF7CFF5B), Color(0xFF14A05A)),
-      (73.0, 46.0, Color(0xFFFFE15B), Color(0xFFF08A00)),
-      (80.0, 36.0, Color(0xFFFF8BD8), Color(0xFFD0108A)),
-    ];
-    for (final (x, top, a, b) in barras) {
-      _pieza(c, _rr(x, top, 5.5, 72 - top, 1.5), [a, b], prof: 3, neon: a);
-    }
-  }
-
-  /// INFORMES: tablilla clínica con ECG y cruz médica.
-  void _informes(Canvas c) {
-    _pieza(c, _rr(24, 20, 44, 56, 6), const [Color(0xFFD9B4FF), Color(0xFF8A3CF0), Color(0xFF4A12A8)], neon: _magenta);
-    _pieza(c, _rr(29, 27, 34, 44, 3), const [Color(0xFFFFFFFF), Color(0xFFDDE6FF)], prof: 1.5, brillo: false);
-    _pieza(c, _rr(37, 15, 18, 10, 3), const [Color(0xFFFFE9A8), Color(0xFFE0A100)], prof: 2.5);
-    final ecg = Path()
-      ..moveTo(32, 48)
-      ..lineTo(38, 48)
-      ..lineTo(41, 39)
-      ..lineTo(45, 57)
-      ..lineTo(49, 44)
-      ..lineTo(52, 48)
-      ..lineTo(60, 48);
-    c.drawPath(ecg, _trazo(const Color(0xFFFF2D6B), 4)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5));
-    c.drawPath(ecg, _trazo(const Color(0xFFFF2D6B), 2.6));
-    c.drawLine(const Offset(33, 62), const Offset(55, 62), _trazo(const Color(0xFFB9A4E8), 2.4));
-    final cruz = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-          Rect.fromCenter(center: const Offset(68, 66), width: 20, height: 7), const Radius.circular(2)))
-      ..addRRect(RRect.fromRectAndRadius(
-          Rect.fromCenter(center: const Offset(68, 66), width: 7, height: 20), const Radius.circular(2)));
-    _pieza(c, _circ(68, 66, 14), const [Color(0xFFFF8FA8), Color(0xFFE5143C), Color(0xFF9E0A26)],
-        neon: const Color(0xFFFF2D6B));
-    _pieza(c, cruz, const [Color(0xFFFFFFFF), Color(0xFFE8EEF8)], prof: 2, brillo: false);
-  }
-
-  /// SUPLEMENTACIÓN: bote, cápsula bicolor extruida y hoja bio.
-  void _suplementacion(Canvas c) {
-    _pieza(c, _rr(22, 34, 30, 40, 7), const [Color(0xFFFFD27A), Color(0xFFFF8A1E), Color(0xFFC24A00)],
-        neon: const Color(0xFFFFB02E));
-    _pieza(c, _rr(25, 22, 24, 12, 3), const [Color(0xFFFFFFFF), Color(0xFFB9C8DC)], prof: 2.5);
-    _pieza(c, _rr(26, 46, 22, 14, 3), const [Color(0xFFFFFFFF), Color(0xFFEAF2FF)], prof: 0.8, brillo: false);
-    c.drawLine(const Offset(30, 51), const Offset(44, 51), _trazo(const Color(0xFFFF8A1E), 2.4));
-    c.drawLine(const Offset(30, 56), const Offset(40, 56), _trazo(const Color(0xFF14A05A), 2.4));
+  static void _hoja(Canvas c, Offset o, double ang, double t, Color a, Color b) {
     c.save();
-    c.translate(66, 60);
-    c.rotate(-math.pi / 4);
-    final a = Path()
-      ..addRRect(RRect.fromRectAndCorners(const Rect.fromLTWH(-18, -7.5, 18, 15),
-          topLeft: const Radius.circular(7.5), bottomLeft: const Radius.circular(7.5)));
-    final b = Path()
-      ..addRRect(RRect.fromRectAndCorners(const Rect.fromLTWH(0, -7.5, 18, 15),
-          topRight: const Radius.circular(7.5), bottomRight: const Radius.circular(7.5)));
-    _pieza(c, a, const [Color(0xFFFF6B5B), Color(0xFFD0201A)], prof: 3, neon: const Color(0xFFFF4F6B));
-    _pieza(c, b, const [Color(0xFFFFFFFF), Color(0xFFC8D6E8)], prof: 3);
-    c.restore();
-    final hoja = Path()
-      ..moveTo(56, 34)
-      ..cubicTo(58, 18, 74, 13, 82, 15)
-      ..cubicTo(82, 27, 72, 39, 56, 34)
+    c.translate(o.dx, o.dy);
+    c.rotate(ang);
+    final p = Path()
+      ..moveTo(0, 0)
+      ..cubicTo(t * 0.25, -t * 0.45, t * 0.8, -t * 0.45, t, 0)
+      ..cubicTo(t * 0.8, t * 0.35, t * 0.25, t * 0.35, 0, 0)
       ..close();
-    _pieza(c, hoja, const [Color(0xFFC6FF8A), Color(0xFF22B04A)], prof: 2.5, neon: _bio);
-    c.drawLine(const Offset(58, 33), const Offset(77, 19), _trazo(const Color(0xFF0E7A30), 1.4));
+    _pieza(c, p, [a, b], prof: 1.5, neon: _bio.withValues(alpha: 0.6));
+    c.drawLine(Offset(t * 0.08, 0), Offset(t * 0.9, 0), _trazo(Color.lerp(b, Colors.black, 0.3)!, 0.9));
+    c.restore();
   }
 
-  /// DIETA ACTUAL: plato en perspectiva (elipse con canto) con ensalada.
-  void _dieta(Canvas c) {
-    final plato = Path()..addOval(const Rect.fromLTWH(14, 34, 72, 40));
-    _pieza(c, plato, const [Color(0xFFFFFFFF), Color(0xFFCFE0F0), Color(0xFF8FA8C4)], prof: 6, neon: _bio);
-    c.drawOval(const Rect.fromLTWH(24, 40, 52, 27), Paint()..color = const Color(0xFFEFF6FF));
-    c.drawOval(const Rect.fromLTWH(24, 40, 52, 27), _trazo(const Color(0xFFB4C8DC), 1.2));
-    void hoja(Offset o, double ang, Color a, Color b) {
+  // ------------------------------------------------------------ temas
+
+  /// PERFIL NUTRICIONAL: figura holográfica viva con hélice de ADN y orbes.
+  void _perfil(Canvas c) {
+    // Hélice de ADN detrás.
+    for (var i = 0; i < 9; i++) {
+      final y = 16.0 + i * 7;
+      final dx = math.sin(i * 0.8) * 9;
+      c.drawLine(Offset(66 - dx, y), Offset(66 + dx, y), _trazo(_cian.withValues(alpha: 0.6), 1.2));
+      c.drawCircle(Offset(66 - dx, y), 2, Paint()..color = const Color(0xFFFF7AD9));
+      c.drawCircle(Offset(66 + dx, y), 2, Paint()..color = _bio);
+    }
+    final cuerpo = Path()
+      ..moveTo(24, 80)
+      ..cubicTo(24, 58, 32, 50, 42, 50)
+      ..cubicTo(52, 50, 60, 58, 60, 80)
+      ..close();
+    _pieza(c, cuerpo, const [Color(0xFFC8FBFF), Color(0xFF38B8F2), Color(0xFF1050B8)], neon: _cian);
+    // Venas bio-digitales en el torso.
+    c.drawPath(
+        Path()
+          ..moveTo(42, 56)
+          ..lineTo(42, 76)
+          ..moveTo(42, 63)
+          ..lineTo(34, 70)
+          ..moveTo(42, 66)
+          ..lineTo(50, 72),
+        _trazo(_bio, 1.4));
+    c.drawCircle(const Offset(42, 60), 3, Paint()..color = const Color(0xFFFF6FA8));
+    _pieza(c, _circ(42, 36, 11), const [Color(0xFFF0FEFF), Color(0xFF6AD8FF), Color(0xFF1666D0)], neon: _cian);
+    // Brote en la cabeza (bio).
+    _hoja(c, const Offset(43, 26), -1.2, 10, const Color(0xFFC6FF8A), const Color(0xFF22B04A));
+    // Orbe de datos.
+    _pieza(c, _circ(22, 40, 5), const [Color(0xFFFFF4B8), Color(0xFFFFB02E)], prof: 1.5, neon: _oro);
+  }
+
+  /// INFORMES CLÍNICOS: tablilla-pergamino holográfica con latido y corazón
+  /// de cristal.
+  void _informes(Canvas c) {
+    final pergamino = Path()
+      ..moveTo(24, 22)
+      ..quadraticBezierTo(44, 16, 66, 22)
+      ..lineTo(66, 74)
+      ..quadraticBezierTo(44, 80, 24, 74)
+      ..close();
+    _pieza(c, pergamino, const [Color(0xFFFFFDF2), Color(0xFFEDE3FF), Color(0xFFB9A2F0)], neon: const Color(0xFFB98CFF));
+    // Rollos superior e inferior.
+    _pieza(c, _rr(20, 17, 50, 7, 3.5), const [Color(0xFFE6C8FF), Color(0xFF7B3CE0)], prof: 2);
+    _pieza(c, _rr(20, 72, 50, 7, 3.5), const [Color(0xFFE6C8FF), Color(0xFF7B3CE0)], prof: 2);
+    final ecg = Path()
+      ..moveTo(28, 44)
+      ..lineTo(35, 44)
+      ..lineTo(38, 35)
+      ..lineTo(42, 54)
+      ..lineTo(46, 40)
+      ..lineTo(49, 44)
+      ..lineTo(62, 44);
+    c.drawPath(ecg, _trazo(const Color(0xFFFF3D7F), 3.6)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+    c.drawPath(ecg, _trazo(const Color(0xFFFF3D7F), 2.2));
+    for (var i = 0; i < 2; i++) {
+      c.drawLine(Offset(30, 58.0 + i * 6), Offset(i == 0 ? 58 : 50, 58.0 + i * 6), _trazo(const Color(0xFF9C86D8), 1.8));
+    }
+    // Corazón de cristal flotando.
+    final corazon = Path()
+      ..moveTo(72, 70)
+      ..cubicTo(56, 60, 60, 46, 72, 52)
+      ..cubicTo(84, 46, 88, 60, 72, 70)
+      ..close();
+    _pieza(c, corazon, const [Color(0xFFFFC2D6), Color(0xFFFF3D6B), Color(0xFFA0103A)], neon: const Color(0xFFFF3D7F));
+  }
+
+  /// SUPLEMENTACIÓN: matraz alquímico con elixir luminoso, cápsulas que
+  /// flotan y brote en el tapón.
+  void _suplementacion(Canvas c) {
+    final matraz = Path()
+      ..moveTo(42, 22)
+      ..lineTo(58, 22)
+      ..lineTo(58, 40)
+      ..quadraticBezierTo(76, 52, 72, 68)
+      ..quadraticBezierTo(68, 82, 50, 82)
+      ..quadraticBezierTo(32, 82, 28, 68)
+      ..quadraticBezierTo(24, 52, 42, 40)
+      ..close();
+    _pieza(c, matraz, const [Color(0xFFE8FBFF), Color(0xFF9ADCF0), Color(0xFF3C8CB0)], prof: 2.5, neon: _cian);
+    // Elixir.
+    final elixir = Path()
+      ..moveTo(29, 62)
+      ..quadraticBezierTo(50, 56, 71, 62)
+      ..quadraticBezierTo(70, 80, 50, 80)
+      ..quadraticBezierTo(30, 80, 29, 62)
+      ..close();
+    c.drawPath(
+        elixir,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFFFE07A), Color(0xFFFF8A1E), Color(0xFFD0400A)],
+          ).createShader(const Rect.fromLTWH(29, 56, 42, 24)));
+    for (final (x, y, r) in const [(40.0, 70.0, 2.4), (52.0, 66.0, 1.8), (60.0, 73.0, 2.0)]) {
+      c.drawCircle(Offset(x, y), r, Paint()..color = Colors.white.withValues(alpha: 0.75));
+    }
+    // Tapón de corcho y brote.
+    _pieza(c, _rr(40, 15, 20, 9, 2.5), const [Color(0xFFE8B98A), Color(0xFF8A5530)], prof: 2);
+    _hoja(c, const Offset(50, 15), -1.9, 12, const Color(0xFFC6FF8A), const Color(0xFF22B04A));
+    _hoja(c, const Offset(51, 15), -0.7, 10, const Color(0xFFB8FF8A), const Color(0xFF2AA84A));
+    // Cápsulas flotando.
+    void capsula(Offset o, double ang) {
       c.save();
       c.translate(o.dx, o.dy);
       c.rotate(ang);
-      final p = Path()
-        ..moveTo(0, 0)
-        ..cubicTo(5, -9, 16, -9, 20, 0)
-        ..cubicTo(16, 7, 5, 7, 0, 0)
-        ..close();
-      _pieza(c, p, [a, b], prof: 2.5, brillo: false);
+      _pieza(
+          c,
+          Path()
+            ..addRRect(RRect.fromRectAndCorners(const Rect.fromLTWH(-8, -4, 8, 8),
+                topLeft: const Radius.circular(4), bottomLeft: const Radius.circular(4))),
+          const [Color(0xFFFF8A7A), Color(0xFFD0201A)],
+          prof: 1.5);
+      _pieza(
+          c,
+          Path()
+            ..addRRect(RRect.fromRectAndCorners(const Rect.fromLTWH(0, -4, 8, 8),
+                topRight: const Radius.circular(4), bottomRight: const Radius.circular(4))),
+          const [Color(0xFFFFFFFF), Color(0xFFC8D6E8)],
+          prof: 1.5);
       c.restore();
     }
 
-    hoja(const Offset(28, 52), -0.4, const Color(0xFFC6FF6B), const Color(0xFF1E9E1A));
-    hoja(const Offset(36, 46), 0.3, const Color(0xFF9BF23C), const Color(0xFF16801A));
-    hoja(const Offset(40, 58), -0.1, const Color(0xFFB8FF8A), const Color(0xFF2AA84A));
-    _pieza(c, _circ(62, 48, 7.5), const [Color(0xFFFFB0A0), Color(0xFFF0301E), Color(0xFFA81408)], prof: 3);
-    _pieza(c, Path()..addOval(Rect.fromCenter(center: const Offset(62, 60), width: 17, height: 11)),
-        const [Color(0xFFFFFFFF), Color(0xFFE6EEF6)], prof: 2, brillo: false);
-    c.drawCircle(const Offset(62, 60), 3.6, Paint()..color = const Color(0xFFFFC21E));
-    for (final (x, h) in const [(40.0, 14.0), (50.0, 20.0), (60.0, 12.0)]) {
-      c.drawLine(Offset(x, 32), Offset(x, 32 - h), _trazo(_cian.withValues(alpha: 0.55), 1.6));
-      c.drawCircle(Offset(x, 32 - h), 1.8, Paint()..color = _cian);
+    capsula(const Offset(20, 40), -0.6);
+    capsula(const Offset(82, 36), 0.7);
+  }
+
+  /// DIETA ACTUAL: cuenco de cerámica con ensalada viva y vapor de luz.
+  void _dieta(Canvas c) {
+    // Hojas de ensalada sobresaliendo.
+    _hoja(c, const Offset(30, 52), -0.9, 18, const Color(0xFFC6FF6B), const Color(0xFF1E9E1A));
+    _hoja(c, const Offset(46, 50), -1.6, 16, const Color(0xFF9BF23C), const Color(0xFF16801A));
+    _hoja(c, const Offset(56, 54), -2.4, 18, const Color(0xFFB8FF8A), const Color(0xFF2AA84A));
+    _pieza(c, _circ(62, 48, 6.5), const [Color(0xFFFFB0A0), Color(0xFFF0301E), Color(0xFFA81408)], prof: 2);
+    _pieza(c, _circ(38, 46, 5), const [Color(0xFFFFF2A8), Color(0xFFFFB000)], prof: 2);
+    // Cuenco.
+    final cuenco = Path()
+      ..moveTo(20, 56)
+      ..lineTo(80, 56)
+      ..quadraticBezierTo(78, 80, 50, 80)
+      ..quadraticBezierTo(22, 80, 20, 56)
+      ..close();
+    _pieza(c, cuenco, const [Color(0xFFFFFFFF), Color(0xFF9FE8D8), Color(0xFF2A9C8A)], neon: _bio);
+    c.drawOval(const Rect.fromLTWH(20, 52, 60, 8), Paint()..color = const Color(0xFF1E7A3A));
+    c.drawOval(const Rect.fromLTWH(20, 52, 60, 8), _trazo(const Color(0xFFE6FFF6), 1.6));
+    // Grabado bio en el cuenco.
+    c.drawPath(
+        Path()
+          ..moveTo(32, 68)
+          ..quadraticBezierTo(50, 74, 68, 68),
+        _trazo(_bio, 1.4));
+    // Vapor de luz.
+    for (final x in const [40.0, 52.0, 62.0]) {
+      c.drawPath(
+          Path()
+            ..moveTo(x, 40)
+            ..quadraticBezierTo(x - 4, 32, x, 26)
+            ..quadraticBezierTo(x + 4, 20, x, 14),
+          _trazo(_cian.withValues(alpha: 0.6), 1.6));
     }
   }
 
-  /// MIS DIETAS: recetario abierto con cubiertos y destello.
+  /// MIS DIETAS: libro de recetas encantado, abierto, con runas de cubiertos.
   void _misDietas(Canvas c) {
     final tapa = Path()
-      ..moveTo(14, 34)
-      ..quadraticBezierTo(32, 26, 50, 34)
-      ..quadraticBezierTo(68, 26, 86, 34)
-      ..lineTo(86, 74)
-      ..quadraticBezierTo(68, 66, 50, 74)
-      ..quadraticBezierTo(32, 66, 14, 74)
+      ..moveTo(14, 54)
+      ..quadraticBezierTo(32, 46, 50, 54)
+      ..quadraticBezierTo(68, 46, 86, 54)
+      ..lineTo(86, 78)
+      ..quadraticBezierTo(68, 70, 50, 80)
+      ..quadraticBezierTo(32, 70, 14, 78)
       ..close();
-    _pieza(c, tapa, const [Color(0xFFFF8FDA), Color(0xFFE0179A), Color(0xFF8A0A5E)], prof: 5, neon: _magenta);
+    _pieza(c, tapa, const [Color(0xFFFF9EE0), Color(0xFFD0178E), Color(0xFF6E0A4C)], prof: 4, neon: const Color(0xFFFF6FD8));
     final izq = Path()
-      ..moveTo(18, 35)
-      ..quadraticBezierTo(33, 29, 48, 36)
-      ..lineTo(48, 70)
-      ..quadraticBezierTo(33, 64, 18, 69)
+      ..moveTo(17, 54)
+      ..quadraticBezierTo(33, 48, 48, 55)
+      ..lineTo(48, 76)
+      ..quadraticBezierTo(33, 69, 17, 74)
       ..close();
     final der = Path()
-      ..moveTo(52, 36)
-      ..quadraticBezierTo(67, 29, 82, 35)
-      ..lineTo(82, 69)
-      ..quadraticBezierTo(67, 64, 52, 70)
+      ..moveTo(52, 55)
+      ..quadraticBezierTo(67, 48, 83, 54)
+      ..lineTo(83, 74)
+      ..quadraticBezierTo(67, 69, 52, 76)
       ..close();
-    _pieza(c, izq, const [Color(0xFFFFFFFF), Color(0xFFFFE3F4)], prof: 1.2, brillo: false);
-    _pieza(c, der, const [Color(0xFFFFFFFF), Color(0xFFFFE3F4)], prof: 1.2, brillo: false);
+    _pieza(c, izq, const [Color(0xFFFFFDF2), Color(0xFFFFE8F4)], prof: 1, brillo: false);
+    _pieza(c, der, const [Color(0xFFFFFDF2), Color(0xFFFFE8F4)], prof: 1, brillo: false);
     for (var i = 0; i < 3; i++) {
-      final y = 44.0 + i * 8;
-      c.drawLine(Offset(57, y), Offset(i.isEven ? 77 : 71, y - 1.5), _trazo(const Color(0xFFF2A6D4), 2.2));
+      c.drawLine(Offset(56, 60.0 + i * 5), Offset(i.isEven ? 78 : 72, 59.0 + i * 5), _trazo(const Color(0xFFE79AC8), 1.6));
     }
-    c.drawLine(const Offset(27, 42), const Offset(27, 64), _trazo(const Color(0xFF14A05A), 2.6));
+    c.drawLine(const Offset(24, 60), const Offset(42, 66), _trazo(const Color(0xFFE79AC8), 1.6));
+    // Magia saliendo del libro: tenedor y cuchara flotando con estela.
+    c.drawPath(
+        Path()
+          ..moveTo(50, 52)
+          ..quadraticBezierTo(36, 40, 34, 22)
+          ..moveTo(50, 52)
+          ..quadraticBezierTo(64, 40, 66, 22),
+        _trazo(_oro.withValues(alpha: 0.7), 1.6)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5));
+    c.save();
+    c.translate(34, 30);
+    c.rotate(-0.35);
+    _pieza(c, _rr(-1.5, -4, 3, 20, 1.5), const [Color(0xFFE8FFF2), Color(0xFF2AA84A)], prof: 1.5, neon: _bio);
     for (final dx in [-3.5, 0.0, 3.5]) {
-      c.drawLine(Offset(27 + dx, 40), Offset(27 + dx, 47), _trazo(const Color(0xFF14A05A), 1.8));
+      _pieza(c, _rr(dx - 1, -12, 2, 9, 1), const [Color(0xFFE8FFF2), Color(0xFF2AA84A)], prof: 1);
     }
-    c.drawOval(Rect.fromCenter(center: const Offset(39, 45), width: 8, height: 10),
-        Paint()..color = const Color(0xFFFF8A1E));
-    c.drawLine(const Offset(39, 49), const Offset(39, 64), _trazo(const Color(0xFFFF8A1E), 2.6));
+    c.restore();
+    c.save();
+    c.translate(66, 30);
+    c.rotate(0.35);
+    _pieza(c, Path()..addOval(Rect.fromCenter(center: const Offset(0, -6), width: 9, height: 12)),
+        const [Color(0xFFFFE6B8), Color(0xFFFF8A1E)], prof: 1.5, neon: _oro);
+    _pieza(c, _rr(-1.5, 0, 3, 16, 1.5), const [Color(0xFFFFE6B8), Color(0xFFFF8A1E)], prof: 1.5);
+    c.restore();
+    // Destello.
     final estrella = Path();
     for (var i = 0; i < 8; i++) {
-      final r = i.isEven ? 9.0 : 3.0;
+      final r = i.isEven ? 6.0 : 2.0;
       final a = i * math.pi / 4 - math.pi / 2;
-      final p = Offset(76 + r * math.cos(a), 20 + r * math.sin(a));
+      final p = Offset(50 + r * math.cos(a), 18 + r * math.sin(a));
       if (i == 0) {
         estrella.moveTo(p.dx, p.dy);
       } else {
@@ -415,100 +439,105 @@ class PintorIconoBarra extends CustomPainter {
       }
     }
     estrella.close();
-    _pieza(c, estrella, const [Color(0xFFFFF7A8), Color(0xFFFFC21E)],
-        prof: 1.5, neon: const Color(0xFFFFE15B), brillo: false);
+    c.drawPath(estrella, Paint()..color = _oro);
   }
 
-  /// EVOLUCIÓN: columnas isométricas crecientes y flecha de neón.
+  /// EVOLUCIÓN Y PROGRESO: cristales que crecen en escalera, enredadera que
+  /// trepa y hoja-flecha que apunta hacia arriba.
   void _evolucion(Canvas c) {
-    const cols = [(20.0, 62.0), (34.0, 52.0), (48.0, 42.0), (62.0, 32.0)];
-    for (final (x, top) in cols) {
-      final lado = Path()
-        ..moveTo(x + 10, top)
-        ..lineTo(x + 14, top - 4)
-        ..lineTo(x + 14, 70)
-        ..lineTo(x + 10, 74)
+    const cristales = [(22.0, 64.0), (36.0, 54.0), (50.0, 42.0), (64.0, 30.0)];
+    for (final (x, top) in cristales) {
+      final p = Path()
+        ..moveTo(x, 80)
+        ..lineTo(x, top + 6)
+        ..lineTo(x + 6, top)
+        ..lineTo(x + 12, top + 6)
+        ..lineTo(x + 12, 80)
         ..close();
-      c.drawPath(lado, Paint()..color = const Color(0xFF064A46));
-      final techo = Path()
-        ..moveTo(x, top)
-        ..lineTo(x + 4, top - 4)
-        ..lineTo(x + 14, top - 4)
-        ..lineTo(x + 10, top)
-        ..close();
-      c.drawPath(techo, Paint()..color = const Color(0xFFB8FFF4));
-      _pieza(c, _rr(x, top, 10, 74 - top, 0.5), const [Color(0xFF9CFFF0), Color(0xFF16C8B4), Color(0xFF07605C)],
-          prof: 0, neon: const Color(0xFF2EE6D0));
+      _pieza(c, p, const [Color(0xFFD6FFFA), Color(0xFF2EE6D0), Color(0xFF087A70)], prof: 0, neon: const Color(0xFF2EE6D0));
+      c.drawLine(Offset(x + 6, top + 1), Offset(x + 6, 79), _trazo(Colors.white.withValues(alpha: 0.5), 1));
     }
-    final flecha = Path()
-      ..moveTo(16, 56)
-      ..lineTo(36, 40)
-      ..lineTo(48, 48)
-      ..lineTo(72, 24);
-    c.drawPath(flecha.shift(const Offset(0, 3)), _trazo(const Color(0xAA000814), 7));
-    c.drawPath(flecha, _trazo(const Color(0xFFFFB02E), 7)..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
-    c.drawPath(flecha, _trazo(const Color(0xFFFFB02E), 5.5));
-    c.drawPath(flecha, _trazo(const Color(0xFFFFF0C2), 1.8));
+    // Enredadera que trepa por los cristales.
+    final vid = Path()
+      ..moveTo(18, 78)
+      ..cubicTo(30, 70, 32, 60, 42, 56)
+      ..cubicTo(52, 52, 54, 42, 62, 36)
+      ..lineTo(76, 22);
+    c.drawPath(vid, _trazo(const Color(0xFF0E5A2A), 4));
+    c.drawPath(vid, _trazo(const Color(0xFF6CFF8A), 2.2));
+    _hoja(c, const Offset(30, 68), -2.2, 9, const Color(0xFFC6FF8A), const Color(0xFF22B04A));
+    _hoja(c, const Offset(50, 50), -0.4, 9, const Color(0xFFC6FF8A), const Color(0xFF22B04A));
+    // Hoja-flecha dorada.
     final punta = Path()
-      ..moveTo(82, 14)
-      ..lineTo(79, 33)
-      ..lineTo(63, 17)
+      ..moveTo(84, 12)
+      ..quadraticBezierTo(84, 26, 80, 32)
+      ..lineTo(64, 16)
+      ..quadraticBezierTo(70, 12, 84, 12)
       ..close();
-    _pieza(c, punta, const [Color(0xFFFFF0C2), Color(0xFFFF8A00)], prof: 2.5, neon: const Color(0xFFFFB02E));
+    _pieza(c, punta, const [Color(0xFFFFF4C2), Color(0xFFFFB02E), Color(0xFFC06A00)], prof: 2, neon: _oro);
   }
 
-  /// LISTA DE LA COMPRA: carrito con productos frescos.
+  /// LISTA DE LA COMPRA: cesta tejida con frutas y verduras luminosas.
   void _compra(Canvas c) {
-    _pieza(c, _circ(40, 46, 9), const [Color(0xFFFFB0A0), Color(0xFFE5143C)], prof: 2.5);
-    _pieza(c, _circ(56, 44, 9), const [Color(0xFFD8FF8A), Color(0xFF1E9E1A)], prof: 2.5);
+    _pieza(c, _circ(38, 50, 9), const [Color(0xFFFFB0A0), Color(0xFFE5143C)], prof: 2);
+    _pieza(c, _circ(58, 48, 10), const [Color(0xFFD8FF8A), Color(0xFF1E9E1A)], prof: 2);
+    _hoja(c, const Offset(48, 42), -1.4, 14, const Color(0xFFC6FF8A), const Color(0xFF22B04A));
     final cesta = Path()
-      ..moveTo(24, 50)
-      ..lineTo(80, 50)
-      ..lineTo(73, 70)
-      ..lineTo(31, 70)
+      ..moveTo(20, 56)
+      ..lineTo(80, 56)
+      ..lineTo(72, 80)
+      ..lineTo(28, 80)
       ..close();
-    _pieza(c, cesta, const [Color(0xFF8FD0FF), Color(0xFF1E6EF0), Color(0xFF0A2E9E)], prof: 4, neon: _cian);
-    for (var x = 38.0; x < 74; x += 9) {
-      c.drawLine(Offset(x, 54), Offset(x - 1, 66), _trazo(Colors.white.withValues(alpha: 0.6), 1.8));
+    _pieza(c, cesta, const [Color(0xFFFFE0A8), Color(0xFFD08A3A), Color(0xFF7A4A1A)], neon: _oro);
+    for (var y = 62.0; y < 80; y += 6) {
+      c.drawLine(Offset(24, y), Offset(76, y), _trazo(const Color(0xFF7A4A1A), 1.2));
     }
     c.drawPath(
         Path()
-          ..moveTo(14, 38)
-          ..lineTo(23, 38)
-          ..lineTo(31, 70),
-        _trazo(const Color(0xFFDCE6F2), 3.4));
-    for (final x in [36.0, 68.0]) {
-      _pieza(c, _circ(x, 78, 5), const [Color(0xFFFFFFFF), Color(0xFF7A8CA8)], prof: 2, neon: _cian);
-    }
+          ..moveTo(26, 56)
+          ..quadraticBezierTo(50, 22, 74, 56),
+        _trazo(const Color(0xFF9A6A2A), 3));
   }
 
-  /// INICIO: casa-núcleo con tejado bio y puerta de energía.
+  /// INICIO: casa-cúpula de cristal con tejado vivo y puerta de luz.
   void _inicio(Canvas c) {
-    final casa = Path()
-      ..moveTo(50, 16)
-      ..lineTo(82, 44)
-      ..lineTo(74, 44)
-      ..lineTo(74, 74)
-      ..lineTo(26, 74)
-      ..lineTo(26, 44)
-      ..lineTo(18, 44)
+    final cupula = Path()
+      ..moveTo(22, 80)
+      ..lineTo(22, 52)
+      ..quadraticBezierTo(22, 22, 50, 20)
+      ..quadraticBezierTo(78, 22, 78, 52)
+      ..lineTo(78, 80)
       ..close();
-    _pieza(c, casa, const [Color(0xFFB8FBFF), Color(0xFF2A8BFF), Color(0xFF0E3478)], prof: 6, neon: _cian);
+    _pieza(c, cupula, const [Color(0xFFE6FCFF), Color(0xFF6AC8F0), Color(0xFF1A5AA8)], neon: _cian);
+    // Nervios geodésicos.
     c.drawPath(
         Path()
-          ..moveTo(18, 44)
-          ..lineTo(50, 16)
-          ..lineTo(82, 44),
-        _trazo(_bio, 2.4));
-    final puerta = _rr(43, 54, 14, 20, 3);
+          ..moveTo(50, 20)
+          ..lineTo(50, 52)
+          ..moveTo(28, 38)
+          ..lineTo(72, 38)
+          ..moveTo(23, 54)
+          ..lineTo(77, 54),
+        _trazo(Colors.white.withValues(alpha: 0.55), 1.2));
+    // Tejado vivo: hojas sobre la cúpula.
+    _hoja(c, const Offset(50, 22), -2.6, 14, const Color(0xFFC6FF8A), const Color(0xFF22B04A));
+    _hoja(c, const Offset(50, 22), -0.5, 14, const Color(0xFFB8FF8A), const Color(0xFF2AA84A));
+    // Puerta de luz.
+    final puerta = Path()
+      ..moveTo(42, 80)
+      ..lineTo(42, 66)
+      ..quadraticBezierTo(50, 56, 58, 66)
+      ..lineTo(58, 80)
+      ..close();
     c.drawPath(
         puerta,
         Paint()
-          ..color = const Color(0xFFFFB02E)
+          ..color = _oro
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
-    _pieza(c, puerta, const [Color(0xFFFFF0C2), Color(0xFFFFB02E)], prof: 0, brillo: false);
-    _pieza(c, _rr(31, 50, 8, 8, 1.5), const [Color(0xFFE6FDFF), Color(0xFF3FF4FF)], prof: 1, brillo: false);
-    _pieza(c, _rr(61, 50, 8, 8, 1.5), const [Color(0xFFE6FDFF), Color(0xFF3FF4FF)], prof: 1, brillo: false);
+    _pieza(c, puerta, const [Color(0xFFFFF6D0), Color(0xFFFFB02E)], prof: 0, brillo: false);
+    // Ventanas redondas.
+    _pieza(c, _circ(32, 64, 4), const [Color(0xFFFFF6D0), Color(0xFFFFC94A)], prof: 0, brillo: false);
+    _pieza(c, _circ(68, 64, 4), const [Color(0xFFFFF6D0), Color(0xFFFFC94A)], prof: 0, brillo: false);
   }
 
   @override

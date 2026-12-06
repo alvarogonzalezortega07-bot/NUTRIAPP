@@ -175,34 +175,26 @@ class _Elemento extends StatelessWidget {
       selected: activa,
       label: c.etiquetaCorta,
       excludeSemantics: true,
+      // Sin recuadro: al pulsar solo aparece el color de la carpeta como halo
+      // de luz detrás del icono (y en el título); la onda táctil es circular.
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        customBorder: const CircleBorder(),
+        splashColor: c.colorClaro.withValues(alpha: 0.30),
+        highlightColor: Colors.transparent,
         onTap: alPulsar,
-        child: AnimatedContainer(
+        child: AnimatedScale(
           duration: const Duration(milliseconds: 220),
-          margin: const EdgeInsets.symmetric(vertical: 4),
-          decoration: activa
-              ? BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  color: c.colorClaro.withValues(alpha: 0.18),
-                  border: Border.all(color: c.colorClaro, width: 1.4),
-                  boxShadow: [BoxShadow(color: c.colorClaro.withValues(alpha: 0.55), blurRadius: 10)],
-                )
-              : null,
+          curve: Curves.easeOutBack,
+          scale: activa ? 1.08 : 1.0,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Icono propio, colorido y luminoso, ligado al contenido de la
-              // carpeta, sobre una tesela de cristal oscuro de su color (los
-              // colores del icono resaltan). Vectorial: sin imágenes que
-              // decodificar y nítido a cualquier tamaño.
-              // Insignia 2.5D bio-cyberpunk (estilo interfaz de videojuego):
-              // el propio icono trae su placa, canto, neón y brillo.
+              // Icono ilustrado 2.5D (fantasía científica bio-digital).
               SizedBox(
                 key: Key('icono_barra_${c.name}'),
-                height: alto * 0.58,
-                width: alto * 0.58,
-                child: IconoBarraColor(carpeta: c, tamano: alto * 0.58, activo: activa),
+                height: alto * 0.62,
+                width: alto * 0.62,
+                child: IconoBarraColor(carpeta: c, tamano: alto * 0.62, activo: activa),
               ),
               const SizedBox(height: 2),
               Flexible(
@@ -216,9 +208,12 @@ class _Elemento extends StatelessWidget {
                     fontFamily: 'Montserrat',
                     fontSize: (alto * 0.118).clamp(8.0, 11.5),
                     height: 1.05,
-                    color: Colors.white,
+                    color: activa ? Color.lerp(c.colorClaro, Colors.white, 0.35) : Colors.white,
                     fontWeight: FontWeight.w800,
-                    shadows: const [Shadow(color: Color(0xCC000814), blurRadius: 3)],
+                    shadows: [
+                      const Shadow(color: Color(0xCC000814), blurRadius: 3),
+                      if (activa) Shadow(color: c.colorClaro, blurRadius: 8),
+                    ],
                   ),
                 ),
               ),
