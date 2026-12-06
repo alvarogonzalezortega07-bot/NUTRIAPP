@@ -75,10 +75,10 @@ class PintorIconoBarra extends CustomPainter {
         r,
         Paint()
           ..shader = RadialGradient(colors: [
-            _color.withValues(alpha: 0.75),
-            _color.withValues(alpha: 0.28),
+            _color.withValues(alpha: 0.95),
+            _color.withValues(alpha: 0.45),
             _color.withValues(alpha: 0),
-          ], stops: const [0, 0.5, 1])
+          ], stops: const [0, 0.55, 1])
               .createShader(r));
   }
 
