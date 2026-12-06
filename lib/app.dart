@@ -110,7 +110,9 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     // Mientras usas la app también busca versiones nuevas: así la nueva se
     // descarga en segundo plano y queda instalada en cuanto sales.
     if (a.fase != FaseActualizacion.desactivada) {
-      _temporizador = Timer.periodic(const Duration(minutes: 5), (_) => a.comprobar());
+      // Cada 15 min (antes 5): al abrir/volver ya se comprueba y Android lo
+      // hace cada 30 min en segundo plano; menos consultas de red y batería.
+      _temporizador = Timer.periodic(const Duration(minutes: 15), (_) => a.comprobar());
     }
   }
 
@@ -135,6 +137,27 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   /// hoy aún no hay, avisos reprogramados según Ajustes y el plan vigente, e
   /// importación de Health Connect si está conectada. Nunca bloquea la app.
   Future<void> _mantenimiento() async {
+    // Una sola pasada a la vez y como mucho cada 10 min: al alternar entre
+    // apps no se repiten la copia, la reprogramación de avisos y Health
+    // Connect en cada vuelta (eran trabajos duplicados al volver).
+    final ahora = DateTime.now();
+    if (_manteniendo ||
+        (_ultimoMantenimiento != null && ahora.difference(_ultimoMantenimiento!) < const Duration(minutes: 10))) {
+      return;
+    }
+    _manteniendo = true;
+    _ultimoMantenimiento = ahora;
+    try {
+      await _mantenimientoSinLimite();
+    } finally {
+      _manteniendo = false;
+    }
+  }
+
+  bool _manteniendo = false;
+  DateTime? _ultimoMantenimiento;
+
+  Future<void> _mantenimientoSinLimite() async {
     final d = widget.dependencias;
     try {
       if (d.ajustes.general.value.copiaDiaria) await d.instantaneas.diariaSiToca();

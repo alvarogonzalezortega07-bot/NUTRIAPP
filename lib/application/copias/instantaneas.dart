@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:cryptography/cryptography.dart';
+import 'package:cryptography/dart.dart';
 
 import 'servicio_copias.dart';
 
@@ -141,11 +141,26 @@ class EstadoInstantaneas {
 /// verificadas y con retención (30 días completos + una por mes durante
 /// 12 meses). «Realizar copia ahora» crea una al momento.
 class ServicioInstantaneas {
-  ServicioInstantaneas({required this.datos, required this.destino, this.reloj = DateTime.now});
+  ServicioInstantaneas({required this.datos, required this.destino, this.reloj = DateTime.now, this.ejecutor});
 
   final AlmacenDocumentos datos;
   final AlmacenInstantaneas destino;
   final DateTime Function() reloj;
+
+  /// Dónde se serializa y se calcula la huella del paquete (todos los
+  /// documentos): en la app, en otro isolate para que la copia diaria al
+  /// abrir no congele la interfaz; en las pruebas, en línea.
+  final Future<R> Function<R>(R Function() trabajo)? ejecutor;
+
+  Future<R> _ejecutar<R>(R Function() trabajo) async {
+    final e = ejecutor;
+    if (e == null) return trabajo();
+    try {
+      return await e(trabajo);
+    } on Object {
+      return trabajo();
+    }
+  }
 
   static const diasCompletos = 30;
   static const mesesMensuales = 12;
@@ -153,8 +168,6 @@ class ServicioInstantaneas {
 
   /// Documentos internos que no forman parte de los datos del usuario.
   static const internos = {'meta_copias', _estado};
-
-  final _sha = Sha256();
 
   Future<EstadoInstantaneas> estado() async => EstadoInstantaneas.deJson(await datos.leer(_estado));
 
@@ -171,8 +184,7 @@ class ServicioInstantaneas {
     return '${d(f.year, 4)}${d(f.month)}${d(f.day)}-${d(f.hour)}${d(f.minute)}${d(f.second)}${d(f.millisecond, 3)}';
   }
 
-  Future<String> _huella(List<int> b) async =>
-      (await _sha.hash(b)).bytes.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+  Future<String> _huella(List<int> b) => _ejecutar(() => _hexSha256(b));
 
   /// Contenido canónico (claves ordenadas) para que la huella sea estable.
   static Object? _canonico(Object? v) {
@@ -194,15 +206,8 @@ class ServicioInstantaneas {
         if (internos.contains(n)) continue;
         docs[n] = await datos.leer(n);
       }
-      final claro = utf8.encode(jsonEncode(_canonico({
-        'app': 'NUTRIAPP',
-        'formato': 1,
-        'creada': ahora.toIso8601String(),
-        'propietario': Instantanea.propietarioLocal,
-        'documentos': docs,
-      })));
-      final huella = await _huella(claro);
-      final comprimido = Uint8List.fromList(claro);
+      final creada = ahora.toIso8601String();
+      final (comprimido, huella) = await _ejecutar(() => _empaquetar(docs, creada));
       var id = _id(ahora);
       final existentes = {for (final i in await destino.indice()) i.id};
       var n = 1;
@@ -317,3 +322,21 @@ class ServicioInstantaneas {
     await destino.guardarIndice(todas.where((i) => conservar.contains(i.id)).toList());
   }
 }
+
+/// SHA-256 en hexadecimal, síncrono (apto para otro isolate).
+String _hexSha256(List<int> b) =>
+    DartSha256().hashSync(b).bytes.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+
+/// Serializa los documentos de forma canónica y calcula su huella. Solo
+/// datos puros: se puede ejecutar en otro isolate.
+(Uint8List, String) _empaquetar(Map<String, Object?> docs, String creada) {
+  final claro = Uint8List.fromList(utf8.encode(jsonEncode(ServicioInstantaneas._canonico({
+    'app': 'NUTRIAPP',
+    'formato': 1,
+    'creada': creada,
+    'propietario': Instantanea.propietarioLocal,
+    'documentos': docs,
+  }))));
+  return (claro, _hexSha256(claro));
+}
+

@@ -262,7 +262,8 @@ Dependencias crearDependencias() {
     ajustes: ServicioAjustes(repoAjustes),
     sistema: kIsWeb ? null : const SistemaAndroid(),
     red: kIsWeb ? null : RedAndroid().estado,
-    instantaneas: ServicioInstantaneas(datos: documentos, destino: instantaneas),
+    instantaneas: ServicioInstantaneas(
+        datos: documentos, destino: instantaneas, ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo)),
     registro: registro,
     planificadorAvisos: kIsWeb ? PlanificadorAvisosMemoria(concedido: false) : const PlanificadorAvisosAndroid(),
     fuenteSalud: kIsWeb ? const FuenteSaludNula() : const FuenteSaludAndroid(),

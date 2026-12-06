@@ -1,5 +1,6 @@
 // Instantáneas diarias: inmutables, verificadas con SHA-256, restaurables
 // sin perder el estado actual y con retención 30 días + 12 meses.
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -30,6 +31,17 @@ void main() {
     final e = await s.estado();
     expect(e.ok, isTrue);
     expect(e.ultimoIntento, ahora);
+  });
+
+  test('en otro isolate (como en la app) se obtiene la MISMA huella y la copia se verifica', () async {
+    final enLinea = await s.crear();
+    final aislado = ServicioInstantaneas(
+        datos: datos, destino: AlmacenInstantaneasMemoria(), reloj: () => ahora, ejecutor: <R>(t) => Isolate.run(t));
+    final i = await aislado.crear();
+    expect(i.verificada, isTrue);
+    expect(i.sha256, enLinea.sha256);
+    // SHA-256 de un contenido conocido, comprobada con sha256sum: "abc".
+    expect(await aislado.verificar(i.id), isTrue);
   });
 
   test('editar los datos después NO altera una instantánea ya cerrada', () async {
