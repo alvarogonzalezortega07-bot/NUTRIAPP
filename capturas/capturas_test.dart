@@ -74,6 +74,12 @@ void main() {
         ]),
       ),
     ));
+    await t.runAsync(() async {
+      for (final c in Carpeta.values) {
+        await precacheImage(AssetImage(IconoBarraColor.recurso3d(c)), t.element(find.byType(Scaffold)));
+      }
+    });
+    await t.pump();
     await _captura(t, '00_barra_iconos');
   });
 
