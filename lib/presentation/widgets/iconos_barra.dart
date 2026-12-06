@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
 
-/// Iconos PROPIOS de la barra inferior (incluido INICIO) en estilo ilustrado
+/// Iconos de la barra inferior (incluido INICIO) en 3D: renders de Blender
+/// (herramientas/iconos3d/barra3d.py → assets/barra3d). Debajo, la versión
+/// vectorial 2.5D de respaldo con el mismo diseño, en estilo ilustrado
 /// de fantasía científica bio-digital en 2.5D: cada tema (el título de su
 /// carpeta) se dibuja como un objeto con volumen sobre un islote flotante de
 /// musgo y cristal con raíces luminosas y esporas. SIN recuadro ni placa: el
@@ -17,11 +19,54 @@ class IconoBarraColor extends StatelessWidget {
   final double tamano;
   final bool activo;
 
+  /// Render 3D (Blender/Cycles) del icono, 256 px con fondo transparente.
+  static String recurso3d(Carpeta c) => 'assets/barra3d/${c.name}.png';
+
   @override
-  Widget build(BuildContext context) => SizedBox.square(
-        dimension: tamano,
-        child: CustomPaint(painter: PintorIconoBarra(carpeta, activo: activo)),
-      );
+  Widget build(BuildContext context) {
+    final px = (tamano * MediaQuery.devicePixelRatioOf(context)).round().clamp(32, 256);
+    return SizedBox.square(
+      dimension: tamano,
+      child: Stack(fit: StackFit.expand, children: [
+        // Halo del color de la carpeta solo en el acceso pulsado (sin bordes).
+        if (activo) CustomPaint(painter: _PintorAura(_colorDe(carpeta))),
+        Image.asset(
+          recurso3d(carpeta),
+          key: Key('icono3d_${carpeta.name}'),
+          fit: BoxFit.contain,
+          cacheWidth: px,
+          filterQuality: FilterQuality.medium,
+          gaplessPlayback: true,
+          // Si faltara el render, se dibuja la versión vectorial 2.5D.
+          errorBuilder: (c, e, s) => CustomPaint(painter: PintorIconoBarra(carpeta)),
+        ),
+      ]),
+    );
+  }
+
+  static Color _colorDe(Carpeta c) => c == Carpeta.inicio ? const Color(0xFF3FD8FF) : c.colorClaro;
+}
+
+class _PintorAura extends CustomPainter {
+  _PintorAura(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size s) {
+    final r = Rect.fromCenter(center: s.center(Offset.zero), width: s.width * 1.12, height: s.height * 1.04);
+    canvas.drawOval(
+        r,
+        Paint()
+          ..shader = RadialGradient(colors: [
+            color.withValues(alpha: 0.95),
+            color.withValues(alpha: 0.45),
+            color.withValues(alpha: 0),
+          ], stops: const [0, 0.55, 1])
+              .createShader(r));
+  }
+
+  @override
+  bool shouldRepaint(covariant _PintorAura o) => o.color != color;
 }
 
 class PintorIconoBarra extends CustomPainter {

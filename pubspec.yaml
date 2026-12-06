@@ -42,6 +42,7 @@ flutter:
     - assets/iconos/
     - assets/portada/
     - assets/barra/
+    - assets/barra3d/
   fonts:
     - family: Montserrat
       fonts:
