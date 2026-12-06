@@ -79,14 +79,14 @@ def esporas():
 
 def perfil():
     cuerpo = M("cuerpo_holo", "#4FC8FF", 0.15, barniz=0.8, sss=0.2, emision="#1E8BFF", fuerza=0.9)
-    R.esfera(0.46, (0, 0, 0.36), cuerpo, escala=(1.0, 0.62, 0.9))
-    R.cilindro(0.12, 0.2, (0, 0, 0.84), cuerpo, bisel=0.02)
-    R.esfera(0.26, (0, 0, 1.12), M("cabeza_holo", "#9EEBFF", 0.1, barniz=1.0, sss=0.3, emision="#1E8BFF", fuerza=0.7))
+    R.esfera(0.46, (0, 0, 0.3), cuerpo, escala=(1.3, 0.6, 0.78))
+    R.cilindro(0.12, 0.16, (0, 0, 0.72), cuerpo, bisel=0.02)
+    R.esfera(0.26, (0, 0, 1.0), M("cabeza_holo", "#9EEBFF", 0.1, barniz=1.0, sss=0.3, emision="#1E8BFF", fuerza=0.7))
     # Venas bio y corazón.
     vena = neon("vena", "#7CFFB2", 5)
     R.cilindro(0.015, 0.42, (0, -0.29, 0.36), vena, rot=(0.15, 0, 0), bisel=0, vertices=10)
     R.esfera(0.07, (0.08, -0.27, 0.52), neon("corazon_p", "#FF3D7F", 2.5))
-    brote((0, 0, 1.38), 0.18)
+    brote((0, 0, 1.26), 0.18)
     # Hélice de ADN.
     rosa, verde, barra = neon("adn_r", "#FF3FC8", 2.4), neon("adn_v", "#2EE68A", 2.4), neon("adn_b", "#22C8FF", 1.6)
     for k in range(11):
@@ -157,18 +157,18 @@ def suplementacion():
 
 
 def dieta():
-    R.cuenco((0, 0, 0.62), 0.62, "#E9FBF6")
-    R.toro(0.6, 0.035, (0, 0, 0.62), neon("filo_cuenco", "#2EE68A", 2.2))
-    R.hojas((0, 0.05, 0.58), 8, 0.3, "#4CCB3A")
-    R.hojas((0.1, -0.1, 0.66), 5, 0.24, "#8EE84A")
-    R.tomate((0.28, -0.12, 0.74), 0.15)
-    R.tomate((-0.25, 0.2, 0.72), 0.12)
-    R.esfera(0.13, (-0.2, -0.22, 0.74), M("huevo", "#FFFFFF", 0.3, sss=0.2), escala=(1, 1, 0.55))
-    R.esfera(0.06, (-0.2, -0.22, 0.8), M("yema", "#FFB800", 0.2, barniz=0.8))
+    R.cuenco((0, 0, 0.46), 0.62, "#E9FBF6")
+    R.toro(0.6, 0.035, (0, 0, 0.46), neon("filo_cuenco", "#2EE68A", 2.2))
+    R.hojas((0, 0.05, 0.42), 8, 0.3, "#4CCB3A")
+    R.hojas((0.1, -0.1, 0.5), 5, 0.24, "#8EE84A")
+    R.tomate((0.28, -0.12, 0.58), 0.15)
+    R.tomate((-0.25, 0.2, 0.56), 0.12)
+    R.esfera(0.13, (-0.2, -0.22, 0.58), M("huevo", "#FFFFFF", 0.3, sss=0.2), escala=(1, 1, 0.55))
+    R.esfera(0.06, (-0.2, -0.22, 0.64), M("yema", "#FFB800", 0.2, barniz=0.8))
     vapor = M("vapor", "#9FF8FF", 0.1, transmision=0.6, emision="#22C8FF", fuerza=1.4)
     for k, x in enumerate((-0.2, 0.0, 0.2)):
         for j in range(5):
-            R.esfera(0.045 - j * 0.005, (x + 0.06 * math.sin(j * 1.3 + k), 0.0, 1.0 + j * 0.13), vapor)
+            R.esfera(0.045 - j * 0.005, (x + 0.06 * math.sin(j * 1.3 + k), 0.0, 0.84 + j * 0.13), vapor)
     islote()
     esporas()
 
