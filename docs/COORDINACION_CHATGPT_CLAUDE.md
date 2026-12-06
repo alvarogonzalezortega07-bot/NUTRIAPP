@@ -26,7 +26,7 @@ Al retomar otro día, vuelve a verificar `main`, las ramas y los PR: este bloque
 7. Solo un PR revisado e integrado en `main` representa el código acordado. La publicación de producción debe corresponder al SHA de `main`; registra run de Actions, versión, tamaño y SHA-256 de la APK.
 
 ## Verificación y límites actuales
-- La configuración previa de GitHub no tenía protección activa de `main` (la API reportó `protected: false`; no había rulesets). Por eso el proceso pide ramas y PR, pero aún no es una barrera administrativa contra un push directo. El propietario debe habilitar protección de `main` en Settings → Branches para exigir PR y bloquear force-push/eliminación.
+- Regla GitHub activa `Proteger main: PR obligatorio.` (ruleset ID `28888399`, verificada el 6 dic 2026): aplica a la rama predeterminada (`~DEFAULT_BRANCH`, actualmente `main`), exige PR, bloquea force-push y eliminación, no admite bypass y requiere 0 aprobaciones. Por tanto, impide actualizaciones directas y protege contra force-push/borrado. No obliga a una aprobación independiente ni a checks CI para fusionar.
 - El workflow de CI permitía `workflow_dispatch` y publicaba en la release fija cuando había token. Se está restringiendo la publicación de ese workflow a `main`; mantén la condición aunque se reorganice CI.
 - En v356, análisis, pruebas y compilación informados por CI pasaron. El control de formato era informativo y señalaba 140 archivos reformateables; no equivale a formato limpio. E2E no se ejecutó para ese commit.
 - ChatGPT puede confirmar que el repositorio es público y que las ramas están disponibles para lectura. No puede confirmar la sesión, permisos de escritura o selección de rama dentro de la cuenta Claude; compruébalos en esa cuenta antes de editar.
