@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:flutter/widgets.dart' show WidgetsBinding, WidgetsBindingObserver;
+import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 import 'package:path_provider/path_provider.dart';
@@ -462,7 +462,10 @@ class MotorGemma implements MotorAnalisis {
       });
 }
 
-/// Aviso de memoria baja del sistema → libera el modelo si está inactivo.
+/// Aviso de memoria baja del sistema, o la app pasa a segundo plano →
+/// libera el modelo si está inactivo. Con 3,7 GB cargados mientras se usa
+/// otra app, Android cerraba NUTRIAPP para recuperar memoria (al volver
+/// arrancaba de cero, lenta, y se perdía lo que no estaba guardado).
 class _Memoria with WidgetsBindingObserver {
   _Memoria(this.motor);
 
@@ -477,4 +480,12 @@ class _Memoria with WidgetsBindingObserver {
 
   @override
   void didHaveMemoryPressure() => unawaited(motor._liberar());
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.paused || estado == AppLifecycleState.hidden) {
+      // Si está analizando, termina; al acabar se libera por inactividad.
+      unawaited(motor._liberar());
+    }
+  }
 }

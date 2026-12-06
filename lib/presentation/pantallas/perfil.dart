@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/clinico/servicio_clinico.dart';
@@ -58,7 +60,7 @@ class PantallaPerfil extends StatefulWidget {
   State<PantallaPerfil> createState() => _PantallaPerfilState();
 }
 
-class _PantallaPerfilState extends State<PantallaPerfil> {
+class _PantallaPerfilState extends State<PantallaPerfil> with WidgetsBindingObserver {
   static const _calc = CalculadoraNutricional();
 
   final _peso = TextEditingController();
@@ -72,6 +74,19 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   bool _cambios = false;
   int _generacionImc = 0;
   String? _errorCarga;
+
+  /// La lectura del perfil guardado falló: NO se guarda nada (un formulario
+  /// vacío sobrescribiría los datos reales) hasta que se lea bien.
+  bool _cargaFallida = false;
+
+  /// Guardado automático: cada cambio se guarda solo, sin pulsar «Guardar»
+  /// (antes se perdía al cambiar de carpeta o si Android cerraba la app en
+  /// segundo plano).
+  Timer? _autoguardado;
+  Future<void>? _guardando;
+  bool _desmontado = false;
+  double? _pesoRegistrado;
+  double? _alturaRegistrada;
   int _pestana = 0;
   TipoInstruccion _tipoNueva = TipoInstruccion.gusto;
   bool _permanenteNueva = true;
@@ -91,8 +106,67 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _cargar();
     _cargarExtra();
+  }
+
+  /// Al salir de la app (otra app delante, bloqueo, multitarea) se guarda
+  /// al momento: Android puede cerrar el proceso sin avisar.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.paused ||
+        estado == AppLifecycleState.inactive ||
+        estado == AppLifecycleState.hidden) {
+      unawaited(_autoguardar(registrarHistorial: true));
+    }
+  }
+
+  void _programarAutoguardado() {
+    if (_cargaFallida || _cargando) return;
+    _autoguardado?.cancel();
+    _autoguardado = Timer(const Duration(milliseconds: 700), () => unawaited(_autoguardar()));
+  }
+
+  /// Guarda en el dispositivo (cifrado) si hay cambios. Nunca con una carga
+  /// fallida. Con [registrarHistorial] además anota peso/altura en EVOLUCIÓN
+  /// (solo al salir o al pulsar Guardar, no en cada tecla).
+  Future<void> _autoguardar({bool registrarHistorial = false}) async {
+    _autoguardado?.cancel();
+    if (_cargaFallida || _cargando) return;
+    final previo = _guardando;
+    if (previo != null) await previo;
+    if (_cambios) {
+      if (!_desmontado) _sincronizarCampos();
+      final perfil = _perfil;
+      final tarea = widget.repositorio.guardar(perfil);
+      _guardando = tarea;
+      try {
+        await tarea;
+        if (identical(perfil, _perfil)) {
+          _cambios = false;
+          if (mounted) setState(() {});
+        }
+      } on Object {
+        // Se reintenta en el siguiente cambio; los datos siguen en pantalla.
+      } finally {
+        _guardando = null;
+      }
+    }
+    if (registrarHistorial) await _registrarHistorial();
+  }
+
+  Future<void> _registrarHistorial() async {
+    final peso = _perfil.pesoKg, altura = _perfil.alturaCm;
+    if (peso == null || (peso == _pesoRegistrado && altura == _alturaRegistrada)) return;
+    if (!evaluarImc(pesoKg: peso, alturaCm: altura).calculado) return;
+    try {
+      await widget.evolucion?.registrarDesdePerfil(pesoKg: peso, alturaCm: altura, fecha: widget.reloj());
+      _pesoRegistrado = peso;
+      _alturaRegistrada = altura;
+    } on Object {
+      // El historial se completará en el siguiente guardado.
+    }
   }
 
   Future<void> _cargarExtra() async {
@@ -110,21 +184,28 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   }
 
   Future<void> _cargar() async {
+    if (mounted && !_cargando) setState(() => _cargando = true);
     try {
       final p = await widget.repositorio.cargar();
       if (!mounted) return;
       setState(() {
+        _cargaFallida = false;
+        _errorCarga = null;
         _perfil = p ?? const PerfilNutricional();
+        _pesoRegistrado = _perfil.pesoKg;
+        _alturaRegistrada = _perfil.alturaCm;
         _edad.text = _perfil.edad?.toString() ?? '';
         _altura.text = _texto(_perfil.alturaCm);
         _peso.text = _texto(_perfil.pesoKg);
         _mlg.text = _texto(_perfil.masaLibreGrasaKg);
         _cargando = false;
       });
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorCarga = 'No se pudo leer el perfil guardado: $e';
+        _cargaFallida = true;
+        _errorCarga = 'No se pudo leer tu perfil guardado ($e). Tus datos NO se han borrado: '
+            'pulsa «Reintentar». Mientras tanto no se guarda nada para no sobrescribirlos.';
         _cargando = false;
       });
     }
@@ -137,6 +218,12 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    // Al cambiar de carpeta: lo escrito se guarda (sin esperar a la pantalla).
+    _autoguardado?.cancel();
+    if (!_cargaFallida && !_cargando) _sincronizarCampos();
+    _desmontado = true;
+    unawaited(_autoguardar(registrarHistorial: true));
     _peso.dispose();
     _altura.dispose();
     _edad.dispose();
@@ -148,10 +235,13 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   double? _num(TextEditingController c) =>
       double.tryParse(c.text.trim().replaceAll(',', '.'));
 
-  void _modificar(PerfilNutricional nuevo) => setState(() {
-        _perfil = nuevo;
-        _cambios = true;
-      });
+  void _modificar(PerfilNutricional nuevo) {
+    setState(() {
+      _perfil = nuevo;
+      _cambios = true;
+    });
+    _programarAutoguardado();
+  }
 
   void _sincronizarCampos() {
     _perfil = _perfil.copiar(
@@ -163,8 +253,13 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
   }
 
   Future<void> _guardar() async {
-    _sincronizarCampos();
+    if (_cargaFallida) return;
     final mensajero = ScaffoldMessenger.of(context);
+    _autoguardado?.cancel();
+    final previo = _guardando;
+    if (previo != null) await previo;
+    if (!mounted) return;
+    _sincronizarCampos();
     try {
       await widget.repositorio.guardar(_perfil);
       // El peso y la altura guardados pasan al historial (IMC de cada fecha
@@ -173,6 +268,8 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
       if (peso != null && evaluarImc(pesoKg: peso, alturaCm: _perfil.alturaCm).calculado) {
         await widget.evolucion?.registrarDesdePerfil(
             pesoKg: peso, alturaCm: _perfil.alturaCm, fecha: widget.reloj());
+        _pesoRegistrado = peso;
+        _alturaRegistrada = _perfil.alturaCm;
         final m = await widget.evolucion?.listar();
         if (m != null && mounted) {
           setState(() => _mediciones = List.of(m)..sort((a, b) => a.fecha.compareTo(b.fecha)));
@@ -231,8 +328,9 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
             content: Text(error),
             actions: [
               TextButton(
-                  onPressed: () => setState(() => _errorCarga = null),
-                  child: const Text('Cerrar')),
+                  key: const Key('reintentar_perfil'),
+                  onPressed: _cargar,
+                  child: const Text('Reintentar')),
             ],
           ),
         Expanded(
@@ -296,7 +394,11 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           const SizedBox(width: 6),
           Expanded(
             child: Text(
-              _cambios ? 'Cambios sin guardar' : 'Todo guardado en este dispositivo',
+              _cargaFallida
+                  ? 'Sin guardar: perfil no leído'
+                  : _cambios
+                      ? 'Guardando cambios…'
+                      : 'Todo guardado en este dispositivo',
               key: const Key('estado_guardado'),
               style: TextStyle(
                 fontWeight: FontWeight.w800,
@@ -317,7 +419,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
           ],
           FilledButton.icon(
             key: const Key('boton_guardar'),
-            onPressed: _guardar,
+            onPressed: _cargaFallida ? null : _guardar,
             icon: const Icon(Icons.save_rounded),
             label: const Text('Guardar'),
             style: FilledButton.styleFrom(backgroundColor: c.colorOscuro),
@@ -593,10 +695,13 @@ class _PantallaPerfilState extends State<PantallaPerfil> {
         isDense: true,
         prefixIcon: Icon(_iconosCampo[etiqueta] ?? Icons.tune_rounded, color: Carpeta.perfil.colorOscuro, size: 20),
       ),
-      onChanged: (_) => setState(() {
-        _sincronizarCampos();
-        _cambios = true;
-      }),
+      onChanged: (_) {
+        setState(() {
+          _sincronizarCampos();
+          _cambios = true;
+        });
+        _programarAutoguardado();
+      },
     );
   }
 

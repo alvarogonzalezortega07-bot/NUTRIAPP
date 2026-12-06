@@ -9,6 +9,7 @@ import 'package:nutriapp/application/informes/exportador_pdf.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
 import 'package:nutriapp/domain/dieta/plan.dart';
+import 'package:nutriapp/domain/perfil/perfil.dart';
 import 'package:nutriapp/presentation/pantallas/inicio.dart';
 import 'package:nutriapp/presentation/tema/carpetas.dart';
 
@@ -166,7 +167,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('campo_edad')), '35');
     await tester.enterText(find.byKey(const Key('campo_peso')), '80');
     await tester.pump();
-    expect(find.text('Cambios sin guardar'), findsOneWidget);
+    expect(find.text('Guardando cambios…'), findsOneWidget);
     await tester.tap(find.byKey(const Key('boton_guardar')));
     await tester.pumpAndSettle();
     expect(find.text('Todo guardado en este dispositivo'), findsOneWidget);
@@ -490,6 +491,81 @@ void main() {
     expect(find.text('DESCARGAR INFORME NUTRICIONAL COMPLETO'), findsNothing);
   });
 
+  testWidgets('perfil: lo escrito se guarda SOLO, sin pulsar Guardar', (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    final repo = RepositorioPerfilMemoria();
+    await tester.pumpWidget(_app(perfil: repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('barra_perfil')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('campo_edad')), '41');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    expect((await repo.cargar())!.edad, 41);
+    expect(find.text('Todo guardado en este dispositivo'), findsOneWidget);
+  });
+
+  testWidgets('perfil: al cambiar de carpeta enseguida, lo escrito NO se pierde', (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    final repo = RepositorioPerfilMemoria();
+    await tester.pumpWidget(_app(perfil: repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('barra_perfil')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('campo_edad')), '52');
+    await tester.enterText(find.byKey(const Key('campo_altura')), '176');
+    // Sin esperar al guardado automático: se sale a otra carpeta.
+    await tester.tap(find.byKey(const Key('barra_dietaActual')));
+    await tester.pumpAndSettle();
+    final p = (await repo.cargar())!;
+    expect(p.edad, 52);
+    expect(p.alturaCm, 176);
+    // Al volver, el dato sigue ahí.
+    await tester.tap(find.byKey(const Key('barra_perfil')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '52'), findsOneWidget);
+  });
+
+  testWidgets('perfil: al ir a otra app (segundo plano) se guarda al momento', (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    final repo = RepositorioPerfilMemoria();
+    await tester.pumpWidget(_app(perfil: repo));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('barra_perfil')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('campo_edad')), '33');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pump();
+    expect((await repo.cargar())!.edad, 33);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('perfil: si la lectura falla NO se sobrescriben los datos guardados', (tester) async {
+    await _tamano(tester, const Size(1194, 1600));
+    final repo = _PerfilQueFalla(const PerfilNutricional(edad: 60, pesoKg: 90));
+    await tester.pumpWidget(_app(perfil: repo));
+    await tester.pumpAndSettle();
+    repo.fallar = true;
+    await tester.tap(find.byKey(const Key('barra_perfil')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('reintentar_perfil')), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('campo_edad')), '20');
+    await tester.pump(const Duration(seconds: 1));
+    repo.fallar = false;
+    await tester.tap(find.byKey(const Key('barra_dietaActual')));
+    await tester.pumpAndSettle();
+    expect(repo.guardados, 0, reason: 'con la carga fallida no se guarda nada');
+    // Al volver, con la lectura ya bien, aparecen los datos reales.
+    await tester(find.byKey(const Key('barra_perfil')));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, '60'), findsOneWidget);
+  });
+
   testWidgets('PERFIL: deslizar cambia de pestaña', (tester) async {
     await _tamano(tester, const Size(390, 844));
     await tester.pumpWidget(_app());
@@ -703,3 +779,21 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 }
+
+class _PerfilQueFalla extends RepositorioPerfilMemoria {
+  _PerfilQueFalla(PerfilNutricional p) : super(p);
+  bool fallar = false;
+  int guardados = 0;
+  @override
+  Future<PerfilNutricional?> cargar() async {
+    if (fallar) throw StateError('Keystore no disponible');
+    return super.cargar();
+  }
+
+  @override
+  Future<void> guardar(PerfilNutricional perfil) async {
+    guardados++;
+    await super.guardar(perfil);
+  }
+}
+

@@ -9,7 +9,7 @@ import 'estilo.dart';
 /// PERFIL: IMC calculado por el motor (fórmula OMS) y, debajo, su
 /// interpretación contextual por Gemma con fecha. La IA nunca cambia la
 /// cifra; si los datos cambian, el análisis se marca como desactualizado y
-/// se renueva en segundo plano sin bloquear la pantalla.
+/// se renueva con un toque, en segundo plano, sin bloquear la pantalla.
 class PanelImcIa extends StatefulWidget {
   const PanelImcIa({super.key, required this.servicio, required this.color});
 
@@ -24,24 +24,21 @@ class _PanelImcIaState extends State<PanelImcIa> {
   EstadoInterpretacion? _estado;
   bool _analizando = false;
   bool _fallo = false;
-  static final Set<String> _autoIntentadas = {};
 
   @override
   void initState() {
     super.initState();
-    unawaited(_cargar(auto: true));
+    unawaited(_cargar());
   }
 
-  Future<void> _cargar({bool auto = false}) async {
+  Future<void> _cargar() async {
     try {
       final e = await widget.servicio.estado();
       if (!mounted) return;
       setState(() => _estado = e);
-      // Renovación automática (una vez por conjunto de datos y sesión).
-      final huella = '${e.imc.resultado?.valor}-${e.interpretacion?.huella}';
-      if (auto && e.puedeAnalizar && !e.actualizada && _autoIntentadas.add(huella)) {
-        await _analizar();
-      }
+      // Sin análisis automático al entrar: cargar Gemma (3,7 GB) mientras
+      // se rellenan los campos ralentizaba PERFIL. Si está desactualizado se
+      // indica y se renueva con un toque en «Actualizar análisis».
     } on Object {
       if (mounted) setState(() => _fallo = true);
     }

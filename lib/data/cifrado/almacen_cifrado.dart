@@ -136,8 +136,22 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios 
     return k;
   }
 
+  /// Lee la clave del Keystore sin dejar que un fallo puntual del sistema
+  /// (p. ej. al volver de otra app o con el móvil recién desbloqueado) se
+  /// convierta en «sin datos»: si la lectura falla, se usa el respaldo
+  /// automático de la MISMA clave (`llave_auto.json`); nunca se genera otra.
+  Future<List<int>?> _leerClaveSegura() async {
+    try {
+      return await clave.leer();
+    } on Object {
+      final auto = await _leerAuto();
+      if (auto != null) return auto;
+      rethrow;
+    }
+  }
+
   Future<SecretKey> _obtenerClaveSinCache() async {
-    final existente = await clave.leer();
+    final existente = await _leerClaveSegura();
     if (existente != null && existente.length == 32) {
       await _asegurarAuto(existente);
       return SecretKey(existente);
@@ -436,7 +450,7 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios 
 
   @override
   Future<EstadoClave> estado() async {
-    final k = await clave.leer();
+    final k = await _leerClaveSegura();
     if (k != null && k.length == 32) {
       await _asegurarAuto(k);
       return EstadoClave.lista;

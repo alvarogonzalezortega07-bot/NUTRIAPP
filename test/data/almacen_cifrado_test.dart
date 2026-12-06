@@ -15,6 +15,38 @@ void main() {
   AlmacenCifrado almacen(AlmacenClave clave) =>
       AlmacenCifrado(clave: clave, directorio: () async => dir);
 
+  test('ACTUALIZACIÓN de la app: un proceso nuevo con la misma carpeta y clave lee todo', () async {
+    final clave = AlmacenClaveMemoria();
+    final antes = AlmacenCifrado(clave: clave, directorio: () async => dir, respaldoAutomatico: true);
+    final repo = RepositorioPerfilCifrado(antes);
+    await repo.guardar(const PerfilNutricional(edad: 38, sexo: Sexo.hombre, alturaCm: 178, pesoKg: 81));
+    // Nueva versión instalada: objetos nuevos (sin cachés) sobre los mismos archivos.
+    final despues = RepositorioPerfilCifrado(AlmacenCifrado(clave: clave, directorio: () async => dir, respaldoAutomatico: true));
+    final p = await despues.cargar();
+    expect(p!.edad, 38);
+    expect(p.pesoKg, 81);
+  });
+
+  test('si el Keystore falla al leer la clave, se usa su respaldo y NO se pierden datos', () async {
+    final clave = AlmacenClaveMemoria();
+    final a = AlmacenCifrado(clave: clave, directorio: () async => dir, respaldoAutomatico: true);
+    await a.guardar('perfil', {'edad': 44});
+    final fallona = _ClaveQueFalla(await clave.leer());
+    final b = AlmacenCifrado(clave: fallona, directorio: () async => dir, respaldoAutomatico: true);
+    expect(await b.leer('perfil'), {'edad': 44});
+    // Y guardar sigue usando la misma clave: el original lo lee igual.
+    await b.guardar('perfil', {'edad': 45});
+    expect(await AlmacenCifrado(clave: clave, directorio: () async => dir).leer('perfil'), {'edad': 45});
+  });
+
+  test('sin Keystore ni respaldo, con datos: error explícito, nunca una clave nueva', () async {
+    final a = AlmacenCifrado(clave: AlmacenClaveMemoria(), directorio: () async => dir);
+    await a.guardar('perfil', {'edad': 50});
+    final b = AlmacenCifrado(clave: _ClaveQueFalla(null), directorio: () async => dir);
+    await expectLater(b.leer('perfil'), throwsA(anything));
+    expect(File('${dir.path}/perfil.cifrado').existsSync(), isTrue, reason: 'los datos siguen intactos');
+  });
+
   test('guarda cifrado y recupera el mismo contenido', () async {
     final a = almacen(AlmacenClaveMemoria());
     await a.guardar('prueba', {'texto': 'alergia confirmada', 'n': 3});
@@ -83,5 +115,21 @@ void main() {
     expect(p!.edad, 40);
     expect(p.sexo, Sexo.mujer);
   });
+}
+
+class _ClaveQueFalla implements AlmacenClave {
+  _ClaveQueFalla(this._real);
+  final List<int>? _real;
+  int lecturas = 0;
+  @override
+  Future<List<int>?> leer() async {
+    lecturas++;
+    throw StateError('Keystore no disponible');
+  }
+
+  @override
+  Future<void> escribir(List<int> clave) async {
+    if (_real == null) throw StateError('Keystore no disponible');
+  }
 }
 

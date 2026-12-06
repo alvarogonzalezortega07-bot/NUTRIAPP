@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
@@ -105,6 +107,10 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
 
   @override
   void dispose() {
+    // Lo escrito en nombre y correo se guarda aunque se salga sin pulsar
+    // Intro ni tocar fuera del campo.
+    _guardadoTexto?.cancel();
+    _guardarTextosAhora();
     _nombre.dispose();
     _correo.dispose();
     _scroll.dispose();
@@ -141,6 +147,23 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       Scrollable.ensureVisible(c, duration: const Duration(milliseconds: 350), curve: Curves.easeOutCubic)
           .whenComplete(() => _navegando = false);
     }
+  }
+
+  Timer? _guardadoTexto;
+
+  /// Guardado automático de nombre y correo (700 ms después de teclear).
+  void _programarGuardadoTexto() {
+    _guardadoTexto?.cancel();
+    _guardadoTexto = Timer(const Duration(milliseconds: 700), _guardarTextosAhora);
+  }
+
+  void _guardarTextosAhora() {
+    final a = widget.ajustes;
+    if (a == null) return;
+    final g = a.general.value;
+    final nombre = _nombre.text.trim(), correo = _correo.text.trim();
+    if (g.nombre == nombre && g.correo == correo) return;
+    unawaited(a.cambiarGeneral(g.copiar(nombre: nombre, correo: correo)));
   }
 
   Future<void> _guardarGeneral(PreferenciasGenerales Function(PreferenciasGenerales) cambio) async {
@@ -494,6 +517,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               key: const Key('ajuste_nombre'),
               controller: _nombre,
               decoration: const InputDecoration(hintText: 'Tu nombre', suffixIcon: Icon(Icons.edit_outlined, size: 20)),
+              onChanged: (_) => _programarGuardadoTexto(),
               onSubmitted: (t) => _guardarGeneral((x) => x.copiar(nombre: t.trim())),
               onTapOutside: (_) => _guardarGeneral((x) => x.copiar(nombre: _nombre.text.trim())),
             ),
@@ -508,6 +532,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               keyboardType: TextInputType.emailAddress,
               decoration:
                   const InputDecoration(hintText: 'correo@ejemplo.com', suffixIcon: Icon(Icons.edit_outlined, size: 20)),
+              onChanged: (_) => _programarGuardadoTexto(),
               onSubmitted: (t) => _guardarGeneral((x) => x.copiar(correo: t.trim())),
               onTapOutside: (_) => _guardarGeneral((x) => x.copiar(correo: _correo.text.trim())),
             ),
