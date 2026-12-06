@@ -1,6 +1,6 @@
 # Reglas de colaboración ChatGPT y Claude
 
-Antes de editar NUTRIAPP, lee `docs/COORDINACION_CHATGPT_CLAUDE.md` y el historial de `CLAUDE.md`.
+Antes de editar NUTRIAPP, actualiza GitHub y lee `docs/ESTADO_RELEVO_ACTUAL.md`, `docs/COORDINACION_CHATGPT_CLAUDE.md` y `CLAUDE.md`.
 
 ## Flujo obligatorio
 - GitHub (`alvarogonzalezortega07-bot/NUTRIAPP`) es la fuente compartida del código y los archivos del proyecto.
