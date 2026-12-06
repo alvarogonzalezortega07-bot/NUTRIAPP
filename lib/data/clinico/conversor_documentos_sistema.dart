@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -24,12 +25,15 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
         return _Pdf.abrir(bytes);
       case 'jpg' || 'jpeg' || 'png' || 'webp' || 'bmp' || 'gif' || 'heic' || 'heif':
         return DocumentoEnMemoria([PaginaDocumento.imagen(await _png(bytes))]);
+      // Descompresión y extracción de texto en otro isolate: un Word grande
+      // no congela la interfaz mientras se adjunta.
       case 'txt' || 'csv' || 'md' || 'rtf':
-        return DocumentoEnMemoria(_texto(utf8.decode(bytes, allowMalformed: true)));
+        return DocumentoEnMemoria(await _aislado(() => _texto(utf8.decode(bytes, allowMalformed: true))));
       case 'docx':
-        return DocumentoEnMemoria(_texto(_xmlATexto(_entrada(bytes, 'word/document.xml'), 'w:p')));
+        return DocumentoEnMemoria(
+            await _aislado(() => _texto(_xmlATexto(_entrada(bytes, 'word/document.xml'), 'w:p'))));
       case 'odt':
-        return DocumentoEnMemoria(_texto(_xmlATexto(_entrada(bytes, 'content.xml'), 'text:p')));
+        return DocumentoEnMemoria(await _aislado(() => _texto(_xmlATexto(_entrada(bytes, 'content.xml'), 'text:p'))));
       default:
         throw FormatoNoCompatible('El formato .$ext no es compatible. Adjunta PDF, '
             'fotos o imágenes, Word (.docx), ODT o texto.');
@@ -58,7 +62,19 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
     }
   }
 
-  String _entrada(Uint8List zip, String ruta) {
+  /// Ejecuta [trabajo] en otro isolate; los errores de formato se propagan
+  /// igual y, si el isolate no estuviera disponible, se hace en línea.
+  static Future<List<PaginaDocumento>> _aislado(List<PaginaDocumento> Function() trabajo) async {
+    try {
+      return await Isolate.run(trabajo);
+    } on FormatoNoCompatible {
+      rethrow;
+    } on Object {
+      return trabajo();
+    }
+  }
+
+  static String _entrada(Uint8List zip, String ruta) {
     try {
       final a = ZipDecoder().decodeBytes(zip);
       final f = a.findFile(ruta);

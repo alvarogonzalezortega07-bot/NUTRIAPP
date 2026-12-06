@@ -40,7 +40,6 @@ void main() {
     final i = await aislado.crear();
     expect(i.verificada, isTrue);
     expect(i.sha256, enLinea.sha256);
-    // SHA-256 de un contenido conocido, comprobada con sha256sum: "abc".
     expect(await aislado.verificar(i.id), isTrue);
   });
 
