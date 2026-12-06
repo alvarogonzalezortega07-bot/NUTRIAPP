@@ -14,6 +14,9 @@ concurrency:
 
 jobs:
   calidad:
+    # Solo main puede compilar/publicar la release de producción «actual».
+    # Evita que workflow_dispatch desde chatgpt/* o claude/* la sobrescriba.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # La compilación del APK con el motor de IA tarda ~12 min; margen holgado.
     timeout-minutes: 50
