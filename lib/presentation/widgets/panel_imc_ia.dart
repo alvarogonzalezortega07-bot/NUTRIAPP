@@ -72,7 +72,18 @@ class _PanelImcIaState extends State<PanelImcIa> {
         titulo: 'IMC y análisis de la IA',
         icono: Icons.speed_rounded,
         color: c,
-        child: const LinearProgressIndicator(minHeight: 3),
+        // Si la lectura falla no se queda una barra de carga infinita.
+        child: _fallo
+            ? Row(children: [
+                const Expanded(
+                    child: Text('No se pudo leer el perfil ahora mismo; tus datos no se han tocado.',
+                        style: TextStyle(fontSize: 12, color: Color(0xFF9E1F4B)))),
+                TextButton(onPressed: () {
+                  setState(() => _fallo = false);
+                  unawaited(_cargar());
+                }, child: const Text('Reintentar')),
+              ])
+            : const LinearProgressIndicator(minHeight: 3),
       );
     }
     final r = e.imc.resultado;
