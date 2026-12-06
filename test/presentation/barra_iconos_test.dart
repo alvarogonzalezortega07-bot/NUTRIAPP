@@ -35,6 +35,7 @@ void main() {
         await t.tap(find.byKey(Key('barra_${c.name}')));
         await t.pump();
       }
+      expect(find.byKey(const Key('icono_barra_inicio')), findsOneWidget);
       await t.tap(find.byKey(const Key('barra_inicio')));
       await t.pump();
       expect(pulsadas, [...accesos, Carpeta.inicio], reason: 'cada acceso abre su carpeta, sin dobles toques');

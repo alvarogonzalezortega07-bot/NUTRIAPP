@@ -196,27 +196,13 @@ class _Elemento extends StatelessWidget {
               // carpeta, sobre una tesela de cristal oscuro de su color (los
               // colores del icono resaltan). Vectorial: sin imágenes que
               // decodificar y nítido a cualquier tamaño.
-              Container(
+              // Insignia 2.5D bio-cyberpunk (estilo interfaz de videojuego):
+              // el propio icono trae su placa, canto, neón y brillo.
+              SizedBox(
                 key: Key('icono_barra_${c.name}'),
-                height: alto * 0.54,
-                width: alto * 0.54 * 1.2,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(alto * 0.12),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color.lerp(c.colorOscuro, const Color(0xFF020A1C), 0.35)!,
-                      Color.lerp(c.colorOscuro, const Color(0xFF020A1C), 0.72)!,
-                    ],
-                  ),
-                  border: Border.all(
-                      color: activa ? Color.lerp(c.colorClaro, Colors.white, 0.35)! : c.colorClaro.withValues(alpha: 0.75),
-                      width: activa ? 1.8 : 1.1),
-                ),
-                padding: EdgeInsets.all(alto * 0.01),
-                alignment: Alignment.center,
-                child: IconoBarraColor(carpeta: c, tamano: alto * 0.5, activo: activa),
+                height: alto * 0.58,
+                width: alto * 0.58,
+                child: IconoBarraColor(carpeta: c, tamano: alto * 0.58, activo: activa),
               ),
               const SizedBox(height: 2),
               Flexible(
@@ -276,40 +262,26 @@ class _BotonInicio extends StatelessWidget {
               width: alto * 1.08,
               height: alto * 1.22,
               margin: EdgeInsets.only(bottom: alto * 0.04),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(alto * 0.26),
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xFF2A6FD0), Color(0xFF0E3478)],
-                ),
-                border: Border.all(color: const Color(0xFF9FF4FF), width: 2.2),
-                boxShadow: [
-                  BoxShadow(color: neonCian.withValues(alpha: activa ? 0.9 : 0.55), blurRadius: activa ? 22 : 14),
-                  BoxShadow(color: neonCian.withValues(alpha: 0.35), blurRadius: 3, spreadRadius: 1),
-                ],
-              ),
-              padding: EdgeInsets.all(alto * 0.08),
-              child: FittedBox(
-                child: Column(
+              padding: EdgeInsets.all(alto * 0.02),
+              child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Image.asset('assets/barra/inicio.png',
-                      height: 38,
-                      filterQuality: FilterQuality.medium,
-                      fit: BoxFit.contain,
-                      excludeFromSemantics: true,
-                      errorBuilder: (context, error, pila) => const Icon(Icons.home_outlined,
-                          color: Colors.white, size: 34, shadows: [Shadow(color: neonCian, blurRadius: 10)])),
-                  const Text('INICIO',
+                  Expanded(
+                    child: IconoBarraColor(
+                        key: const Key('icono_barra_inicio'),
+                        carpeta: Carpeta.inicio,
+                        tamano: alto * 0.98,
+                        activo: activa),
+                  ),
+                  Text('INICIO',
                       style: TextStyle(
                           fontFamily: 'Montserrat',
                           color: Colors.white,
-                          fontSize: 11,
+                          fontSize: (alto * 0.14).clamp(9.0, 12.5),
                           fontWeight: FontWeight.w900,
-                          shadows: [Shadow(color: neonCian, blurRadius: 6)])),
+                          letterSpacing: 1.2,
+                          shadows: const [Shadow(color: neonCian, blurRadius: 6), Shadow(color: Color(0xCC000814), blurRadius: 2)])),
                 ],
-              ),
               ),
             ),
           ),
