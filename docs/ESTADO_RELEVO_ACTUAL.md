@@ -14,7 +14,7 @@ No guardes en este repositorio datos sanitarios personales de usuarios, credenci
 - Commit de producción v356: `50822b2f1448287711d296a1345e3beb59a7a67f`.
 - La APK de producción fue generada por GitHub Actions, run 356 (`47647960853`), desde ese mismo commit. Tamaño: 128592870 bytes. SHA-256: `080646263affef2938e4230a29d93d3aa1fe1bf6ec6eee885ec7d898e6a77201`.
 - La release de APK está en el repositorio separado `NUTRIAPP-actualizaciones`, etiqueta fija `actual`.
-- El PR de coordinación descrito abajo solo cambia instrucciones y workflows de CI/publicación; no cambia el código funcional de la app ni genera una APK de producción nueva. Comprueba en GitHub el SHA de `main) y el estado de la release antes de cualquier publicación.
+- El PR de coordinación descrito abajo solo cambia instrucciones y workflows de CI/publicación; no cambia el código funcional de la app ni genera una APK de producción nueva. Comprueba en GitHub el SHA de `main` y el estado de la release antes de cualquier publicación.
 
 ## Relevo ChatGPT ↔ Claude
 
