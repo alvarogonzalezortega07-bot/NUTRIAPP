@@ -546,14 +546,19 @@ class _BotonCabecera extends StatelessWidget {
         excludeSemantics: true,
         child: Stack(clipBehavior: Clip.none, children: [
           if (imagen != null)
-            // La imagen incluye el resplandor: el cristal visible (125 × 108
-            // del diseño) ocupa el ancho del pulsador.
+            // Pulsadores de la referencia del usuario (casa, campana y
+            // engranaje en cristal de color, cuadrados con su resplandor):
+            // ocupan el pulsador con un ligero margen para el brillo.
             Positioned(
-              left: -s * 0.088,
-              width: s * 1.152,
-              top: s * 0.5 - s * 1.152 * 134 / 144 / 2,
-              height: s * 1.152 * 134 / 144,
-              child: Image.asset(imagen!, fit: BoxFit.fill, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+              left: -s * 0.06,
+              top: -s * 0.06,
+              width: s * 1.12,
+              height: s * 1.12,
+              child: Image.asset(imagen!,
+                  fit: BoxFit.contain,
+                  cacheWidth: (s * 1.12 * MediaQuery.devicePixelRatioOf(context)).round().clamp(48, 320),
+                  filterQuality: FilterQuality.medium,
+                  excludeFromSemantics: true),
             )
           else
           Positioned.fill(
