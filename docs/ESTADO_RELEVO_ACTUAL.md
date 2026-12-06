@@ -2,29 +2,46 @@
 
 Última revisión: 6 de diciembre de 2026.
 
-## Fuente y producción
-- Fuente del proyecto: repositorio GitHub público `alvarogonzalezortega07-bot/NUTRIAPP`. No usamos ChatGPT Sites ni Cloudflare para guardar código o copias.
-- `main` y `respaldo-v356` están en el commit firmado `50822b2f1448287711d296a1345e3beb59a7a67f` (versión de aplicación 0.1.356).
-- La APK de la release fija `actual` en `NUTRIAPP-actualizaciones` fue construida en Actions run 356 desde ese mismo commit. Tamaño: 128592870 bytes. SHA-256: `080646263affef2938e4230a29d93d3aa1fe1bf6ec6eee885ec7d898e6a77201`.
-- El último código de aplicación en producción sigue siendo v356. Los cambios de coordinación/CI descritos abajo no están integrados a `main` ni publicados como APK.
+## Fuente compartida
 
-## Ramas y relevo
-- Ramas de trabajo: `chatgpt/nutriapp-work-2026-12-06` y `claude/nutriapp-work-2026-12-06`.
-- Ambas se alinearon de forma fast-forward al último commit del relevo de ChatGPT después de comprobar que la rama Claude seguía exactamente en el commit base v356. Para recuperar el estado más nuevo, ejecutar `git fetch origin` y leer la cabeza actual de la propia rama y del PR #2; los SHA de las ramas, no esta nota, son la referencia dinámica.
-- PR #2 «Relevo seguro ChatGPT/Claude y publicación solo desde main»: abierto como borrador; no integrado. Contiene este protocolo, instrucciones para ambos agentes y una condición CI que limita la publicación de APK a `main`.
-- PR #1 «Perfeccionamiento de portada: validación previa»: borrador antiguo y desfasado; conservar, revisar y adaptar por separado antes de integrar.
+El repositorio GitHub `alvarogonzalezortega07-bot/NUTRIAPP` es la fuente de verdad del código, la interfaz, los recursos, la configuración versionada, las pruebas y la documentación del proyecto. ChatGPT y Claude no comparten automáticamente el contenido de sus conversaciones: cada uno debe consultar GitHub antes de continuar y dejar allí el resultado de su trabajo.
+
+No guardes en este repositorio datos sanitarios personales de usuarios, credenciales, tokens, secretos ni modelos privados. Cloudflare no es un sistema de copia de NUTRIAPP. La copia de datos personales en Firebase/Google es independiente del respaldo del código y debe verificarse por separado.
+
+## Versión de producción
+
+- La versión de la aplicación en `main` y la release pública de actualización es 0.1.356.
+- Commit de producción v356: `50822b2f1448287711d296a1345e3beb59a7a67f`.
+- La APK de producción fue generada por GitHub Actions, run 356 (`47647960853`), desde ese mismo commit. Tamaño: 128592870 bytes. SHA-256: `080646263affef2938e4230a29d93d3aa1fe1bf6ec6eee885ec7d898e6a77201`.
+- La release de APK está en el repositorio separado `NUTRIAPP-actualizaciones`, etiqueta fija `actual`.
+- El PR de coordinación descrito abajo solo cambia instrucciones y workflows de CI/publicación; no cambia el código funcional de la app ni genera una APK de producción nueva. Comprueba en GitHub el SHA de `main) y el estado de la release antes de cualquier publicación.
+
+## Relevo ChatGPT ↔ Claude
+
+- Ramas previstas: `chatgpt/nutriapp-work-2026-12-06` y `claude/nutriapp-work-2026-12-06`. Sus SHA pueden avanzar independientemente; consulta sus cabezas actuales en GitHub en vez de asumir que siguen alineadas.
+- PR #2, «Relevo seguro ChatGPT/Claude y publicación solo desde main», lleva las instrucciones compartidas, la validación de ramas y el control para limitar la publicación de producción a `main`. Su estado definitivo (borrador, abierto o integrado) debe consultarse en GitHub.
+- PR #1, «Perfeccionamiento de portada: validación previa», es un trabajo antiguo y desfasado respecto a v356. No lo integres sin revisar y adaptar sus cambios por separado.
+
+## Validación observada
+
+- En el commit `2cc4105977894f64d0046cf3d806db1c2d94e176`, la validación de PR terminó correctamente en Actions run `47705842453`.
+- En ese mismo commit, la validación de las ramas ChatGPT y Claude terminó correctamente en Actions runs `47705837566` y `47705855804`.
+- Cada validación ejecuta preparación Android, dependencias, análisis estático, pruebas y compilación APK debug. Estos resultados corresponden a ese SHA concreto: después de cualquier commit, comprueba los nuevos runs asociados a la cabeza actual antes de integrar.
+- En la versión v356, E2E no se ejecutó y el chequeo informativo de formato indicó 140 archivos reformateables; no describas el formato como limpio.
+- Este entorno no tiene Flutter instalado localmente; las validaciones anteriores fueron remotas en GitHub Actions.
 
 ## Protección de main
-- Ruleset GitHub activo `Proteger main: PR obligatorio.` (ID 28888399), aplica a `~DEFAULT_BRANCH` (actualmente `main`).
-- Exige PR; bloquea force-push y borrado; bypass vacío y usuario actual sin bypass.
-- Requiere 0 aprobaciones y no exige checks de CI. Esto impide pushes directos, pero un PR se puede integrar sin aprobación independiente cuando el propietario lo decida.
-- El cambio del workflow que impide publicación desde ramas de trabajo solo se aplica cuando se integre el PR #2. En la rama actual está propuesto, no activo en `main`.
 
-## Validación y límites
-- Relación commit→build→APK v356 comprobada: run 356 `47647960853`, SHA de origen `50822b2...`, APK SHA-256 indicado arriba.
-- CI del run v356 terminó correctamente. El formato marcó 140 archivos reformateables (check informativo); E2E no se ejecutó en ese run.
-- Validación remota en `.github/workflows/validate-branches.yml`: en cada push a ramas `chatgpt/**` y `claude/**`, y en PR hacia `main`, ejecuta preparación Android, dependencias, análisis, pruebas y compilación APK debug. En el SHA `20428669a33594414f01d0a71086d3f6c0e53059`, los runs de ambas ramas terminaron correctamente (Actions 47704948880 y 47704996700). Revisa siempre el resultado asociado al HEAD actual antes de integrar; un commit posterior necesita su propia ejecución. Este entorno no tiene Flutter instalado localmente; el PR #2 sigue en borrador y sin integrar.
-- El repositorio es público y la lectura de ramas está disponible. Los permisos de escritura concedidos desde la cuenta Claude deben comprobarse en Claude al intentar publicar una rama; no se pueden inferir desde ChatGPT.
+- Ruleset activo de GitHub: `Proteger main: PR obligatorio.` (ID `28888399`), aplicado a `main`.
+- Exige PR, bloquea force-push y borrado, no tiene bypass y exige 0 aprobaciones.
+- No exige checks de CI para fusionar. Por ello, aunque hay validación automática, el ruleset no impide actualmente fusionar un PR con checks fallidos; confirma los resultados antes de fusionar.
 
-## Regla de continuación
-Antes de editar, cada agente debe actualizar GitHub, leer este archivo, `AGENTS.md`, `CLAUDE.md`, PR abiertos y commits recientes. Trabajar en su rama, nunca directamente en `main`. Al cerrar cada bloque, publicar el commit y actualizar PR/estado con SHA, resumen, verificaciones y pendientes. Las instrucciones habladas en ChatGPT/Claude no pasan automáticamente entre cuentas: para que la otra cuenta conozca una petición o decisión nueva, hay que reflejarla aquí, en un commit o en el PR. El siguiente agente debe recuperar esa última referencia antes de empezar.
+## Procedimiento obligatorio al retomar trabajo
+
+1. Ejecuta `git fetch origin`; comprueba que el árbol local esté limpio y lee el SHA actual de `main`, de tu rama y de la rama del otro asistente.
+2. Lee `AGENTS.md`, `CLAUDE.md`, `docs/COORDINACION_CHATGPT_CLAUDE.md`, este archivo, commits recientes y todos los PR abiertos. No uses una copia local antigua como punto de partida.
+3. Trabaja únicamente en una rama propia con prefijo `chatgpt/` o `claude/`. No hagas commits directos a `main`, no sobrescribas la rama ajena y no uses force-push.
+4. Si las ramas han avanzado por separado, pausa y compara sus commits antes de editar. Integra ambos trabajos conservando los cambios; no resuelvas conflictos descartando silenciosamente cambios de la otra cuenta.
+5. Tras cada bloque, publica los commits en GitHub y actualiza el PR o el estado de relevo con rama, SHA final, resumen, verificaciones y pendientes. La otra cuenta debe hacer fetch y leer esa referencia antes de continuar.
+6. Solo un PR revisado e integrado en `main` forma parte de la versión acordada. Solo `main` puede publicar la APK de producción. Para cada APK registra el SHA del código, el run de Actions, la versión, el tamaño y el SHA-256.
+7. Las instrucciones nuevas dadas dentro de una conversación no llegan automáticamente a la otra cuenta. Compártelas mediante un mensaje a la otra IA o refléjalas en GitHub.
