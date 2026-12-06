@@ -1,12 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
-import 'estilo.dart';
 import 'iconos_barra.dart';
 
 /// Barra inferior de cristal con los siete apartados de la portada y el
 /// botón INICIO central (casa de neón), igual en la portada y en los
 /// interiores, como en el diseño de referencia.
+/// Color de los títulos de la barra: el azul marino de la referencia.
+const tituloBarra = Color(0xFF071060);
+
 class BarraInferior extends StatelessWidget {
   const BarraInferior({
     super.key,
@@ -75,65 +77,54 @@ class BarraInferior extends StatelessWidget {
   }
 }
 
-/// Cristal de la barra con borde de neón en degradado (naranja, cian y
-/// verde) y resplandor, como la barra holográfica del diseño.
+/// Cristal claro de la barra con filo blanco luminoso, como la referencia.
 class _PintorBarra extends CustomPainter {
   _PintorBarra(this.alto);
   final double alto;
 
   @override
   void paint(Canvas canvas, Size s) {
-    final r = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(alto * 0.36));
-    // Como el diseño: filo cian luminoso con resplandor ámbar en los extremos.
-    const neon = LinearGradient(
-      colors: [
-        Color(0xFFFFB347),
-        Color(0xFF3FE6FF),
-        Color(0xFF8CF3FF),
-        Color(0xFF3FE6FF),
-        Color(0xFFFFB347),
-      ],
-      stops: [0.0, 0.16, 0.5, 0.84, 1.0],
-    );
+    // Como la referencia del usuario: cristal azul cielo muy claro, filo
+    // blanco luminoso y resplandor suave alrededor.
+    final r = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(alto * 0.30));
     final rect = Offset.zero & s;
     canvas.drawRRect(
         r,
         Paint()
-          ..shader = neon.createShader(rect)
-          ..maskFilter = MaskFilter.blur(BlurStyle.outer, alto * 0.18));
+          ..color = const Color(0xCCE8FBFF)
+          ..maskFilter = MaskFilter.blur(BlurStyle.outer, alto * 0.16));
     canvas.drawRRect(
         r,
         Paint()
           ..shader = const LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Color(0xE6145A9E), Color(0xF00A2D5E), Color(0xF5061B3B)],
+            colors: [Color(0xFFD6F2FE), Color(0xFFC8EEFD), Color(0xFFBCE9FB)],
           ).createShader(rect));
-    // Brillo superior del cristal.
     canvas.save();
     canvas.clipRRect(r);
-    final banda = Rect.fromLTWH(0, 0, s.width, s.height * 0.42);
+    final banda = Rect.fromLTWH(0, 0, s.width, s.height * 0.45);
     canvas.drawRect(
         banda,
         Paint()
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [Colors.white.withValues(alpha: 0.18), Colors.white.withValues(alpha: 0)],
+            colors: [Colors.white.withValues(alpha: 0.55), Colors.white.withValues(alpha: 0)],
           ).createShader(banda));
     canvas.restore();
     canvas.drawRRect(
         r,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.6
-          ..shader = neon.createShader(rect));
+          ..strokeWidth = 2.4
+          ..color = const Color(0xF2FFFFFF));
     canvas.drawRRect(
-        r.deflate(2.2),
+        r.deflate(2.4),
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.8
-          ..color = Colors.white.withValues(alpha: 0.45));
+          ..strokeWidth = 1
+          ..color = const Color(0x6688D8F5));
   }
 
   @override
@@ -189,12 +180,12 @@ class _Elemento extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Icono ilustrado 2.5D (fantasía científica bio-digital).
+              // Icono de la referencia del usuario, con su pedestal.
               SizedBox(
                 key: Key('icono_barra_${c.name}'),
-                height: alto * 0.62,
-                width: alto * 0.62,
-                child: IconoBarraColor(carpeta: c, tamano: alto * 0.62, activo: activa),
+                height: alto * 0.66,
+                width: alto * 0.66,
+                child: IconoBarraColor(carpeta: c, tamano: alto * 0.66, activo: activa),
               ),
               const SizedBox(height: 2),
               Flexible(
@@ -208,11 +199,11 @@ class _Elemento extends StatelessWidget {
                     fontFamily: 'Montserrat',
                     fontSize: (alto * 0.118).clamp(8.0, 11.5),
                     height: 1.05,
-                    color: activa ? Color.lerp(c.colorClaro, Colors.white, 0.35) : Colors.white,
-                    fontWeight: FontWeight.w800,
+                    color: tituloBarra,
+                    fontWeight: FontWeight.w900,
                     shadows: [
-                      const Shadow(color: Color(0xCC000814), blurRadius: 3),
-                      if (activa) Shadow(color: c.colorClaro, blurRadius: 8),
+                      const Shadow(color: Color(0xB3FFFFFF), blurRadius: 3),
+                      if (activa) Shadow(color: c.colorClaro, blurRadius: 9),
                     ],
                   ),
                 ),
@@ -268,14 +259,29 @@ class _BotonInicio extends StatelessWidget {
                         tamano: alto * 0.98,
                         activo: activa),
                   ),
-                  Text('INICIO',
-                      style: TextStyle(
-                          fontFamily: 'Montserrat',
-                          color: Colors.white,
-                          fontSize: (alto * 0.14).clamp(9.0, 12.5),
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.2,
-                          shadows: const [Shadow(color: neonCian, blurRadius: 6), Shadow(color: Color(0xCC000814), blurRadius: 2)])),
+                  // Rótulo en píldora verde luminosa, como la referencia.
+                  Container(
+                    key: const Key('pildora_inicio'),
+                    padding: EdgeInsets.symmetric(horizontal: alto * 0.16, vertical: alto * 0.025),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(alto),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF3CEB7A), Color(0xFF12B44E)],
+                      ),
+                      border: Border.all(color: const Color(0xFFD9FFE6), width: 1.6),
+                      boxShadow: const [BoxShadow(color: Color(0x9928E06A), blurRadius: 8)],
+                    ),
+                    child: Text('INICIO',
+                        style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            color: Colors.white,
+                            fontSize: (alto * 0.14).clamp(9.0, 12.5),
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.0,
+                            shadows: const [Shadow(color: Color(0x80006A2A), blurRadius: 2)])),
+                  ),
                 ],
               ),
             ),

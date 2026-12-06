@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../tema/carpetas.dart';
 
-/// Iconos de la barra inferior (incluido INICIO) en 3D: renders de Blender
-/// (herramientas/iconos3d/barra3d.py → assets/barra3d). Debajo, la versión
+/// Iconos de la barra inferior (incluido INICIO): los de la imagen de
+/// referencia del usuario (assets/barra_iconos). Debajo, la versión
 /// vectorial 2.5D de respaldo con el mismo diseño, en estilo ilustrado
 /// de fantasía científica bio-digital en 2.5D: cada tema (el título de su
 /// carpeta) se dibuja como un objeto con volumen sobre un islote flotante de
@@ -19,12 +19,13 @@ class IconoBarraColor extends StatelessWidget {
   final double tamano;
   final bool activo;
 
-  /// Render 3D (Blender/Cycles) del icono, 256 px con fondo transparente.
-  static String recurso3d(Carpeta c) => 'assets/barra3d/${c.name}.png';
+  /// Icono de la imagen de referencia del usuario (recortado con su pedestal,
+  /// 288 px WebP con fondo transparente; herramientas/referencia/recortar_barra.py).
+  static String recurso3d(Carpeta c) => 'assets/barra_iconos/${c.name}.webp';
 
   @override
   Widget build(BuildContext context) {
-    final px = (tamano * MediaQuery.devicePixelRatioOf(context)).round().clamp(32, 256);
+    final px = (tamano * MediaQuery.devicePixelRatioOf(context)).round().clamp(32, 288);
     return SizedBox.square(
       dimension: tamano,
       child: Stack(fit: StackFit.expand, children: [
