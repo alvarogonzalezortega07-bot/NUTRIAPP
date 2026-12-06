@@ -23,7 +23,7 @@
 ## Validación y límites
 - Relación commit→build→APK v356 comprobada: run 356 `47647960853`, SHA de origen `50822b2...`, APK SHA-256 indicado arriba.
 - CI del run v356 terminó correctamente. El formato marcó 140 archivos reformateables (check informativo); E2E no se ejecutó en ese run.
-- En la revisión del PR #2 se validó sintaxis YAML y `git diff --check`. No se pudo ejecutar Flutter localmente porque el SDK no está instalado; el PR permanece borrador y pendiente de validación.
+- Validación remota en `.github/workflows/validate-branches.yml`: en cada push a ramas `chatgpt/**` y `claude/**`, y en PR hacia `main`, ejecuta preparación Android, dependencias, análisis, pruebas y compilación APK debug. En el SHA `20428669a33594414f01d0a71086d3f6c0e53059`, los runs de ambas ramas terminaron correctamente (Actions 47704948880 y 47704996700). Revisa siempre el resultado asociado al HEAD actual antes de integrar; un commit posterior necesita su propia ejecución. Este entorno no tiene Flutter instalado localmente; el PR #2 sigue en borrador y sin integrar.
 - El repositorio es público y la lectura de ramas está disponible. Los permisos de escritura concedidos desde la cuenta Claude deben comprobarse en Claude al intentar publicar una rama; no se pueden inferir desde ChatGPT.
 
 ## Regla de continuación
