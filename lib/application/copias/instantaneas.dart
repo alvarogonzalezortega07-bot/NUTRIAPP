@@ -325,7 +325,7 @@ class ServicioInstantaneas {
 
 /// SHA-256 en hexadecimal, síncrono (apto para otro isolate).
 String _hexSha256(List<int> b) =>
-    DartSha256().hashSync(b).bytes.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+    const DartSha256().hashSync(b).bytes.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 
 /// Serializa los documentos de forma canónica y calcula su huella. Solo
 /// datos puros: se puede ejecutar en otro isolate.
