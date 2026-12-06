@@ -25,7 +25,7 @@ os.makedirs(SALIDA, exist_ok=True)
 M = R.material
 
 
-def neon(nombre, hexa, fuerza=6.0):
+def neon(nombre, hexa, fuerza=2.2):
     return M(nombre, hexa, 0.3, emision=hexa, fuerza=fuerza)
 
 
@@ -45,50 +45,50 @@ def islote():
     roca = M("roca_cristal", "#1A4B6E", 0.25, barniz=0.6)
     veta = neon("veta", "#5CF2FF", 5)
     raiz = neon("raiz", "#7CFFB2", 6)
-    cristal = M("cristal_islote", "#8FF6FF", 0.03, transmision=0.85, emision="#22D8FF", fuerza=1.6)
+    cristal = M("cristal_islote", "#8FF6FF", 0.03, transmision=0.85, emision="#22D8FF", fuerza=0.8)
     hierba = M("hierba", "#9CFF6B", 0.5, sss=0.3)
-    R.cilindro(1.0, 0.14, (0, 0, -0.07), musgo, bisel=0.05, vertices=64)
-    R.cono(1.0, 0.16, 0.75, (0, 0, -0.52), roca, rot=(math.pi, 0, 0))
+    R.cilindro(0.86, 0.12, (0, 0, -0.06), musgo, bisel=0.05, vertices=64)
+    R.cono(0.86, 0.14, 0.48, (0, 0, -0.36), roca, rot=(math.pi, 0, 0))
     for a in (0.3, 1.9, 3.6, 5.0):
-        R.cubo((0.025, 0.025, 0.55), (0.62 * math.cos(a), 0.62 * math.sin(a), -0.42), veta,
+        R.cubo((0.02, 0.02, 0.36), (0.5 * math.cos(a), 0.5 * math.sin(a), -0.3), veta,
                rot=(0.5 * math.sin(a), -0.5 * math.cos(a), 0), bisel=0)
     random.seed(5)
     for k in range(5):
         a = k * math.tau / 5 + 0.4
-        r = random.uniform(0.2, 0.5)
-        largo = random.uniform(0.35, 0.65)
+        r = random.uniform(0.12, 0.3)
+        largo = random.uniform(0.12, 0.26)
         x, y = r * math.cos(a), r * math.sin(a)
-        R.cilindro(0.018, largo, (x, y, -0.75 - largo / 2), raiz, bisel=0, vertices=12)
-        R.esfera(0.045, (x, y, -0.78 - largo), raiz)
+        R.cilindro(0.016, largo, (x, y, -0.55 - largo / 2), raiz, bisel=0, vertices=12)
+        R.esfera(0.035, (x, y, -0.57 - largo), raiz)
     for a in (2.4, 4.2, 5.6):
-        R.cono(0.09, 0.0, 0.32, (0.86 * math.cos(a), 0.86 * math.sin(a), 0.1), cristal,
+        R.cono(0.07, 0.0, 0.24, (0.74 * math.cos(a), 0.74 * math.sin(a), 0.08), cristal,
                rot=(0.25 * math.sin(a), -0.25 * math.cos(a), 0))
     for k in range(14):
         a = k * math.tau / 14
-        R.cono(0.03, 0.0, 0.16, (0.9 * math.cos(a), 0.9 * math.sin(a), 0.08), hierba,
+        R.cono(0.025, 0.0, 0.12, (0.78 * math.cos(a), 0.78 * math.sin(a), 0.06), hierba,
                rot=(0.3 * math.sin(a), -0.3 * math.cos(a), 0))
 
 
 def esporas():
-    luz = neon("espora", "#E8FFFF", 8)
-    for (x, y, z) in ((-1.1, 0.2, 1.4), (1.15, 0.1, 1.7), (1.2, -0.2, 0.7), (-1.15, -0.1, 0.5)):
-        R.esfera(0.04, (x, y, z), luz)
+    luz = neon("espora", "#9FF8FF", 2.5)
+    for (x, y, z) in ((-0.95, 0.2, 1.3), (1.0, 0.1, 1.5), (1.0, -0.2, 0.6), (-1.0, -0.1, 0.5)):
+        R.esfera(0.035, (x, y, z), luz)
 
 
 # ------------------------------------------------------------------ temas
 
 def perfil():
     cuerpo = M("cuerpo_holo", "#4FC8FF", 0.15, barniz=0.8, sss=0.2, emision="#1E8BFF", fuerza=0.9)
-    R.cono(0.42, 0.2, 0.75, (0, 0, 0.42), cuerpo)
-    R.esfera(0.22, (0, 0, 0.84), cuerpo, escala=(1.05, 0.9, 0.55))
-    R.esfera(0.24, (0, 0, 1.18), M("cabeza_holo", "#9EEBFF", 0.1, barniz=1.0, sss=0.3, emision="#1E8BFF", fuerza=0.7))
+    R.esfera(0.46, (0, 0, 0.36), cuerpo, escala=(1.0, 0.62, 0.9))
+    R.cilindro(0.12, 0.2, (0, 0, 0.84), cuerpo, bisel=0.02)
+    R.esfera(0.26, (0, 0, 1.12), M("cabeza_holo", "#9EEBFF", 0.1, barniz=1.0, sss=0.3, emision="#1E8BFF", fuerza=0.7))
     # Venas bio y corazón.
     vena = neon("vena", "#7CFFB2", 5)
-    R.cilindro(0.015, 0.5, (0, -0.33, 0.45), vena, rot=(0.25, 0, 0), bisel=0, vertices=10)
-    R.esfera(0.07, (0, -0.31, 0.62), neon("corazon_p", "#FF6FA8", 6))
-    brote((0, 0, 1.42), 0.18)
+    R.cilindro(0.015, 0.42, (0, -0.29, 0.36), vena, rot=(0.15, 0, 0), bisel=0, vertices=10)
+    R.esfera(0.07, (0.08, -0.27, 0.52), neon("corazon_p", "#FF3D7F", 2.5))
+    brote((0, 0, 1.38), 0.18)
     # Hélice de ADN.
-    rosa, verde, barra = neon("adn_r", "#FF7AD9", 6), neon("adn_v", "#7CFFB2", 6), neon("adn_b", "#5CF2FF", 3)
+    rosa, verde, barra = neon("adn_r", "#FF3FC8", 2.4), neon("adn_v", "#2EE68A", 2.4), neon("adn_b", "#22C8FF", 1.6)
     for k in range(11):
         z = 0.2 + k * 0.12
         a = k * 0.75
@@ -97,7 +97,7 @@ def perfil():
         R.esfera(0.05, p1, rosa)
         R.esfera(0.05, p2, verde)
         R.cilindro(0.012, 0.3, (0.78, 0, z), barra, rot=(math.pi / 2, 0, a + math.pi / 2), bisel=0, vertices=8)
-    R.esfera(0.12, (-0.72, 0, 1.05), neon("orbe", "#FFD36B", 5))
+    R.esfera(0.12, (-0.68, 0, 1.0), neon("orbe", "#FFB02E", 2.5))
     islote()
     esporas()
 
@@ -110,7 +110,7 @@ def informes():
         R.cilindro(0.08, 1.1, (0, 0, z), rollo, rot=(0, math.pi / 2, 0), bisel=0.02)
         for x in (-0.58, 0.58):
             R.esfera(0.09, (x, 0, z), M("pomo", "#FFD36B", 0.2, metal=0.9))
-    rojo = neon("ecg", "#FF3D7F", 8)
+    rojo = neon("ecg", "#FF1F5A", 3)
     pts = [(-0.38, 0.8), (-0.2, 0.8), (-0.12, 0.98), (-0.02, 0.58), (0.08, 0.88), (0.16, 0.8), (0.38, 0.8)]
     for (x1, z1), (x2, z2) in zip(pts, pts[1:]):
         d = math.hypot(x2 - x1, z2 - z1)
@@ -145,7 +145,7 @@ def suplementacion():
     R.cilindro(0.15, 0.5, (0, 0, 1.18), vidrio, bisel=0.01)
     R.esfera(0.45, (0, 0, 0.5), M("elixir", "#FF8A1E", 0.1, transmision=0.4, emision="#FF7A00", fuerza=2.5),
              escala=(1, 1, 0.62))
-    burbuja = M("burbuja", "#FFF2C2", 0.05, emision="#FFF2C2", fuerza=3)
+    burbuja = M("burbuja", "#FFF2C2", 0.05, emision="#FFD36B", fuerza=1.2)
     for (x, y, z, r) in ((-0.12, -0.25, 0.52, 0.05), (0.1, -0.28, 0.62, 0.035), (0.2, -0.2, 0.45, 0.04)):
         R.esfera(r, (x, y, z), burbuja)
     R.cilindro(0.16, 0.16, (0, 0, 1.48), M("corcho", "#C88A55", 0.7), bisel=0.02)
@@ -158,14 +158,14 @@ def suplementacion():
 
 def dieta():
     R.cuenco((0, 0, 0.62), 0.62, "#E9FBF6")
-    R.toro(0.6, 0.035, (0, 0, 0.62), neon("filo_cuenco", "#7CFFB2", 3))
+    R.toro(0.6, 0.035, (0, 0, 0.62), neon("filo_cuenco", "#2EE68A", 2.2))
     R.hojas((0, 0.05, 0.58), 8, 0.3, "#4CCB3A")
     R.hojas((0.1, -0.1, 0.66), 5, 0.24, "#8EE84A")
     R.tomate((0.28, -0.12, 0.74), 0.15)
     R.tomate((-0.25, 0.2, 0.72), 0.12)
     R.esfera(0.13, (-0.2, -0.22, 0.74), M("huevo", "#FFFFFF", 0.3, sss=0.2), escala=(1, 1, 0.55))
     R.esfera(0.06, (-0.2, -0.22, 0.8), M("yema", "#FFB800", 0.2, barniz=0.8))
-    vapor = M("vapor", "#9FF8FF", 0.1, transmision=0.6, emision="#5CF2FF", fuerza=3)
+    vapor = M("vapor", "#9FF8FF", 0.1, transmision=0.6, emision="#22C8FF", fuerza=1.4)
     for k, x in enumerate((-0.2, 0.0, 0.2)):
         for j in range(5):
             R.esfera(0.045 - j * 0.005, (x + 0.06 * math.sin(j * 1.3 + k), 0.0, 1.0 + j * 0.13), vapor)
@@ -182,27 +182,28 @@ def mis_dietas():
         for k in range(3):
             R.cubo((0.38, 0.03, 0.01), (s * 0.3, -0.25 + k * 0.18, 0.27), M("renglon", "#E79AC8", 0.4),
                    rot=(0, s * math.radians(-12), 0), bisel=0)
-    oro = neon("estela", "#FFD36B", 4)
-    verde = M("tenedor", "#2AA84A", 0.2, metal=0.6, emision="#2AA84A", fuerza=0.6)
-    naranja = M("cuchara", "#FF8A1E", 0.2, metal=0.6, emision="#FF8A1E", fuerza=0.6)
+    oro = neon("estela", "#FFB02E", 2.2)
+    verde = M("tenedor", "#2AA84A", 0.25, metal=0.3, barniz=1.0, emision="#1E9E3A", fuerza=0.5)
+    naranja = M("cuchara", "#FF8A1E", 0.25, metal=0.3, barniz=1.0, emision="#E06A00", fuerza=0.5)
     # Tenedor flotando.
-    R.cilindro(0.03, 0.55, (-0.42, 0, 0.95), verde, rot=(0, math.radians(-20), 0), bisel=0)
-    for dx in (-0.06, 0, 0.06):
-        R.cilindro(0.014, 0.18, (-0.33 + dx, 0, 1.28), verde, rot=(0, math.radians(-20), 0), bisel=0, vertices=8)
+    R.cilindro(0.05, 0.6, (-0.42, 0, 0.95), verde, rot=(0, math.radians(-20), 0), bisel=0)
+    R.cubo((0.22, 0.05, 0.06), (-0.32, 0, 1.25), verde, rot=(0, math.radians(-20), 0), bisel=0.01)
+    for dx in (-0.08, 0, 0.08):
+        R.cilindro(0.022, 0.22, (-0.29 + dx, 0, 1.38), verde, rot=(0, math.radians(-20), 0), bisel=0, vertices=10)
     # Cuchara flotando.
-    R.cilindro(0.03, 0.55, (0.42, 0, 0.95), naranja, rot=(0, math.radians(20), 0), bisel=0)
-    R.esfera(0.1, (0.33, 0, 1.3), naranja, escala=(1, 0.5, 1.35), rot=(0, math.radians(20), 0))
+    R.cilindro(0.05, 0.6, (0.42, 0, 0.95), naranja, rot=(0, math.radians(20), 0), bisel=0)
+    R.esfera(0.15, (0.31, 0, 1.36), naranja, escala=(1, 0.55, 1.3), rot=(0, math.radians(20), 0))
     for k in range(8):
         t = k / 7
         for s in (-1, 1):
             R.esfera(0.02, (s * (0.05 + 0.3 * t), 0, 0.35 + 0.55 * t), oro)
-    R.esfera(0.07, (0, 0, 1.5), neon("destello", "#FFF4B8", 10))
+    R.esfera(0.07, (0, 0, 1.5), neon("destello", "#FFD36B", 3))
     islote()
     esporas()
 
 
 def evolucion():
-    cristal = M("pilar", "#2EE6D0", 0.04, transmision=0.7, emision="#14BFAE", fuerza=1.6, barniz=1.0)
+    cristal = M("pilar", "#2EE6D0", 0.04, transmision=0.6, emision="#0FA898", fuerza=0.9, barniz=1.0)
     alturas = (0.4, 0.65, 0.9, 1.2)
     for k, h in enumerate(alturas):
         x = -0.6 + k * 0.4
@@ -240,7 +241,7 @@ def compra():
 
 
 def inicio():
-    vidrio = M("cupula", "#BFF3FF", 0.03, transmision=0.85, emision="#1E8BFF", fuerza=0.4)
+    vidrio = M("cupula", "#8FDFFF", 0.03, transmision=0.75, emision="#1E6EF0", fuerza=0.5)
     muro = M("muro", "#E8F4FF", 0.35, barniz=0.5)
     R.cilindro(0.66, 0.4, (0, 0, 0.2), muro, bisel=0.03)
     bpy.ops.mesh.primitive_uv_sphere_add(radius=0.68, location=(0, 0, 0.4), segments=48, ring_count=24)
@@ -254,14 +255,19 @@ def inicio():
     bpy.ops.mesh.delete(type="VERT")
     bpy.ops.object.mode_set(mode="OBJECT")
     R.poner(R.suavizar(o), vidrio)
-    nervio = neon("nervio", "#7CFFB2", 3)
+    nervio = neon("nervio", "#2EE68A", 2.0)
     for a in (0, math.pi / 3, 2 * math.pi / 3):
         R.toro(0.69, 0.015, (0, 0, 0.4), nervio, rot=(math.pi / 2, 0, a))
     R.toro(0.69, 0.018, (0, 0, 0.4), nervio)
-    puerta = neon("puerta", "#FFC94A", 5)
-    R.cubo((0.24, 0.05, 0.34), (0, -0.66, 0.2), puerta, bisel=0.02)
-    for x in (-0.38, 0.38):
-        R.esfera(0.08, (x, -0.55, 0.26), neon("ventana", "#FFE08A", 4), escala=(1, 0.4, 1))
+    puerta = neon("puerta", "#FFA41E", 2.4)
+    d = Vector((3.3, -7.0, 0)).normalized()
+    ang = math.atan2(d.x, -d.y)
+    for (off, tam, m) in ((0.0, (0.3, 0.06, 0.42), puerta),):
+        R.cubo(tam, (0.66 * d.x, 0.66 * d.y, 0.24), m, rot=(0, 0, ang), bisel=0.03)
+    for da in (-0.75, 0.75):
+        a2 = math.atan2(d.y, d.x) + da
+        R.esfera(0.09, (0.62 * math.cos(a2), 0.62 * math.sin(a2), 0.27), neon("ventana", "#FFC94A", 2.2),
+                 escala=(1, 1, 1), rot=(0, 0, 0))
     brote((0, 0, 1.1), 0.22)
     islote()
     esporas()
