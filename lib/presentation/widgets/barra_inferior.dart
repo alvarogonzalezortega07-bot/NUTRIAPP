@@ -262,7 +262,7 @@ class _BotonInicio extends StatelessWidget {
                   // Rótulo en píldora verde luminosa, como la referencia.
                   Container(
                     key: const Key('pildora_inicio'),
-                    padding: EdgeInsets.symmetric(horizontal: alto * 0.16, vertical: alto * 0.025),
+                    padding: EdgeInsets.symmetric(horizontal: alto * 0.10, vertical: alto * 0.025),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(alto),
                       gradient: const LinearGradient(
@@ -273,7 +273,11 @@ class _BotonInicio extends StatelessWidget {
                       border: Border.all(color: const Color(0xFFD9FFE6), width: 1.6),
                       boxShadow: const [BoxShadow(color: Color(0x9928E06A), blurRadius: 8)],
                     ),
-                    child: Text('INICIO',
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text('INICIO',
+                        maxLines: 1,
+                        softWrap: false,
                         style: TextStyle(
                             fontFamily: 'Montserrat',
                             color: Colors.white,
@@ -281,6 +285,7 @@ class _BotonInicio extends StatelessWidget {
                             fontWeight: FontWeight.w900,
                             letterSpacing: 1.0,
                             shadows: const [Shadow(color: Color(0x80006A2A), blurRadius: 2)])),
+                    ),
                   ),
                 ],
               ),
