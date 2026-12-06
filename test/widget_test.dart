@@ -561,7 +561,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.guardados, 0, reason: 'con la carga fallida no se guarda nada');
     // Al volver, con la lectura ya bien, aparecen los datos reales.
-    await tester(find.byKey(const Key('barra_perfil')));
+    await tester.tap(find.byKey(const Key('barra_perfil')));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TextField, '60'), findsOneWidget);
   });
