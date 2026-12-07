@@ -206,6 +206,7 @@ class ServicioClinico {
       });
 
   Future<void> _prepararIaUnaVez() async {
+    await iniciar();
     final info = await ia.info();
     if (info.estado == EstadoIa.noDisponible) return;
     if (!info.modeloEnDispositivo) {
