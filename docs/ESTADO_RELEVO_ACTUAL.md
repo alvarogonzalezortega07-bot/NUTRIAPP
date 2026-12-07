@@ -21,15 +21,19 @@ No guardes datos sanitarios, credenciales, tokens, secretos ni modelos privados 
 
 - PR #4 corrigió la pantalla de preparación de Gemma: no debe exigir exención de batería ni inicio automático del fabricante; se mantiene el permiso Android de instalación si hace falta y se eliminó sondeo cada 2 segundos.
 - PR #5 corrigió el ensayo E2E para que compruebe que abrir la app no inicia una descarga masiva, y que la variante de ensayo solicite explícitamente analizar/descargar Gemma.
-- SHA de `main` con el cierre de v357 y ajustes CI: `628ab00c97cade8a1a31472b20bfa1d4b75f1085`.
+- SHA de `main` al cerrar la auditoría v357: `c5687eaf8b35f62e47ca60f5ca06fd83fea7c3da`. La APK publicada sigue ligada al SHA `b89fcba40a276c26cf9420609854367298937bd4`; los commits posteriores solo ajustaron ensayos y documentación.
 
 ## Evidencia automatizada
 
 - CI de producción run `47800432037`: análisis, pruebas Flutter, web, APK, firma, manifiesto y publicación completados correctamente. La matriz E2E previa API 34/35 tuvo 0 fallos.
-- El CI 47800432037 completó suite, APK, firma, manifiesto y release v0.1.357. Capturas informativas: fallos iniciales por precarga opcional; se retiraron los bloques en los tres recorridos. El CI 47808811396 paró en análisis por import sin uso `recursosPortada`; rama activa `chatgpt/remove-unused-capture-import` lo elimina. Ejecutar/verificar el siguiente CI antes de afirmar que capturas están limpias. La suite principal había pasado. El mensaje de release usa versión producto, no run number.
+- CI de producción `47800432037`: compilación APK, firma, manifiesto y publicación v0.1.357 correctos.
+- CI de cierre `47809243407` sobre main `c5687eaf8b35f62e47ca60f5ca06fd83fea7c3da`: análisis Flutter correcto, suite principal correcta, capturas visuales **22/22 pasaron**, build web correcto; pasos de APK omitidos porque el commit no contiene `[apk]`.
+- El preview web informa que el dry-run WebAssembly tropieza con imports legacy `dart:html`/`dart:js` de `flutter_secure_storage_web`; el preview web se construye correctamente. No afecta al APK Android; si se requiere WebAssembly, actualizar/migrar esa dependencia en una versión futura.
+- E2E descarga integral Gemma `47789544799` terminó cancelado sin informe final; dejar descarga, reanudación, SHA e inferencia pendientes para 0.1.358. La matriz E2E de actualizaciones API 34/35 sí tuvo 0 fallos.
+- El mensaje de release se corrigió para mostrar versión de producto, no run number.
 - Cinco APK de ensayo se compilaron correctamente.
 - E2E de actualización en emuladores Android API 34 y 35: 0 fallos; se validó instalar una actualización al salir de la app y otra con la app cerrada.
-- **Gemma 4 E4B:** el job que descarga y verifica el modelo completo (aprox. 3,7 GB) sigue sin resultado terminal consultable. No afirmes que la descarga integral, reanudación, SHA-256 o inferencia real pasaron. Repetir y cerrar esta prueba en la siguiente iteración si este job no concluye antes de cerrar publicación.
+- **Gemma 4 E4B:** la ejecución de descarga completa (aprox. 3,7 GB) se canceló sin informe final. No afirmar como aprobadas descarga, reanudación, SHA-256 o inferencia. Repetir y cerrar esta prueba en la siguiente iteración.
 - No existe aún una prueba física del actualizador de producción 0.1.356→0.1.357.
 
 ## Pendientes que deben mantenerse visibles para 0.1.358
