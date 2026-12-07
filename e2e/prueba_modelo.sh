@@ -35,6 +35,7 @@ abortar_si_desconectado() {
   local fase="$1" dispositivos
   if ! dispositivo_disponible; then
     dispositivos=$(timeout --foreground --signal=TERM --kill-after=5s 10s adb devices -l 2>&1 || true)
+    fallos=$((fallos+1))
     echo "Emulador desconectado durante: $fase" >> "$RES"
     echo "$dispositivos" >> "$RES"
     echo "**Fallos: $fallos**" >> "$RES"

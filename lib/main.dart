@@ -22,9 +22,13 @@ void main() {
     // El ensayo no debe depender de que el primer frame visual haya terminado:
     // su objetivo es medir el servicio de descarga, no la carga de la portada.
     Timer.run(() {
-      unawaited(dependencias.clinico.ia.instalar().drain<void>().catchError((Object error) {
-        debugPrint('NUTRIAPP_E2E_MODELO: no se pudo iniciar la descarga: $error');
-      }));
+      debugPrint('NUTRIAPP_E2E_MODELO: solicitud de transporte iniciada');
+      dependencias.clinico.ia.instalar().listen(
+        (progreso) => debugPrint('NUTRIAPP_E2E_MODELO: progreso=$progreso'),
+        onError: (Object error, StackTrace stack) =>
+            debugPrint('NUTRIAPP_E2E_MODELO: error=$error'),
+        onDone: () => debugPrint('NUTRIAPP_E2E_MODELO: flujo de descarga finalizado'),
+      );
     });
   }
 }

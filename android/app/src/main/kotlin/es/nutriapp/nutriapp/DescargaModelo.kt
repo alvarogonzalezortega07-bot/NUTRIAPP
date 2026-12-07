@@ -16,12 +16,15 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.StatFs
+import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
+
+private const val TAG_DESCARGA_MODELO = "GemmaDownload"
 
 /**
  * Descarga del modelo Gemma (3,7 GB) hecha por la propia app en un servicio
@@ -116,10 +119,12 @@ object DescargaModelo {
         if (!p.getBoolean(CLAVE_SOLICITADA, false) || p.getBoolean(CLAVE_FALLO_FINAL, false)) return
         if (listo(s) || enCurso.get()) return
         try {
+            Log.i(TAG_DESCARGA_MODELO, "solicitud aceptada; iniciando servicio")
             val i = Intent(c, ServicioDescargaModelo::class.java)
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
         } catch (e: Exception) {
             // Android no deja iniciar servicios en segundo plano: trabajo programado.
+            Log.e(TAG_DESCARGA_MODELO, "no se pudo iniciar el servicio; se programa reintento", e)
             programarTrabajo(c)
         }
     }
@@ -261,6 +266,7 @@ object DescargaModelo {
                     s.parte.delete()
                 } catch (e: Exception) {
                     intentos++
+                    Log.w(TAG_DESCARGA_MODELO, "fallo de transporte; reintento $intentos", e)
                     error(c, "Sin conexión o corte de red: se reintenta (${e.message ?: e.javaClass.simpleName})", "sin_conexion")
                     if (intentos >= MAX_REINTENTOS_RED) {
                         falloFinal(c, "Se agotaron los reintentos de descarga. Pulsa de nuevo ANALIZAR DOCUMENTOS para reintentar.", "reintento_agotado")
@@ -325,6 +331,7 @@ object DescargaModelo {
             con.setRequestProperty("User-Agent", "NUTRIAPP")
             if (desde > 0) con.setRequestProperty("Range", "bytes=$desde-")
             val code = con.responseCode
+            Log.i(TAG_DESCARGA_MODELO, "respuesta HTTP=$code; offset=$desde")
             if (code in 300..399) {
                 val loc = con.getHeaderField("Location") ?: throw IllegalStateException("redirección sin destino")
                 con.disconnect()
@@ -413,6 +420,7 @@ class ServicioDescargaModelo : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Log.i(TAG_DESCARGA_MODELO, "servicio recibido; solicitada=${DescargaModelo.solicitada(this)}")
         if (!DescargaModelo.solicitada(this)) {
             stopSelf(startId)
             return START_NOT_STICKY
@@ -425,6 +433,7 @@ class ServicioDescargaModelo : Service() {
                 startForeground(DescargaModelo.ID_NOTIF, n)
             }
         } catch (e: Exception) {
+            Log.e(TAG_DESCARGA_MODELO, "Android rechazó startForeground", e)
             DescargaModelo.programarTrabajo(this)
             stopSelf()
             return START_NOT_STICKY
@@ -452,6 +461,7 @@ class ServicioDescargaModelo : Service() {
             return START_NOT_STICKY
         }
         trabajando = true
+        Log.i(TAG_DESCARGA_MODELO, "descarga iniciada en primer plano")
         val nm = getSystemService(NotificationManager::class.java)
         Thread {
             val ok = DescargaModelo.ejecutar(applicationContext) { hechos, total ->
@@ -462,6 +472,7 @@ class ServicioDescargaModelo : Service() {
                 }
             }
             trabajando = false
+            Log.i(TAG_DESCARGA_MODELO, "descarga terminada; verificada=$ok")
             if (!ok && !DescargaModelo.listoAhora(applicationContext)) DescargaModelo.programarTrabajo(applicationContext)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
