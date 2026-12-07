@@ -2,11 +2,28 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'ai/gemma/motor_gemma.dart';
 import 'app.dart';
 import 'composicion.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) {
+    // Aísla la prueba del transporte de la portada, Firebase, OCR y tareas de
+    // actualización. Se mantiene la misma Activity y el mismo canal Android.
+    runApp(const MaterialApp(home: SizedBox.shrink()));
+    Timer.run(() {
+      final motor = crearMotorIa();
+      debugPrint('NUTRIAPP_E2E_MODELO: solicitud de transporte iniciada');
+      motor.instalar().listen(
+        (progreso) => debugPrint('NUTRIAPP_E2E_MODELO: progreso=$progreso'),
+        onError: (Object error, StackTrace stack) =>
+            debugPrint('NUTRIAPP_E2E_MODELO: error=$error'),
+        onDone: () => debugPrint('NUTRIAPP_E2E_MODELO: flujo de descarga finalizado'),
+      );
+    });
+    return;
+  }
   // Caché de imágenes holgada: con el límite por defecto (100 MB) la portada
   // (marcos, ilustraciones y fondo en alta resolución) expulsaba imágenes y
   // las volvía a decodificar al navegar, con tirones y bloqueos.
@@ -15,20 +32,4 @@ void main() {
     ..maximumSize = 400;
   final dependencias = crearDependencias();
   runApp(NutriApp(dependencias: dependencias));
-
-  // El APK E2E solicita explícitamente Gemma para probar la descarga real.
-  // Esta ruta solo se compila con NUTRIAPP_E2E_MODELO y nunca en producción.
-  if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) {
-    // El ensayo no debe depender de que el primer frame visual haya terminado:
-    // su objetivo es medir el servicio de descarga, no la carga de la portada.
-    Timer.run(() {
-      debugPrint('NUTRIAPP_E2E_MODELO: solicitud de transporte iniciada');
-      dependencias.clinico.ia.instalar().listen(
-        (progreso) => debugPrint('NUTRIAPP_E2E_MODELO: progreso=$progreso'),
-        onError: (Object error, StackTrace stack) =>
-            debugPrint('NUTRIAPP_E2E_MODELO: error=$error'),
-        onDone: () => debugPrint('NUTRIAPP_E2E_MODELO: flujo de descarga finalizado'),
-      );
-    });
-  }
 }

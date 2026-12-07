@@ -109,12 +109,20 @@ class MotorGemma implements MotorAnalisis {
   Future<Descarga> _descarga({bool? e2b}) async {
     final usar = e2b ?? _usarE2b;
     final fijado = usar ? gemma4E2b : gemma4E4b;
+    _trazaE2e('ruta de descarga solicitada: ${fijado.nombre}');
     final catalogo = _deCatalogo(usar ? _e2bRuntime : _e4bRuntime, fijado.nombre);
     final dir = await _carpeta();
+    _trazaE2e('directorio local resuelto');
     final lista = [for (final m in candidatos(fijado, catalogo)) _crear(m, dir)];
+    _trazaE2e('candidatos locales: ${lista.length}');
     for (final d in lista) {
-      if (await d.listo()) return d;
+      _trazaE2e('comprobando archivo candidato');
+      if (await d.listo()) {
+        _trazaE2e('archivo candidato completo');
+        return d;
+      }
     }
+    _trazaE2e('ningun candidato completo');
     return lista.first;
   }
 
@@ -142,9 +150,16 @@ class MotorGemma implements MotorAnalisis {
   Future<void> _seleccionarVariante() async {
     if (_varianteElegida) return;
     // Si ya se pasó a E2B en otra ocasión (E4B descartado), se sigue con E2B.
-    if (!await (await _descarga(e2b: false)).listo() && await (await _descarga(e2b: true)).listo()) {
-      _usarE2b = true;
-    } else if (await _fallosE4b() >= fallosParaRetroceso) {
+    _trazaE2e('comprobando modelo E4B existente');
+    final e4bListo = await (await _descarga(e2b: false)).listo();
+    _trazaE2e('modelo E4B existente=$e4bListo');
+    if (!e4bListo) {
+      _trazaE2e('comprobando modelo E2B existente');
+      final e2bListo = await (await _descarga(e2b: true)).listo();
+      _trazaE2e('modelo E2B existente=$e2bListo');
+      if (e2bListo) _usarE2b = true;
+    }
+    if (!_usarE2b && await _fallosE4b() >= fallosParaRetroceso) {
       _usarE2b = true;
     }
     _varianteElegida = true;
