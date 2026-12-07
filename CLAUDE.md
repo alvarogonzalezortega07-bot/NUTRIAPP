@@ -80,6 +80,14 @@ referencia: lienzo «NUTRIAPP — Diseño smartphone y tablet».
 
 ## Auditoría integral · 7 de diciembre de 2026 · versión 0.1.357
 
+## Siguiente versión en preparación · 0.1.358
+
+- Rama activa de trabajo: `chatgpt/mejora-gemma-v358`, base revisada `a2492343b71d7be47afce54b4209efcc1acc8885`. La versión instalada/publicada sigue siendo 0.1.357 hasta que CI de producción publique otra APK.
+- Cambios v358 en curso: descarga del modelo solo tras petición explícita; detención de reintentos infinitos en error final/SHA; recuperación de documentos pendientes desde checkpoints al volver a INFORMES; protección térmica Android; contexto LiteRT-LM de 4096 tokens totales; prueba E2E determinista del transporte, separada de inferencia real; CI de PR sin publicación.
+- Estado comprobado 7 dic: CI PR run `47882119587` sobre SHA `29496b8` (análisis, suite Flutter y APK debug) y validación de rama correctos. E2E run `47882104373`: actualizaciones API 34/35 con 0 fallos; transporte API 34 perdió ADB durante el inicio. Logcat capturado: arranca MainActivity pero no hay error fatal, servicio Gemma o solicitud HTTP. Causa sin determinar. Próximo ajuste: trazas explícitas de la solicitud en Dart y Android y fallo E2E contado correctamente. Ver `docs/AUDITORIA_INTEGRAL_V358.md`.
+- Antes de continuar: revisar `docs/AUDITORIA_INTEGRAL_V358.md`; actualizar este relevo con SHA de rama, PR, CI, E2E y publicación reales. No modificar `main` directamente ni llamar publicada a la APK antes de verificar manifiesto, SHA y firma.
+- Pendientes que ninguna prueba de emulador sustituye: temperatura y estabilidad en el teléfono del usuario; descarga/carga/inferencia del modelo E4B real; calidad sobre documentos sanitarios representativos; comportamiento de inferencia al morir el proceso Android; Firebase y restauración en otro dispositivo.
+
 - Cambios integrados en `main`: PR #4 (pantalla de preparación sin exigir exención de batería ni autoinicio del fabricante; eliminado sondeo cada 2 s) y PR #5 (E2E Gemma bajo demanda con petición explícita en variante de prueba). El hook E2E no forma parte del flujo de producción.
 - El CI de ambos cambios pasó análisis Flutter, pruebas y compilación Android debug. CI posterior a la integración pasó análisis, pruebas, capturas visuales y compilación web; omitió la APK de producción.
 - E2E de actualización en Android API 34/35: 0 fallos; validó actualizaciones simuladas 1000→1001 al salir y 1001→1002 con la app cerrada. Cinco APK de ensayo compilaron correctamente.

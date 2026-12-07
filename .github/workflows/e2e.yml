@@ -5,7 +5,7 @@ name: E2E actualización automática
 # cerrada, trabajo en segundo plano), sin ningún toque.
 on:
   push:
-    branches: [main]
+    branches: [main, 'chatgpt/**', 'claude/**']
   workflow_dispatch:
 
 permissions:
@@ -13,7 +13,9 @@ permissions:
 
 concurrency:
   group: e2e-${{ github.ref }}
-  cancel-in-progress: false
+  # Una ejecución antigua puede quedar esperando 25 min tras un servidor
+  # de fixture inaccesible; la revisión nueva cancela ese ensayo obsoleto.
+  cancel-in-progress: true
 
 jobs:
   construir:
@@ -57,7 +59,10 @@ jobs:
           V="${{ matrix.version }}"
           if [ "$V" = modelo ] || [ "$V" = modelo2 ]; then
             B=2000; [ "$V" = modelo2 ] && B=2001
-            flutter build apk --release --build-name=0.1.$B --build-number=$B --dart-define=NUTRIAPP_VERSION=0.1.$B --dart-define=NUTRIAPP_E2E=true --dart-define=NUTRIAPP_E2E_MODELO=true 2>&1 | tail -n 30
+            FIXTURE="$RUNNER_TEMP/nutriapp-modelo-fixture.litertlm"
+            python3 tools/e2e_modelo_fixture.py prepare "$FIXTURE" --size 33554432
+            FIXTURE_SHA=$(sha256sum "$FIXTURE" | cut -d' ' -f1)
+            flutter build apk --release --build-name=0.1.$B --build-number=$B --dart-define=NUTRIAPP_VERSION=0.1.$B --dart-define=NUTRIAPP_E2E=true --dart-define=NUTRIAPP_E2E_MODELO=true --dart-define=NUTRIAPP_MODELO_URL=http://10.0.2.2:8765/modelo.litertlm --dart-define=NUTRIAPP_MODELO_TAMANO=33554432 --dart-define=NUTRIAPP_MODELO_SHA=$FIXTURE_SHA 2>&1 | tail -n 30
           else
             export NUTRIAPP_URL_ACTUALIZACIONES=http://10.0.2.2:8765/version.json
             export NUTRIAPP_IMPELLER=false
@@ -143,18 +148,24 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Descarga real de Gemma 4 E4B (Android 35)
+      - name: Descarga de prueba reanudable, SHA y ciclo de vida (Android 34)
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           arch: x86_64
           target: google_apis
-          ram-size: 4096M
+          # Igualar los 6 GiB de la matriz de actualización API 34/35, que pasó.
+          ram-size: 6144M
           disk-size: 9G
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -no-snapshot
-          pre-emulator-launch-script: adb start-server
-          script: bash e2e/prueba_modelo.sh 35
+          # Seleccionar SwiftShader explícitamente para evitar el renderer
+          # in-guest/lavapipe que el AVD eligió al pedir -gpu off.
+          emulator-options: -no-window -gpu swiftshader -noaudio -no-boot-anim -no-snapshot
+          pre-emulator-launch-script: |
+            python3 tools/e2e_modelo_fixture.py prepare /tmp/nutriapp-modelo-fixture.litertlm --size 33554432
+            python3 tools/e2e_modelo_fixture.py serve /tmp/nutriapp-modelo-fixture.litertlm --port 8765 --delay 0.25 >/tmp/nutriapp-modelo-http.log 2>&1 &
+            adb start-server
+          script: bash e2e/prueba_modelo.sh 34
       - name: Publicar resultado
         if: always()
         run: |

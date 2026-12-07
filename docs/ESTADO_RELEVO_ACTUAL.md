@@ -2,6 +2,20 @@
 
 Última revisión: 7 de diciembre de 2026.
 
+## Trabajo preparado para la siguiente versión
+
+- La siguiente versión prevista es **0.1.358**; no está integrada en `main` ni publicada.
+- PR #17: `chatgpt/mejora-gemma-v358`; base `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`. Código funcional probado: `9abc9973d786cbfca47a92f47a7be77078503699`; auditoría actualizada en commit `4b910d8f8838d5917b8a3ae7cf3d5940f29e8e49`.
+- Alcance preparado: descarga bajo demanda, recuperación desde checkpoints, pausas térmicas, errores terminales recuperables, contexto menor y E2E de transporte con fixture sin publicación.
+- CI PR `47899136801`: formato, análisis, pruebas Flutter y APK debug correctos. Validaciones seguras `47899117659` y `47899137485`: correctas. El CI de push `47899117589` recibió HTTP 429 de Maven Central y el reintento terminó en `startup_failure`, sin job; la CI PR sobre el mismo SHA pasó.
+- E2E `47899117711`: cinco APK de ensayo compiladas, actualización API 34/35 correcta y transporte con fixture de 32 MiB completado con 0 fallos: petición explícita, segundo plano, actualización, reanudación tras corte y SHA-256 verificados; 0 bytes sin solicitud y sin redescarga al reabrir. [Informe](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md) · [Ejecución](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47899117711).
+- Esto valida el mecanismo de transporte con fixture, no Gemma E4B real (3,66 GB), hash oficial, carga ni inferencia. Mantener sin marcar como completados esos puntos.
+- Pendientes de dispositivo: descarga/verificación/carga/inferencia E4B real; sesiones 5/30/120 min y temperatura/RAM/CPU/GPU/batería/fluidez; convivencia Spotify/WhatsApp; pruebas de PDF/Word/imagen de 5–100+ páginas y calidad clínica con muestras anonimizadas; actualización de producción 0.1.357 preservando datos; recorridos de módulos y orientaciones en teléfonos/tablets.
+- Pendiente de infraestructura/cuenta: autenticación y aislamiento Firebase/Google por UID, copias cifradas y restauración en otro dispositivo. El usuario indicó configurarlo el 9 de diciembre de 2026. Cloudflare no forma parte del respaldo de NUTRIAPP.
+- PR #17 sigue abierto y sin integrar. 0.1.358 no está publicada; producción permanece en 0.1.357. No reutilizar APK E2E como producto ni publicar antes de cerrar las validaciones anteriores y verificar CI de producción.
+- Auditoría completa: `docs/AUDITORIA_INTEGRAL_V358.md`.
+
+
 ## Fuente compartida
 
 El repositorio GitHub `alvarogonzalezortega07-bot/NUTRIAPP` es la fuente de verdad del código, la interfaz, las pruebas y la documentación. Antes de continuar, consulta este archivo, `AGENTS.md`, `CLAUDE.md` y `docs/COORDINACION_CHATGPT_CLAUDE.md`; comprueba siempre el SHA de `main` y deja el SHA y los resultados de tu trabajo.
@@ -56,3 +70,19 @@ No guardes datos sanitarios, credenciales, tokens, secretos ni modelos privados 
 ## Reglas de seguridad
 
 No subas datos clínicos ni secretos. La configuración Firebase, las copias personales y la restauración deben verificarse con el proyecto y las cuentas del usuario; el respaldo GitHub del código no sustituye esas funciones.
+
+
+## Registro provisional de verificación — estado consultado 19:23 UTC (sustituido por el resultado final abajo)
+
+- Código probado: SHA `9abc9973d786cbfca47a92f47a7be77078503699` (trazas de transferencia parcial y del canal Android; renderer SwiftShader explícito).
+- En esa consulta, el E2E seguía activo. Su resultado definitivo está registrado en la sección final.
+- Validación segura de rama `47899117659`: correcta para el SHA de código probado. CI PR `47899117589`: dos intentos terminaron en `startup_failure` sin jobs; se solicitó un tercer reintento, que quedó en cola en la última consulta.
+- PR #17 continúa abierto y sin integrar. No publicar 0.1.358 ni reutilizar las APK de ensayo como producto. Producción permanece en 0.1.357.
+- Aunque el fixture pase, descarga íntegra, hash oficial, carga e inferencia del modelo Gemma E4B real, rendimiento en teléfono y configuración/restauración Firebase siguen pendientes.
+
+
+## Resultado final de la ejecución E2E — 7 de diciembre de 2026
+
+La ejecución `47899117711` concluyó correctamente sobre el código SHA `9abc9973d786cbfca47a92f47a7be77078503699`. Las cinco APK de ensayo compilaron, la actualización pasó en Android 34 y 35, y el job del transporte concluyó con **0 fallos**. La prueba de fixture demuestra que abrir sin solicitud no descarga, la solicitud explícita inicia la transferencia, esta avanza en segundo plano y tras actualizar la app, y se recupera tras un corte de red; se completaron 33.554.432 bytes, SHA-256 válido, sin error y sin descargar de nuevo al reabrir/actualizar. [Informe E2E](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md) · [Ejecución](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47899117711).
+
+Este resultado **no valida** el modelo E4B real (descarga aprox. 3,66 GB, hash oficial, carga o inferencia), el rendimiento en teléfonos, ni Firebase/UID/restauración. La CI PR del SHA `9abc997` tuvo dos intentos `startup_failure` sin jobs; se dejó un tercer reintento solicitado/en cola. La validación segura de rama para el SHA de código sí pasó análisis, pruebas y APK debug. La auditoría de producto permanece sin aprobar para publicación hasta completar validaciones reales y CI de rama.

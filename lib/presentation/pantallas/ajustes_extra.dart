@@ -116,18 +116,19 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
     final i = _info;
     final prep = widget.clinico.preparacionIa;
     final (emoji, estado) = switch (i?.estado) {
-      EstadoIa.lista => ('🧠', 'Lista: modelo verificado y con la inferencia de comprobación superada (se carga al usarla y se libera tras 3 min sin uso)'),
+      EstadoIa.lista => ('🧠', 'Lista: ya respondió a una tarea real; se libera tras 3 min sin uso'),
+      EstadoIa.disponible => ('🧠', 'Disponible y en reposo; se activa al solicitar una tarea'),
       EstadoIa.descargando => ('📥', 'Descargando el modelo (${i?.progreso ?? prep ?? 0} %)'),
       EstadoIa.noInstalada => ('📥', 'Preparando la descarga del modelo'),
       EstadoIa.verificando => ('🔎', 'Verificando la huella SHA-256 del modelo'),
-      EstadoIa.cargando => ('⏳', 'Modelo íntegro en el dispositivo: cargándolo y comprobándolo'),
+      EstadoIa.cargando => ('⏳', 'Cargando el modelo para la tarea solicitada'),
       EstadoIa.sinConexion => ('📶', 'Sin conexión: la descarga se reanudará sola donde se quedó'),
       EstadoIa.sinEspacio => ('💾', i?.detalle ?? 'Espacio insuficiente para el modelo'),
       EstadoIa.error => ('⚠️', i?.detalle ?? 'Incidencia: se reintenta sola'),
       EstadoIa.noDisponible => ('🚫', 'No disponible en este dispositivo'),
       null => ('⏳', 'Consultando…'),
     };
-    final lista = i?.estado == EstadoIa.lista;
+    final lista = i?.estado == EstadoIa.lista || i?.estado == EstadoIa.disponible;
     final pct = i?.estado == EstadoIa.descargando ? (i?.progreso ?? prep ?? 0) / 100 : (lista ? 1.0 : null);
     return Scaffold(
       appBar: AppBar(title: const Text('IA LOCAL · GEMMA 4')),
@@ -175,11 +176,11 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
               'Revisión fijada y huella SHA-256 comprobada: se descarga una sola vez por dispositivo y se conserva al actualizar NUTRIAPP.'),
           _Dato('⏱️', 'Tiempos medidos en este dispositivo',
               switch (i?.medicion) {
-                null => 'Se miden en la primera carga del modelo de esta sesión.',
-                final m => 'Carga ${(m.cargaMs / 1000).toStringAsFixed(1)} s · comprobación '
+                null => 'Se miden en el primer uso real.',
+                final m => 'Carga ${(m.cargaMs / 1000).toStringAsFixed(1)} s · primera inferencia '
                     '${(m.pruebaMs / 1000).toStringAsFixed(1)} s · ${m.motor}',
               }),
-          const _Dato('⚡', 'Arranque', 'No retrasa la app: se comprueba con una inferencia corta una vez por versión, se carga al usarla y se libera tras 3 min sin uso.'),
+          const _Dato('⚡', 'Arranque', 'No retrasa la app: el modelo permanece inactivo hasta que una función de IA lo necesita y se libera tras 3 min sin uso.'),
           const _Dato('🔎', 'Lectura rápida', 'Las analíticas se leen al instante con el motor; Gemma solo analiza lo clínico.'),
           const _Dato('🔒', 'Privacidad', 'Todo se procesa en el teléfono: ningún informe sale del dispositivo.'),
           const SizedBox(height: 6),

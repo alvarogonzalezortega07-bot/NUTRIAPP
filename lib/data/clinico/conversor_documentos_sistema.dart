@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:printing/printing.dart';
 
 import '../../application/clinico/servicio_clinico.dart';
@@ -41,17 +42,20 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
   }
 
   Future<Uint8List> _png(Uint8List bytes) async {
+    ui.Codec? codec;
+    ui.Image? image;
     try {
-      final codec = await ui.instantiateImageCodec(bytes);
-      var frame = (await codec.getNextFrame()).image;
-      final lado = frame.width > frame.height ? frame.width : frame.height;
-      if (lado > _maxLado) {
-        final f = _maxLado / lado;
-        final c2 = await ui.instantiateImageCodec(bytes,
-            targetWidth: (frame.width * f).round(), targetHeight: (frame.height * f).round());
-        frame = (await c2.getNextFrame()).image;
-      }
-      final data = await frame.toByteData(format: ui.ImageByteFormat.png);
+      // Limita la decodificación desde el principio: decodificar primero la
+      // foto original completa puede reservar decenas de MB y competir con
+      // Gemma en móviles con poca memoria.
+      codec = await ui.instantiateImageCodec(
+        bytes,
+        targetWidth: _maxLado,
+        targetHeight: _maxLado,
+        allowUpscaling: false,
+      );
+      image = (await codec.getNextFrame()).image;
+      final data = await image.toByteData(format: ui.ImageByteFormat.png);
       if (data == null) throw const FormatoNoCompatible('No se pudo leer la imagen.');
       return data.buffer.asUint8List();
     } on FormatoNoCompatible {
@@ -59,18 +63,24 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
     } on Object {
       throw const FormatoNoCompatible('No se pudo abrir la imagen (formato no admitido '
           'por el dispositivo). Prueba con JPG o PNG.');
+    } finally {
+      image?.dispose();
+      codec?.dispose();
     }
   }
 
-  /// Ejecuta [trabajo] en otro isolate; los errores de formato se propagan
-  /// igual y, si el isolate no estuviera disponible, se hace en línea.
+  /// Ejecuta [trabajo] en otro isolate. Si falla el procesamiento, se informa
+  /// y no se repite el mismo trabajo pesado en el hilo de la interfaz.
   static Future<List<PaginaDocumento>> _aislado(List<PaginaDocumento> Function() trabajo) async {
+    // dart:isolate no está disponible en Web; esa plataforma no ejecuta la
+    // IA local y mantiene la lectura documental ligera en el hilo web.
+    if (kIsWeb) return trabajo();
     try {
       return await Isolate.run(trabajo);
     } on FormatoNoCompatible {
       rethrow;
-    } on Object {
-      return trabajo();
+    } on Object catch (e) {
+      throw FormatoNoCompatible('No se pudo procesar el documento en segundo plano: $e');
     }
   }
 

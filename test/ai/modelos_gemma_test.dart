@@ -47,7 +47,8 @@ void main() {
     for (final e in EstadoIa.values) {
       final i = InfoIa(e, progreso: 40);
       expect(i.rotulo, isNotEmpty);
-      expect(i.modeloEnDispositivo, e == EstadoIa.lista || e == EstadoIa.cargando);
+      expect(i.modeloEnDispositivo,
+          e == EstadoIa.lista || e == EstadoIa.cargando || e == EstadoIa.disponible);
     }
     expect(const InfoIa(EstadoIa.lista).rotulo, 'Lista');
     expect(const InfoIa(EstadoIa.descargando, progreso: 40).rotulo, 'Descargando (40 %)');

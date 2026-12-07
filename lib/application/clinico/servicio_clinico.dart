@@ -135,6 +135,51 @@ class ServicioClinico {
   static const maxCaracteresBloque = 6000;
   static const maxFoliosBloque = 6;
 
+  static List<String> _fragmentosTexto(String texto) {
+    final partes = <String>[];
+    var inicio = 0;
+    while (inicio < texto.length) {
+      final limite = inicio + maxCaracteresBloque;
+      if (limite >= texto.length) {
+        partes.add(texto.substring(inicio));
+        break;
+      }
+      final salto = texto.lastIndexOf('\n', limite - 1);
+      final espacio = texto.lastIndexOf(' ', limite - 1);
+      final preferido = salto > inicio + maxCaracteresBloque ~/ 2 ? salto + 1 : espacio + 1;
+      final fin = preferido > inicio + maxCaracteresBloque ~/ 2 ? preferido : limite;
+      partes.add(texto.substring(inicio, fin));
+      inicio = fin;
+    }
+    return partes;
+  }
+
+  static AnalisisPagina _unirFragmentos(List<AnalisisPagina> paginas) {
+    final unicos = <String, Hallazgo>{};
+    for (final parte in paginas) {
+      for (final h in parte.hallazgos) {
+        final clave = [
+          h.tipo.name,
+          h.analito ?? '',
+          h.texto.trim().toLowerCase(),
+          h.valor ?? '',
+          h.unidad ?? '',
+          h.refMin ?? '',
+          h.refMax ?? '',
+          h.pagina,
+        ].join('|');
+        unicos.putIfAbsent(clave, () => h);
+      }
+    }
+    final tipos = paginas.map((p) => p.tipo).toList();
+    return AnalisisPagina(
+      tipo: tipoDominante(tipos),
+      fecha: paginas.map((p) => p.fecha).whereType<DateTime>().firstOrNull,
+      resumen: paginas.map((p) => p.resumen.trim()).where((s) => s.isNotEmpty).join(' '),
+      hallazgos: unicos.values.toList(),
+    );
+  }
+
   final RepositorioClinico repositorio;
   final ConversorDocumentos conversor;
   final MotorAnalisis ia;
@@ -142,15 +187,20 @@ class ServicioClinico {
   final DateTime Function() reloj;
 
   final _cambios = StreamController<void>.broadcast();
+  final _actividad = StreamController<void>.broadcast();
+  DateTime? _ultimaActividad;
+  Timer? _timerActividad;
 
   /// Avisa cuando cambian los documentos, el progreso o el estado de la IA.
   Stream<void> get cambios => _cambios.stream;
+  Stream<void> get actividad => _actividad.stream;
 
   ProgresoAnalisis? _progreso;
   int? _preparacionIa;
   bool _procesando = false;
   bool _iniciado = false;
   Future<void>? _preparacionEnCurso;
+  bool _preparacionSolicitada = false;
   int _secuencia = 0;
   final List<String> _avisos = [];
 
@@ -166,6 +216,20 @@ class ServicioClinico {
   bool get procesando => _procesando;
 
   void _avisar() => _cambios.add(null);
+  void _avisarActividad() {
+    final ahora = DateTime.now();
+    final ultima = _ultimaActividad;
+    if (ultima == null || ahora.difference(ultima) >= const Duration(milliseconds: 250)) {
+      _ultimaActividad = ahora;
+      _actividad.add(null);
+      return;
+    }
+    _timerActividad ??= Timer(const Duration(milliseconds: 250), () {
+      _timerActividad = null;
+      _ultimaActividad = DateTime.now();
+      _actividad.add(null);
+    });
+  }
 
   Future<List<DocumentoClinico>> documentos() => repositorio.listar();
 
@@ -175,35 +239,50 @@ class ServicioClinico {
 
   /// Recuperación ligera de registros incompletos. No inicializa Gemma,
   /// descarga el modelo ni procesa documentos durante el arranque general.
-  bool _precalentado = false;
-
-  Future<void> iniciar() async {
-    if (_iniciado) return;
-    // Los análisis interrumpidos quedan disponibles para reanudarse cuando
-    // el usuario lo solicite desde INFORMES CLÍNICOS.
-    for (final d in await repositorio.listar()) {
-      if (d.estado == EstadoAnalisis.error) {
-        await repositorio.guardar(d.copiar(estado: EstadoAnalisis.pendiente));
-      }
-    }
+  Future<void> iniciar() {
+    if (_iniciado) return Future<void>.value();
+    // Los documentos aún pendientes se reanudan desde su checkpoint.
+    // Los fallidos permanecen detenidos hasta una acción explícita: evita
+    // ciclos de reintento infinitos y conserva el diagnóstico del error.
     _iniciado = true;
+    return Future<void>.value();
   }
 
   /// Prepara el modelo solo tras una acción explícita (adjuntar, reanalizar o
   /// pulsar «Reanudar análisis»). Las llamadas simultáneas comparten la misma
-  /// preparación y no inician descargas ni inferencias duplicadas.
+  /// preparación. La primera inferencia es trabajo real sobre el documento:
+  /// no se ejecuta una consulta artificial de calentamiento antes del análisis.
   Future<void> reanudarPendientes() async {
     if (_procesando) return;
     await iniciar();
     final pendientes = await repositorio.listar();
     if (!pendientes.any(
-        (d) => d.estado != EstadoAnalisis.analizado && d.estado != EstadoAnalisis.error)) return;
+        (d) => d.estado != EstadoAnalisis.analizado && d.estado != EstadoAnalisis.error)) {
+      return;
+    }
     await _prepararIa();
   }
 
-  Future<void> _prepararIa() => _preparacionEnCurso ??= _prepararIaUnaVez().whenComplete(() {
-        _preparacionEnCurso = null;
-      });
+  Future<void> _prepararIa() {
+    _preparacionSolicitada = true;
+    return _preparacionEnCurso ??= _drenarPreparaciones().whenComplete(() {
+      _preparacionEnCurso = null;
+      if (_preparacionSolicitada) unawaited(_prepararIa());
+    });
+  }
+
+  Future<void> _drenarPreparaciones() async {
+    while (_preparacionSolicitada) {
+      _preparacionSolicitada = false;
+      try {
+        await _prepararIaUnaVez();
+      } on Object catch (e) {
+        _preparacionIa = null;
+        _avisos.add('No se pudo iniciar el análisis: $e. Puedes volver a intentarlo.');
+        _avisar();
+      }
+    }
+  }
 
   Future<void> _prepararIaUnaVez() async {
     await iniciar();
@@ -213,7 +292,7 @@ class ServicioClinico {
       try {
         await for (final p in ia.instalar()) {
           _preparacionIa = p;
-          _avisar();
+          _avisarActividad();
         }
       } on Object {
         _preparacionIa = null;
@@ -225,18 +304,7 @@ class ServicioClinico {
         return;
       }
       _preparacionIa = null;
-      _avisar();
-    }
-    // La comprobación ocurre tras la acción del usuario, no al abrir NUTRIAPP.
-    if (!_precalentado) {
-      try {
-        await ia.precalentar();
-        _precalentado = true;
-      } on Object catch (e) {
-        _avisos.add('Gemma no pudo prepararse: $e. Puedes reintentarlo.');
-        _avisar();
-        return;
-      }
+      _avisarActividad();
     }
     await _procesar();
   }
@@ -312,6 +380,16 @@ class ServicioClinico {
     await _prepararIa();
   }
 
+  /// Reintenta desde el último checkpoint guardado, manteniendo resultados
+  /// parciales y hallazgos ya confirmados. Solo reanalizar() reinicia desde 0.
+  Future<void> reanudarError(String id) async {
+    final d = (await repositorio.listar()).where((x) => x.id == id).firstOrNull;
+    if (d == null || d.estado != EstadoAnalisis.error) return;
+    await repositorio.guardar(d.copiar(estado: EstadoAnalisis.pendiente));
+    _avisar();
+    await _prepararIa();
+  }
+
   /// Espera a que termine la cola (para pruebas y para el arranque).
   Future<void> esperar() async {
     while (_procesando || _preparacionEnCurso != null) {
@@ -342,18 +420,20 @@ class ServicioClinico {
           }
           break;
         }
-        await _analizar(pendientes.first, info.modelo);
+        final continuable = await _analizar(pendientes.first, info.modelo);
+        if (!continuable) break;
         hubo = true;
       }
     } finally {
       _procesando = false;
       _progreso = null;
+      _avisarActividad();
       _avisar();
     }
     if (hubo) await _actualizarNarrativa();
   }
 
-  Future<void> _analizar(DocumentoClinico doc, String modelo) async {
+  Future<bool> _analizar(DocumentoClinico doc, String modelo) async {
     try {
       final bytes = await repositorio.original(doc.id);
       if (bytes == null) throw StateError('No se encuentra el archivo original.');
@@ -367,16 +447,12 @@ class ServicioClinico {
       var fecha = doc.fecha;
       var d = doc.copiar(estado: EstadoAnalisis.pendiente, motor: modelo);
 
-      Future<void> registrar(AnalisisPagina? r, int desde, int hasta) async {
+      Future<void> registrar(AnalisisPagina r, int desde, int hasta) async {
         final etiqueta = desde == hasta ? 'Folio $desde' : 'Folios $desde–$hasta';
-        if (r != null) {
-          tipos.add(r.tipo);
-          resumenes.add('$etiqueta: ${r.resumen.isEmpty ? 'sin datos clínicos' : r.resumen}');
-          hallazgos.addAll(r.hallazgos);
-          fecha ??= r.fecha;
-        } else {
-          resumenes.add('$etiqueta: no se pudo leer con claridad.');
-        }
+        tipos.add(r.tipo);
+        resumenes.add('$etiqueta: ${r.resumen.isEmpty ? 'sin datos clínicos' : r.resumen}');
+        hallazgos.addAll(r.hallazgos);
+        fecha ??= r.fecha;
         d = d.copiar(
             paginasAnalizadas: hasta,
             tipo: tipoDominante(tipos),
@@ -386,6 +462,8 @@ class ServicioClinico {
             estado: hasta == total ? EstadoAnalisis.analizado : EstadoAnalisis.pendiente);
         // Se guarda tras cada bloque: si la app se cierra, sigue desde aquí.
         await repositorio.guardar(d);
+        _progreso = ProgresoAnalisis(doc.nombre, hasta, total);
+        _avisarActividad();
       }
 
       // Folios ya convertidos a texto, pendientes de enviar juntos a la IA.
@@ -404,16 +482,22 @@ class ServicioClinico {
         rapidos.clear();
         bloqueDesde = 0;
         final r = await _consultar(() => instruccionBloque(texto, desde, hasta, total), desde);
-        await registrar(_combinar(r, leidos), desde, hasta);
+        if (r == null) {
+          throw StateError('Gemma devolvió una respuesta incompleta en los folios $desde–$hasta. No se marcaron como analizados.');
+        }
+        await registrar(_combinar(r, leidos)!, desde, hasta);
       }
 
       for (var i = d.paginasAnalizadas; i < total; i++) {
         final n = i + 1;
         _progreso = ProgresoAnalisis(doc.nombre, n, total);
-        _avisar();
+        _avisarActividad();
         final p = await abierto.pagina(i);
         var texto = p.texto;
         final imagen = p.imagen;
+        if (texto == null && imagen == null) {
+          throw StateError('El folio $n no contiene texto ni una imagen que se pueda analizar.');
+        }
         if (texto == null && imagen != null && ocr != null) {
           try {
             texto = (await ocr!.leer(imagen)).trim();
@@ -421,24 +505,17 @@ class ServicioClinico {
             texto = null; // si falla la lectura rápida, la IA mira la imagen
           }
         }
-        if (texto != null && texto.length < 5 && imagen != null) {
-          // Folio en blanco: no hace falta consultar a la IA.
-          if (bloqueDesde == 0) {
-            await registrar(
-                const AnalisisPagina(
-                    tipo: TipoDocumento.otro, resumen: 'folio en blanco', hallazgos: []),
-                n,
-                n);
-          } else {
-            bloqueHasta = n;
-          }
-          continue;
-        }
+        // OCR vacío o muy corto no demuestra que la página esté en blanco:
+        // puede ser una tabla, gráfico o escaneo tenue. En ese caso se usa
+        // Gemma con imagen para evitar dar por analizado contenido omitido.
         if (texto != null && (texto.length >= 40 || imagen == null)) {
           // Lectura rápida del motor: si el folio solo trae analítica bien
           // alineada (o nada útil para la dieta), no hace falta la IA.
           final rapida = lecturaRapida(texto, n);
-          if (!rapida.necesitaIa) {
+          // Un folio OCR muy extenso no se descarta por no coincidir con el
+          // formato de analítica rápida: puede contener narrativa o tablas;
+          // Gemma debe revisar todos sus fragmentos.
+          if (!rapida.necesitaIa && texto.length <= maxCaracteresBloque) {
             if (bloqueDesde != 0) {
               rapidos.addAll(rapida.resultados);
               bloqueHasta = n;
@@ -455,12 +532,36 @@ class ServicioClinico {
             }
             continue;
           }
-          rapidos.addAll(rapida.resultados);
           if (bloqueDesde != 0 &&
               (bloque.length + texto.length > maxCaracteresBloque ||
                   n - bloqueDesde >= maxFoliosBloque)) {
             await enviarBloque();
           }
+          if (texto.length > maxCaracteresBloque) {
+            // Una sola página OCR puede superar el contexto útil. No truncar
+            // la cola: analizar todos los fragmentos y confirmar la página
+            // únicamente cuando se hayan interpretado todos.
+            await enviarBloque();
+            final partes = _fragmentosTexto(texto);
+            final respuestas = <AnalisisPagina>[];
+            for (var k = 0; k < partes.length; k++) {
+              final parte = partes[k];
+              final instruccion = () => instruccionBloque(
+                    '=== FOLIO $n · FRAGMENTO ${k + 1}/${partes.length} ===\n$parte',
+                    n,
+                    n,
+                    total,
+                  );
+              final resultado = await _consultar(instruccion, n);
+              if (resultado == null) {
+                throw StateError('Gemma devolvió una respuesta incompleta en el folio $n, fragmento ${k + 1}/${partes.length}.');
+              }
+              respuestas.add(resultado);
+            }
+            await registrar(_combinar(_unirFragmentos(respuestas), rapida.resultados)!, n, n);
+            continue;
+          }
+          rapidos.addAll(rapida.resultados);
           if (bloqueDesde == 0) bloqueDesde = n;
           bloqueHasta = n;
           bloque
@@ -473,6 +574,9 @@ class ServicioClinico {
         // Poco texto reconocible (foto, gráfico): la IA mira la imagen.
         await enviarBloque();
         final r = await _consultarImagen(imagen!, n, total);
+        if (r == null) {
+          throw StateError('Gemma no pudo interpretar el folio $n. No se marcará como analizado.');
+        }
         await registrar(r, n, n);
       }
       await enviarBloque();
@@ -480,11 +584,21 @@ class ServicioClinico {
         await repositorio.guardar(
             d.copiar(estado: EstadoAnalisis.analizado, paginasAnalizadas: total));
       }
+      return true;
+    } on AnalisisPausadoPorTemperatura {
+      final actual =
+          (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull ?? doc;
+      await repositorio.guardar(actual.copiar(estado: EstadoAnalisis.pendiente));
+      _avisos.add('«${doc.nombre}»: Gemma se pausó por temperatura. El análisis se reanudará desde el último folio guardado cuando el dispositivo se enfríe.');
+      _avisar();
+      return false;
     } on Object catch (e) {
       final actual =
           (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull ?? doc;
       await repositorio.guardar(actual.copiar(estado: EstadoAnalisis.error));
-      _avisos.add('«${doc.nombre}»: el análisis se detuvo ($e). Se reanudará solo.');
+      _avisos.add('«${doc.nombre}»: el análisis se detuvo ($e). Al volver a INFORMES se reanudará desde el último folio guardado.');
+      _avisar();
+      return false;
     }
   }
 

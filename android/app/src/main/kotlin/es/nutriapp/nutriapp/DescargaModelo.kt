@@ -16,12 +16,15 @@ import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.StatFs
+import android.util.Log
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
+
+private const val TAG_DESCARGA_MODELO = "GemmaDownload"
 
 /**
  * Descarga del modelo Gemma (3,7 GB) hecha por la propia app en un servicio
@@ -40,6 +43,10 @@ import java.util.concurrent.atomic.AtomicBoolean
 object DescargaModelo {
     private const val PREFS = "descarga_modelo"
     private const val ID_TRABAJO = 7202
+    private const val CLAVE_SOLICITADA = "solicitada_por_usuario"
+    private const val CLAVE_FALLO_FINAL = "fallo_final"
+    private const val CLAVE_FALLOS_SHA = "fallos_sha"
+    private const val MAX_REINTENTOS_RED = 8
     const val CANAL = "descarga_ia"
     const val ID_NOTIF = 7203
 
@@ -63,9 +70,8 @@ object DescargaModelo {
 
     private fun spec(c: Context): Spec? {
         val p = prefs(c)
-        // Versiones anteriores solo guardaban el nombre: la carpeta es la de
-        // getApplicationSupportDirectory() de Flutter (files/modelos). Así la
-        // descarga empieza nada más actualizarse la app, sin abrirla.
+        // Conservamos la ruta heredada para verificar o recuperar el modelo,
+        // pero encontrarla no autoriza a iniciar una descarga al arrancar.
         val destino = p.getString("destino", null)
             ?: p.getString("nombre", null)?.let { File(File(c.filesDir, "modelos"), it).path }
             ?: return null
@@ -79,6 +85,7 @@ object DescargaModelo {
 
     fun listoAhora(c: Context) = spec(c)?.let { listo(it) } ?: false
     fun ocupado() = enCurso.get()
+    fun solicitada(c: Context) = prefs(c).getBoolean(CLAVE_SOLICITADA, false)
 
     fun listo(s: Spec) = s.destino.exists() && s.destino.length() == s.tamano &&
         s.marca.exists() && s.marca.readText().trim() == s.sha
@@ -86,34 +93,45 @@ object DescargaModelo {
     /** Guarda qué descargar y la inicia (idempotente). */
     fun iniciar(c: Context, url: String, destino: String, tamano: Long, sha: String) {
         prefs(c).edit().putString("url", url).putString("destino", destino)
-            .putLong("tamano", tamano).putString("sha", sha).apply()
+            .putLong("tamano", tamano).putString("sha", sha)
+            .putBoolean(CLAVE_SOLICITADA, true).putBoolean(CLAVE_FALLO_FINAL, false)
+            .putInt(CLAVE_FALLOS_SHA, 0).remove("error").remove("codigo").apply()
         limpiarDescargaAntigua(c)
         asegurar(c)
     }
 
-    /** Tras reiniciar o actualizar la app: continúa lo pendiente. */
+    /** Tras reiniciar o actualizar, solo continúa una descarga pedida por el usuario. */
     fun reanudar(c: Context) {
         val s = spec(c) ?: return
         val p = prefs(c)
         p.edit().putInt("comprobaciones", p.getInt("comprobaciones", 0) + 1).apply()
-        // Con el modelo ya verificado no se descarga nada: solo se anota.
-        if (!listo(s)) asegurar(c)
+        if (!p.getBoolean(CLAVE_SOLICITADA, false)) {
+            informe(c)
+            return
+        }
+        if (listo(s)) completar(c) else asegurar(c)
         informe(c)
     }
 
     fun asegurar(c: Context) {
         val s = spec(c) ?: return
+        val p = prefs(c)
+        if (!p.getBoolean(CLAVE_SOLICITADA, false) || p.getBoolean(CLAVE_FALLO_FINAL, false)) return
         if (listo(s) || enCurso.get()) return
         try {
+            Log.i(TAG_DESCARGA_MODELO, "solicitud aceptada; iniciando servicio")
             val i = Intent(c, ServicioDescargaModelo::class.java)
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
         } catch (e: Exception) {
             // Android no deja iniciar servicios en segundo plano: trabajo programado.
+            Log.e(TAG_DESCARGA_MODELO, "no se pudo iniciar el servicio; se programa reintento", e)
             programarTrabajo(c)
         }
     }
 
     fun programarTrabajo(c: Context) {
+        val p = prefs(c)
+        if (!p.getBoolean(CLAVE_SOLICITADA, false) || p.getBoolean(CLAVE_FALLO_FINAL, false)) return
         val js = c.getSystemService(JobScheduler::class.java) ?: return
         js.schedule(
             JobInfo.Builder(ID_TRABAJO, ComponentName(c, TrabajoDescargaModelo::class.java))
@@ -136,21 +154,44 @@ object DescargaModelo {
 
     fun estado(c: Context): Map<String, Any?> {
         val s = spec(c) ?: return mapOf("listo" to false, "bytes" to 0L)
-        if (listo(s)) return mapOf("listo" to true, "bytes" to s.tamano, "ruta" to s.destino.path)
-        if (!enCurso.get()) asegurar(c)
+        val p = prefs(c)
+        if (listo(s)) {
+            if (p.getBoolean(CLAVE_SOLICITADA, false)) completar(c)
+            return mapOf("listo" to true, "bytes" to s.tamano, "ruta" to s.destino.path)
+        }
+        if (p.getBoolean(CLAVE_SOLICITADA, false) && !enCurso.get()) asegurar(c)
         val hechos = if (enCurso.get() && bytes > 0) bytes else (if (s.parte.exists()) s.parte.length() else 0L)
         return mapOf(
             "listo" to false,
             "bytes" to hechos,
             "tamano" to s.tamano,
             "verificando" to verificando,
-            "error" to prefs(c).getString("error", null),
-            "codigo" to prefs(c).getString("codigo", null),
+            "solicitada" to p.getBoolean(CLAVE_SOLICITADA, false),
+            "falloFinal" to p.getBoolean(CLAVE_FALLO_FINAL, false),
+            "terminal" to (!p.getBoolean(CLAVE_SOLICITADA, false) || p.getBoolean(CLAVE_FALLO_FINAL, false)),
+            "ocupado" to enCurso.get(),
+            "error" to p.getString("error", null),
+            "codigo" to p.getString("codigo", null),
         )
     }
 
     private fun error(c: Context, t: String?, codigo: String? = null) {
-        prefs(c).edit().putString("error", t).putString("codigo", if (t == null) null else codigo).apply()
+        val e = prefs(c).edit().putString("error", t).putString("codigo", if (t == null) null else codigo)
+        if (t == null) e.putBoolean(CLAVE_FALLO_FINAL, false)
+        e.apply()
+        informe(c)
+    }
+
+    private fun completar(c: Context) {
+        prefs(c).edit().putBoolean(CLAVE_SOLICITADA, false).putBoolean(CLAVE_FALLO_FINAL, false)
+            .remove("error").remove("codigo").apply()
+        c.getSystemService(JobScheduler::class.java)?.cancel(ID_TRABAJO)
+    }
+
+    private fun falloFinal(c: Context, mensaje: String, codigo: String) {
+        prefs(c).edit().putBoolean(CLAVE_SOLICITADA, false).putBoolean(CLAVE_FALLO_FINAL, true)
+            .putString("error", mensaje).putString("codigo", codigo).apply()
+        c.getSystemService(JobScheduler::class.java)?.cancel(ID_TRABAJO)
         informe(c)
     }
 
@@ -181,6 +222,9 @@ object DescargaModelo {
             File(dir, "estado_ia.txt").writeText(
                 "listo=${listo(s)}\nbytes=${if (listo(s)) s.tamano else parte}\ntotal=${s.tamano}\n" +
                     "verificando=$verificando\nerror=${prefs(c).getString("error", "")}\n" +
+                    "solicitada=${prefs(c).getBoolean(CLAVE_SOLICITADA, false)}\n" +
+                    "falloFinal=${prefs(c).getBoolean(CLAVE_FALLO_FINAL, false)}\n" +
+                    "codigo=${prefs(c).getString("codigo", "")}\n" +
                     "descargas=${prefs(c).getInt("descargas", 0)}\n" +
                     "comprobaciones=${prefs(c).getInt("comprobaciones", 0)}\n"
             )
@@ -194,7 +238,11 @@ object DescargaModelo {
      */
     fun ejecutar(c: Context, progreso: (Long, Long) -> Unit): Boolean {
         val s = spec(c) ?: return false
-        if (listo(s)) return true
+        if (!prefs(c).getBoolean(CLAVE_SOLICITADA, false)) return false
+        if (listo(s)) {
+            completar(c)
+            return true
+        }
         if (!enCurso.compareAndSet(false, true)) return false
         cancelar = false
         val pm = c.getSystemService(PowerManager::class.java)
@@ -203,8 +251,8 @@ object DescargaModelo {
         try {
             s.destino.parentFile?.mkdirs()
             if (!hayEspacio(s)) {
-                error(c, "Espacio insuficiente: libera espacio para descargar Gemma " +
-                    "(%.1f GB)".format(s.tamano / 1e9), "sin_espacio")
+                falloFinal(c, "Espacio insuficiente: libera espacio y vuelve a pulsar ANALIZAR DOCUMENTOS " +
+                    "(Gemma necesita %.1f GB)".format(s.tamano / 1e9), "sin_espacio")
                 return false
             }
             contarDescarga(c)
@@ -218,9 +266,13 @@ object DescargaModelo {
                     s.parte.delete()
                 } catch (e: Exception) {
                     intentos++
+                    Log.w(TAG_DESCARGA_MODELO, "fallo de transporte; reintento $intentos", e)
                     error(c, "Sin conexión o corte de red: se reintenta (${e.message ?: e.javaClass.simpleName})", "sin_conexion")
-                    if (intentos > 40) return false
-                    Thread.sleep(minOf(60_000L, 3_000L * intentos))
+                    if (intentos >= MAX_REINTENTOS_RED) {
+                        falloFinal(c, "Se agotaron los reintentos de descarga. Pulsa de nuevo ANALIZAR DOCUMENTOS para reintentar.", "reintento_agotado")
+                        return false
+                    }
+                    Thread.sleep(minOf(30_000L, 3_000L * intentos))
                 }
             }
             if (cancelar) return false
@@ -230,12 +282,19 @@ object DescargaModelo {
             verificando = false
             if (hex != s.sha) {
                 s.parte.delete()
-                error(c, "La descarga no superó la verificación SHA-256: se repite", "verificacion")
+                val fallos = prefs(c).getInt(CLAVE_FALLOS_SHA, 0) + 1
+                prefs(c).edit().putInt(CLAVE_FALLOS_SHA, fallos).apply()
+                if (fallos >= 3) {
+                    falloFinal(c, "El archivo no supera SHA-256 tras 3 intentos. Pulsa de nuevo ANALIZAR DOCUMENTOS para reintentar.", "verificacion")
+                } else {
+                    error(c, "La descarga no superó SHA-256 (intento $fallos de 3); se volverá a descargar", "verificacion")
+                }
                 return false
             }
             s.destino.delete()
             if (!s.parte.renameTo(s.destino)) throw IllegalStateException("no se pudo mover el modelo")
             s.marca.writeText(s.sha)
+            completar(c)
             informe(c)
             // Modelos anteriores (otra versión o variante): fuera.
             s.destino.parentFile?.listFiles()?.forEach {
@@ -272,6 +331,7 @@ object DescargaModelo {
             con.setRequestProperty("User-Agent", "NUTRIAPP")
             if (desde > 0) con.setRequestProperty("Range", "bytes=$desde-")
             val code = con.responseCode
+            Log.i(TAG_DESCARGA_MODELO, "respuesta HTTP=$code; offset=$desde")
             if (code in 300..399) {
                 val loc = con.getHeaderField("Location") ?: throw IllegalStateException("redirección sin destino")
                 con.disconnect()
@@ -360,6 +420,11 @@ class ServicioDescargaModelo : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        Log.i(TAG_DESCARGA_MODELO, "servicio recibido; solicitada=${DescargaModelo.solicitada(this)}")
+        if (!DescargaModelo.solicitada(this)) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         val n = notificacion(0, false)
         try {
             if (Build.VERSION.SDK_INT >= 34) {
@@ -368,6 +433,7 @@ class ServicioDescargaModelo : Service() {
                 startForeground(DescargaModelo.ID_NOTIF, n)
             }
         } catch (e: Exception) {
+            Log.e(TAG_DESCARGA_MODELO, "Android rechazó startForeground", e)
             DescargaModelo.programarTrabajo(this)
             stopSelf()
             return START_NOT_STICKY
@@ -395,6 +461,7 @@ class ServicioDescargaModelo : Service() {
             return START_NOT_STICKY
         }
         trabajando = true
+        Log.i(TAG_DESCARGA_MODELO, "descarga iniciada en primer plano")
         val nm = getSystemService(NotificationManager::class.java)
         Thread {
             val ok = DescargaModelo.ejecutar(applicationContext) { hechos, total ->
@@ -405,6 +472,7 @@ class ServicioDescargaModelo : Service() {
                 }
             }
             trabajando = false
+            Log.i(TAG_DESCARGA_MODELO, "descarga terminada; verificada=$ok")
             if (!ok && !DescargaModelo.listoAhora(applicationContext)) DescargaModelo.programarTrabajo(applicationContext)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -423,9 +491,12 @@ class ServicioDescargaModelo : Service() {
 /** Plan B (sin servicio): continúa por tramos con JobScheduler. */
 class TrabajoDescargaModelo : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
+        if (!DescargaModelo.solicitada(this)) return false
         Thread {
             val ok = DescargaModelo.ejecutar(applicationContext) { _, _ -> }
-            jobFinished(params, !ok && !DescargaModelo.listoAhora(applicationContext))
+            val reintentar = !ok && !DescargaModelo.listoAhora(applicationContext) &&
+                DescargaModelo.solicitada(applicationContext)
+            jobFinished(params, reintentar)
         }.start()
         return true
     }

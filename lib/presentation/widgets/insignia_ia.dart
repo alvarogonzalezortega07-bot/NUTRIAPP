@@ -44,7 +44,7 @@ class _InsigniaIaState extends State<InsigniaIa> {
     final s = widget.servicio;
     final p = s.progreso;
     final prep = s.preparacionIa;
-    final ok = _ia?.estado == EstadoIa.lista;
+    final ok = _ia?.estado == EstadoIa.lista || _ia?.estado == EstadoIa.disponible;
     final texto = p != null
         ? 'IA ${p.pagina}/${p.total}'
         : prep != null
