@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 
 import 'descarga_verificada.dart';
@@ -19,6 +20,11 @@ class DescargaModeloAndroid implements Descarga {
   });
 
   static const canal = MethodChannel('nutriapp/modelo');
+  static const _trazaE2e = bool.fromEnvironment('NUTRIAPP_E2E_MODELO');
+
+  static void _logE2e(String evento) {
+    if (_trazaE2e) debugPrint('NUTRIAPP_E2E_MODELO: AndroidChannel $evento');
+  }
 
   final String url;
   final int tamano;
@@ -75,9 +81,12 @@ class DescargaModeloAndroid implements Descarga {
 
   @override
   Future<int> descargado() async {
+    _logE2e('comprobacion listo previa a leer bytes parciales');
     if (await listo()) return tamano;
     final parte = File('${destino.path}.parte');
-    return await parte.exists() ? await parte.length() : 0;
+    final existe = await parte.exists();
+    _logE2e('archivo parcial existe=$existe');
+    return existe ? await parte.length() : 0;
   }
 
   @override
@@ -86,16 +95,20 @@ class DescargaModeloAndroid implements Descarga {
       progreso(100);
       return;
     }
+    _logE2e('creacion de directorio destino');
     await destino.parent.create(recursive: true);
+    _logE2e('invocando MethodChannel iniciar');
     await canal.invokeMethod<void>('iniciar', {
       'url': url,
       'destino': destino.path,
       'tamano': tamano,
       'sha256': sha256,
     });
+    _logE2e('MethodChannel iniciar respondio');
     var ultimo = -1;
     while (true) {
       final e = await _estado();
+      if (ultimo < 0) _logE2e('primer estado nativo recibido');
       if (e['listo'] == true || await listo()) {
         ultimoError = null;
         codigo = null;

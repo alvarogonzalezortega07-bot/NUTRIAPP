@@ -243,7 +243,10 @@ class MotorGemma implements MotorAnalisis {
         final listo = await d.listo();
         _trazaE2e('comprobacion local del archivo finalizada; listo=$listo');
         if (!listo) {
-          _progreso = (await d.descargado()) * 100 ~/ _fijado.tamano;
+          _trazaE2e('lectura de bytes parciales iniciada');
+          final bytesParciales = await d.descargado();
+          _trazaE2e('lectura de bytes parciales finalizada: $bytesParciales');
+          _progreso = bytesParciales * 100 ~/ _fijado.tamano;
           c.add(_progreso!);
           _trazaE2e('inicio del transporte Android');
           await d.ejecutar((p) {
