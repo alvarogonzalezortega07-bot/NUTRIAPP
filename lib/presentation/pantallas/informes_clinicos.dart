@@ -24,7 +24,7 @@ class PantallaInformesClinicos extends StatefulWidget {
   State<PantallaInformesClinicos> createState() => _PantallaInformesClinicosState();
 }
 
-class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
+class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> with WidgetsBindingObserver {
   PerfilClinico? _perfil;
   (String, DateTime)? _narrativa;
   InfoIa? _ia;
@@ -37,14 +37,29 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _cargar();
     _sub = _s.cambios.listen((_) => _cargar());
+    // Los documentos guardan el último folio confirmado. Si Android cerró el
+    // proceso mientras la app estaba en segundo plano, reanuda desde ese
+    // punto al volver a INFORMES, sin exigir un segundo toque.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_s.reanudarPendientes());
+    });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(_s.reanudarPendientes());
+    }
   }
 
   Future<void> _cargar() async {

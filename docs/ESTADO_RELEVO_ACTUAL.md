@@ -2,6 +2,14 @@
 
 Última revisión: 7 de diciembre de 2026.
 
+## Trabajo preparado para la siguiente versión
+
+- La siguiente versión de producto prevista es **0.1.358**. Aún no está publicada ni integrada en `main`.
+- Rama de trabajo: `chatgpt/mejora-gemma-v358`, basada en `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`.
+- Alcance: descarga Gemma solo tras solicitud explícita; reanudación clínica desde checkpoint; pausas por temperatura; control de errores terminales; límite de contexto menor; pruebas del transporte y CI de PR.
+- Auditoría, cambios, verificaciones y límites: `docs/AUDITORIA_INTEGRAL_V358.md`.
+- No declarar resueltas la inferencia E4B real, la temperatura en el móvil, la continuidad tras cierre forzado, Firebase/restauración ni la calidad clínica en documentos largos hasta ejecutar sus pruebas correspondientes.
+
 ## Fuente compartida
 
 El repositorio GitHub `alvarogonzalezortega07-bot/NUTRIAPP` es la fuente de verdad del código, la interfaz, las pruebas y la documentación. Antes de continuar, consulta este archivo, `AGENTS.md`, `CLAUDE.md` y `docs/COORDINACION_CHATGPT_CLAUDE.md`; comprueba siempre el SHA de `main` y deja el SHA y los resultados de tu trabajo.

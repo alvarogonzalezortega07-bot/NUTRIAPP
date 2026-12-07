@@ -232,6 +232,10 @@ class ServicioClinico {
       try {
         await ia.precalentar();
         _precalentado = true;
+      } on AnalisisPausadoPorTemperatura {
+        _avisos.add('El dispositivo está caliente. Gemma se pausó y reanudará al volver a INFORMES cuando se enfríe.');
+        _avisar();
+        return;
       } on Object catch (e) {
         _avisos.add('Gemma no pudo prepararse: $e. Puedes reintentarlo.');
         _avisar();
@@ -342,7 +346,8 @@ class ServicioClinico {
           }
           break;
         }
-        await _analizar(pendientes.first, info.modelo);
+        final continuable = await _analizar(pendientes.first, info.modelo);
+        if (!continuable) break;
         hubo = true;
       }
     } finally {
@@ -353,7 +358,7 @@ class ServicioClinico {
     if (hubo) await _actualizarNarrativa();
   }
 
-  Future<void> _analizar(DocumentoClinico doc, String modelo) async {
+  Future<bool> _analizar(DocumentoClinico doc, String modelo) async {
     try {
       final bytes = await repositorio.original(doc.id);
       if (bytes == null) throw StateError('No se encuentra el archivo original.');
@@ -480,11 +485,21 @@ class ServicioClinico {
         await repositorio.guardar(
             d.copiar(estado: EstadoAnalisis.analizado, paginasAnalizadas: total));
       }
+      return true;
+    } on AnalisisPausadoPorTemperatura {
+      final actual =
+          (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull ?? doc;
+      await repositorio.guardar(actual.copiar(estado: EstadoAnalisis.pendiente));
+      _avisos.add('«${doc.nombre}»: Gemma se pausó por temperatura. El análisis se reanudará desde el último folio guardado cuando el dispositivo se enfríe.');
+      _avisar();
+      return false;
     } on Object catch (e) {
       final actual =
           (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull ?? doc;
       await repositorio.guardar(actual.copiar(estado: EstadoAnalisis.error));
-      _avisos.add('«${doc.nombre}»: el análisis se detuvo ($e). Se reanudará solo.');
+      _avisos.add('«${doc.nombre}»: el análisis se detuvo ($e). Al volver a INFORMES se reanudará desde el último folio guardado.');
+      _avisar();
+      return false;
     }
   }
 

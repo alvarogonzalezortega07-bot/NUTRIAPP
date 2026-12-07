@@ -20,6 +20,14 @@ class MainActivity : FlutterActivity() {
         // Estado real de la conexión (sin red / red sin Internet / conectada).
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/red")
             .setStreamHandler(Red(applicationContext))
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/rendimiento")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "estadoTermico") {
+                    result.success(EstadoTermicoAndroid.leer(this))
+                } else {
+                    result.notImplemented()
+                }
+            }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/actualizador")
             .setMethodCallHandler { call, result ->
                 try {

@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Prueba real de la descarga de Gemma 4 E4B en el emulador. Primero confirma
-# que producción no descarga sin petición; después usa un disparador E2E
-# explícito para probar descarga, continuidad, reanudación e integridad.
+# Prueba el mecanismo Android con un fixture determinista de 32 MiB. Primero
+# confirma que producción no descarga sin petición; luego prueba inicio
+# explícito, segundo plano, actualización, cortes de red y SHA-256. El fixture
+# NO es un modelo LiteRT-LM y esta prueba NO valida la inferencia de Gemma.
 set -uo pipefail
 API="${1:-?}"
 PKG=es.nutriapp.nutriapp
 OUT=e2e-salida
 mkdir -p "$OUT"
 RES="$OUT/RESULTADO_MODELO.md"
-echo "# E2E descarga de Gemma · Android API $API" > "$RES"
+echo "# E2E transporte del modelo (fixture) · Android API $API" > "$RES"
 fallos=0
 paso() { if [ "$2" = ok ]; then echo "- ✅ $1" >> "$RES"; else echo "- ❌ $1" >> "$RES"; fallos=$((fallos+1)); fi; }
 trap 'adb logcat -d > "$OUT/logcat_modelo.txt" 2>/dev/null; cat "$RES"' EXIT
@@ -40,15 +41,15 @@ for _ in $(seq 1 12); do
   sleep 5
 done
 echo "Bytes tras solicitud E2E explícita: ${B1:-0}" >> "$RES"
-[ "${B1:-0}" -gt 0 ] && paso "La solicitud explícita inicia la descarga de Gemma" ok \
-  || paso "La solicitud explícita inicia la descarga de Gemma" ko
+[ "${B1:-0}" -gt 0 ] && paso "La solicitud E2E inicia el transporte del fixture" ok \
+  || paso "La solicitud E2E inicia el transporte del fixture" ko
 
 # Sale de la app: la descarga solicitada explícitamente debe seguir.
 adb shell input keyevent 3
 sleep 60
 B2=$(bytes_parte); echo "Bytes 60 s después de salir: ${B2:-0}" >> "$RES"
-[ "${B2:-0}" -gt "${B1:-0}" ] && paso "Continúa una descarga solicitada al pasar a segundo plano" ok \
-  || paso "Sigue descargando con la app en segundo plano" ko
+[ "${B2:-0}" -gt "${B1:-0}" ] && paso "Continúa la descarga del fixture en segundo plano" ok \
+  || paso "Sigue descargando el fixture en segundo plano" ko
 
 # La app se actualiza (sin abrirla): la descarga ya solicitada debe continuar.
 adb install -r e2e-apk/nutriapp-modelo2.apk >> "$RES" 2>&1
@@ -56,9 +57,9 @@ sleep 40
 B2b=$(bytes_parte); echo "Tras actualizarse sin abrir la app: ${B2:-0} → ${B2b:-0}" >> "$RES"
 V=$(adb shell dumpsys package $PKG | grep -m1 versionCode | sed -E 's/.*versionCode=([0-9]+).*/\1/')
 if [ "$V" = 2001 ] && { [ "${B2b:-0}" -gt "${B2:-0}" ] || estado | grep -q '^listo=true'; }; then
-  paso "Tras actualizarse, continúa la preparación ya solicitada" ok
+  paso "Tras actualizarse, continúa la descarga del fixture solicitada" ok
 else
-  paso "Tras una actualización, Gemma sigue preparándose sin abrir la app" ko
+  paso "Tras una actualización, el fixture sigue descargándose sin abrir la app" ko
 fi
 
 # Corte de red de 20 s y vuelta: la descarga explícita debe reanudarse.
@@ -76,9 +77,9 @@ for _ in $(seq 1 150); do
 done
 echo "Tiempo hasta terminar y verificar: $(( $(date +%s) - T0 )) s" >> "$RES"
 archivos >> "$RES"
-if [ $ok = 1 ] || [ "${B4:-0}" -gt "${B3:-0}" ]; then paso "Reanuda tras un corte de red la descarga solicitada" ok; else paso "Reanuda sola tras un corte de red" ko; fi
-[ $ok = 1 ] && paso "Modelo completo y verificado con SHA-256 (marca .ok)" ok \
-  || paso "Modelo completo y verificado con SHA-256 (marca .ok)" ko
+if [ $ok = 1 ] || [ "${B4:-0}" -gt "${B3:-0}" ]; then paso "Reanuda tras un corte de red la descarga solicitada" ok; else paso "Reanuda tras un corte de red" ko; fi
+[ $ok = 1 ] && paso "Fixture completo verificado con SHA-256 (mecanismo Android)" ok \
+  || paso "Fixture completo verificado con SHA-256 (mecanismo Android)" ko
 estado | grep -q '^error=$' && paso "Sin errores pendientes" ok || paso "Sin errores pendientes" ko
 
 # Con el modelo ya verificado: reabrir la app y actualizarla NO debe volver a

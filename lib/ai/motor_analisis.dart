@@ -27,6 +27,15 @@ enum EstadoIa {
   error,
 }
 
+/// La inferencia se detuvo de forma segura al alcanzar un nivel térmico alto.
+/// El análisis conserva el último folio confirmado y puede continuar después.
+class AnalisisPausadoPorTemperatura implements Exception {
+  const AnalisisPausadoPorTemperatura();
+
+  @override
+  String toString() => 'La IA se pausó para dejar enfriar el dispositivo.';
+}
+
 class InfoIa {
   const InfoIa(this.estado,
       {this.modelo = 'Gemma 4', this.progreso, this.detalle, this.tamanoGb, this.medicion});

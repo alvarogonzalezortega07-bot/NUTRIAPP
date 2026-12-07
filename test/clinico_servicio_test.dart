@@ -158,6 +158,32 @@ void main() {
     expect(ia.precalentamientos, 1);
   });
 
+  testWidgets('INFORMES: reanuda al abrir después de una interrupción', (tester) async {
+    await tamanoPrueba(tester, const Size(390, 2600));
+    final ia = MotorIaFalso(respuestas: [_folio2]);
+    final repo = RepositorioClinicoMemoria();
+    final doc = DocumentoClinico(
+        id: 'reanudar-al-abrir',
+        nombre: 'informe_1.pdf',
+        subido: noviembre2026(),
+        paginas: 1,
+        estado: EstadoAnalisis.pendiente);
+    await repo.guardarOriginal(doc.id, doc.nombre, Uint8List(4));
+    await repo.guardar(doc);
+    final servicio = clinicoPrueba(ia: ia, repo: repo);
+
+    await tester.pumpWidget(appPrueba(clinico: servicio));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('portada_informes')));
+    await tester.pumpAndSettle();
+    await servicio.esperar();
+    await tester.pumpAndSettle();
+
+    expect((await servicio.documentos()).single.estado, EstadoAnalisis.analizado);
+    expect(ia.precalentamientos, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   test('formato no compatible: se informa y no se guarda nada', () async {
     final s = clinicoPrueba();
     final e = await s.adjuntar([ArchivoAdjunto('virus.exe', Uint8List(1))]);
