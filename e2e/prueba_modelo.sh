@@ -43,6 +43,10 @@ done
 echo "Bytes tras solicitud E2E explícita: ${B1:-0}" >> "$RES"
 [ "${B1:-0}" -gt 0 ] && paso "La solicitud E2E inicia el transporte del fixture" ok \
   || paso "La solicitud E2E inicia el transporte del fixture" ko
+if [ "${B1:-0}" -le 0 ]; then
+  echo "**Fallos: $fallos**" >> "$RES"
+  exit "$fallos"
+fi
 
 # Sale de la app: la descarga solicitada explícitamente debe seguir.
 adb shell input keyevent 3
@@ -73,6 +77,7 @@ B4=$(bytes_parte); echo "Tras el corte: ${B3:-0} → ${B4:-0}" >> "$RES"
 T0=$(date +%s); ok=0
 for _ in $(seq 1 150); do
   if estado | grep -q '^listo=true'; then ok=1; break; fi
+  if estado | grep -q '^falloFinal=true'; then break; fi
   sleep 10
 done
 echo "Tiempo hasta terminar y verificar: $(( $(date +%s) - T0 )) s" >> "$RES"

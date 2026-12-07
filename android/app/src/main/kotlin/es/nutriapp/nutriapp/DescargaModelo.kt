@@ -216,6 +216,9 @@ object DescargaModelo {
             File(dir, "estado_ia.txt").writeText(
                 "listo=${listo(s)}\nbytes=${if (listo(s)) s.tamano else parte}\ntotal=${s.tamano}\n" +
                     "verificando=$verificando\nerror=${prefs(c).getString("error", "")}\n" +
+                    "solicitada=${prefs(c).getBoolean(CLAVE_SOLICITADA, false)}\n" +
+                    "falloFinal=${prefs(c).getBoolean(CLAVE_FALLO_FINAL, false)}\n" +
+                    "codigo=${prefs(c).getString("codigo", "")}\n" +
                     "descargas=${prefs(c).getInt("descargas", 0)}\n" +
                     "comprobaciones=${prefs(c).getInt("comprobaciones", 0)}\n"
             )
