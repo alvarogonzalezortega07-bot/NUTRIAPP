@@ -2,19 +2,29 @@
 
 Última revisión: 7 de diciembre de 2026.
 
-## Trabajo preparado para la siguiente versión
+## Versión de producción actual
 
-- La siguiente versión prevista es **0.1.358**; no está integrada en `main` ni publicada.
-- PR #17: `chatgpt/mejora-gemma-v358`; base `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`. Código funcional probado: `9abc9973d786cbfca47a92f47a7be77078503699`; auditoría actualizada en commit `4b910d8f8838d5917b8a3ae7cf3d5940f29e8e49`.
-- Alcance preparado: descarga bajo demanda, recuperación desde checkpoints, pausas térmicas, errores terminales recuperables, contexto menor y E2E de transporte con fixture sin publicación.
-- CI PR `47899136801`: formato, análisis, pruebas Flutter y APK debug correctos. Validaciones seguras `47899117659` y `47899137485`: correctas. El CI de push `47899117589` recibió HTTP 429 de Maven Central y el reintento terminó en `startup_failure`, sin job; la CI PR sobre el mismo SHA pasó.
-- E2E `47899117711`: cinco APK de ensayo compiladas, actualización API 34/35 correcta y transporte con fixture de 32 MiB completado con 0 fallos: petición explícita, segundo plano, actualización, reanudación tras corte y SHA-256 verificados; 0 bytes sin solicitud y sin redescarga al reabrir. [Informe](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md) · [Ejecución](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47899117711).
-- Esto valida el mecanismo de transporte con fixture, no Gemma E4B real (3,66 GB), hash oficial, carga ni inferencia. Mantener sin marcar como completados esos puntos.
-- Pendientes de dispositivo: descarga/verificación/carga/inferencia E4B real; sesiones 5/30/120 min y temperatura/RAM/CPU/GPU/batería/fluidez; convivencia Spotify/WhatsApp; pruebas de PDF/Word/imagen de 5–100+ páginas y calidad clínica con muestras anonimizadas; actualización de producción 0.1.357 preservando datos; recorridos de módulos y orientaciones en teléfonos/tablets.
-- Pendiente de infraestructura/cuenta: autenticación y aislamiento Firebase/Google por UID, copias cifradas y restauración en otro dispositivo. El usuario indicó configurarlo el 9 de diciembre de 2026. Cloudflare no forma parte del respaldo de NUTRIAPP.
-- PR #17 sigue abierto y sin integrar. 0.1.358 no está publicada; producción permanece en 0.1.357. No reutilizar APK E2E como producto ni publicar antes de cerrar las validaciones anteriores y verificar CI de producción.
-- Auditoría completa: `docs/AUDITORIA_INTEGRAL_V358.md`.
+- **Versión:** 0.1.358, publicada en la release fija `actual` el 7 de diciembre de 2026.
+- **Código:** main SHA `8c68799d13d7caaea39d3daed18f333711fa125e`; PR #17 integrado.
+- **CI de producción:** run `47912386742` (run 372), correcto: análisis, pruebas Flutter, capturas, web, APK, firma, manifiesto y publicación.
+- **APK:** 128.592.778 bytes; SHA-256 `ababa97a3995c6488ef165c78ba745fe12f8070bfb7bc005865fec1b9ba7d4e5`; certificado SHA-256 `265fc82d6e136dbe128da033e7ad0d511e38cd1a5e8abaeb60d4e3d00ddd818c`.
+- **Descarga:** https://github.com/alvarogonzalezortega07-bot/NUTRIAPP-actualizaciones/releases/download/actual/app-release.apk . Se descargó la APK publicada y su tamaño y SHA-256 coincidieron con `version.json` remoto.
+- **E2E alternativo:** run `47899117711`, API 34/35 y transporte fixture de 32 MiB, 0 fallos: petición explícita, segundo plano, actualización, reanudación tras corte, SHA-256 y no redescarga.
+- **Modelo real:** el reintento de la descarga E4B en el run `47789544799` quedó cancelado cuando el run `47912386814` inició el mismo grupo de concurrencia aunque sus jobs se omitieron. No hay evidencia de descarga real completa, carga o inferencia. PR #18 propone evitar esas cancelaciones y sigue pendiente de CI/merge.
+- **Formato:** el paso informativo reportó 145 archivos que cambiarían al formatear 161 archivos. No bloqueó la publicación y no se aplicó un reformateo masivo.
 
+## Pendientes que requieren móvil o configuración del usuario
+
+1. Verificar en teléfono real la actualización 0.1.357→0.1.358 preservando perfil, documentos y ajustes.
+2. Probar Gemma E4B real: descarga completa, hash oficial, carga e inferencia; y E2B en un móvil de recursos limitados.
+3. Medir sesiones de 5/30/120 min: temperatura, RAM, CPU/GPU, batería, fluidez, cierres y convivencia con Spotify/WhatsApp.
+4. Probar PDF digital/escaneado, Word e imágenes de 5, 25, 50 y 100+ páginas; medir tiempos y calidad con datos anonimizados.
+5. Configurar y demostrar Firebase/Google por UID, copias cifradas y restauración en otro dispositivo. El usuario indicó el 9 de diciembre de 2026 para esta configuración.
+6. Recorrer módulos, gestos y orientaciones en teléfono y tableta reales.
+
+## Trabajo integrado para v0.1.358
+
+La v0.1.358 incorpora protección térmica, descarga Gemma solo bajo solicitud, recuperación por checkpoint, límites de contexto y la verificación E2E del transporte con fixture descrita arriba. No marques el fixture como una prueba del modelo E4B real.
 
 ## Fuente compartida
 
