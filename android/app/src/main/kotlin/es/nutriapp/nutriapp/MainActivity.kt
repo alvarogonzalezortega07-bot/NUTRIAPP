@@ -3,6 +3,7 @@ package es.nutriapp.nutriapp
 import android.Manifest
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -14,6 +15,12 @@ import io.flutter.plugin.common.MethodChannel
  * de Android repite la comprobación cada 30 min aunque la app esté cerrada.
  */
 class MainActivity : FlutterActivity() {
+    private fun esE2EModelo(): Boolean = intent?.getBooleanExtra(EXTRA_E2E_MODELO, false) == true
+
+    companion object {
+        const val EXTRA_E2E_MODELO = "nutriapp.e2e.modelo"
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         canalesNuevos(flutterEngine)
@@ -153,6 +160,10 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (esE2EModelo()) {
+            Log.i("NUTRIAPP_E2E", "Arranque de transporte aislado; se omite actualización/permisos")
+            return
+        }
         Actualizador.enPrimerPlano = true
         Actualizador.programar(this)
         // La descarga de Gemma (si falta) arranca nada más abrir la app.
@@ -172,6 +183,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onPause() {
         super.onPause()
+        if (esE2EModelo()) return
         Actualizador.enPrimerPlano = false
         Actualizador.alSalir(this)
     }
