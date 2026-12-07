@@ -3,7 +3,8 @@
 Fecha: 7 de diciembre de 2026  
 Versión pública anterior: 0.1.356  
 Versión de esta publicación: 0.1.357  
-SHA de `main` publicado: `b89fcba40a276c26cf9420609854367298937bd4`
+SHA de `main` usado para generar la APK publicada: `b89fcba40a276c26cf9420609854367298937bd4`  
+SHA de `main` al cerrar esta auditoría: `c5687eaf8b35f62e47ca60f5ca06fd83fea7c3da` (solo documentación/ensayos posteriores; no cambió la APK).
 
 ## Resultado
 
@@ -26,11 +27,11 @@ La versión **0.1.357 está publicada** en la release fija `actual` y el workflo
 
 ## Capturas visuales
 
-En el CI 47800432037, `flutter test` principal pasó, pero las capturas informativas registraron 20 fallos por precarga opcional. Se retiraron los bloques de precarga en portada, interiores y recorrido general de tabletas. El CI 47808811396 detuvo el análisis por un import `recursosPortada` que quedó sin uso; la rama `chatgpt/remove-unused-capture-import` lo elimina. La captura visual aún no quedó verificada tras esa limpieza; revisar la salida del siguiente CI. Las imágenes realmente renderizadas siguen siendo ejercitadas durante los recorridos y capturas.
+Tras retirar todas las precargas opcionales de portada, interiores y pantallas generales, el CI final `47809243407` pasó análisis Flutter y suite principal, y las capturas visuales terminaron con **22/22 tests passed** sin excepciones. En el run previo `47808811396`, el análisis detectó un import `recursosPortada` sin uso; se retiró y la ejecución final confirmó el arreglo. El preview web compiló; Flutter avisó que su comprobación opcional WebAssembly no puede usar los imports antiguos `dart:html`/`dart:js` de `flutter_secure_storage_web`. No impidió el build ni afecta al APK Android; si se mantiene soporte web, migrar/actualizar esa dependencia en una versión futura. Las capturas son de laboratorio CI, no sustituyen pruebas en dispositivo físico.
 
 ## Pendiente: descarga real integral de Gemma
 
-El job E2E que descarga y verifica Gemma 4 E4B (aprox. 3,7 GB) quedó sin resultado terminal ni registros consultables durante esta auditoría. Por ello, **no se declara aprobada** la descarga completa, su reanudación tras cortar la red, la verificación SHA-256 ni la inferencia real. El análisis y las pruebas Flutter de los cambios sí pasaron. Volver a ejecutar y cerrar el ensayo en la siguiente versión; si muestra un fallo funcional, corregirlo antes de dar Gemma por validada.
+La ejecución E2E `47789544799` de descarga real de Gemma 4 E4B (aprox. 3,7 GB) terminó **cancelada**, sin un informe final que valide la descarga completa, reanudación tras corte, SHA-256 o inferencia. No se declara aprobada ninguna de esas comprobaciones. Repetir y cerrar la prueba en la siguiente iteración; si arroja un fallo funcional, corregirlo antes de dar Gemma por validada.
 
 ## Matriz de requisitos del adjunto
 
