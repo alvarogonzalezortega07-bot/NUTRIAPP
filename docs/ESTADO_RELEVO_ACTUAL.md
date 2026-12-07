@@ -10,9 +10,10 @@ No guardes datos sanitarios, credenciales, tokens, secretos ni modelos privados 
 
 ## Publicación y versión
 
-- Última versión de producción confirmada antes de esta publicación: **0.1.356**, commit `50822b2f1448287711d296a1345e3beb59a7a67f`; SHA-256 APK `080646263affef2938e4230a29d93d3aa1fe1bf6ec6eee885ec7d898e6a77201`.
-- La siguiente versión solicitada y en proceso de publicación es **0.1.357**. El workflow de producción calcula el build a partir del manifiesto de la release fija `actual` en `NUTRIAPP-actualizaciones`, no del número de Actions.
-- No declares v357 publicada hasta confirmar el run de producción, el manifiesto remoto, la URL, la firma y el SHA-256. Añade esos datos aquí y en la auditoría al terminar.
+- Última versión de producción publicada: **0.1.357**, desde `main` SHA `b89fcba40a276c26cf9420609854367298937bd4`; CI de producción run `47800432037` (run 362).
+- APK: 128.592.782 bytes; SHA-256 `0b6de732893a5e1913899048d6cfb2196b2fdd50b1417e76c3d3d72c63536e86`; certificado SHA-256 `265fc82d6e136dbe128da033e7ad0d511e38cd1a5e8abaeb60d4e3d00ddd818c`.
+- Release fija `actual` (APK + `version.json`): `https://github.com/alvarogonzalezortega07-bot/NUTRIAPP-actualizaciones/releases/download/actual/app-release.apk`.
+- El siguiente build de producto será 0.1.358 solo cuando se publique otra APK. Los números de Actions no son versiones.
 - Primer intento de publicación: la APK 0.1.357 compiló (128,6 MB) y la firma se verificó; falló la extracción de su huella al crear el manifiesto porque el formato de salida de `apksigner` no coincidía con el parser. No llegó a la release fija ni al actualizador. PR de corrección: `chatgpt/fix-firma-manifiesto-v357`; integrar, repetir CI y verificar todos los datos antes de distribuir.
 - La auditoría y los resultados verificados están en `docs/AUDITORIA_INTEGRAL_V357.md`.
 
@@ -20,11 +21,12 @@ No guardes datos sanitarios, credenciales, tokens, secretos ni modelos privados 
 
 - PR #4 corrigió la pantalla de preparación de Gemma: no debe exigir exención de batería ni inicio automático del fabricante; se mantiene el permiso Android de instalación si hace falta y se eliminó sondeo cada 2 segundos.
 - PR #5 corrigió el ensayo E2E para que compruebe que abrir la app no inicia una descarga masiva, y que la variante de ensayo solicite explícitamente analizar/descargar Gemma.
-- SHA de `main` antes de la actualización de documentación de esta publicación: `a7c1625c6afd1cc325c2264ae651e5e77dd4d65a`.
+- SHA de `main` con la documentación de cierre de v357: `b89fcba40a276c26cf9420609854367298937bd4`.
 
 ## Evidencia automatizada
 
-- CI para PR #4/#5 y la integración en `main`: análisis Flutter, pruebas y compilación Android de depuración correctos. La ejecución posterior en `main` pasó análisis, pruebas, capturas visuales y build web; omitió la APK de producción intencionadamente.
+- CI de producción run `47800432037`: análisis, pruebas Flutter, web, APK, firma, manifiesto y publicación completados correctamente. La matriz E2E previa API 34/35 tuvo 0 fallos.
+- La etapa informativa de capturas en ese CI sí registró 20 fallos de interiores al precargar imágenes opcionales inexistentes; la suite `flutter test` principal pasó. El ensayo se corrigió en la rama `chatgpt/limpiar-capturas-y-version-ci` (comprueba `AssetManifest` antes de precargar), junto con el mensaje de estado que confundía el run number 362 con la versión 0.1.357. Integrar tras verificar CI de la rama.
 - Cinco APK de ensayo se compilaron correctamente.
 - E2E de actualización en emuladores Android API 34 y 35: 0 fallos; se validó instalar una actualización al salir de la app y otra con la app cerrada.
 - **Gemma 4 E4B:** el job que descarga y verifica el modelo completo (aprox. 3,7 GB) sigue sin resultado terminal consultable. No afirmes que la descarga integral, reanudación, SHA-256 o inferencia real pasaron. Repetir y cerrar esta prueba en la siguiente iteración si este job no concluye antes de cerrar publicación.
