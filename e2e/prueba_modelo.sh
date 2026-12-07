@@ -99,7 +99,9 @@ fi
 # Esta compilación E2E simula una solicitud explícita de preparación mediante
 # un punto de entrada exclusivo de pruebas; la ruta no existe en producción.
 adb_run install -r e2e-apk/nutriapp-modelo.apk >> "$RES" 2>&1
-adb_run shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+# Arranque explícito en modo transporte: omite actualizador/permisos y deja
+# solo el canal Android de descarga bajo prueba.
+adb_run shell am start -n "$PKG/.MainActivity" --ez nutriapp.e2e.modelo true
 abortar_si_desconectado "solicitud explícita del fixture"
 B1=0
 for _ in $(seq 1 12); do
