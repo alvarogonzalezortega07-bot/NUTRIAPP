@@ -52,7 +52,7 @@ class InfoIa {
         EstadoIa.verificando => 'Verificando la huella SHA-256',
         EstadoIa.cargando => 'Cargando el modelo',
         EstadoIa.lista => 'Lista',
-        EstadoIa.sinConexion => 'Sin conexión: se reanudará sola',
+        EstadoIa.sinConexion => 'Sin conexión: reintenta cuando vuelva la red',
         EstadoIa.sinEspacio => 'Espacio insuficiente',
         EstadoIa.error => 'Error: se reintentará',
       };
@@ -85,8 +85,8 @@ abstract interface class MotorAnalisis {
   /// Responde a una instrucción solo de texto.
   Future<String> redactar(String instruccion);
 
-  /// Carga el modelo en memoria por adelantado (al abrir la app), para que
-  /// el primer análisis empiece al instante.
+  /// Carga y comprueba el modelo antes de una tarea de IA solicitada.
+  /// No debe llamarse durante el arranque general ni la navegación.
   Future<void> precalentar();
 }
 

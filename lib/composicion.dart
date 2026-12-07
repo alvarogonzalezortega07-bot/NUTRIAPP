@@ -4,7 +4,6 @@ import 'application/sistema/servicio_sistema.dart';
 import 'data/sistema/sistema_android.dart';
 import 'data/sistema/red_android.dart';
 import 'application/sistema/estado_red.dart';
-import 'dart:async';
 import 'dart:convert';
 import 'dart:isolate';
 
@@ -221,13 +220,8 @@ Dependencias crearDependencias() {
     ocr: kIsWeb ? null : LectorTextoMlKit(),
     reloj: DateTime.now,
   );
-  // La IA local se prepara sola al abrir la app (sin botones) y analiza lo
-  // que quedase pendiente.
-  // En la prueba automática de actualizaciones (emulador) no se descarga
-  // el modelo de 3,7 GB.
-  if (!const bool.fromEnvironment('NUTRIAPP_E2E') || const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) {
-    unawaited(clinico.iniciar());
-  }
+  // Gemma se activa al adjuntar documentos o cuando el usuario pulsa
+  // «Analizar documentos pendientes»; la navegación general no la prepara.
   final dietas = ServicioDietas(
       perfiles: perfiles,
       planes: planes,

@@ -133,16 +133,29 @@ void main() {
     expect(l('Alergia a frutos secos').necesitaIa, isTrue);
   });
 
-  test('sin IA lista: se guarda cifrado y se analiza solo al prepararse', () async {
+  test('el arranque no activa Gemma; reanudar documentos sí la prepara y analiza', () async {
     final ia = MotorIaFalso(lista: false, respuestas: [_folio2]);
-    final s = clinicoPrueba(ia: ia);
-    await s.adjuntar([ArchivoAdjunto('informe_1.pdf', Uint8List(4))]);
+    final repo = RepositorioClinicoMemoria();
+    final doc = DocumentoClinico(
+        id: 'informe-pendiente',
+        nombre: 'informe_1.pdf',
+        subido: noviembre2026(),
+        paginas: 1,
+        estado: EstadoAnalisis.pendiente);
+    await repo.guardarOriginal(doc.id, doc.nombre, Uint8List(4));
+    await repo.guardar(doc);
+    final s = clinicoPrueba(ia: ia, repo: repo);
+
+    await s.iniciar(); // recuperación ligera; no descarga ni carga Gemma
     await s.esperar();
-    expect((await s.documentos()).single.estado, EstadoAnalisis.sinIa);
-    await s.iniciar(); // arranque de la app: prepara la IA sin botones
+    expect(ia.precalentamientos, 0);
+    expect(ia.lista, isFalse);
+    expect((await s.documentos()).single.estado, EstadoAnalisis.pendiente);
+
+    await s.reanudarPendientes(); // acción explícita desde INFORMES CLÍNICOS
     await s.esperar();
     expect((await s.documentos()).single.estado, EstadoAnalisis.analizado);
-    expect(ia.precalentamientos, 1); // Gemma queda cargada al abrir la app
+    expect(ia.precalentamientos, 1);
   });
 
   test('formato no compatible: se informa y no se guarda nada', () async {

@@ -123,6 +123,24 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> {
             iaLista: ia?.estado == EstadoIa.lista,
           ),
         ],
+        if (pendientes > 0 &&
+            ia?.estado != EstadoIa.noDisponible &&
+            progreso == null &&
+            preparando == null) ...[
+          const SizedBox(height: 8),
+          if (ia?.estado == EstadoIa.noInstalada)
+            Text(
+              'Gemma se descargará al iniciar el análisis (${(ia?.tamanoGb ?? 3.66).toStringAsFixed(2)} GB). '
+              'Puedes seguir usando NUTRIAPP mientras se prepara.',
+              style: const TextStyle(fontSize: 11.5, color: ColoresApp.textoSecundario),
+            ),
+          FilledButton.icon(
+            key: const Key('reanudar_analisis_pendiente'),
+            onPressed: () => unawaited(_s.reanudarPendientes()),
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text('ANALIZAR DOCUMENTOS PENDIENTES'),
+          ),
+        ],
         for (final a in avisos) ...[
           const SizedBox(height: 6),
           Text(a,

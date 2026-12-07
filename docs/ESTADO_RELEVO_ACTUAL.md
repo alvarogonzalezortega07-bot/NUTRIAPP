@@ -14,7 +14,17 @@ No guardes en este repositorio datos sanitarios personales de usuarios, credenci
 - Commit de producción v356: `50822b2f1448287711d296a1345e3beb59a7a67f`.
 - La APK de producción fue generada por GitHub Actions, run 356 (`47647960853`), desde ese mismo commit. Tamaño: 128592870 bytes. SHA-256: `080646263affef2938e4230a29d93d3aa1fe1bf6ec6eee885ec7d898e6a77201`.
 - La release de APK está en el repositorio separado `NUTRIAPP-actualizaciones`, etiqueta fija `actual`.
+- La siguiente versión solicitada por el usuario es 0.1.357. No debe calcularse con `github.run_number`: las ejecuciones de CI que no publican APK no consumen versión. El workflow de producción lee el `build` del manifiesto remoto `actual` y suma uno; si no puede leerlo, cancela la publicación.
 - El PR de coordinación descrito abajo solo cambia instrucciones y workflows de CI/publicación; no cambia el código funcional de la app ni genera una APK de producción nueva. Comprueba en GitHub el SHA de `main` y el estado de la release antes de cualquier publicación.
+
+## Auditoría iniciada el 7 de diciembre de 2026
+
+- Rama de trabajo: `chatgpt/auditoria-integral-v357` (cambios todavía no integrados en `main`).
+- El runtime de Gemma deja de inicializarse al abrir la aplicación; se prepara solo al adjuntar o reanudar análisis clínicos. Los análisis pendientes tras un reinicio requieren pulsar «ANALIZAR DOCUMENTOS PENDIENTES».
+- La validación guardada de Gemma depende de la huella del modelo y de la versión del runtime, no del número de versión de la app. Abrir la nueva APK no debe provocar por sí solo una inferencia de 3,7 GB.
+- Se retira de Ajustes el rótulo sin función «Apple Salud». Se mantiene Health Connect de Android y no se borran mediciones históricas.
+- El respaldo diario local cifrado existe; la sincronización/restauración en la cuenta Google de cada usuario aún depende del proyecto Firebase del usuario y no está configurada. Cloudflare no se utiliza.
+- No se ha ejecutado validación local: el entorno carece de Flutter, Dart, ADB y dispositivo Android. Falta CI de la rama y faltan pruebas reales prolongadas, térmicas y de coexistencia con Spotify/WhatsApp; no declarar auditoría completa ni publicar hasta cerrar los criterios críticos.
 
 ## Relevo ChatGPT ↔ Claude
 

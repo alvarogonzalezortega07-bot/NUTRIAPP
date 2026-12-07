@@ -115,10 +115,9 @@ class ProgresoAnalisis {
   final int total;
 }
 
-/// INFORMES CLÍNICOS: el usuario solo adjunta. La IA se prepara sola y lee
-/// TODAS las páginas de cada documento en segundo plano (aunque el usuario
-/// cambie de pantalla), lo clasifica y extrae los datos; el motor clínico
-/// los valida y alimenta el resumen, el perfil y la dieta.
+/// INFORMES CLÍNICOS: al adjuntar o pedir reanudar, prepara Gemma y analiza
+/// todas las páginas en segundo plano. La apertura/navegación normal no
+/// carga el runtime ni ejecuta inferencias.
 class ServicioClinico {
   ServicioClinico({
     required this.repositorio,
@@ -127,7 +126,6 @@ class ServicioClinico {
     required this.reloj,
     this.selector,
     this.ocr,
-    this.esperaReintento = const Duration(seconds: 45),
   });
 
   /// Lectura rápida del texto de cada folio (null: la IA lee la imagen).
@@ -142,7 +140,6 @@ class ServicioClinico {
   final MotorAnalisis ia;
   final SelectorDocumentos? selector;
   final DateTime Function() reloj;
-  final Duration esperaReintento;
 
   final _cambios = StreamController<void>.broadcast();
 
@@ -153,6 +150,7 @@ class ServicioClinico {
   int? _preparacionIa;
   bool _procesando = false;
   bool _iniciado = false;
+  Future<void>? _preparacionEnCurso;
   int _secuencia = 0;
   final List<String> _avisos = [];
 
@@ -175,33 +173,40 @@ class ServicioClinico {
 
   Future<InfoIa> infoIa() => ia.info();
 
-  /// Arranque automático (al abrir la app): prepara la IA sin que el
-  /// usuario tenga que hacer nada y analiza lo que quedase pendiente.
+  /// Recuperación ligera de registros incompletos. No inicializa Gemma,
+  /// descarga el modelo ni procesa documentos durante el arranque general.
   bool _precalentado = false;
 
   Future<void> iniciar() async {
     if (_iniciado) return;
-    _iniciado = true;
-    // Primero, cargar Gemma en memoria (si el modelo ya está en el
-    // dispositivo) para que esté lista en cuanto el usuario entra.
-    final info = await ia.info();
-    // Modelo ya verificado en el dispositivo: se carga y comprueba en
-    // segundo plano (sin volver a descargar nada).
-    final yaLista = info.modeloEnDispositivo;
-    if (yaLista) {
-      _precalentado = true;
-      unawaited(ia.precalentar().catchError((Object _) {}));
-    }
-    // Los análisis interrumpidos se reanudan solos desde el folio en que iban.
+    // Los análisis interrumpidos quedan disponibles para reanudarse cuando
+    // el usuario lo solicite desde INFORMES CLÍNICOS.
     for (final d in await repositorio.listar()) {
       if (d.estado == EstadoAnalisis.error) {
         await repositorio.guardar(d.copiar(estado: EstadoAnalisis.pendiente));
       }
     }
+    _iniciado = true;
+  }
+
+  /// Prepara el modelo solo tras una acción explícita (adjuntar, reanalizar o
+  /// pulsar «Reanudar análisis»). Las llamadas simultáneas comparten la misma
+  /// preparación y no inician descargas ni inferencias duplicadas.
+  Future<void> reanudarPendientes() async {
+    if (_procesando) return;
+    await iniciar();
+    final pendientes = await repositorio.listar();
+    if (!pendientes.any(
+        (d) => d.estado != EstadoAnalisis.analizado && d.estado != EstadoAnalisis.error)) return;
     await _prepararIa();
   }
 
-  Future<void> _prepararIa() async {
+  Future<void> _prepararIa() => _preparacionEnCurso ??= _prepararIaUnaVez().whenComplete(() {
+        _preparacionEnCurso = null;
+      });
+
+  Future<void> _prepararIaUnaVez() async {
+    await iniciar();
     final info = await ia.info();
     if (info.estado == EstadoIa.noDisponible) return;
     if (!info.modeloEnDispositivo) {
@@ -212,20 +217,26 @@ class ServicioClinico {
         }
       } on Object {
         _preparacionIa = null;
+        _avisos.add(
+            'No se pudo preparar Gemma. Corrige el problema indicado y pulsa «ANALIZAR DOCUMENTOS PENDIENTES» para reintentar.');
         _avisar();
-        // Reintento automático: la descarga se reanuda donde se quedó.
-        Timer(esperaReintento, () => unawaited(_prepararIa()));
+        // Sin temporizador permanente: el usuario puede reintentar cuando
+        // vuelva a tener conexión o espacio; la descarga conserva su avance.
         return;
       }
       _preparacionIa = null;
       _avisar();
     }
-    // Comprobación de la IA (una vez por versión de la app y modelo; si ya
-    // se superó, no se carga hasta el primer uso real y se libera tras unos
-    // minutos sin usarla).
+    // La comprobación ocurre tras la acción del usuario, no al abrir NUTRIAPP.
     if (!_precalentado) {
-      _precalentado = true;
-      unawaited(ia.precalentar().catchError((Object _) {}));
+      try {
+        await ia.precalentar();
+        _precalentado = true;
+      } on Object catch (e) {
+        _avisos.add('Gemma no pudo prepararse: $e. Puedes reintentarlo.');
+        _avisar();
+        return;
+      }
     }
     await _procesar();
   }
@@ -257,7 +268,7 @@ class ServicioClinico {
       }
     }
     _avisar();
-    unawaited(_procesar());
+    if (errores.length < archivos.length) unawaited(_prepararIa());
     return errores;
   }
 
@@ -298,12 +309,12 @@ class ServicioClinico {
         paginas: d.paginas,
         estado: EstadoAnalisis.pendiente));
     _avisar();
-    await _procesar();
+    await _prepararIa();
   }
 
   /// Espera a que termine la cola (para pruebas y para el arranque).
   Future<void> esperar() async {
-    while (_procesando) {
+    while (_procesando || _preparacionEnCurso != null) {
       await Future<void>.delayed(const Duration(milliseconds: 20));
     }
   }

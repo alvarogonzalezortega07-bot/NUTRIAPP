@@ -14,6 +14,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('boton_ajustes')));
     await tester.pumpAndSettle();
+    expect(find.text('Apple Salud'), findsNothing);
 
     // Tamaño de texto: se aplica y se guarda.
     await tester.ensureVisible(find.byKey(const Key('ajuste_texto')));

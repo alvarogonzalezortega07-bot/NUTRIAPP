@@ -50,6 +50,14 @@ jobs:
         id: deps
         run: flutter pub get 2>&1 | tee ci-logs/02-deps.log
 
+      - name: Registrar runtime Gemma
+        id: runtime
+        run: |
+          RUNTIME=$(awk '/^  flutter_edge_ai_litertlm:$/ {buscar=1; next} buscar && /^  [^ ]/ {exit} buscar && /version:/ {gsub(/"/, "", $2); print $2; exit}' pubspec.lock)
+          test -n "$RUNTIME" || { echo "No se pudo identificar flutter_edge_ai_litertlm en pubspec.lock."; exit 1; }
+          echo "version=$RUNTIME" >> "$GITHUB_OUTPUT"
+          echo "flutter_edge_ai_litertlm=$RUNTIME" | tee ci-logs/02-runtime.log
+
       - name: Análisis estático
         id: analyze
         run: flutter analyze --no-fatal-infos 2>&1 | tee ci-logs/03-analyze.log
@@ -90,10 +98,29 @@ jobs:
             echo "depuracion (faltan secretos)" > ci-logs/08-firma.log
           fi
 
+      # La versión del producto cuenta APKs publicadas, no ejecuciones de CI.
+      # Así un análisis, un PR o una compilación fallida no consume el número.
+      - name: Determinar siguiente versión de producto
+        id: version
+        if: contains(github.event.head_commit.message, '[apk]') || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ secrets.ACTUALIZACIONES_TOKEN }}
+          REPO: ${{ github.repository_owner }}/NUTRIAPP-actualizaciones
+        run: |
+          set -euo pipefail
+          test -n "$GH_TOKEN" || { echo "Falta ACTUALIZACIONES_TOKEN; se cancela para no compilar una versión no publicable."; exit 1; }
+          mkdir -p "$RUNNER_TEMP/nutriapp-version"
+          gh release download actual -R "$REPO" -p version.json -D "$RUNNER_TEMP/nutriapp-version"
+          CURRENT=$(jq -er '.build | select(type == "number" and . > 0)' "$RUNNER_TEMP/nutriapp-version/version.json")
+          NEXT=$((CURRENT + 1))
+          echo "build=$NEXT" >> "$GITHUB_OUTPUT"
+          echo "version=0.1.$NEXT" >> "$GITHUB_OUTPUT"
+          echo "versión de producto: 0.1.$NEXT (anterior: 0.1.$CURRENT)" | tee ci-logs/08-version.log
+
       - name: Compilar APK
         id: build
         if: contains(github.event.head_commit.message, '[apk]') || github.event_name == 'workflow_dispatch'
-        run: flutter build apk --release --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=NUTRIAPP_VERSION=0.1.${{ github.run_number }} 2>&1 | tail -n 200 | tee ci-logs/06-build.log
+        run: flutter build apk --release --build-name=${{ steps.version.outputs.version }} --build-number=${{ steps.version.outputs.build }} --dart-define=NUTRIAPP_VERSION=${{ steps.version.outputs.version }} --dart-define=NUTRIAPP_RUNTIME_VERSION=${{ steps.runtime.outputs.version }} 2>&1 | tail -n 200 | tee ci-logs/06-build.log
 
       - name: Huella del certificado de firma
         if: steps.build.outcome == 'success'
@@ -105,7 +132,7 @@ jobs:
         if: steps.build.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
-          name: nutriapp-apk-${{ github.run_number }}
+          name: nutriapp-apk-${{ steps.version.outputs.version }}
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
 
@@ -117,11 +144,19 @@ jobs:
         if: steps.build.outcome == 'success' && env.HAY_TOKEN_ACTUALIZACIONES == 'si'
         run: |
           APK=build/app/outputs/flutter-apk/app-release.apk
-          N=${{ github.run_number }}
+          N=${{ steps.version.outputs.build }}
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           TAM=$(stat -c%s "$APK")
+          FIRMA=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' ci-logs/09-certificado.log | head -n 1 | tr -d ':[:space:]')
+          REVISION=$(sed -n "s/^[[:space:]]*revision: '\([^']*\)'.*/\1/p" lib/ai/gemma/modelos_gemma.dart | head -n 1)
+          RUNTIME=${{ steps.runtime.outputs.version }}
           URL="https://github.com/${{ github.repository_owner }}/NUTRIAPP-actualizaciones/releases/download/actual/app-release.apk"
-          printf '{"version":"0.1.%s","build":%s,"apk":"%s","tamano":%s,"sha256":"%s"}\n' "$N" "$N" "$URL" "$TAM" "$SHA" > build/version.json
+          test -n "$FIRMA" || { echo "No se pudo identificar la huella SHA-256 del certificado de firma."; exit 1; }
+          test -n "$REVISION" || { echo "No se pudo identificar la revisión fija de Gemma."; exit 1; }
+          test -n "$RUNTIME" || { echo "No se pudo identificar la versión de LiteRT-LM desde pubspec.lock."; exit 1; }
+          printf '{"version":"0.1.%s","build":%s,"apk":"%s","tamano":%s,"sha256":"%s","firma_sha256":"%s","commit":"%s","tag":"actual","run_id":%s,"run_number":%s,"fecha":"%s","modelo":"Gemma 4 E4B","revision_modelo":"%s","runtime":"flutter_edge_ai_litertlm@%s","esquema_datos":"sin_versionado_explicito","pruebas":"flutter analyze + flutter test + compilación APK + verificación firma"}\n' \
+            "$N" "$N" "$URL" "$TAM" "$SHA" "$FIRMA" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" \
+            "$(date -u +%FT%TZ)" "$REVISION" "$RUNTIME" > build/version.json
           cat build/version.json | tee ci-logs/10-actualizacion.log
 
       # Una sola publicación fija («actual») cuyos archivos se reemplazan:
