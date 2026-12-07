@@ -158,7 +158,9 @@ jobs:
           ram-size: 6144M
           disk-size: 9G
           disable-animations: true
-          emulator-options: -no-window -gpu software -feature -Vulkan -noaudio -no-boot-anim -no-snapshot
+          # El test del servicio usa pantalla vacía y no necesita GPU. Desactivar
+          # el acelerador evita que los errores recurrentes de ColorBuffer tumben ADB.
+          emulator-options: -no-window -gpu off -feature -Vulkan -noaudio -no-boot-anim -no-snapshot
           pre-emulator-launch-script: |
             python3 tools/e2e_modelo_fixture.py prepare /tmp/nutriapp-modelo-fixture.litertlm --size 33554432
             python3 tools/e2e_modelo_fixture.py serve /tmp/nutriapp-modelo-fixture.litertlm --port 8765 --delay 0.25 >/tmp/nutriapp-modelo-http.log 2>&1 &

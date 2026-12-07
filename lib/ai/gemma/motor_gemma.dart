@@ -159,8 +159,11 @@ class MotorGemma implements MotorAnalisis {
       _trazaE2e('modelo E2B existente=$e2bListo');
       if (e2bListo) _usarE2b = true;
     }
-    if (!_usarE2b && await _fallosE4b() >= fallosParaRetroceso) {
-      _usarE2b = true;
+    if (!_usarE2b) {
+      _trazaE2e('comprobando contador de fallos E4B');
+      final fallos = await _fallosE4b();
+      _trazaE2e('contador de fallos E4B=$fallos');
+      if (fallos >= fallosParaRetroceso) _usarE2b = true;
     }
     _varianteElegida = true;
   }
