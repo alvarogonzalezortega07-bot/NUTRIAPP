@@ -5,6 +5,16 @@
 ## Trabajo preparado para la siguiente versión
 
 - La siguiente versión de producto prevista es **0.1.358**. Aún no está publicada ni integrada en `main`.
+- PR #17: `chatgpt/mejora-gemma-v358`; base revisada `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`. El último SHA de código revisado es `8ce3695bcfbbd655851a7f6692c447513d9a52c1`; después se añadió documentación de esta ejecución.
+- Alcance preparado: descarga Gemma solo tras solicitud explícita; reanudación clínica desde checkpoint; pausas térmicas; control de errores terminales; contexto reducido; telemetría y pruebas del transporte; CI de PR sin publicación.
+- CI PR run `47878145102` sobre el SHA de código `8ce3695`: formato, análisis, pruebas Flutter y APK debug completados con éxito. Validación segura de rama run `47878132524`: correcta.
+- E2E run `47878126990`: las cinco APK de ensayo se compilaron y las actualizaciones Android API 34/35 pasaron; el ensayo de transporte falló. Tras instalar la variante de prueba, el emulador desapareció de ADB y la solicitud explícita observó 0 bytes. No hubo estado del servicio, logcat ni conexión ADB para verificar transporte/reanudación/SHA. Resultado guardado en [E2E status](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md). La causa no está determinada. El transporte con fixture sigue **no verificado**.
+- No integrar ni publicar 0.1.358 hasta resolver o reemplazar este E2E y revisar la evidencia. La fixture de 32 MiB no valida descarga/carga/inferencia del modelo E4B real.
+- Auditoría detallada y pendientes: `docs/AUDITORIA_INTEGRAL_V358.md`.
+- No están resueltos mediante evidencia física la temperatura/estabilidad, el uso prolongado, coexistencia con Spotify/WhatsApp, documentos clínicos extensos, calidad clínica ni continuidad tras cierre del proceso. Firebase, copias por cuenta y restauración en otro dispositivo también siguen pendientes de configuración y verificación.
+
+
+- La siguiente versión de producto prevista es **0.1.358**. Aún no está publicada ni integrada en `main`.
 - PR #17: `chatgpt/mejora-gemma-v358`, basada en `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`; SHA actual de trabajo antes del siguiente ajuste E2E: `2394012388f5a394f2210ef75b1c3e81ce5d5a8e`.
 - Alcance: descarga Gemma solo tras solicitud explícita; reanudación clínica desde checkpoint; pausas por temperatura; control de errores terminales; límite de contexto menor; pruebas del transporte y CI de PR.
 - CI PR run `47869553506` sobre `2394012`: formato, análisis Flutter, 282 pruebas y APK debug correctos. Validación segura de rama run `47869553155` correcta. E2E run `47869553169`: actualización API 34/35 con 0 fallos; petición explícita de descarga de fixture inició el servicio (2.740 bytes), pero el emulador desapareció de ADB y no pudo verificar segundo plano/reanudación/SHA. Se registró el resultado en `e2e-status-modelo/modelo/RESULTADO_MODELO.md`. No declarar aprobado el transporte. Próximo ajuste: aborto inmediato si el emulador se desconecta, logging del servidor HTTP, RAM 6 GiB y GPU `software`; requiere otra CI/E2E.
