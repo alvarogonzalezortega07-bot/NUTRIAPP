@@ -78,3 +78,10 @@ No subas datos clínicos ni secretos. La configuración Firebase, las copias per
 - Validación segura de rama `47899117659`: correcta. CI PR `47899117589`: dos intentos terminaron en `startup_failure` sin jobs; una actualización documental de esta rama generará una ejecución nueva de CI para verificar por otra vía.
 - PR #17 continúa abierto y sin integrar. No publicar 0.1.358 ni reutilizar las APK de ensayo como producto. Producción permanece en 0.1.357.
 - Aunque el fixture pase, descarga íntegra, hash oficial, carga e inferencia del modelo Gemma E4B real, rendimiento en teléfono y configuración/restauración Firebase siguen pendientes.
+
+
+## Resultado final de la ejecución E2E — 7 de diciembre de 2026
+
+La ejecución `47899117711` concluyó correctamente sobre el código SHA `9abc9973d786cbfca47a92f47a7be77078503699`. Las cinco APK de ensayo compilaron, la actualización pasó en Android 34 y 35, y el job del transporte concluyó con **0 fallos**. La prueba de fixture demuestra que abrir sin solicitud no descarga, la solicitud explícita inicia la transferencia, esta avanza en segundo plano y tras actualizar la app, y se recupera tras un corte de red; se completaron 33.554.432 bytes, SHA-256 válido, sin error y sin descargar de nuevo al reabrir/actualizar. [Informe E2E](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md) · [Ejecución](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47899117711).
+
+Este resultado **no valida** el modelo E4B real (descarga aprox. 3,66 GB, hash oficial, carga o inferencia), el rendimiento en teléfonos, ni Firebase/UID/restauración. La CI PR del SHA `9abc997` finalizó dos veces con `startup_failure` y cero jobs; comprobar la ejecución nueva disparada por las actualizaciones documentales. La auditoría de producto permanece sin aprobar para publicación hasta completar validaciones reales y CI de rama.
