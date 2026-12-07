@@ -195,7 +195,8 @@ void main() {
         for (final asset in opcionales) {
           // No precargar recursos opcionales sin archivo físico: Flutter
           // reporta la excepción al binding aunque se capture el Future.
-          if (!File(asset).existsSync()) continue;
+          final archivo = File(asset);
+          if (!archivo.existsSync() || archivo.lengthSync() == 0) continue;
           await precacheImage(AssetImage(asset), ctx);
         }
       });
@@ -234,7 +235,8 @@ void main() {
           // pubspec puede declarar carpetas completas y listar rutas que no
           // tienen archivo físico; precacheImage reporta esos opcionales al
           // binding como error aunque el Future se capture.
-          if (!File(asset).existsSync()) continue;
+          final archivo = File(asset);
+          if (!archivo.existsSync() || archivo.lengthSync() == 0) continue;
           await precacheImage(AssetImage(asset), ctx);
         }
       });

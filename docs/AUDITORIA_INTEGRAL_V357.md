@@ -26,7 +26,7 @@ La versión **0.1.357 está publicada** en la release fija `actual` y el workflo
 
 ## Capturas visuales
 
-En el CI 47800432037, `flutter test` principal pasó, pero el paso informativo de capturas registró 20 fallos al precargar recursos opcionales inexistentes. El primer arreglo solo cubrió el bucle de interiores; el registro mostró que los errores provenían del bucle de capturas de portada, que seguía precargando `assets/barra/*.png`. La rama `chatgpt/fix-capturas-portada-assets` aplica `File.existsSync()` también a la precarga de portada y conserva la comprobación en interiores. Falta validar en CI que las capturas queden limpias. Los recorridos visuales reales siguen requiriendo móvil/tableta.
+En el CI 47800432037, `flutter test` principal pasó, pero el paso informativo de capturas registró 20 fallos. El primer arreglo solo cubrió interiores; las excepciones procedían del bucle de portada. La comprobación de existencia se extendió a ambos bucles; el CI 47804800141 bajó a 2 fallos de `pantallas tableta` por `assets/barra/compra.png`, un placeholder de cero bytes que existe en el filesystem pero no es un asset válido. La rama `chatgpt/skip-empty-capture-assets` verifica existencia y longitud mayor que cero antes de precargar, en portada e interiores. Falta confirmar con CI si quedan limpias. Los recorridos visuales reales siguen requiriendo móvil/tableta.
 
 ## Pendiente: descarga real integral de Gemma
 
