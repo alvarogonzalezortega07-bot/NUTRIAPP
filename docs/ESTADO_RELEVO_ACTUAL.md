@@ -69,3 +69,12 @@ No guardes datos sanitarios, credenciales, tokens, secretos ni modelos privados 
 ## Reglas de seguridad
 
 No subas datos clínicos ni secretos. La configuración Firebase, las copias personales y la restauración deben verificarse con el proyecto y las cuentas del usuario; el respaldo GitHub del código no sustituye esas funciones.
+
+
+## Cierre de verificación — 7 de diciembre de 2026
+
+- Código probado: SHA `9abc9973d786cbfca47a92f47a7be77078503699` (trazas de transferencia parcial y del canal Android; renderer SwiftShader explícito).
+- E2E `47899117711`: cinco APK de ensayo compiladas; matrices de actualización Android 34 y 35 completadas correctamente. En la última consulta de estado (19:23 UTC), el job de transporte del modelo seguía en ejecución; no marcar como aprobada la descarga con fixture hasta que publique su resultado final. [Ejecución](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47899117711).
+- Validación segura de rama `47899117659`: correcta. CI PR `47899117589`: dos intentos terminaron en `startup_failure` sin jobs; una actualización documental de esta rama generará una ejecución nueva de CI para verificar por otra vía.
+- PR #17 continúa abierto y sin integrar. No publicar 0.1.358 ni reutilizar las APK de ensayo como producto. Producción permanece en 0.1.357.
+- Aunque el fixture pase, descarga íntegra, hash oficial, carga e inferencia del modelo Gemma E4B real, rendimiento en teléfono y configuración/restauración Firebase siguen pendientes.
