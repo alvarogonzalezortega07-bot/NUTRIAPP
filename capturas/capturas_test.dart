@@ -184,26 +184,6 @@ void main() {
       final planes = RepositorioPlanesMemoria();
       await servicioDietasPrueba(perfiles, planes).generar(noviembre2026());
       await t.pumpWidget(appPrueba(perfil: perfiles, planes: planes));
-      await t.runAsync(() async {
-        final ctx = t.element(find.byType(Scaffold).first);
-        final opcionales = [
-          ...recursosPortada,
-          'assets/barra/inicio.png',
-          for (final carpeta in Carpeta.values)
-            'assets/barra/${carpeta.name}.png',
-        ];
-        for (final asset in opcionales) {
-          // No precargar recursos opcionales sin archivo físico: Flutter
-          // reporta la excepción al binding aunque se capture el Future.
-          try {
-            final datos = await rootBundle.load(asset);
-            if (datos.lengthInBytes == 0) continue;
-          } on Object {
-            continue;
-          }
-          await precacheImage(AssetImage(asset), ctx);
-        }
-      });
       await t.pumpAndSettle();
       await _captura(t, 'portada_$nombre');
     });
@@ -226,28 +206,6 @@ void main() {
       final planes = RepositorioPlanesMemoria();
       await servicioDietasPrueba(perfiles, planes).generar(noviembre2026());
       await t.pumpWidget(appPrueba(perfil: perfiles, planes: planes));
-      await t.runAsync(() async {
-        final ctx = t.element(find.byType(Scaffold).first);
-        final opcionales = [
-          'assets/portada/perfil_holograma.png',
-          'assets/portada/ajustes_engranaje.png',
-          'assets/portada/ajustes_holograma.png',
-          for (final carpeta in Carpeta.values)
-            'assets/barra/${carpeta.name}.png',
-        ];
-        for (final asset in opcionales) {
-          // pubspec puede declarar carpetas completas y listar rutas que no
-          // tienen archivo físico; precacheImage reporta esos opcionales al
-          // binding como error aunque el Future se capture.
-          try {
-            final datos = await rootBundle.load(asset);
-            if (datos.lengthInBytes == 0) continue;
-          } on Object {
-            continue;
-          }
-          await precacheImage(AssetImage(asset), ctx);
-        }
-      });
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('portada_perfil')));
       await t.pumpAndSettle();
