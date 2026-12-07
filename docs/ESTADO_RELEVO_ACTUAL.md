@@ -5,11 +5,11 @@
 ## Trabajo preparado para la siguiente versión
 
 - La siguiente versión prevista es **0.1.358**; no está integrada en `main` ni publicada.
-- PR #17: `chatgpt/mejora-gemma-v358`; base `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`. Código más reciente revisado: `29cbf18ec02a141ce3add75191d7737f93f7e052`.
+- PR #17: `chatgpt/mejora-gemma-v358`; base `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`. Código funcional probado: `9abc9973d786cbfca47a92f47a7be77078503699`; punta documental actual: `43a8a78485940829fbd12f4b8958a52b7a93c830`.
 - Alcance preparado: descarga bajo demanda, recuperación desde checkpoints, pausas térmicas, errores terminales recuperables, contexto menor y E2E de transporte con fixture sin publicación.
 - CI PR `47889331386`, CI de rama `47889317195` y validaciones `47889331717`/`47889317232` sobre `29cbf18`: correctos; análisis, pruebas Flutter y APK debug pasaron.
 - E2E `47889317164`: cinco APK de ensayo compiladas y actualización API 34/35 correcta. El transporte con fixture volvió a fallar: ADB perdió el emulador durante la espera de la solicitud explícita; no hubo estado del servicio, respuesta HTTP ni logcat. El runner registró `bad color buffer handle 92`, sin causa probada. Transporte, segundo plano, reanudación y SHA siguen **sin verificar**. [Informe](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md) · [Ejecución](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47889317164).
-- No integrar ni publicar 0.1.358 hasta cerrar o reemplazar este E2E y revisar la evidencia. La fixture de 32 MiB no valida descarga/carga/inferencia del modelo E4B real.
+- El E2E de fixture ya pasó (ver resultado final abajo). Mantener 0.1.358 sin integrar/publicar hasta completar la CI reintentada y las comprobaciones de producto que requieren el E4B real y teléfonos físicos. La fixture de 32 MiB no valida descarga/carga/inferencia del modelo E4B real.
 - Pendientes de dispositivo: descarga, integridad, carga e inferencia E4B real; sesiones prolongadas y medición de calor/RAM/CPU/fluidez; coexistencia con Spotify/WhatsApp; pruebas de PDF/Word/imagen extensas con muestras anonimizadas y calidad clínica; instalación 0.1.357→actualizador conservando datos.
 - Pendiente de infraestructura: Firebase/Google por UID, copias cifradas y restauración en otro dispositivo. Cloudflare no forma parte del sistema de copia de NUTRIAPP.
 - Auditoría completa: `docs/AUDITORIA_INTEGRAL_V358.md`.
@@ -71,11 +71,11 @@ No guardes datos sanitarios, credenciales, tokens, secretos ni modelos privados 
 No subas datos clínicos ni secretos. La configuración Firebase, las copias personales y la restauración deben verificarse con el proyecto y las cuentas del usuario; el respaldo GitHub del código no sustituye esas funciones.
 
 
-## Cierre de verificación — 7 de diciembre de 2026
+## Registro provisional de verificación — estado consultado 19:23 UTC (sustituido por el resultado final abajo)
 
 - Código probado: SHA `9abc9973d786cbfca47a92f47a7be77078503699` (trazas de transferencia parcial y del canal Android; renderer SwiftShader explícito).
-- E2E `47899117711`: cinco APK de ensayo compiladas; matrices de actualización Android 34 y 35 completadas correctamente. En la última consulta de estado (19:23 UTC), el job de transporte del modelo seguía en ejecución; no marcar como aprobada la descarga con fixture hasta que publique su resultado final. [Ejecución](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47899117711).
-- Validación segura de rama `47899117659`: correcta. CI PR `47899117589`: dos intentos terminaron en `startup_failure` sin jobs; una actualización documental de esta rama generará una ejecución nueva de CI para verificar por otra vía.
+- En esa consulta, el E2E seguía activo. Su resultado definitivo está registrado en la sección final.
+- Validación segura de rama `47899117659`: correcta para el SHA de código probado. CI PR `47899117589`: dos intentos terminaron en `startup_failure` sin jobs; se solicitó un tercer reintento, que quedó en cola en la última consulta.
 - PR #17 continúa abierto y sin integrar. No publicar 0.1.358 ni reutilizar las APK de ensayo como producto. Producción permanece en 0.1.357.
 - Aunque el fixture pase, descarga íntegra, hash oficial, carga e inferencia del modelo Gemma E4B real, rendimiento en teléfono y configuración/restauración Firebase siguen pendientes.
 
@@ -84,4 +84,4 @@ No subas datos clínicos ni secretos. La configuración Firebase, las copias per
 
 La ejecución `47899117711` concluyó correctamente sobre el código SHA `9abc9973d786cbfca47a92f47a7be77078503699`. Las cinco APK de ensayo compilaron, la actualización pasó en Android 34 y 35, y el job del transporte concluyó con **0 fallos**. La prueba de fixture demuestra que abrir sin solicitud no descarga, la solicitud explícita inicia la transferencia, esta avanza en segundo plano y tras actualizar la app, y se recupera tras un corte de red; se completaron 33.554.432 bytes, SHA-256 válido, sin error y sin descargar de nuevo al reabrir/actualizar. [Informe E2E](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md) · [Ejecución](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47899117711).
 
-Este resultado **no valida** el modelo E4B real (descarga aprox. 3,66 GB, hash oficial, carga o inferencia), el rendimiento en teléfonos, ni Firebase/UID/restauración. La CI PR del SHA `9abc997` finalizó dos veces con `startup_failure` y cero jobs; comprobar la ejecución nueva disparada por las actualizaciones documentales. La auditoría de producto permanece sin aprobar para publicación hasta completar validaciones reales y CI de rama.
+Este resultado **no valida** el modelo E4B real (descarga aprox. 3,66 GB, hash oficial, carga o inferencia), el rendimiento en teléfonos, ni Firebase/UID/restauración. La CI PR del SHA `9abc997` tuvo dos intentos `startup_failure` sin jobs; se dejó un tercer reintento solicitado/en cola. La validación segura de rama para el SHA de código sí pasó análisis, pruebas y APK debug. La auditoría de producto permanece sin aprobar para publicación hasta completar validaciones reales y CI de rama.
