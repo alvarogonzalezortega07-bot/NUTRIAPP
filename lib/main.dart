@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
@@ -11,5 +13,14 @@ void main() {
   PaintingBinding.instance.imageCache
     ..maximumSizeBytes = 320 << 20
     ..maximumSize = 400;
-  runApp(NutriApp(dependencias: crearDependencias()));
+  final dependencias = crearDependencias();
+  runApp(NutriApp(dependencias: dependencias));
+
+  // El APK E2E solicita explícitamente Gemma para probar la descarga real.
+  // Esta ruta solo se compila con NUTRIAPP_E2E_MODELO y nunca en producción.
+  if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(dependencias.clinico.ia.instalar().drain<void>().catchError((_) {}));
+    });
+  }
 }
