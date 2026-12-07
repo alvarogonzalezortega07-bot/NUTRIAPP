@@ -22,7 +22,7 @@ adb shell df -h /data >> "$RES"
 adb install -r e2e-apk/nutriapp-1000.apk >> "$RES" 2>&1
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 25
-B0=$(bytes_parte); echo "Bytes sin solicitud explícita: ${B0:-0}" >> "$RES"
+B0=$(bytes_parte); B0=${B0:-0}; echo "Bytes sin solicitud explícita: $B0" >> "$RES"
 if [ "${B0:-0}" -eq 0 ] && ! adb shell dumpsys activity services $PKG | grep -q ServicioDescargaModelo; then
   paso "La app normal no inicia Gemma al abrirse sin una solicitud" ok
 else
