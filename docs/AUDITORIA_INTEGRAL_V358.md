@@ -77,11 +77,11 @@ CI PR `47889331386`, CI de rama `47889317195` y validaciones `47889331717`/`4788
 La rama no publica APK. 0.1.358 solo debe etiquetarse como publicada después de integrar en `main`, pasar CI/E2E, ejecutar el workflow de producción y verificar `version.json`, URL, SHA-256 de APK y certificado. No cambiar la versión de producto por número de ejecución de Actions.
 
 
-## Ejecución sobre el SHA 9abc997 — 7 de diciembre de 2026
+## Registro provisional del SHA 9abc997 — estado consultado 19:23 UTC (supersedido por el resultado final)
 
 - Se añadieron trazas de la comprobación de archivo parcial, llamada al MethodChannel y primer estado nativo; se seleccionó SwiftShader explícitamente para aislar el renderer del emulador.
-- E2E run `47899117711`: las cinco APK de ensayo compilaron correctamente y las pruebas de actualización automática en Android API 34 y 35 pasaron. El job `modelo` seguía en ejecución en la última consulta (19:23 UTC), por lo que el transporte con fixture continúa **sin resultado final**; no afirmar inicio, continuidad, reanudación o SHA aprobados. [Ejecución](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47899117711).
-- CI PR run `47899117589` presentó `startup_failure` sin jobs en los dos intentos consultados. La validación segura de rama `47899117659` terminó correctamente. El commit de relevo producirá una nueva ejecución de CI; se anotará su resultado aquí.
+- En esa consulta, el job `modelo` seguía en curso; su conclusión final está registrada en la sección siguiente.
+- CI PR run `47899117589` presentó `startup_failure` sin jobs en dos intentos; un tercer reintento se solicitó y quedó en cola. La validación segura de rama `47899117659` terminó correctamente para el SHA de código.
 - No se determinó que el problema anterior de desconexión ADB sea un defecto de la app. La evidencia disponible no basta para atribuir la causa.
 - La fixture es de 32 MiB y no valida la descarga real (3,66 GB aprox.), hash publicado, carga o inferencia de Gemma E4B. Mantener pendientes las pruebas en teléfonos reales, perfiles térmicos/memoria, documentos largos y Firebase/UID/restauración.
 
@@ -91,4 +91,4 @@ La rama no publica APK. 0.1.358 solo debe etiquetarse como publicada después de
 
 Completada el 7 de diciembre de 2026 sobre el código SHA `9abc9973d786cbfca47a92f47a7be77078503699`. Las cinco APK de ensayo compilaron; actualización automática pasó en Android API 34 y 35; el job de transporte terminó correctamente con **0 fallos**. El informe en [modelo/RESULTADO_MODELO.md](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md) confirma: cero bytes sin petición; transferencia explícita iniciada; 16.341.504 bytes después de 60 s en segundo plano; avance a 26.543.520 bytes tras actualizar la app; reanudación tras corte de red hasta los 33.554.432 bytes completos; SHA-256 validado; estado sin errores; al volver a abrir/actualizar, descargas `2 → 2` y sin servicio de descarga activo. [Ejecución](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47899117711).
 
-El E2E sustituye la descarga real por un fixture de 32 MiB. **No** prueba la descarga E4B de 3,66 GB, el hash oficial del modelo, su carga o inferencia. Las pruebas en dispositivo físico, carga térmica/memoria, documentos clínicos extensos y Firebase/Google por UID con restauración siguen pendientes. La CI de PR en SHA `9abc997` dio `startup_failure` sin jobs en dos intentos; revisar el nuevo intento asociado al último commit documental antes de aprobar la integración.
+El E2E sustituye la descarga real por un fixture de 32 MiB. **No** prueba la descarga E4B de 3,66 GB, el hash oficial del modelo, su carga o inferencia. Las pruebas en dispositivo físico, carga térmica/memoria, documentos clínicos extensos y Firebase/Google por UID con restauración siguen pendientes. La CI de PR en SHA `9abc997` dio `startup_failure` sin jobs en dos intentos; se pidió un tercer reintento, en cola al actualizar esta auditoría. La validación segura de rama en el SHA de código pasó análisis, pruebas y compilación debug.
