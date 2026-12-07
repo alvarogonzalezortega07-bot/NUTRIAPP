@@ -82,6 +82,12 @@ class MotorGemma implements MotorAnalisis {
   static const _tamE2e = int.fromEnvironment('NUTRIAPP_MODELO_TAMANO');
   static const _shaE2e = String.fromEnvironment('NUTRIAPP_MODELO_SHA');
 
+  void _trazaE2e(String evento) {
+    if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) {
+      debugPrint('NUTRIAPP_E2E_MODELO: $evento');
+    }
+  }
+
   Descarga _crear(EspecModelo m, Directory dir) {
     final destino = File('${dir.path}${Platform.pathSeparator}${m.archivo}');
     final url = _urlE2e.isEmpty ? m.url : _urlE2e;
@@ -210,11 +216,17 @@ class MotorGemma implements MotorAnalisis {
     () async {
       try {
         // Descargar/verificar el archivo no necesita cargar LiteRT-LM.
+        _trazaE2e('seleccion de variante iniciada');
         await _seleccionarVariante();
+        _trazaE2e('variante seleccionada: $_nombre');
         final d = await _descarga();
-        if (!await d.listo()) {
+        _trazaE2e('comprobacion local del archivo iniciada');
+        final listo = await d.listo();
+        _trazaE2e('comprobacion local del archivo finalizada; listo=$listo');
+        if (!listo) {
           _progreso = (await d.descargado()) * 100 ~/ _fijado.tamano;
           c.add(_progreso!);
+          _trazaE2e('inicio del transporte Android');
           await d.ejecutar((p) {
             _progreso = p;
             if (!c.isClosed) c.add(p);
@@ -222,18 +234,22 @@ class MotorGemma implements MotorAnalisis {
         }
         _error = null;
         _estadoError = null;
+        _trazaE2e('preparacion finalizada');
         if (!c.isClosed) c.add(100);
       } on FileSystemException {
         _error = 'Espacio insuficiente: Gemma necesita ${_fijado.gb.toStringAsFixed(1)} GB libres.';
         _estadoError = EstadoIa.sinEspacio;
+        _trazaE2e('error de sistema de archivos: $_error');
         if (!c.isClosed) c.addError(StateError(_error!));
       } on SocketException catch (e) {
         _error = 'Sin conexión: vuelve a intentarlo cuando haya red ($e).';
         _estadoError = EstadoIa.sinConexion;
+        _trazaE2e('error de red: $e');
         if (!c.isClosed) c.addError(e);
       } on Object catch (e) {
         _error = 'La preparación de la IA se puede reintentar ($e).';
         _estadoError = EstadoIa.error;
+        _trazaE2e('error de preparacion: $e');
         if (!c.isClosed) c.addError(e);
       } finally {
         _progreso = null;

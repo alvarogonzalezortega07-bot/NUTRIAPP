@@ -82,6 +82,10 @@ iniciar_logcat
 # Primero se instala la variante normal de producción. Abrir la app sin
 # adjuntar documentos ni pedir Gemma no debe activar una descarga de 3,7 GB.
 adb_run install -r e2e-apk/nutriapp-1000.apk >> "$RES" 2>&1
+# El permiso de instalación de APK abre Ajustes en el primer arranque. En el
+# E2E se concede por app-op para que la app siga en primer plano y la prueba
+# mida el transporte, no el flujo de permisos del sistema.
+adb_run shell appops set $PKG REQUEST_INSTALL_PACKAGES allow >> "$RES" 2>&1
 adb_run shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 abortar_si_desconectado "arranque de la variante sin petición"
 sleep 25
