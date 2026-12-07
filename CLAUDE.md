@@ -101,3 +101,12 @@ referencia: lienzo «NUTRIAPP — Diseño smartphone y tablet».
 - CI final 47809243407: `flutter analyze` y la suite principal pasaron; capturas visuales **22/22 pasaron** tras retirar las precargas opcionales de portada, interiores y tabletas. Preview web compiló; wasm dry-run avisó sobre imports legacy `dart:html`/`dart:js` en `flutter_secure_storage_web` (no bloquea Android). CI de publicación 47800432037 produjo y publicó v0.1.357. No confundir run number con versión producto.
 - La ejecución E2E de descarga real de Gemma 4 E4B (3,7 GB), run 47789544799, terminó cancelada sin informe final. No declarar aprobadas descarga, reanudación, SHA-256 o inferencia; repetir en 0.1.358.
 - Los pendientes físicos, Firebase y documentos deben seguir visibles para la versión 0.1.358. La matriz completa y su evidencia están en `docs/AUDITORIA_INTEGRAL_V357.md`.
+
+
+## Cierre NUTRIAPP 0.1.358 — 7 de diciembre de 2026
+
+- Publicada desde main SHA `8c68799d13d7caaea39d3daed18f333711fa125e`, CI de producción `47912386742`, run 372. APK: 128.592.778 bytes; SHA-256 `ababa97a3995c6488ef165c78ba745fe12f8070bfb7bc005865fec1b9ba7d4e5`; certificado SHA-256 `265fc82d6e136dbe128da033e7ad0d511e38cd1a5e8abaeb60d4e3d00ddd818c`; release fija `actual`. Se descargó la APK y el tamaño/SHA coincidieron con el manifiesto remoto.
+- CI de producción: análisis, pruebas Flutter, capturas, web, APK, firma, manifiesto y publicación correctos. El paso informativo de formato indicó 145/161 archivos.
+- E2E fixture `47899117711`: API 34/35, 0 fallos en transporte, segundo plano, actualización, reanudación y SHA. No valida E4B real ni inferencia.
+- El reintento E4B real `47789544799` quedó cancelado al entrar un run posterior del mismo grupo de concurrencia (`47912386814`, jobs omitidos). PR #18 cambia a cola sin cancelación y queda pendiente de CI.
+- Mantener pendientes: E4B real/carga/inferencia; teléfono físico (actualización y datos, sesiones térmicas, memoria y convivencia con Spotify/WhatsApp); documentos largos y pruebas clínicas anonimizadas; Firebase/UID/restauración; teléfono/tableta y orientaciones. No afirmar estos resultados como verificados.
