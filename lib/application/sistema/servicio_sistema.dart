@@ -1,5 +1,4 @@
-/// Estado de los requisitos del sistema para que la app se actualice sola y
-/// prepare Gemma en segundo plano.
+/// Estado del permiso del sistema para instalar actualizaciones de NUTRIAPP.
 class EstadoSistema {
   const EstadoSistema({
     required this.permisoInstalar,

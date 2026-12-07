@@ -116,8 +116,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     }
   }
 
-  /// Al abrir: si falta algún requisito del sistema para actualizarse sola
-  /// y preparar Gemma en segundo plano, se muestra (como mucho una vez al día).
+  /// Al abrir: si falta el permiso para instalar una actualización de NUTRIAPP,
+  /// ofrece el ajuste del sistema como mucho una vez al día.
   Future<void> _preparacionSiFalta() async {
     final d = widget.dependencias;
     await d.ajustes.cargar();
@@ -126,11 +126,11 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     if (s == null || !mounted || const bool.fromEnvironment('NUTRIAPP_SIN_PREPARACION')) return;
     final ahora = DateTime.now().millisecondsSinceEpoch;
     if (ahora - d.ajustes.preparacionMostrada < 20 * 3600 * 1000) return;
-    if (!await PantallaPreparacion.faltaAlgo(s, d.ajustes) || !mounted) return;
+    if (!await PantallaPreparacion.faltaAlgo(s) || !mounted) return;
     await d.ajustes.marcarPreparacionMostrada(ahora);
     if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => PantallaPreparacion(sistema: s, ajustes: d.ajustes, clinico: d.clinico)));
+        builder: (_) => PantallaPreparacion(sistema: s)));
   }
 
   /// Al abrir y al volver a la app: copia diaria (instantánea verificada) si

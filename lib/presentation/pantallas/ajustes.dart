@@ -922,17 +922,16 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               onTap: () => Navigator.of(context)
                   .push(MaterialPageRoute<void>(builder: (_) => PantallaIaLocal(clinico: widget.clinico!))),
             ),
-          if (widget.sistema != null && widget.ajustes != null)
+          if (widget.sistema != null)
             ListTile(
               key: const Key('ajuste_preparacion'),
               contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.rocket_launch_rounded),
-              title: const Text('Preparación automática'),
-              subtitle: const Text('Actualizarse sola y Gemma lista en segundo plano'),
+              leading: const Icon(Icons.system_update_alt_rounded),
+              title: const Text('Actualizaciones automáticas'),
+              subtitle: const Text('Permiso necesario para instalar nuevas versiones'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                  builder: (_) => PantallaPreparacion(
-                      sistema: widget.sistema!, ajustes: widget.ajustes!, clinico: widget.clinico))),
+                  builder: (_) => PantallaPreparacion(sistema: widget.sistema!))),
             ),
         ]),
       );

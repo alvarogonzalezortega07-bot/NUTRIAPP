@@ -1,28 +1,22 @@
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
-import '../../ai/motor_analisis.dart';
-import '../../application/ajustes/servicio_ajustes.dart';
-import '../../application/clinico/servicio_clinico.dart';
 import '../../application/sistema/servicio_sistema.dart';
 import '../tema/carpetas.dart';
 
-/// Preparación única del sistema: lo que Android (y sobre todo HyperOS de
-/// Xiaomi) exige para que NUTRIAPP se actualice sola y deje Gemma lista en
-/// segundo plano. Cada fila abre la pantalla del sistema correspondiente.
+/// Preparación opcional del sistema: Android requiere el permiso para instalar
+/// actualizaciones descargadas por NUTRIAPP. JobScheduler se ocupa de las
+/// comprobaciones en segundo plano; no se exige desactivar el ahorro de batería
+/// ni autorizar inicio automático del fabricante. Gemma se prepara bajo demanda.
 class PantallaPreparacion extends StatefulWidget {
-  const PantallaPreparacion({super.key, required this.sistema, required this.ajustes, this.clinico});
+  const PantallaPreparacion({super.key, required this.sistema});
 
   final ServicioSistema sistema;
-  final ServicioAjustes ajustes;
-  final ServicioClinico? clinico;
 
-  /// ¿Falta algo por activar? (para mostrarla al abrir la app).
-  static Future<bool> faltaAlgo(ServicioSistema s, ServicioAjustes a) async {
+  /// La pantalla solo aparece si falta el permiso necesario para instalar APK.
+  static Future<bool> faltaAlgo(ServicioSistema s) async {
     try {
       final e = await s.estado();
-      return !e.permisoInstalar || !e.bateriaLibre || (e.esXiaomi && !a.inicioAutomaticoHecho.value);
+      return !e.permisoInstalar;
     } on Object {
       return false;
     }
@@ -34,20 +28,16 @@ class PantallaPreparacion extends StatefulWidget {
 
 class _PantallaPreparacionState extends State<PantallaPreparacion> with WidgetsBindingObserver {
   EstadoSistema? _e;
-  InfoIa? _ia;
-  Timer? _t;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _leer();
-    _t = Timer.periodic(const Duration(seconds: 2), (_) => _leer());
   }
 
   @override
   void dispose() {
-    _t?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -60,11 +50,9 @@ class _PantallaPreparacionState extends State<PantallaPreparacion> with WidgetsB
   Future<void> _leer() async {
     try {
       final e = await widget.sistema.estado();
-      final ia = await widget.clinico?.ia.info();
       if (mounted) {
         setState(() {
           _e = e;
-          _ia = ia;
         });
       }
     } on Object {
@@ -100,54 +88,27 @@ class _PantallaPreparacionState extends State<PantallaPreparacion> with WidgetsB
   @override
   Widget build(BuildContext context) {
     final e = _e;
-    final ia = _ia;
-    final inicioHecho = widget.ajustes.inicioAutomaticoHecho.value;
-    final todo = e != null && e.permisoInstalar && e.bateriaLibre && (!e.esXiaomi || inicioHecho);
+    final todo = e?.permisoInstalar == true;
     return Scaffold(
-      appBar: AppBar(title: const Text('PREPARACIÓN AUTOMÁTICA')),
+      appBar: AppBar(title: const Text('ACTUALIZACIONES AUTOMÁTICAS')),
       body: e == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(16), children: [
               const Text(
-                'Solo una vez: así NUTRIAPP se actualiza sola y deja Gemma descargada y '
-                'lista en segundo plano, sin que tengas que esperar al entrar.',
+                'Android necesita este permiso para que NUTRIAPP instale sus actualizaciones. '
+                'Las comprobaciones en segundo plano usan JobScheduler; Gemma se prepara cuando '
+                'solicitas una función de IA.',
                 style: TextStyle(fontSize: 14),
               ),
               const SizedBox(height: 14),
               _fila('🔐', 'Actualizaciones automáticas', 'Permitir que NUTRIAPP instale sus versiones nuevas.',
                   e.permisoInstalar, widget.sistema.pedirInstalar, const Key('prep_instalar')),
-              _fila('🔋', 'Batería sin restricciones', 'Que Android no pare la descarga de Gemma ni las actualizaciones.',
-                  e.bateriaLibre, widget.sistema.pedirBateria, const Key('prep_bateria')),
-              if (e.esXiaomi)
-                _fila('🚀', 'Inicio automático (Xiaomi)',
-                    'Activa NUTRIAPP en la lista y vuelve: permite prepararse aunque la app esté cerrada.',
-                    inicioHecho, () async {
-                  await widget.sistema.abrirInicioAutomatico();
-                  await widget.ajustes.marcarInicioAutomatico();
-                }, const Key('prep_inicio')),
-              if (ia != null)
-                Container(
-                  margin: const EdgeInsets.only(top: 4),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(colors: [Color(0xFF2F46D6), Color(0xFF7B2FF7)]),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Text(
-                    switch (ia.estado) {
-                      EstadoIa.lista => '🧠 Gemma 4 lista para analizar',
-                      EstadoIa.descargando => '📥 Preparando Gemma 4: ${ia.progreso ?? 0} % (sigue aunque cierres la app)',
-                      _ => '📥 Preparando Gemma 4…',
-                    },
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
-                  ),
-                ),
               const SizedBox(height: 16),
               FilledButton(
                 key: const Key('prep_listo'),
                 onPressed: () => Navigator.of(context).pop(),
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                child: Text(todo ? 'TODO LISTO ✅' : 'CONTINUAR'),
+                child: Text(todo ? 'PERMISO ACTIVADO ✅' : 'CONTINUAR'),
               ),
             ]),
     );
