@@ -21,7 +21,7 @@ Se integraron y verificaron las correcciones automatizables disponibles. La vers
 - CI posterior a la integración en `main`: análisis, pruebas, capturas visuales y compilación web: **correctos**. El paso de publicación APK se omitió intencionadamente en esa ejecución.
 - Cinco APK de ensayo Android: **compiladas correctamente**.
 - E2E de actualización en Android API 34 y 35: **correcto**, con 0 fallos; simuló las transiciones 1000→1001 al salir de la aplicación y 1001→1002 con la app cerrada.
-- La firma de producción, la versión, el manifiesto y el SHA de la APK 0.1.357 deben añadirse aquí después de que finalice el workflow de publicación.
+- El primer intento de producción compiló la APK 0.1.357 (128,6 MB) y verificó la firma, pero falló al generar el manifiesto porque el workflow esperaba una línea de huella distinta de la que realmente devuelve `apksigner`; por eso no se publicó en la release fija ni se actualizó la app. Se corrigió el parser en la rama `chatgpt/fix-firma-manifiesto-v357`. El intento de publicación tras integrar esa corrección debe volver a pasar CI y se verificará antes de anunciar descarga.
 
 ## Pendiente: descarga real integral de Gemma
 

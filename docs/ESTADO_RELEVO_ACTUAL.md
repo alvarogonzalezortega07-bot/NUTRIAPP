@@ -13,6 +13,7 @@ No guardes datos sanitarios, credenciales, tokens, secretos ni modelos privados 
 - Última versión de producción confirmada antes de esta publicación: **0.1.356**, commit `50822b2f1448287711d296a1345e3beb59a7a67f`; SHA-256 APK `080646263affef2938e4230a29d93d3aa1fe1bf6ec6eee885ec7d898e6a77201`.
 - La siguiente versión solicitada y en proceso de publicación es **0.1.357**. El workflow de producción calcula el build a partir del manifiesto de la release fija `actual` en `NUTRIAPP-actualizaciones`, no del número de Actions.
 - No declares v357 publicada hasta confirmar el run de producción, el manifiesto remoto, la URL, la firma y el SHA-256. Añade esos datos aquí y en la auditoría al terminar.
+- Primer intento de publicación: la APK 0.1.357 compiló (128,6 MB) y la firma se verificó; falló la extracción de su huella al crear el manifiesto porque el formato de salida de `apksigner` no coincidía con el parser. No llegó a la release fija ni al actualizador. PR de corrección: `chatgpt/fix-firma-manifiesto-v357`; integrar, repetir CI y verificar todos los datos antes de distribuir.
 - La auditoría y los resultados verificados están en `docs/AUDITORIA_INTEGRAL_V357.md`.
 
 ## Trabajo integrado para v357
