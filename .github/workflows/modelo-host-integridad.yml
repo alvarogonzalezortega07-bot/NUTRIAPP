@@ -1,0 +1,103 @@
+name: Verificar descarga íntegra de Gemma
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "lib/ai/gemma/modelos_gemma.dart"
+      - ".github/workflows/modelo-host-integridad.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: modelo-host-integridad
+  cancel-in-progress: false
+
+jobs:
+  descargar-y-verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Descargar desde la URL y revisión fijadas en la app
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import re
+          import time
+          import urllib.error
+          import urllib.request
+          from pathlib import Path
+
+          source = Path("lib/ai/gemma/modelos_gemma.dart").read_text()
+          fields = {
+              "repository": r"repositorio:\s*'([^']+)'",
+              "revision": r"revision:\s*'([^']+)'",
+              "archivo": r"archivo:\s*'([^']+)'",
+              "sha256": r"sha256:\s*'([0-9a-f]{64})'",
+              "tamano": r"tamano:\s*(\d+)",
+          }
+          # Limitar el parseo a la especificación E4B.
+          block = source.split("const gemma4E4b = EspecModelo(", 1)[1].split(");", 1)[0]
+          values = {key: re.search(pattern, block).group(1) for key, pattern in fields.items()}
+          size = int(values["tamano"])
+          url = f"https://huggingface.co/{values['repository']}/resolve/{values['revision']}/{values['archivo']}"
+          path = Path("/tmp/gemma4e4b.litertlm.part")
+          print(f"URL: {url}")
+          print(f"Tamaño esperado: {size} bytes")
+          print(f"SHA-256 esperado: {values['sha256']}")
+
+          last_error = None
+          for attempt in range(1, 11):
+              offset = path.stat().st_size if path.exists() else 0
+              if offset > size:
+                  path.unlink()
+                  offset = 0
+              headers = {"User-Agent": "NUTRIAPP-model-integrity-check"}
+              if offset:
+                  headers["Range"] = f"bytes={offset}-"
+              request = urllib.request.Request(url, headers=headers)
+              try:
+                  with urllib.request.urlopen(request, timeout=120) as response:
+                      status = getattr(response, "status", response.getcode())
+                      if offset and status == 200:
+                          path.unlink(missing_ok=True)
+                          offset = 0
+                      elif offset and status != 206:
+                          raise RuntimeError(f"se esperaba HTTP 206 al reanudar; llegó HTTP {status}")
+                      if status not in (200, 206):
+                          raise RuntimeError(f"HTTP {status}")
+                      mode = "ab" if offset else "wb"
+                      with path.open(mode) as output:
+                          while True:
+                              chunk = response.read(8 * 1024 * 1024)
+                              if not chunk:
+                                  break
+                              output.write(chunk)
+                              current = output.tell()
+                              if current and current % (128 * 1024 * 1024) < len(chunk):
+                                  print(f"Descargados: {current}/{size} bytes", flush=True)
+                  if path.stat().st_size == size:
+                      break
+                  last_error = RuntimeError(f"descarga incompleta: {path.stat().st_size}/{size} bytes")
+              except Exception as error:
+                  last_error = error
+                  print(f"Intento {attempt}/10; offset={offset}; error={error}", flush=True)
+              if attempt < 10:
+                  time.sleep(min(60, attempt * 5))
+
+          if not path.exists() or path.stat().st_size != size:
+              raise SystemExit(f"No se obtuvo el tamaño exacto tras 10 intentos: {last_error}")
+          digest = hashlib.sha256()
+          with path.open("rb") as model:
+              for chunk in iter(lambda: model.read(8 * 1024 * 1024), b""):
+                  digest.update(chunk)
+          actual = digest.hexdigest()
+          print(f"Tamaño recibido: {path.stat().st_size} bytes")
+          print(f"SHA-256 recibido: {actual}")
+          if actual != values["sha256"]:
+              raise SystemExit("FALLO: SHA-256 no coincide con el valor fijado en la app")
+          print("OK: archivo real de Gemma 4 E4B completo e íntegro.")
+          PY
