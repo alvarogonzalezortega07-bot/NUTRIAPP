@@ -111,3 +111,16 @@ PR #17 se integró en `main` mediante el commit `8c68799d13d7caaea39d3daed18f333
 - El paso informativo de formato indicó 145 archivos con cambios entre 161 revisados; no bloqueó la publicación y no se aplicó reformateo masivo.
 
 El E2E fixture `47899117711` pasó en API 34/35 y valida el transporte, reanudación, SHA, actualización y no redescarga; no valida el modelo E4B real ni su inferencia. El reintento real del run `47789544799` quedó cancelado cuando la ejecución `47912386814` entró en el mismo grupo de concurrencia aunque sus jobs se omitieron. PR #18 cambia la concurrencia a cola sin cancelar ejecuciones activas y sigue abierto hasta que CI lo valide.
+
+
+## Corrección de estado — cierre del 7 de diciembre de 2026 (esta sección prevalece sobre notas provisionales anteriores)
+
+- **Producción vigente:** NUTRIAPP 0.1.358, release fija `actual`; la APK y su SHA verificados siguen siendo los documentados en “Cierre de publicación verificado”. Cambios posteriores de CI/documentación no generaron ni publicaron una APK nueva.
+- **PR #18** (concurrencia E2E sin cancelar jobs activos) y **PR #19** (evidencia de release) están integrados en `main`. **PR #20** añade `.github/workflows/modelo-host-integridad.yml`, verificación del archivo real desde runner Linux; se integró en commit `91c6ca8a804c3bad2619d5f5d5452b6af58c8473`. CI del PR #20: `47929471609` y validación de rama `47929471684`, ambos correctos.
+- **Gemma real — archivo:** workflow `47930783073` completado con éxito. Descargó los 3.659.530.240 bytes desde repositorio/revisión fijados en la app y confirmó SHA-256 `0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0`. Verifica disponibilidad e integridad del archivo real en runner Linux.
+- **Gemma real — Android:** E2E `47789544799`, intento 3, no aprobado. Tras iniciar solicitud se registraron solo 7.474 bytes; a las 21:08:47 UTC ADB informó que `emulator-5554` ya no existía. El job no detectó la pérdida a tiempo y agotó su límite de 50 minutos (cancelado a las 21:53:50 UTC). No hubo descarga completa ni SHA móvil. No está demostrado si la causa raíz fue el emulador, el runner u otro factor.
+- El E2E fixture `47915702310` sí pasó en Android API 34/35 y valida el flujo con un archivo de prueba de 32 MiB. No equivale a la descarga real Android.
+- **Pendiente real:** repetir en móvil Android la descarga completa y hash, carga e inferencia Gemma E4B; además descarga/reanudación Android, teléfono/tableta, documentos largos, térmica/memoria/batería y Firebase/UID/restauración. La verificación host-side no prueba esos comportamientos.
+- **Mejora pendiente de diagnóstico:** hacer que el E2E Android termine pronto con fallo explícito y conserve logs cuando ADB se desconecta, en vez de esperar al timeout. La pérdida de conexión del entorno local de Codex fue independiente: GitHub siguió accesible y el workflow host-side completó.
+
+Evidencia: [E2E Android cancelado](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47789544799), [informe de ese E2E](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md), [descarga y SHA reales correctos](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47930783073), [PR #20 integrado](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/pull/20).
