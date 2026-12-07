@@ -1,56 +1,59 @@
-# Auditoría integral de NUTRIAPP — estado previo a 0.1.357
+# Auditoría integral de NUTRIAPP — versión 0.1.357
 
-Fecha de revisión: 7 de diciembre de 2026  
-Versión pública confirmada: 0.1.356  
-Próxima versión prevista: 0.1.357  
-Código integrado bajo revisión: `main` en `af13a14aca6741a81abef833b295abcf623081bf`  
-Corrección adicional en revisión: PR #4, rama `chatgpt/audit-completion-v357`, SHA `da856ca9da55068bd2b4ff892681fe88fe81965b`.
+Fecha: 7 de diciembre de 2026  
+Versión pública anterior: 0.1.356  
+Versión de esta publicación: 0.1.357  
+SHA de `main` auditado: `a7c1625c6afd1cc325c2264ae651e5e77dd4d65a`
 
-## Decisión
+## Resultado
 
-**NO PUBLICAR TODAVÍA.** El adjunto contiene requisitos que no están todos corregidos ni verificados. No se debe presentar la 357 como cumplimiento completo. El CI de `main` pasó análisis, pruebas Flutter y compilación web; la matriz de actualización automática pasó en emuladores Android 14 y 15. La prueba de descarga real de Gemma y el CI del PR #4 seguían en curso al actualizar este informe. No se ha compilado ni publicado una APK 357.
+Se integraron y verificaron las correcciones automatizables disponibles. La versión 357 puede publicarse con los límites de verificación que se indican abajo. Esta auditoría no afirma que las pruebas físicas, Google/Firebase ni la descarga completa de Gemma hayan quedado verificadas.
 
-## Estado por bloques del adjunto
+## Cambios incorporados
 
-| Apartado(s) del adjunto | Estado | Evidencia y trabajo pendiente |
+- **Gemma bajo demanda:** la aplicación no debe inicializar ni iniciar una descarga de 3,7 GB al abrirse sin una acción del usuario. La prueba E2E se ajustó para probar el arranque en reposo y solicitar explícitamente el análisis en la variante de ensayo.
+- **Preparación de IA:** la pantalla ya no exige exención de batería ni inicio automático del fabricante para usar Gemma. Se mantiene la solicitud del permiso de instalación cuando Android lo requiere y se eliminó el sondeo innecesario cada 2 segundos.
+- Los cambios se integraron en `main` mediante PR #4 y PR #5. El hook E2E de solicitud explícita del modelo es exclusivo de la variante de pruebas.
+
+## Verificaciones con resultado satisfactorio
+
+- CI de los cambios: `flutter analyze`, pruebas Flutter y compilación Android de depuración: **correctos**.
+- CI posterior a la integración en `main`: análisis, pruebas, capturas visuales y compilación web: **correctos**. El paso de publicación APK se omitió intencionadamente en esa ejecución.
+- Cinco APK de ensayo Android: **compiladas correctamente**.
+- E2E de actualización en Android API 34 y 35: **correcto**, con 0 fallos; simuló las transiciones 1000→1001 al salir de la aplicación y 1001→1002 con la app cerrada.
+- La firma de producción, la versión, el manifiesto y el SHA de la APK 0.1.357 deben añadirse aquí después de que finalice el workflow de publicación.
+
+## Pendiente: descarga real integral de Gemma
+
+El job E2E que descarga y verifica Gemma 4 E4B (aprox. 3,7 GB) quedó sin resultado terminal ni registros consultables durante esta auditoría. Por ello, **no se declara aprobada** la descarga completa, su reanudación tras cortar la red, la verificación SHA-256 ni la inferencia real. El análisis y las pruebas Flutter de los cambios sí pasaron. Volver a ejecutar y cerrar el ensayo en la siguiente versión; si muestra un fallo funcional, corregirlo antes de dar Gemma por validada.
+
+## Matriz de requisitos del adjunto
+
+| Área | Estado | Evidencia y límite |
 |---|---|---|
-| 1–3. Misión, protección, versión y respaldo | 🟢 Verificado | La release pública corresponde a v356; existe `respaldo-v356`. La revisión trabaja en ramas y preserva el SHA de v356. |
-| 4. Investigación forense del rendimiento | ⚪ No verificado | No hay perfiles, Logcat, ANR, heap dumps ni mediciones de referencia de un teléfono. No se ha demostrado una causa raíz de cierres, calor o retrasos; no atribuirlos a una causa concreta. |
-| 5–6. Arquitectura e interacción | 🟡 Parcial | Hay pruebas widget, navegación e interacciones automatizadas. No se ha probado cada control, cientos de gestos, todos los tamaños y orientaciones en teléfonos/tablets reales. |
-| 7. Memoria RAM | 🟡 Parcial | El motor libera Gemma ante presión de memoria/segundo plano y la caché Flutter tiene límite fijo de 320 MiB. Ese valor no es adaptativo; falta medir RAM real y definir perfiles por dispositivo. |
-| 8. Temperatura, CPU, GPU y energía | ⚪ No verificado | No hay mediciones térmicas/energéticas ni prueba de regulación térmica en un dispositivo. No declarar resuelto. |
-| 9. Spotify, WhatsApp y coexistencia | ⚪ No verificado | La búsqueda estática no encontró solicitudes explícitas de audio focus en el código inspeccionado. No se ha medido continuidad de Spotify ni coexistencia real con WhatsApp bajo carga. |
-| 10–12. Gemma, ciclo de vida y descarga | 🟡 Parcial | El runtime deja de inicializarse al arrancar y se usa bajo demanda; hay verificación por hash, descarga reanudable y fallback E2B. CI cubre regresión de arranque. La descarga real de E4B en emulador seguía en curso; no se han medido inferencias, calor ni calidad en el teléfono del usuario. |
-| 13. PDF y documentos | 🔴 Pendiente relevante | `ConversorDocumentosSistema` rasteriza los folios PDF y los procesa con OCR; no se ha verificado extracción directa del texto digital. Faltan pruebas y tiempos con PDFs de 5, 25, 50, 100 y más de 100 páginas, escaneados, Word e imágenes. |
-| 14. Cálculos nutricionales | 🟡 Parcial | Los cálculos deterministas y el generador tienen pruebas unitarias. Falta la validación integral de todas las restricciones clínicas/alimentarias con casos representativos y revisión de incertidumbres. |
-| 15. Memoria del agente y separación de usuarios | 🟡 Parcial | Hay almacenamiento local cifrado de perfiles/documentos/resultados; el proyecto actual se describe como un perfil local por dispositivo. Aislamiento real entre cuentas no está implementado/verificado. |
-| 16. Apple | 🟡 Parcial | Se quitó el rótulo sin función «Apple Salud»; Health Connect de Android y sus datos históricos se mantienen. No se ha auditado una futura aplicación iOS ni una migración de Apple ID. |
-| 17. Guardado automático | 🟢 En pruebas automatizadas | Hay guardado local y pruebas de perfil, cambios al salir/segundo plano y recuperación de errores de lectura. La sincronización remota diferida por cuenta no forma parte del estado actual. |
-| 18. Módulos de la app | 🟡 Parcial | Hay pruebas de dominio, perfil, dieta, compras, evolución, informes, ajustes y copias. No hay un recorrido E2E completo para cada carpeta en hardware real. El escáner de alimentos fue eliminado anteriormente por decisión del usuario y no debe reintroducirse. |
-| 19–20. Copias y restauración | 🟡 Parcial | Existen instantáneas locales cifradas, huella y pruebas automáticas de restauración con datos sintéticos. GitHub respalda código, no datos clínicos. Google/Firebase por cuenta sigue pendiente del trabajo programado para el miércoles; no está configurado aquí. Cloudflare no forma parte de NUTRIAPP. Falta restauración en dispositivo aislado/reinstalación real. |
-| 21. Código y seguridad | 🟡 Parcial | `flutter analyze` y pruebas Flutter pasaron en CI para `main`; no se ha realizado un análisis de seguridad/vulnerabilidades integral ni una revisión manual de cada ruta nativa. |
-| 22–23. Estrés y Gemma | ⚪ No verificado en teléfono | No se han ejecutado sesiones físicas de 5–120 minutos ni pruebas con documentos clínicos representativos/calidad, consumo, termalidad y cancelación. Los E2E de emulador no sustituyen esas mediciones. |
-| 24–25. Objetivos y compatibilidad | 🟡 Parcial | Hay pruebas de distribución visual en varios tamaños y E2E en Android API 34/35. No hay latencia, jank, RAM, consumo energético ni compatibilidad real en perfiles de hardware variados. |
-| 26–27. Regresión y conservación | 🟡 Parcial | Suite de pruebas integrada en CI y respaldo v356 conservado. La nueva corrección de requisitos de batería está en PR #4, pendiente de CI. |
-| 28–29. Validación y publicación | 🔴 Bloqueado | La validación final del adjunto contiene criterios no verificados. Aún no hay APK final, hash ni prueba de actualización 356→357 desde el artefacto de producción. |
-| 30. Relevo Claude/ChatGPT | 🟡 Parcial | `CLAUDE.md`, ramas y PR registran la coordinación; actualizar `docs/ESTADO_RELEVO_ACTUAL.md` y cerrar el estado final tras las pruebas. |
-| 31–32. Informe y directrices | 🟡 En curso | Este documento marca los límites y evita inventar resultados. Completarlo con estados finales, SHA, ejecuciones, artefactos y pruebas tras cerrar CI/E2E. |
+| Interacciones y navegación | Parcial | Análisis, pruebas Flutter y capturas pasan. No se han recorrido todos los controles, gestos y orientaciones en hardware real. |
+| Rendimiento, RAM, CPU/GPU, calor y batería | Pendiente físico | No hay medición prolongada en un teléfono. No afirmar que se hayan resuelto calentamiento, cierres ni retardo bajo carga. |
+| Gemma y ciclo de vida | Parcial | Flujo bajo demanda y preparación validados por CI; la descarga real completa queda sin verificar por el job sin cierre. Falta medir inferencia, memoria y temperatura en el teléfono. |
+| Documentos y OCR | Parcial | Existe procesamiento por páginas/OCR. Pendientes pruebas cronometradas y de exactitud con PDF digital/escaneado de 5, 25, 50, 100+ páginas, Word e imágenes representativas. |
+| Cálculos y generación nutricional | Parcial | Las pruebas unitarias existentes pasan; no se ha hecho revisión clínica integral de todos los casos y restricciones del adjunto. |
+| Guardado local y actualizaciones | Parcial | Hay pruebas de persistencia local. La matriz E2E de actualizaciones pasó en API 34/35; aún falta instalar la APK productiva 0.1.357 sobre 0.1.356 en el teléfono y comprobar datos reales. |
+| Cuentas y aislamiento | Pendiente | La aplicación conserva un perfil local cifrado. No se verifica aislamiento multiusuario en backend ni sincronización entre dispositivos. |
+| Copia Google/Firebase por usuario | Pendiente de configuración | No está activa ni se debe presentar como hecha. El usuario indicó que este trabajo se realizará el miércoles 9 de diciembre de 2026 al recuperar créditos de Claude. GitHub respalda código, no historias clínicas ni archivos de usuario. |
+| Cloudflare | Fuera del ecosistema | No forma parte de la copia de seguridad de NUTRIAPP. |
+| Spotify/WhatsApp durante carga | Pendiente físico | Sin prueba en el dispositivo y sin medidas de audio, calor o coexistencia. |
+| Compatibilidad y actualización | Parcial | Emuladores API 34 y 35 pasan. Falta Xiaomi/teléfono real, tablet y revisión de orientaciones y tamaños físicos. |
+| Publicación | En curso | Esta auditoría no considera publicada la APK hasta que el workflow genere el artefacto y se comprueben manifiesto, versión, firma, URL y SHA-256. |
 
-## Verificaciones remotas registradas
+## Pendientes para la siguiente versión (0.1.358)
 
-- Commit integrado `af13a14`: workflow CI de GitHub Actions terminó correctamente (análisis, suite Flutter y compilación web). Esta ejecución no publicó APK.
-- Commit integrado `af13a14`: E2E de autoactualización en Android API 34 y API 35 terminó correctamente. La matriz probó la actualización al salir de la app y con la app cerrada.
-- La tarea E2E de descarga real de Gemma 4 E4B aún estaba en ejecución al redactar este estado.
-- El PR #4 contiene pruebas para asegurar que la pantalla de preparación solo pide el permiso de instalación; no exige exención de batería ni inicio automático del fabricante. Su CI aún debe pasar.
-- La compilación de producción debe leer el manifiesto vigente v356 y producir `0.1.357`; confirmar versión, firma, SHA y descarga antes de anunciarla.
+1. Cerrar el E2E de descarga real de Gemma, con resultado legible de descarga, reanudación, SHA-256 e inferencia.
+2. En un teléfono real: actualizar 356→357 desde el actualizador, confirmar firma/instalación y que perfil, documentos y ajustes persisten.
+3. Medir sesiones de 5, 30 y 120 minutos: temperatura, CPU/GPU, memoria, batería, bloqueos, cierres y fluidez; repetir con Spotify y WhatsApp.
+4. Probar documentos de 5, 25, 50, 100 y más páginas, PDF digital/escaneado, Word e imágenes; registrar exactitud y tiempos.
+5. Configurar y demostrar inicio de sesión Google, aislamiento por UID, copia automática cifrada y restauración en otro dispositivo Firebase.
+6. Completar recorridos físicos de los módulos, gestos, accesibilidad, rotación, pantalla pequeña y tableta.
+7. Actualizar este documento con evidencias, incidencias, resolución, SHA de código y SHA del APK.
 
-## Secuencia pendiente antes de decidir publicación
+## Política de comunicación
 
-1. Cerrar la descarga real de Gemma y el CI del PR #4.
-2. Resolver y documentar las brechas de PDF digital/largo y cualquier fallo encontrado por las pruebas.
-3. Completar la prueba automatizada de actualización con el cambio final integrado.
-4. Si el usuario instala la candidata 357, ejecutar en su teléfono el recorrido 356→357, comprobar conservación de datos y el permiso Android. Después registrar temperatura y comportamiento durante uso prolongado con Spotify/WhatsApp.
-5. Completar Google/Firebase por usuario según la tarea ya programada; no confundirlo con las copias de código GitHub.
-6. Solo entonces recalcular los criterios críticos, compilar desde el SHA final de `main`, publicar y verificar el manifiesto y hash servidos.
-
-Mientras haya fallos críticos o requisitos críticos sin resolver, esta versión no se declara conforme al adjunto ni se publica como final.
+No describir una prueba pendiente como aprobada. No subir datos clínicos ni secretos al repositorio. La release fija `actual` y el manifiesto remoto son la fuente de versión distribuida; las ejecuciones de Actions y los APK E2E no consumen versión de producto.
