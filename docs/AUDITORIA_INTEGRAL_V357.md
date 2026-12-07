@@ -26,7 +26,7 @@ La versión **0.1.357 está publicada** en la release fija `actual` y el workflo
 
 ## Capturas visuales
 
-En el CI 47800432037, `flutter test` principal pasó, pero el paso informativo de capturas registró 20 fallos. El primer arreglo solo cubrió interiores; las excepciones procedían del bucle de portada. La comprobación de existencia se extendió a ambos bucles; el CI 47804800141 bajó a 2 fallos de `pantallas tableta` por `assets/barra/compra.png`, un placeholder de cero bytes que existe en el filesystem pero no es un asset válido. La rama `chatgpt/skip-empty-capture-assets` verifica existencia y longitud mayor que cero antes de precargar, en portada e interiores. Falta confirmar con CI si quedan limpias. Los recorridos visuales reales siguen requiriendo móvil/tableta.
+En el CI 47800432037, `flutter test` principal pasó, pero las capturas informativas registraron 20 fallos. Se identificó que el error nacía en la precarga opcional del bucle de portada; la comprobación de archivo se extendió a ambos bucles. En el CI 47805799280 quedaron 2 fallos de `pantallas tableta` por `assets/barra/compra.png`: existe un placeholder, pero `rootBundle` no lo puede cargar. La rama `chatgpt/check-rootbundle-captures` valida `rootBundle.load()` con captura local de errores y solo llama a `precacheImage` si hay bytes válidos, tanto en portada como interiores. Falta confirmar en CI que el paso de capturas quede limpio. Los recorridos visuales reales siguen requiriendo móvil/tableta.
 
 ## Pendiente: descarga real integral de Gemma
 
