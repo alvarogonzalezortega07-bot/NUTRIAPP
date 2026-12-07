@@ -51,6 +51,11 @@ E2E run `47885691153` sobre el SHA `f96e8013238f96877fa6b5ef751cfe82c7d8472c` in
 
 CI PR run `47885704144`, CI de rama `47885691124` y validaciones de rama `47885704129`/`47885691023` sobre el SHA `f96e801` completaron correctamente (formato, análisis, pruebas Flutter y APK debug). Esta máquina no tiene Flutter, Dart ni ADB. El E2E del transporte sigue siendo un bloqueo para integrar/publicar. La fixture de 32 MiB no valida descarga real, carga ni inferencia de Gemma E4B.
 
+
+E2E run `47889317164` sobre el SHA `29cbf18ec02a141ce3add75191d7737f93f7e052` compiló las cinco APK de ensayo y pasó la matriz de actualización API 34/35. El trabajo de transporte (Android 34) volvió a fallar antes de iniciar la descarga: ADB perdió el emulador durante la espera de la solicitud explícita; no quedó estado del servicio, respuesta HTTP ni logcat. El registro del runner anota `bad color buffer handle 92`, pero no basta para atribuir la causa. El permiso de instalación se concedió por app-op en esta ejecución y el fallo persistió. Resultado: transporte, continuación en segundo plano, reanudación e integridad continúan **sin verificar**. Ver [informe E2E](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md) y [ejecución 47889317164](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47889317164).
+
+CI PR `47889331386`, CI de rama `47889317195` y validaciones `47889331717`/`47889317232` para el SHA `29cbf18` completaron correctamente: análisis, pruebas Flutter y APK debug. La rama sigue sin estar lista para integrar/publicar por el E2E fallido. La fixture de 32 MiB no valida descarga real, carga ni inferencia de Gemma E4B.
+
 ## Investigación técnica y decisiones
 
 - LiteRT-LM define `maxTokens` como el contexto total, no como el límite de salida. Se baja a 4096 para moderar RAM/KV-cache. Las notas públicas del paquete registran problemas de memoria en GPU FP32 con contextos mayores de 2048 en versiones anteriores; el lockfile de la base revisada resuelve una versión posterior que incluye la corrección.
