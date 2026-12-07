@@ -512,7 +512,10 @@ class ServicioClinico {
           // Lectura rápida del motor: si el folio solo trae analítica bien
           // alineada (o nada útil para la dieta), no hace falta la IA.
           final rapida = lecturaRapida(texto, n);
-          if (!rapida.necesitaIa) {
+          // Un folio OCR muy extenso no se descarta por no coincidir con el
+          // formato de analítica rápida: puede contener narrativa o tablas;
+          // Gemma debe revisar todos sus fragmentos.
+          if (!rapida.necesitaIa && texto.length <= maxCaracteresBloque) {
             if (bloqueDesde != 0) {
               rapidos.addAll(rapida.resultados);
               bloqueHasta = n;

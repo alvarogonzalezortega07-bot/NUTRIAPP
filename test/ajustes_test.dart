@@ -37,7 +37,7 @@ void main() {
     await tester.tap(find.byKey(const Key('ajuste_ia')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('estado_gemma')), findsOneWidget);
-    expect(find.textContaining('Lista: modelo verificado y con la inferencia'), findsOneWidget);
+    expect(find.textContaining('Lista: ya respondió a una tarea real'), findsOneWidget);
     await tester.scrollUntilVisible(find.byKey(const Key('boton_probar_gemma')), 200,
         scrollable: find.ancestor(of: find.byKey(const Key('estado_gemma')), matching: find.byType(Scrollable)).first);
     await tester.pumpAndSettle();
