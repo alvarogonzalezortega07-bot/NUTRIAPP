@@ -35,6 +35,7 @@ class MotorGemma implements MotorAnalisis {
   static const limitePrueba = Duration(seconds: 90);
 
   bool _iniciado = false;
+  bool _varianteElegida = false;
   bool _usarE2b = false;
   bool _registrado = false;
   bool _comprobada = false;
@@ -124,24 +125,32 @@ class MotorGemma implements MotorAnalisis {
     }
   }
 
-  Future<void> _iniciar() async {
-    if (_iniciado) return;
-    await FlutterEdgeAi.initialize(inferenceEngines: const [LiteRtLmEngine()]);
-    _iniciado = true;
+  Future<void> _seleccionarVariante() async {
+    if (_varianteElegida) return;
     // Si ya se pasó a E2B en otra ocasión (E4B descartado), se sigue con E2B.
     if (!await (await _descarga(e2b: false)).listo() && await (await _descarga(e2b: true)).listo()) {
       _usarE2b = true;
     } else if (await _fallosE4b() >= fallosParaRetroceso) {
       _usarE2b = true;
     }
+    _varianteElegida = true;
+  }
+
+  Future<void> _iniciar() async {
+    await _seleccionarVariante();
+    if (_iniciado) return;
+    await FlutterEdgeAi.initialize(inferenceEngines: const [LiteRtLmEngine()]);
+    _iniciado = true;
   }
 
   @override
   Future<InfoIa> info() async {
     try {
-      await _iniciar();
+      // Estado y verificación del archivo no necesitan inicializar el runtime
+      // de inferencia. Este se carga solo al preparar o utilizar Gemma.
+      await _seleccionarVariante();
     } on Object catch (e) {
-      return InfoIa(EstadoIa.error, detalle: 'No se pudo iniciar la IA local: $e');
+      return InfoIa(EstadoIa.error, detalle: 'No se pudo comprobar el modelo local: $e');
     }
     final gb = _fijado.gb;
     if (_progreso != null) {
@@ -178,7 +187,8 @@ class MotorGemma implements MotorAnalisis {
     final c = StreamController<int>();
     () async {
       try {
-        await _iniciar();
+        // Descargar/verificar el archivo no necesita cargar LiteRT-LM.
+        await _seleccionarVariante();
         final d = await _descarga();
         if (!await d.listo()) {
           _progreso = (await d.descargado()) * 100 ~/ _fijado.tamano;
@@ -196,11 +206,11 @@ class MotorGemma implements MotorAnalisis {
         _estadoError = EstadoIa.sinEspacio;
         if (!c.isClosed) c.addError(StateError(_error!));
       } on SocketException catch (e) {
-        _error = 'Sin conexión: la preparación se reanudará sola ($e).';
+        _error = 'Sin conexión: vuelve a intentarlo cuando haya red ($e).';
         _estadoError = EstadoIa.sinConexion;
         if (!c.isClosed) c.addError(e);
       } on Object catch (e) {
-        _error = 'La preparación de la IA se reanudará sola ($e).';
+        _error = 'La preparación de la IA se puede reintentar ($e).';
         _estadoError = EstadoIa.error;
         if (!c.isClosed) c.addError(e);
       } finally {
@@ -300,15 +310,15 @@ class MotorGemma implements MotorAnalisis {
   }
 
   int _cargaMs = 0;
+  bool _appEnSegundoPlano = false;
 
   /// Carga el modelo y hace una inferencia corta de comprobación (una sola
   /// vez por sesión). Solo si supera la prueba el estado pasa a «Lista».
   @override
   Future<void> precalentar() async {
     if (_comprobada) return;
-    // Ya comprobado en este dispositivo con este mismo modelo (huella) y esta
-    // misma versión de la app: no se carga al abrir (3,7 GB en memoria y la
-    // GPU ocupada mientras usas la app). Se cargará al primer uso real.
+    // Ya comprobado con la misma huella y versión del runtime: una nueva APK
+    // no fuerza otra inferencia de comprobación. Se carga solo al usar Gemma.
     if (await _comprobacionGuardada()) {
       _comprobada = true;
       return;
@@ -337,12 +347,12 @@ class MotorGemma implements MotorAnalisis {
     await _limpiarModelosAntiguos();
   }
 
-  /// Marca de comprobación superada: huella del modelo + versión de la app.
+  /// Marca de comprobación superada: huella del modelo + versión del runtime.
   Future<File> _archivoComprobacion() async =>
       File('${(await _carpeta()).path}${Platform.pathSeparator}.comprobada');
 
   String get _claveComprobacion =>
-      '${_fijado.sha256}|${const String.fromEnvironment('NUTRIAPP_VERSION', defaultValue: 'desarrollo')}';
+      '${_fijado.sha256}|${const String.fromEnvironment('NUTRIAPP_RUNTIME_VERSION', defaultValue: 'runtime-no-especificado')}';
 
   Future<bool> _comprobacionGuardada() async {
     try {
@@ -381,7 +391,8 @@ class MotorGemma implements MotorAnalisis {
 
   void _programarLiberacion() {
     _temporizadorInactivo?.cancel();
-    _temporizadorInactivo = Timer(inactividad, () => unawaited(_liberar()));
+    final espera = _appEnSegundoPlano ? Duration.zero : inactividad;
+    _temporizadorInactivo = Timer(espera, () => unawaited(_liberar()));
   }
 
   /// Cuando ya se usa un modelo verificado y comprobado, borra archivos de
@@ -483,8 +494,9 @@ class _Memoria with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
-    if (estado == AppLifecycleState.paused || estado == AppLifecycleState.hidden) {
-      // Si está analizando, termina; al acabar se libera por inactividad.
+    motor._appEnSegundoPlano = estado == AppLifecycleState.paused || estado == AppLifecycleState.hidden;
+    if (motor._appEnSegundoPlano) {
+      // Si una inferencia ya estaba en marcha, se libera al terminarla.
       unawaited(motor._liberar());
     }
   }

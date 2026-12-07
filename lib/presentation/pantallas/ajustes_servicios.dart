@@ -281,8 +281,7 @@ class _PanelInstantaneasState extends State<PanelInstantaneas> {
   }
 }
 
-/// INTEGRACIONES — Health Connect real (lectura), Fitdays a través de él y
-/// Apple Salud (solo iPhone).
+/// INTEGRACIONES — Health Connect (lectura) y Fitdays a través de él.
 class PanelSalud extends StatefulWidget {
   const PanelSalud({super.key, required this.servicio});
   final ServicioSalud servicio;
@@ -381,11 +380,6 @@ class _PanelSaludState extends State<PanelSalud> {
         derecha: conectada
             ? _estadoTexto('Vía Health Connect', _verde, icono: Icons.link_rounded)
             : _estadoTexto('No conectada', _gris),
-      ),
-      _filaCristal(
-        icono: Icons.phone_iphone_rounded,
-        titulo: const Text('Apple Salud', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-        derecha: _estadoTexto('Solo en iPhone', _gris),
       ),
       if (e != null && e.disponibilidad != 'sin_plataforma') ...[
         const SizedBox(height: 4),
