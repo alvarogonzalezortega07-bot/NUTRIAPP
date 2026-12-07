@@ -186,12 +186,17 @@ void main() {
       await t.pumpWidget(appPrueba(perfil: perfiles, planes: planes));
       await t.runAsync(() async {
         final ctx = t.element(find.byType(Scaffold).first);
-        for (final a in [...recursosPortada, 'assets/barra/inicio.png', for (final c in Carpeta.values) 'assets/barra/${c.name}.png']) {
-          try {
-            await precacheImage(AssetImage(a), ctx);
-          } on Object {
-            // Sin imagen en la barra para INICIO genérico.
-          }
+        final opcionales = [
+          ...recursosPortada,
+          'assets/barra/inicio.png',
+          for (final carpeta in Carpeta.values)
+            'assets/barra/${carpeta.name}.png',
+        ];
+        for (final asset in opcionales) {
+          // No precargar recursos opcionales sin archivo físico: Flutter
+          // reporta la excepción al binding aunque se capture el Future.
+          if (!File(asset).existsSync()) continue;
+          await precacheImage(AssetImage(asset), ctx);
         }
       });
       await t.pumpAndSettle();
