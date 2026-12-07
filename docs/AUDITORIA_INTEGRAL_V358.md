@@ -85,3 +85,10 @@ La rama no publica APK. 0.1.358 solo debe etiquetarse como publicada después de
 - No se determinó que el problema anterior de desconexión ADB sea un defecto de la app. La evidencia disponible no basta para atribuir la causa.
 - La fixture es de 32 MiB y no valida la descarga real (3,66 GB aprox.), hash publicado, carga o inferencia de Gemma E4B. Mantener pendientes las pruebas en teléfonos reales, perfiles térmicos/memoria, documentos largos y Firebase/UID/restauración.
 
+
+
+## Resultado final E2E — ejecución 47899117711
+
+Completada el 7 de diciembre de 2026 sobre el código SHA `9abc9973d786cbfca47a92f47a7be77078503699`. Las cinco APK de ensayo compilaron; actualización automática pasó en Android API 34 y 35; el job de transporte terminó correctamente con **0 fallos**. El informe en [modelo/RESULTADO_MODELO.md](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md) confirma: cero bytes sin petición; transferencia explícita iniciada; 16.341.504 bytes después de 60 s en segundo plano; avance a 26.543.520 bytes tras actualizar la app; reanudación tras corte de red hasta los 33.554.432 bytes completos; SHA-256 validado; estado sin errores; al volver a abrir/actualizar, descargas `2 → 2` y sin servicio de descarga activo. [Ejecución](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47899117711).
+
+El E2E sustituye la descarga real por un fixture de 32 MiB. **No** prueba la descarga E4B de 3,66 GB, el hash oficial del modelo, su carga o inferencia. Las pruebas en dispositivo físico, carga térmica/memoria, documentos clínicos extensos y Firebase/Google por UID con restauración siguen pendientes. La CI de PR en SHA `9abc997` dio `startup_failure` sin jobs en dos intentos; revisar el nuevo intento asociado al último commit documental antes de aprobar la integración.
