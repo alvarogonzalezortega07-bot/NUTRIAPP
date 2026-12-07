@@ -5,8 +5,9 @@
 ## Trabajo preparado para la siguiente versión
 
 - La siguiente versión de producto prevista es **0.1.358**. Aún no está publicada ni integrada en `main`.
-- Rama de trabajo: `chatgpt/mejora-gemma-v358`, basada en `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`.
+- PR #17: `chatgpt/mejora-gemma-v358`, basada en `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`; último SHA revisado antes del ajuste del ensayo: `40102d57c4d7c507b712b4194200e0f3941358eb`.
 - Alcance: descarga Gemma solo tras solicitud explícita; reanudación clínica desde checkpoint; pausas por temperatura; control de errores terminales; límite de contexto menor; pruebas del transporte y CI de PR.
+- CI PR run `47855964478`: análisis Flutter, 282 pruebas y APK debug completados correctamente. E2E run `47855964500`: actualización API 34/35 correcta; la comprobación de transporte seguía en curso más de 30 minutos en API 35. No declararla aprobada. El guion ahora limita las llamadas ADB; la nueva ejecución E2E debe cerrar antes de confirmar la reanudación.
 - Auditoría, cambios, verificaciones y límites: `docs/AUDITORIA_INTEGRAL_V358.md`.
 - No declarar resueltas la inferencia E4B real, la temperatura en el móvil, la continuidad tras cierre forzado, Firebase/restauración ni la calidad clínica en documentos largos hasta ejecutar sus pruebas correspondientes.
 

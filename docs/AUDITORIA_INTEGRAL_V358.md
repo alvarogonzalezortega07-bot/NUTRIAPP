@@ -1,7 +1,7 @@
 # Auditoría y correcciones NUTRIAPP 0.1.358
 
-Fecha: 7 de diciembre de 2026  
-Rama: `chatgpt/mejora-gemma-v358`  
+Fecha: 7 de diciembre de 2026
+Rama: `chatgpt/mejora-gemma-v358`
 Base revisada: `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885` (la APK de producción 0.1.357 sigue ligada al commit indicado en `ESTADO_RELEVO_ACTUAL.md`).
 
 ## Diagnóstico confirmado en el código
@@ -30,18 +30,20 @@ Base revisada: `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885` (la APK de 
 
 ## Pruebas
 
-Resultados disponibles antes de las últimas modificaciones (SHA `6d66bbc`):
+Resultados iniciales disponibles en el SHA `6d66bbc`:
 
 - `git diff --check`: correcto.
 - `bash -n e2e/prueba_modelo.sh`: correcto.
 - `python3 -m py_compile tools/e2e_modelo_fixture.py`: correcto.
 - Generación de fixture de 1 MiB: correcto; SHA-256 `fbbab289f7f94b25736c58be46a994c441fd02552cc6022352e3d86d2fab7c83`.
 
-CI remota v358 de PR, run `47839066924`, completada correctamente para el SHA `6d66bbc`: `flutter analyze`, **279 tests Flutter** y compilación Android debug pasaron. La validación segura de rama está en run `47839066893`. Esos resultados son de la base previa: los cambios listados arriba todavía deben superar una nueva CI.
+CI remota de PR, run `47855964478`, completada correctamente para el SHA `40102d57c4d7c507b712b4194200e0f3941358eb`: `flutter analyze`, **282 pruebas Flutter** y compilación APK debug pasaron. La comprobación de formato ejecutó `dart format --output=none --set-exit-if-changed lib test` y detectó archivos con formato distinto; el paso es informativo y no bloquea la CI, por lo que no se registra como «formato limpio». La validación segura de rama run `47855964563` pasó.
+
+La matriz E2E de actualización run `47855964500` pasó en Android API 34 y 35 y compiló sus cinco APK de ensayo. El job adicional del transporte de descarga seguía activo más de 30 minutos en Android 35, sin resultado terminal consultable. No se cuenta como aprobado. Para evitar que una llamada ADB bloqueada deje el job indefinidamente activo, el script ahora limita cada comando ADB y el ensayo debe repetirse con esa protección. El fixture de 32 MiB no es un modelo LiteRT-LM y no valida carga ni inferencia Gemma.
 
 El E2E Android API 34/35 de actualización pasó en la ejecución previa. El E2E Android API 35 del fixture de descarga fue cancelado durante la preparación/arranque del emulador (job `146702843386`, run `47839047032`); el archivo de resultado posterior en `e2e-status-modelo` también refleja una ejecución sin bytes de descarga. Por tanto, el inicio/reanudación del transporte nativo con fixture sigue **sin verificar**. El fixture no contiene el modelo real.
 
-En esta máquina de trabajo no están instalados Flutter, Dart ni ADB. La comprobación local actual es `git diff --check`; falta ejecutar formato, análisis, tests y APK debug en CI con los cambios recientes. Las pruebas nuevas cubren parser estricto, OCR vacío, JSON inválido y checkpoint/reanudación, fragmentación de OCR largo y coalescencia de lecturas térmicas.
+En esta máquina de trabajo no están instalados Flutter, Dart ni ADB. El script E2E actualizado pasó `bash -n`; la CI remota cubre análisis, 282 pruebas y APK debug en el SHA referido arriba. Las pruebas nuevas cubren parser estricto, OCR vacío, JSON inválido y checkpoint/reanudación, fragmentación de OCR largo y coalescencia de lecturas térmicas.
 
 ## Investigación técnica y decisiones
 

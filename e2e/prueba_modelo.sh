@@ -12,19 +12,24 @@ RES="$OUT/RESULTADO_MODELO.md"
 echo "# E2E transporte del modelo (fixture) · Android API $API" > "$RES"
 fallos=0
 paso() { if [ "$2" = ok ]; then echo "- ✅ $1" >> "$RES"; else echo "- ❌ $1" >> "$RES"; fallos=$((fallos+1)); fi; }
-trap 'adb logcat -d > "$OUT/logcat_modelo.txt" 2>/dev/null; cat "$RES"' EXIT
-estado() { adb shell cat /sdcard/Android/data/$PKG/files/estado_ia.txt 2>/dev/null | tr -d '\r'; }
+adb_run() {
+  local limite=45
+  case "${1:-}" in install) limite=180 ;; esac
+  timeout --foreground --signal=TERM --kill-after=5s "${limite}s" adb "$@"
+}
+trap 'adb_run logcat -d > "$OUT/logcat_modelo.txt" 2>/dev/null || true; cat "$RES"' EXIT
+estado() { adb_run shell cat /sdcard/Android/data/$PKG/files/estado_ia.txt 2>/dev/null | tr -d '\r'; }
 bytes_parte() { estado | grep '^bytes=' | cut -d= -f2; }
 archivos() { estado; }
 
-adb shell df -h /data >> "$RES"
+adb_run shell df -h /data >> "$RES"
 # Primero se instala la variante normal de producción. Abrir la app sin
 # adjuntar documentos ni pedir Gemma no debe activar una descarga de 3,7 GB.
-adb install -r e2e-apk/nutriapp-1000.apk >> "$RES" 2>&1
-adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+adb_run install -r e2e-apk/nutriapp-1000.apk >> "$RES" 2>&1
+adb_run shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 25
 B0=$(bytes_parte); B0=${B0:-0}; echo "Bytes sin solicitud explícita: $B0" >> "$RES"
-if [ "${B0:-0}" -eq 0 ] && ! adb shell dumpsys activity services $PKG | grep -q ServicioDescargaModelo; then
+if [ "${B0:-0}" -eq 0 ] && ! adb_run shell dumpsys activity services $PKG | grep -q ServicioDescargaModelo; then
   paso "La app normal no inicia Gemma al abrirse sin una solicitud" ok
 else
   paso "La app normal no inicia Gemma al abrirse sin una solicitud" ko
@@ -32,8 +37,8 @@ fi
 
 # Esta compilación E2E simula una solicitud explícita de preparación mediante
 # un punto de entrada exclusivo de pruebas; la ruta no existe en producción.
-adb install -r e2e-apk/nutriapp-modelo.apk >> "$RES" 2>&1
-adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+adb_run install -r e2e-apk/nutriapp-modelo.apk >> "$RES" 2>&1
+adb_run shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 B1=0
 for _ in $(seq 1 12); do
   B1=$(bytes_parte)
@@ -49,17 +54,17 @@ if [ "${B1:-0}" -le 0 ]; then
 fi
 
 # Sale de la app: la descarga solicitada explícitamente debe seguir.
-adb shell input keyevent 3
+adb_run shell input keyevent 3
 sleep 60
 B2=$(bytes_parte); echo "Bytes 60 s después de salir: ${B2:-0}" >> "$RES"
 [ "${B2:-0}" -gt "${B1:-0}" ] && paso "Continúa la descarga del fixture en segundo plano" ok \
   || paso "Sigue descargando el fixture en segundo plano" ko
 
 # La app se actualiza (sin abrirla): la descarga ya solicitada debe continuar.
-adb install -r e2e-apk/nutriapp-modelo2.apk >> "$RES" 2>&1
+adb_run install -r e2e-apk/nutriapp-modelo2.apk >> "$RES" 2>&1
 sleep 40
 B2b=$(bytes_parte); echo "Tras actualizarse sin abrir la app: ${B2:-0} → ${B2b:-0}" >> "$RES"
-V=$(adb shell dumpsys package $PKG | grep -m1 versionCode | sed -E 's/.*versionCode=([0-9]+).*/\1/')
+V=$(adb_run shell dumpsys package $PKG | grep -m1 versionCode | sed -E 's/.*versionCode=([0-9]+).*/\1/')
 if [ "$V" = 2001 ] && { [ "${B2b:-0}" -gt "${B2:-0}" ] || estado | grep -q '^listo=true'; }; then
   paso "Tras actualizarse, continúa la descarga del fixture solicitada" ok
 else
@@ -67,10 +72,10 @@ else
 fi
 
 # Corte de red de 20 s y vuelta: la descarga explícita debe reanudarse.
-adb shell svc wifi disable; adb shell svc data disable
+adb_run shell svc wifi disable; adb_run shell svc data disable
 sleep 20
 B3=$(bytes_parte)
-adb shell svc wifi enable; adb shell svc data enable
+adb_run shell svc wifi enable; adb_run shell svc data enable
 sleep 45
 B4=$(bytes_parte); echo "Tras el corte: ${B3:-0} → ${B4:-0}" >> "$RES"
 
@@ -92,13 +97,13 @@ estado | grep -q '^error=$' && paso "Sin errores pendientes" ok || paso "Sin err
 if [ $ok = 1 ]; then
   campo() { estado | grep "^$1=" | cut -d= -f2; }
   D1=$(campo descargas); C1=$(campo comprobaciones)
-  adb shell am force-stop $PKG
-  adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  adb_run shell am force-stop $PKG
+  adb_run shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
   sleep 30
-  adb shell input keyevent 3
-  adb install -r e2e-apk/nutriapp-modelo2.apk >> "$RES" 2>&1
+  adb_run shell input keyevent 3
+  adb_run install -r e2e-apk/nutriapp-modelo2.apk >> "$RES" 2>&1
   sleep 15
-  adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+  adb_run shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
   sleep 30
   D2=$(campo descargas); C2=$(campo comprobaciones)
   echo "Descargas: ${D1:-?} → ${D2:-?} · comprobaciones al abrir: ${C1:-?} → ${C2:-?}" >> "$RES"
@@ -107,7 +112,7 @@ if [ $ok = 1 ]; then
   else
     paso "No vuelve a descargar Gemma al reabrir la app ni al actualizarla" ko
   fi
-  adb shell dumpsys activity services $PKG | grep -q ServicioDescargaModelo \
+  adb_run shell dumpsys activity services $PKG | grep -q ServicioDescargaModelo \
     && paso "Sin servicio de descarga activo con el modelo listo" ko \
     || paso "Sin servicio de descarga activo con el modelo listo" ok
 fi
