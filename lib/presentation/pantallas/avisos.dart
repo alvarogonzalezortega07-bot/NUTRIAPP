@@ -98,6 +98,7 @@ class _HojaAvisos extends StatelessWidget {
                 if (i == null) return const SizedBox.shrink();
                 final (ic, co, tx) = switch (i.estado) {
                   EstadoIa.lista => (Icons.memory_rounded, const Color(0xFF1E9E1A), '${i.modelo} lista en el dispositivo.'),
+                  EstadoIa.disponible => (Icons.memory_rounded, const Color(0xFF1E9E1A), '${i.modelo} disponible y en reposo; se activa cuando se solicita.'),
                   EstadoIa.descargando => (Icons.memory_rounded, const Color(0xFF1252C4),
                       'Preparando ${i.modelo}${i.progreso != null ? ' (${i.progreso} %)' : ''}.'),
                   EstadoIa.noInstalada => (Icons.memory_rounded, const Color(0xFFE2580B), '${i.modelo} aún no está descargada.'),

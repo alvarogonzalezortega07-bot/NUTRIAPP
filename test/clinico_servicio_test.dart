@@ -28,6 +28,9 @@ const _folio2 = '''{"tipo":"analitica","fecha":null,"resumen":"Perfil lipídico 
  "diagnosticos":["Hipertensión arterial"],"medicacion":["Enalapril 10 mg/24 h"],
  "alergias":[],"intolerancias":[],"recomendaciones":[]}''';
 
+const _paginaSinTexto = '''{"tipo":"otro","fecha":null,"resumen":"Página sin datos legibles.",
+ "resultados":[],"diagnosticos":[],"medicacion":[],"alergias":[],"intolerancias":[],"recomendaciones":[]}''';
+
 void main() {
   test('lectura tolerante de la respuesta de la IA', () {
     final r = interpretarPagina(_folio1, 1)!;
@@ -37,6 +40,13 @@ void main() {
     expect(glucosa.valor, 112); // «"112"» como texto también se acepta
     expect(r.hallazgos.where((h) => h.alergeno == Alergeno.leche), isNotEmpty);
     expect(interpretarPagina('sin json', 1), isNull);
+    expect(interpretarPagina('{"tipo":"analitica","resultados":[]}', 1), isNull);
+    expect(
+        interpretarPagina(
+            '{"tipo":"analitica","fecha":null,"resumen":"","resultados":[{"nombre":"TSH","valor":"<5","unidad":"mUI/L"}],"diagnosticos":[],"medicacion":[],"alergias":[],"intolerancias":[],"recomendaciones":[]}',
+            1),
+        isNull,
+        reason: 'Un límite como <5 nunca se convierte en el resultado exacto 5');
     expect(alergenosEnTexto('Manifestaciones cutáneas leves'), isEmpty);
     expect(alergenosEnTexto('Alergia a frutos secos y sulfitos'),
         {Alergeno.frutosDeCascara, Alergeno.sulfitos});
@@ -78,7 +88,7 @@ void main() {
   });
 
   test('lectura rápida del motor: analítica sin IA; solo lo clínico va a Gemma', () async {
-    final ia = MotorIaFalso(respuestas: [_folio2]);
+    final ia = MotorIaFalso(respuestas: [_paginaSinTexto, _folio2]);
     final s = ServicioClinico(
         repositorio: RepositorioClinicoMemoria(),
         conversor: ConversorFalso(),
@@ -94,7 +104,7 @@ void main() {
     await s.esperar();
     final d = (await s.documentos()).single;
     expect(d.completo, isTrue);
-    expect(ia.lecturas, 1); // solo el folio clínico; analítica y blanco sin IA
+    expect(ia.lecturas, 2); // OCR vacío pasa por visión; clínica por IA de texto
     expect(ia.textos.single, contains('=== FOLIO 3 ==='));
     expect(ia.textos.single, isNot(contains('=== FOLIO 1 ===')));
     final glucosa = d.hallazgos.firstWhere((h) => h.analito == 'glucosa');
@@ -155,7 +165,51 @@ void main() {
     await s.reanudarPendientes(); // acción explícita desde INFORMES CLÍNICOS
     await s.esperar();
     expect((await s.documentos()).single.estado, EstadoAnalisis.analizado);
-    expect(ia.precalentamientos, 1);
+    expect(ia.precalentamientos, 0,
+        reason: 'El primer análisis real debe sustituir la inferencia ficticia de calentamiento');
+  });
+
+  test('una respuesta inválida no da el documento por analizado y se reanuda desde el checkpoint', () async {
+    final ia = MotorIaFalso(respuestas: [_folio1, 'no es JSON', 'sigue inválido', _folio2]);
+    final repo = RepositorioClinicoMemoria();
+    final s = clinicoPrueba(ia: ia, repo: repo);
+    await s.adjuntar([ArchivoAdjunto('informe_2.pdf', Uint8List(2))]);
+    await s.esperar();
+
+    var doc = (await s.documentos()).single;
+    expect(doc.estado, EstadoAnalisis.error);
+    expect(doc.paginasAnalizadas, 1);
+    expect(doc.hallazgos, isNotEmpty);
+
+    final nuevaSesion = clinicoPrueba(ia: ia, repo: repo);
+    await nuevaSesion.reanudarPendientes();
+    expect(ia.lecturas, 3, reason: 'Un error no debe provocar reintentos automáticos en cada apertura');
+    await nuevaSesion.reanudarError(doc.id);
+    await nuevaSesion.esperar();
+    doc = (await nuevaSesion.documentos()).single;
+    expect(doc.estado, EstadoAnalisis.analizado);
+    expect(doc.paginasAnalizadas, 2);
+    expect(doc.hallazgos.where((h) => h.analito == 'glucosa'), hasLength(1));
+  });
+
+  test('el OCR largo se envía completo a Gemma y la página solo confirma al acabar sus fragmentos', () async {
+    final texto = '${List.filled(600, 'Dato clínico relevante. ').join()}ÚLTIMO_DATO_DEL_INFORME';
+    final ia = MotorIaFalso(respuestas: [_folio2, _folio2, _folio2]);
+    final servicio = ServicioClinico(
+      repositorio: RepositorioClinicoMemoria(),
+      conversor: ConversorFalso(),
+      ia: ia,
+      ocr: _OcrFalso({0: texto}),
+      reloj: noviembre2026,
+    );
+
+    await servicio.adjuntar([ArchivoAdjunto('texto_1.pdf', Uint8List(1))]);
+    await servicio.esperar();
+    final documento = (await servicio.documentos()).single;
+    expect(documento.completo, isTrue);
+    expect(ia.lecturas, 3);
+    expect(ia.textos.join('\n'), contains('ÚLTIMO_DATO_DEL_INFORME'));
+    expect(documento.hallazgos.where((h) => h.analito == 'vitamina_d'), hasLength(1));
   });
 
   testWidgets('INFORMES: reanuda al abrir después de una interrupción', (tester) async {
@@ -180,7 +234,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect((await servicio.documentos()).single.estado, EstadoAnalisis.analizado);
-    expect(ia.precalentamientos, 1);
+    expect(ia.precalentamientos, 0,
+        reason: 'La reanudación analiza directamente sin inferencia ficticia');
     expect(tester.takeException(), isNull);
   });
 

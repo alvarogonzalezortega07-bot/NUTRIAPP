@@ -76,9 +76,10 @@ Map<String, Object?>? _objeto(String r) {
 double? _numero(Object? o) {
   if (o is num) return o.toDouble();
   if (o is String) {
-    final m = RegExp(r'-?\d+(?:[.,]\d+)?').firstMatch(o);
-    if (m == null) return null;
-    return double.tryParse(m.group(0)!.replaceAll(',', '.'));
+    final s = o.trim();
+    // No convertir «<5» o «aprox. 5» en un resultado exacto de 5.
+    if (!RegExp(r'^-?\d+(?:[.,]\d+)?$').hasMatch(s)) return null;
+    return double.tryParse(s.replaceAll(',', '.'));
   }
   return null;
 }
@@ -134,12 +135,28 @@ Set<Alergeno> alergenosEnTexto(String texto) {
 AnalisisPagina? interpretarPagina(String respuesta, int pagina) {
   final j = _objeto(respuesta);
   if (j == null) return null;
+  const listas = [
+    'resultados',
+    'diagnosticos',
+    'medicacion',
+    'alergias',
+    'intolerancias',
+    'recomendaciones',
+  ];
+  if (j['tipo'] is! String ||
+      !TipoDocumento.values.any((t) => t.name == j['tipo']) ||
+      j['resumen'] is! String ||
+      !j.containsKey('fecha') ||
+      (j['fecha'] != null && j['fecha'] is! String) ||
+      listas.any((k) => j[k] is! List)) {
+    return null;
+  }
   final hallazgos = <Hallazgo>[];
   for (final r in (j['resultados'] as List? ?? const [])) {
-    if (r is! Map) continue;
+    if (r is! Map) return null;
     final nombre = (r['nombre'] ?? '').toString().trim();
     final valor = _numero(r['valor']);
-    if (nombre.isEmpty || valor == null) continue;
+    if (nombre.isEmpty || valor == null) return null;
     final pag = _numero(r['pagina'])?.round();
     hallazgos.add(Hallazgo(
       tipo: TipoHallazgo.resultado,

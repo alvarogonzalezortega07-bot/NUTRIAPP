@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/ai/gemma/proteccion_termica.dart';
 import 'package:nutriapp/ai/motor_analisis.dart';
@@ -34,5 +36,24 @@ void main() {
 
     await expectLater(control.comprobarAntesDeInferir(), throwsA(isA<AnalisisPausadoPorTemperatura>()));
     expect(esperas, 3);
+  });
+
+  test('consultas concurrentes comparten una lectura térmica', () async {
+    final lectura = Completer<EstadoTermico?>();
+    var llamadas = 0;
+    final control = ProteccionTermica(
+      leer: () {
+        llamadas++;
+        return lectura.future;
+      },
+    );
+
+    final a = control.comprobarAntesDeInferir();
+    final b = control.comprobarAntesDeInferir();
+    await Future<void>.delayed(Duration.zero);
+    expect(llamadas, 1);
+    lectura.complete(const EstadoTermico(estado: 0, headroom: 0.3));
+    await Future.wait([a, b]);
+    expect(llamadas, 1);
   });
 }

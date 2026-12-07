@@ -165,7 +165,7 @@ class ServicioInterpretacionImc {
 
   Future<bool> _iaLista() async {
     try {
-      return (await ia.info()).estado == EstadoIa.lista;
+      return (await ia.info()).modeloEnDispositivo;
     } on Object {
       return false;
     }

@@ -31,6 +31,7 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> wit
   bool _guardando = false;
   List<String> _errores = const [];
   StreamSubscription<void>? _sub;
+  StreamSubscription<void>? _subActividad;
 
   ServicioClinico get _s => widget.servicio;
 
@@ -40,6 +41,9 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> wit
     WidgetsBinding.instance.addObserver(this);
     _cargar();
     _sub = _s.cambios.listen((_) => _cargar());
+    _subActividad = _s.actividad.listen((_) {
+      if (mounted) setState(() {});
+    });
     // Los documentos guardan el último folio confirmado. Si Android cerró el
     // proceso mientras la app estaba en segundo plano, reanuda desde ese
     // punto al volver a INFORMES, sin exigir un segundo toque.
@@ -52,6 +56,7 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> wit
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _sub?.cancel();
+    _subActividad?.cancel();
     super.dispose();
   }
 
@@ -134,8 +139,7 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> wit
               );
               if (ok == true) await _s.borrar(d.id);
             },
-            alReanalizar: (d) => _s.reanalizar(d.id),
-            iaLista: ia?.estado == EstadoIa.lista,
+            alReanudar: (d) => _s.reanudarError(d.id),
           ),
         ],
         if (pendientes > 0 &&
@@ -295,16 +299,14 @@ class _Documentos extends StatelessWidget {
     required this.progreso,
     required this.preparando,
     required this.alBorrar,
-    required this.alReanalizar,
-    required this.iaLista,
+    required this.alReanudar,
   });
 
   final List<DocumentoClinico> documentos;
   final ProgresoAnalisis? progreso;
   final int? preparando;
   final void Function(DocumentoClinico) alBorrar;
-  final void Function(DocumentoClinico) alReanalizar;
-  final bool iaLista;
+  final void Function(DocumentoClinico) alReanudar;
 
   static IconData _icono(TipoDocumento t) => switch (t) {
         TipoDocumento.analitica => Icons.science_rounded,
@@ -350,12 +352,12 @@ class _Documentos extends StatelessWidget {
                                 fontSize: 11, color: ColoresApp.textoSecundario)),
                       ]),
                     ),
-                    if (d.estado == EstadoAnalisis.error && iaLista)
+                    if (d.estado == EstadoAnalisis.error)
                       IconButton(
                         tooltip: 'Reanudar el análisis',
                         visualDensity: VisualDensity.compact,
                         icon: const Icon(Icons.refresh_rounded, size: 20),
-                        onPressed: () => alReanalizar(d),
+                        onPressed: () => alReanudar(d),
                       ),
                     IconButton(
                       key: Key('borrar_${d.id}'),
@@ -406,7 +408,7 @@ class _Documentos extends StatelessWidget {
                   else if (d.estado == EstadoAnalisis.error)
                     const Padding(
                       padding: EdgeInsets.fromLTRB(30, 0, 8, 4),
-                      child: Text('Análisis detenido: se reanudará solo',
+                      child: Text('Análisis detenido: pulsa REANUDAR para continuar',
                           style: TextStyle(fontSize: 11, color: Color(0xFFB45F00))),
                     ),
                 ]),

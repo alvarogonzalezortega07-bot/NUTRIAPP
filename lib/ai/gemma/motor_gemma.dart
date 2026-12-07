@@ -52,6 +52,7 @@ class MotorGemma implements MotorAnalisis {
   MedicionIa? _medicion;
   String _motor = 'GPU';
   InferenceModel? _modelo;
+  bool _visionCargada = false;
   Future<void> _cola = Future.value();
   Stream<int>? _preparacion;
   int _generando = 0;
@@ -189,7 +190,8 @@ class MotorGemma implements MotorAnalisis {
       if (_errorCarga != null) {
         return InfoIa(EstadoIa.error, modelo: _nombre, tamanoGb: gb, detalle: _errorCarga, medicion: _medicion);
       }
-      return InfoIa(EstadoIa.cargando, modelo: _nombre, tamanoGb: gb);
+      return InfoIa(_cargando == null ? EstadoIa.disponible : EstadoIa.cargando,
+          modelo: _nombre, tamanoGb: gb, medicion: _medicion);
     }
     if (_error != null) {
       return InfoIa(_estadoError ?? EstadoIa.error, modelo: _nombre, tamanoGb: gb, detalle: _error);
@@ -246,13 +248,30 @@ class MotorGemma implements MotorAnalisis {
   /// arranque y un análisis (evita cargar el modelo dos veces).
   Future<InferenceModel>? _cargando;
 
-  Future<InferenceModel> _obtenerModelo() {
+  Future<InferenceModel> _obtenerModelo({bool vision = false}) {
     final m = _modelo;
-    if (m != null && !m.isClosed) return Future.value(m);
-    return _cargando ??= _cargarModelo().whenComplete(() => _cargando = null);
+    if (m != null && !m.isClosed && (!vision || _visionCargada)) return Future.value(m);
+    return _cargando ??= _cargarModelo(vision: vision).whenComplete(() => _cargando = null);
   }
 
-  Future<InferenceModel> _cargarModelo() async {
+  Future<InferenceModel> _crearModelo(PreferredBackend backend, {required bool vision}) {
+    if (vision) {
+      return FlutterEdgeAi.getActiveModel(
+        defaults: _runtime.runtimeDefaults,
+        maxTokens: contextoMaxTokens,
+        preferredBackend: backend,
+        supportImage: true,
+        maxNumImages: 1,
+      );
+    }
+    return FlutterEdgeAi.getActiveModel(
+      defaults: _runtime.runtimeDefaults,
+      maxTokens: contextoMaxTokens,
+      preferredBackend: backend,
+    );
+  }
+
+  Future<InferenceModel> _cargarModelo({required bool vision}) async {
     // La prueba E2E (emulador) solo comprueba la descarga, no carga 3,7 GB.
     if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) throw StateError('E2E: modelo no cargado');
     await _iniciar();
@@ -260,6 +279,15 @@ class MotorGemma implements MotorAnalisis {
     if (!await d.listo()) throw StateError('La IA local aún se está preparando.');
     final reloj = Stopwatch()..start();
     try {
+      // Gemma carga el codificador visual en GPU al habilitar imágenes. La
+      // mayoría de analíticas pasan por OCR y solo necesitan texto: cargar
+      // visión solo cuando una página no se pueda leer reduce RAM y calor.
+      final anterior = _modelo;
+      if (anterior != null && !anterior.isClosed) {
+        _modelo = null;
+        _visionCargada = false;
+        await anterior.close();
+      }
       if (!_registrado) {
         // Registra el archivo ya verificado (no lo copia ni lo descarga).
         await FlutterEdgeAi.installModel(
@@ -273,26 +301,15 @@ class MotorGemma implements MotorAnalisis {
       // está disponible, se usa el procesador.
       InferenceModel m;
       try {
-        m = await FlutterEdgeAi.getActiveModel(
-          defaults: _runtime.runtimeDefaults,
-          maxTokens: contextoMaxTokens,
-          preferredBackend: PreferredBackend.gpu,
-          supportImage: true,
-          maxNumImages: 1,
-        );
+        m = await _crearModelo(PreferredBackend.gpu, vision: vision);
         _motor = 'GPU';
       } on Object {
-        m = await FlutterEdgeAi.getActiveModel(
-          defaults: _runtime.runtimeDefaults,
-          maxTokens: contextoMaxTokens,
-          preferredBackend: PreferredBackend.cpu,
-          supportImage: true,
-          maxNumImages: 1,
-        );
+        m = await _crearModelo(PreferredBackend.cpu, vision: vision);
         _motor = 'CPU';
       }
       _cargaMs = reloj.elapsedMilliseconds;
       _modelo = m;
+      _visionCargada = vision;
       _errorCarga = null;
       if (!_usarE2b) await _anotarFallosE4b(0);
       (_memoria ??= _Memoria(this)).escuchar();
@@ -344,14 +361,18 @@ class MotorGemma implements MotorAnalisis {
       return;
     }
     await _proteccionTermica.comprobarAntesDeInferir();
-    await _obtenerModelo();
     final reloj = Stopwatch()..start();
     try {
       final r = await _enCola(() async {
-        final s = await (await _obtenerModelo()).openSession(maxOutputTokens: 8, temperature: 0);
+        final modelo = await _obtenerModelo();
+        await _proteccionTermica.comprobarAntesDeInferir();
+        final s = await modelo.openSession(maxOutputTokens: 8, temperature: 0);
         try {
-          await s.addQueryChunk(Message.text(text: 'Responde únicamente con la palabra: OK', isUser: true));
-          return await _responder(s, limitePrueba);
+          return await _responder(
+            s,
+            limitePrueba,
+            () => s.addQueryChunk(Message.text(text: 'Responde únicamente con la palabra: OK', isUser: true)),
+          );
         } finally {
           await s.close();
         }
@@ -407,6 +428,21 @@ class MotorGemma implements MotorAnalisis {
     }
   }
 
+  /// La primera respuesta real también confirma el runtime. Así el flujo de
+  /// trabajo no paga una inferencia artificial antes de analizar el documento.
+  Future<void> _registrarInferenciaUtil(String respuesta, Stopwatch reloj) async {
+    if (respuesta.trim().isEmpty) return;
+    _medicion = MedicionIa(
+      cargaMs: _cargaMs,
+      pruebaMs: reloj.elapsedMilliseconds,
+      motor: _motor,
+      medida: DateTime.now(),
+    );
+    _comprobada = true;
+    _errorCarga = null;
+    await _guardarComprobacion();
+  }
+
   /// Tras [inactividad] sin generar, se libera el modelo (memoria y GPU
   /// libres para la interfaz). Se vuelve a cargar solo en el siguiente uso.
   static const inactividad = Duration(minutes: 3);
@@ -442,18 +478,20 @@ class MotorGemma implements MotorAnalisis {
     if (_generando > 0 || _cargando != null) return;
     final m = _modelo;
     _modelo = null;
+    _visionCargada = false;
     if (m != null && !m.isClosed) await m.close();
   }
 
   /// Respuesta completa con tiempo máximo: si se supera, se detiene la
   /// generación en el motor nativo y se informa del error.
-  Future<String> _responder(InferenceModelSession s, Duration limite) async {
+  Future<String> _responder(
+      InferenceModelSession s, Duration limite, Future<void> Function() enviar) async {
     var pausaTermica = false;
     Future<void> detener({bool porTemperatura = false}) async {
       if (pausaTermica) return;
       pausaTermica = porTemperatura;
       try {
-        await s.stopGeneration();
+        await s.stopGeneration().timeout(const Duration(seconds: 5));
       } on Object {
         // La sesión pudo terminar justo antes de recibir la señal.
       }
@@ -462,18 +500,24 @@ class MotorGemma implements MotorAnalisis {
     final vigilancia = Platform.isAndroid
         ? _proteccionTermica.vigilar(() => detener(porTemperatura: true))
         : null;
+    final reloj = Stopwatch()..start();
+    Future<Never> detenerPorTiempo() async {
+      await detener();
+      throw TimeoutException(
+          'La IA tardó más de ${limite.inMinutes > 0 ? '${limite.inMinutes} min' : '${limite.inSeconds} s'}', limite);
+    }
     try {
-      final respuesta = await s.getResponse().timeout(limite, onTimeout: () async {
-        try {
-          await s.stopGeneration();
-        } on Object {
-          // La sesión ya terminó.
-        }
-        throw TimeoutException(
-            'La IA tardó más de ${limite.inMinutes > 0 ? '${limite.inMinutes} min' : '${limite.inSeconds} s'}', limite);
-      });
+      await enviar().timeout(limite, onTimeout: detenerPorTiempo);
+      final restante = limite - reloj.elapsed;
+      if (restante <= Duration.zero) await detenerPorTiempo();
+      final respuesta = await s.getResponse().timeout(restante, onTimeout: detenerPorTiempo);
       if (pausaTermica) throw const AnalisisPausadoPorTemperatura();
       return respuesta;
+    } on Object {
+      // stopGeneration suele cerrar getResponse con una excepción de cancelación.
+      // Si la causa fue térmica, conservar la semántica de pausa recuperable.
+      if (pausaTermica) throw const AnalisisPausadoPorTemperatura();
+      rethrow;
     } finally {
       vigilancia?.cancel();
     }
@@ -497,27 +541,42 @@ class MotorGemma implements MotorAnalisis {
   }
 
   @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) => _enCola(() async {
-        final s = await (await _obtenerModelo()).openSession(
+  Future<String> leerImagen(Uint8List imagen, String instruccion) async {
+    final reloj = Stopwatch()..start();
+    final respuesta = await _enCola(() async {
+        final modelo = await _obtenerModelo(vision: true);
+        await _proteccionTermica.comprobarAntesDeInferir();
+        final s = await modelo.openSession(
             enableVisionModality: true, maxOutputTokens: 2048, temperature: 0.1);
         try {
-          await s.addQueryChunk(Message.withImage(text: instruccion, imageBytes: imagen, isUser: true));
-          return await _responder(s, limiteRespuesta);
+          return await _responder(
+              s,
+              limiteRespuesta,
+              () => s.addQueryChunk(Message.withImage(text: instruccion, imageBytes: imagen, isUser: true)));
         } finally {
           await s.close();
         }
       });
+    await _registrarInferenciaUtil(respuesta, reloj);
+    return respuesta;
+  }
 
   @override
-  Future<String> redactar(String instruccion) => _enCola(() async {
-        final s = await (await _obtenerModelo()).openSession(maxOutputTokens: 1536, temperature: 0.1);
+  Future<String> redactar(String instruccion) async {
+    final reloj = Stopwatch()..start();
+    final respuesta = await _enCola(() async {
+        final modelo = await _obtenerModelo();
+        await _proteccionTermica.comprobarAntesDeInferir();
+        final s = await modelo.openSession(maxOutputTokens: 1536, temperature: 0.1);
         try {
-          await s.addQueryChunk(Message.text(text: instruccion, isUser: true));
-          return await _responder(s, limiteRespuesta);
+          return await _responder(s, limiteRespuesta, () => s.addQueryChunk(Message.text(text: instruccion, isUser: true)));
         } finally {
           await s.close();
         }
       });
+    await _registrarInferenciaUtil(respuesta, reloj);
+    return respuesta;
+  }
 }
 
 /// Aviso de memoria baja del sistema, o la app pasa a segundo plano →

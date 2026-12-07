@@ -15,12 +15,13 @@ enum EstadoIa {
   /// Descarga completa: comprobando la huella SHA-256.
   verificando,
 
-  /// Modelo íntegro en el dispositivo: cargándolo en memoria y haciendo la
-  /// inferencia de comprobación.
+  /// Archivo verificado, runtime en reposo y listo para activarse bajo demanda.
+  disponible,
+
+  /// El runtime se está cargando para una tarea solicitada.
   cargando,
 
-  /// Lista: archivo íntegro, motor iniciado y una inferencia de comprobación
-  /// superada.
+  /// Lista: el motor ya respondió correctamente a una tarea real.
   lista,
   sinConexion,
   sinEspacio,
@@ -46,12 +47,12 @@ class InfoIa {
   final String? detalle;
   final double? tamanoGb;
 
-  /// Tiempos reales medidos en este dispositivo (null hasta la primera carga).
+  /// Tiempos reales medidos en este dispositivo (null hasta el primer uso).
   final MedicionIa? medicion;
 
-  /// El archivo del modelo está completo y verificado en el dispositivo
-  /// (lista o cargándose): ya se pueden poner análisis en cola.
-  bool get modeloEnDispositivo => estado == EstadoIa.lista || estado == EstadoIa.cargando;
+  /// El archivo está verificado o el motor ya lo ha cargado.
+  bool get modeloEnDispositivo => estado == EstadoIa.lista ||
+      estado == EstadoIa.cargando || estado == EstadoIa.disponible;
 
   /// Texto honesto del estado para la interfaz.
   String get rotulo => switch (estado) {
@@ -59,6 +60,7 @@ class InfoIa {
         EstadoIa.noInstalada => 'Preparando',
         EstadoIa.descargando => 'Descargando${progreso == null ? '' : ' ($progreso %)'}',
         EstadoIa.verificando => 'Verificando la huella SHA-256',
+        EstadoIa.disponible => 'Disponible; se activa al usarla',
         EstadoIa.cargando => 'Cargando el modelo',
         EstadoIa.lista => 'Lista',
         EstadoIa.sinConexion => 'Sin conexión: reintenta cuando vuelva la red',
@@ -74,7 +76,7 @@ class MedicionIa {
   /// Tiempo de carga del modelo en memoria.
   final int cargaMs;
 
-  /// Tiempo de la inferencia de comprobación completa (respuesta corta).
+  /// Tiempo de la primera inferencia real completada.
   final int pruebaMs;
 
   /// Unidad de cálculo usada: «GPU» o «CPU».

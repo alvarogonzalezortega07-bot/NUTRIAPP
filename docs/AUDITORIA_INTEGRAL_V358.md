@@ -21,17 +21,27 @@ Base revisada: `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885` (la APK de 
 - Contexto Gemma: límite de 4096 tokens totales (entrada, historial y salida), frente a 6144, para reducir la caché KV sin sustituir el análisis por página/bloque.
 - E2E del transporte: sustituye la descarga E4B completa, inestable y costosa por un fixture determinista de 32 MiB para probar el servicio, reanudación HTTP Range, corte de conexión, actualización, SHA-256 y no redescarga. El fixture no es un modelo LiteRT-LM y no valida carga ni inferencia de Gemma.
 - CI de PR: añade una vía separada de producción para formato, análisis, pruebas y compilación debug, sin secretos ni publicación.
+- Uso del runtime: se elimina la inferencia ficticia «OK» antes del análisis; la primera respuesta de una tarea real valida el runtime. El estado distingue «disponible y en reposo» de «cargando» y «lista», y no despierta Gemma al abrir la app. Se carga solo al haber una solicitud, y se cierra tras inactividad/presión de memoria.
+- Visión bajo demanda: el encoder visual solo se carga si OCR no puede extraer contenido suficiente de la imagen. Se comprueba la temperatura tras la carga y antes de enviar el prompt; el límite temporal cubre tanto el envío/prefill como la respuesta.
+- Supervisión térmica: las consultas concurrentes se agrupan y se limitan a una por ventana de 10 s; no se solapan vigilancias ni lecturas del sensor.
+- Extracción clínica: JSON sin el esquema requerido, valores numéricos aproximados o marcadores como `<5` no se aceptan como analitos exactos. OCR vacío deriva a análisis visual; OCR de más de 6.000 caracteres se divide y se procesa por completo antes de confirmar el folio. Una respuesta mal formada deja el documento en error recuperable con checkpoint.
+- Fluidez de pantalla: el progreso se notifica en flujo ligero con tope aproximado de 4 eventos/s; la vista ya no vuelve a leer y descifrar toda la biblioteca clínica con cada cambio de porcentaje. La rasterización de imágenes limita el tamaño al decodificar y los errores de procesamiento no vuelven a ejecutar el mismo trabajo pesado en el hilo de interfaz.
+- Dietas y cálculos: las reglas nutricionales y los cálculos deterministas permanecen en el motor de dominio; Gemma aporta interpretación/redacción. Los datos clínicos mal formados no pasan como mediciones válidas al motor de dieta.
 
 ## Pruebas
 
-Resultados locales ejecutados:
+Resultados disponibles antes de las últimas modificaciones (SHA `6d66bbc`):
 
 - `git diff --check`: correcto.
 - `bash -n e2e/prueba_modelo.sh`: correcto.
 - `python3 -m py_compile tools/e2e_modelo_fixture.py`: correcto.
 - Generación de fixture de 1 MiB: correcto; SHA-256 `fbbab289f7f94b25736c58be46a994c441fd02552cc6022352e3d86d2fab7c83`.
 
-Pendiente de CI remota: `dart format`, `flutter analyze`, `flutter test` y compilación Android; la máquina de trabajo no tiene Flutter, Dart ni ADB. Pendiente E2E Android API 35 del fixture y ejecución integral del nuevo flujo.
+CI remota v358 de PR, run `47839066924`, completada correctamente para el SHA `6d66bbc`: `flutter analyze`, **279 tests Flutter** y compilación Android debug pasaron. La validación segura de rama está en run `47839066893`. Esos resultados son de la base previa: los cambios listados arriba todavía deben superar una nueva CI.
+
+El E2E Android API 34/35 de actualización pasó en la ejecución previa. El E2E Android API 35 del fixture de descarga fue cancelado durante la preparación/arranque del emulador (job `146702843386`, run `47839047032`); el archivo de resultado posterior en `e2e-status-modelo` también refleja una ejecución sin bytes de descarga. Por tanto, el inicio/reanudación del transporte nativo con fixture sigue **sin verificar**. El fixture no contiene el modelo real.
+
+En esta máquina de trabajo no están instalados Flutter, Dart ni ADB. La comprobación local actual es `git diff --check`; falta ejecutar formato, análisis, tests y APK debug en CI con los cambios recientes. Las pruebas nuevas cubren parser estricto, OCR vacío, JSON inválido y checkpoint/reanudación, fragmentación de OCR largo y coalescencia de lecturas térmicas.
 
 ## Investigación técnica y decisiones
 

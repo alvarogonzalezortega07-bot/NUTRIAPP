@@ -34,16 +34,19 @@ class ProteccionTermica {
   final EsperaTermica _esperar;
   DateTime? _ultimaLectura;
   EstadoTermico? _ultimoEstado;
+  Future<EstadoTermico?>? _lecturaEnCurso;
 
-  Future<EstadoTermico?> _leerLimitado() async {
+  Future<EstadoTermico?> _leerLimitado() {
     final ahora = DateTime.now();
     final anterior = _ultimaLectura;
     if (anterior != null && ahora.difference(anterior) < const Duration(seconds: 10)) {
-      return _ultimoEstado;
+      return Future.value(_ultimoEstado);
     }
-    _ultimoEstado = await _leer();
-    _ultimaLectura = ahora;
-    return _ultimoEstado;
+    return _lecturaEnCurso ??= _leer().then((estado) {
+      _ultimoEstado = estado;
+      _ultimaLectura = DateTime.now();
+      return estado;
+    }).whenComplete(() => _lecturaEnCurso = null);
   }
 
   static Future<EstadoTermico?> _leerAndroid() async {
@@ -71,16 +74,24 @@ class ProteccionTermica {
 
   /// Mientras Gemma responde se comprueba cada 10 s, la frecuencia mínima
   /// prudente para no degradar la lectura de thermal headroom.
-  Timer vigilar(Future<void> Function() alExceso) => Timer.periodic(
-        const Duration(seconds: 10),
-        (_) async {
-          try {
-            final estado = await _leerLimitado();
-            if (estado?.detenerInferencia == true) await alExceso();
-          } on Object {
-            // Si el fabricante no implementa la API, continúa con el estado
-            // conocido; no debe quedar una excepción suelta en el timer.
-          }
-        },
-      );
+  Timer vigilar(Future<void> Function() alExceso) {
+    var leyendo = false;
+    var detenido = false;
+    return Timer.periodic(const Duration(seconds: 10), (_) async {
+      if (leyendo || detenido) return;
+      leyendo = true;
+      try {
+        final estado = await _leerLimitado();
+        if (estado?.detenerInferencia == true) {
+          detenido = true;
+          await alExceso();
+        }
+      } on Object {
+        // Si el fabricante no implementa la API, continúa con el estado
+        // conocido; no debe quedar una excepción suelta en el timer.
+      } finally {
+        leyendo = false;
+      }
+    });
+  }
 }
