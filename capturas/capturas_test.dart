@@ -218,17 +218,18 @@ void main() {
       await t.pumpWidget(appPrueba(perfil: perfiles, planes: planes));
       await t.runAsync(() async {
         final ctx = t.element(find.byType(Scaffold).first);
-        for (final a in [
+        final assets = (await AssetManifest.loadFromAssetBundle(rootBundle))
+            .listAssets()
+            .toSet();
+        final opcionales = [
           'assets/portada/perfil_holograma.png',
           'assets/portada/ajustes_engranaje.png',
           'assets/portada/ajustes_holograma.png',
-          for (final c in Carpeta.values) 'assets/barra/${c.name}.png',
-        ]) {
-          try {
-            await precacheImage(AssetImage(a), ctx);
-          } on Object {
-            // Recurso opcional.
-          }
+          for (final carpeta in Carpeta.values)
+            'assets/barra/${carpeta.name}.png',
+        ];
+        for (final asset in opcionales.where(assets.contains)) {
+          await precacheImage(AssetImage(asset), ctx);
         }
       });
       await t.pumpAndSettle();

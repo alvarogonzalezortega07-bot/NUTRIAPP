@@ -3,11 +3,11 @@
 Fecha: 7 de diciembre de 2026  
 Versión pública anterior: 0.1.356  
 Versión de esta publicación: 0.1.357  
-SHA de `main` auditado: `a7c1625c6afd1cc325c2264ae651e5e77dd4d65a`
+SHA de `main` publicado: `b89fcba40a276c26cf9420609854367298937bd4`
 
 ## Resultado
 
-Se integraron y verificaron las correcciones automatizables disponibles. La versión 357 puede publicarse con los límites de verificación que se indican abajo. Esta auditoría no afirma que las pruebas físicas, Google/Firebase ni la descarga completa de Gemma hayan quedado verificadas.
+La versión **0.1.357 está publicada** en la release fija `actual` y el workflow completó con éxito compilación, firma, manifiesto y publicación. Se corrigieron los defectos automatizables detectados. Esta auditoría no afirma que las pruebas físicas, Google/Firebase ni la descarga completa de Gemma hayan quedado verificadas.
 
 ## Cambios incorporados
 
@@ -42,7 +42,7 @@ El job E2E que descarga y verifica Gemma 4 E4B (aprox. 3,7 GB) quedó sin result
 | Cloudflare | Fuera del ecosistema | No forma parte de la copia de seguridad de NUTRIAPP. |
 | Spotify/WhatsApp durante carga | Pendiente físico | Sin prueba en el dispositivo y sin medidas de audio, calor o coexistencia. |
 | Compatibilidad y actualización | Parcial | Emuladores API 34 y 35 pasan. Falta Xiaomi/teléfono real, tablet y revisión de orientaciones y tamaños físicos. |
-| Publicación | En curso | Esta auditoría no considera publicada la APK hasta que el workflow genere el artefacto y se comprueben manifiesto, versión, firma, URL y SHA-256. |
+| Publicación | Verificada | Run 47800432037 completó APK, firma, manifiesto y subida; versión 0.1.357, URL y SHA constan arriba. |
 
 ## Pendientes para la siguiente versión (0.1.358)
 
