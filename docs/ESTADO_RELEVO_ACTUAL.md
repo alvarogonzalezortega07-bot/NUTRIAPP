@@ -5,11 +5,11 @@
 ## Trabajo preparado para la siguiente versión
 
 - La siguiente versión de producto prevista es **0.1.358**. Aún no está publicada ni integrada en `main`.
-- PR #17: `chatgpt/mejora-gemma-v358`, basada en `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`; SHA de la rama antes del ajuste del ensayo: `22ec371143cabb4996a1379836054bc7b278ee8f`.
+- PR #17: `chatgpt/mejora-gemma-v358`, basada en `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`; SHA actual de trabajo antes del siguiente ajuste E2E: `2394012388f5a394f2210ef75b1c3e81ce5d5a8e`.
 - Alcance: descarga Gemma solo tras solicitud explícita; reanudación clínica desde checkpoint; pausas por temperatura; control de errores terminales; límite de contexto menor; pruebas del transporte y CI de PR.
-- CI PR run `47865352247` sobre `22ec371`: análisis Flutter, 282 pruebas y APK debug completados correctamente; el paso informativo de formato detecta diferencias. Validación de ramas run `47865352298` correcta. E2E run `47865352266`: actualización API 34 con 0 fallos; API 35 no arrancó porque el runner terminó con `Premature EOF` al descargar la imagen del emulador; prueba de transporte del modelo devolvió 0 bytes tras la solicitud explícita. No declarar aprobado el transporte. El siguiente ajuste usa temporizador independiente del primer frame y recopila estado del servicio, logcat y registro HTTP al fallar; repetir CI/E2E en la rama antes de confirmar.
+- CI PR run `47869553506` sobre `2394012`: formato, análisis Flutter, 282 pruebas y APK debug correctos. Validación segura de rama run `47869553155` correcta. E2E run `47869553169`: actualización API 34/35 con 0 fallos; petición explícita de descarga de fixture inició el servicio (2.740 bytes), pero el emulador desapareció de ADB y no pudo verificar segundo plano/reanudación/SHA. Se registró el resultado en `e2e-status-modelo/modelo/RESULTADO_MODELO.md`. No declarar aprobado el transporte. Próximo ajuste: aborto inmediato si el emulador se desconecta, logging del servidor HTTP, RAM 6 GiB y GPU `software`; requiere otra CI/E2E.
 - Auditoría, cambios, verificaciones y límites: `docs/AUDITORIA_INTEGRAL_V358.md`.
-- Ajuste de diagnóstico del E2E pendiente de CI y ejecución: `lib/main.dart`, `e2e/prueba_modelo.sh`. No consta todavía un SHA de commit para ese ajuste.
+- Ajuste de diagnóstico del E2E ya integrado en `2394012`: `lib/main.dart`, `e2e/prueba_modelo.sh`. El siguiente ajuste de resiliencia/telemetría del E2E aún no tiene SHA.
 - No declarar resueltas la inferencia E4B real, la temperatura en el móvil, la continuidad tras cierre forzado, Firebase/restauración ni la calidad clínica en documentos largos hasta ejecutar sus pruebas correspondientes.
 
 ## Fuente compartida

@@ -15,12 +15,31 @@ paso() { if [ "$2" = ok ]; then echo "- ✅ $1" >> "$RES"; else echo "- ❌ $1" 
 adb_run() {
   local limite=15
   case "${1:-}" in install) limite=180 ;; esac
-  timeout --foreground --signal=TERM --kill-after=5s "${limite}s" adb "$@"
-  local rc=$?
+  local salida rc
+  salida=$(timeout --foreground --signal=TERM --kill-after=5s "${limite}s" adb "$@" 2>&1)
+  rc=$?
   if [ "$rc" -ne 0 ]; then
+    [ -z "$salida" ] || echo "$salida" >> "$RES"
     echo "ADB_FAILED exit=$rc command=adb $*" >> "$RES"
+  else
+    [ -z "$salida" ] || printf '%s\n' "$salida"
   fi
   return "$rc"
+}
+dispositivo_disponible() {
+  local dispositivos
+  dispositivos=$(timeout --foreground --signal=TERM --kill-after=5s 10s adb devices 2>&1) || return 1
+  printf '%s\n' "$dispositivos" | grep -Eq '^emulator-5554[[:space:]]+device([[:space:]]|$)'
+}
+abortar_si_desconectado() {
+  local fase="$1" dispositivos
+  if ! dispositivo_disponible; then
+    dispositivos=$(timeout --foreground --signal=TERM --kill-after=5s 10s adb devices -l 2>&1 || true)
+    echo "Emulador desconectado durante: $fase" >> "$RES"
+    echo "$dispositivos" >> "$RES"
+    echo "**Fallos: $fallos**" >> "$RES"
+    exit 1
+  fi
 }
 diagnostico_fallo_inicio() {
   echo "Estado del servicio tras la solicitud E2E:" >> "$RES"
@@ -31,8 +50,22 @@ diagnostico_fallo_inicio() {
     cp /tmp/nutriapp-modelo-http.log "$OUT/servidor_fixture.log"
   fi
 }
-trap 'adb_run logcat -d -t 4000 > "$OUT/logcat_modelo.txt" 2>> "$RES" || true; if [ -f /tmp/nutriapp-modelo-http.log ]; then cp /tmp/nutriapp-modelo-http.log "$OUT/servidor_fixture.log"; fi; cat "$RES"' EXIT
-estado() { adb_run shell cat /sdcard/Android/data/$PKG/files/estado_ia.txt 2>/dev/null | tr -d '\r'; }
+guardar_diagnosticos() {
+  if dispositivo_disponible; then
+    adb_run logcat -d -t 4000 > "$OUT/logcat_modelo.txt" 2>> "$RES" || true
+  else
+    echo "Logcat no disponible: ADB perdió el emulador." >> "$RES"
+  fi
+  if [ -f /tmp/nutriapp-modelo-http.log ]; then
+    cp /tmp/nutriapp-modelo-http.log "$OUT/servidor_fixture.log"
+  fi
+  cat "$RES"
+}
+trap guardar_diagnosticos EXIT
+estado() {
+  timeout --foreground --signal=TERM --kill-after=5s 15s adb shell cat \
+    "/sdcard/Android/data/$PKG/files/estado_ia.txt" 2>/dev/null | tr -d '\r'
+}
 bytes_parte() { estado | grep '^bytes=' | cut -d= -f2; }
 archivos() { estado; }
 
@@ -41,6 +74,7 @@ adb_run shell df -h /data >> "$RES"
 # adjuntar documentos ni pedir Gemma no debe activar una descarga de 3,7 GB.
 adb_run install -r e2e-apk/nutriapp-1000.apk >> "$RES" 2>&1
 adb_run shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+abortar_si_desconectado "arranque de la variante sin petición"
 sleep 25
 B0=$(bytes_parte); B0=${B0:-0}; echo "Bytes sin solicitud explícita: $B0" >> "$RES"
 if [ "${B0:-0}" -eq 0 ] && ! adb_run shell dumpsys activity services $PKG | grep -q ServicioDescargaModelo; then
@@ -53,6 +87,7 @@ fi
 # un punto de entrada exclusivo de pruebas; la ruta no existe en producción.
 adb_run install -r e2e-apk/nutriapp-modelo.apk >> "$RES" 2>&1
 adb_run shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+abortar_si_desconectado "solicitud explícita del fixture"
 B1=0
 for _ in $(seq 1 12); do
   B1=$(bytes_parte)
@@ -70,13 +105,16 @@ fi
 
 # Sale de la app: la descarga solicitada explícitamente debe seguir.
 adb_run shell input keyevent 3
+abortar_si_desconectado "salida de la app con la descarga activa"
 sleep 60
 B2=$(bytes_parte); echo "Bytes 60 s después de salir: ${B2:-0}" >> "$RES"
+abortar_si_desconectado "descarga en segundo plano"
 [ "${B2:-0}" -gt "${B1:-0}" ] && paso "Continúa la descarga del fixture en segundo plano" ok \
   || paso "Sigue descargando el fixture en segundo plano" ko
 
 # La app se actualiza (sin abrirla): la descarga ya solicitada debe continuar.
 adb_run install -r e2e-apk/nutriapp-modelo2.apk >> "$RES" 2>&1
+abortar_si_desconectado "actualización con la descarga activa"
 sleep 40
 B2b=$(bytes_parte); echo "Tras actualizarse sin abrir la app: ${B2:-0} → ${B2b:-0}" >> "$RES"
 V=$(adb_run shell dumpsys package $PKG | grep -m1 versionCode | sed -E 's/.*versionCode=([0-9]+).*/\1/')
@@ -88,14 +126,17 @@ fi
 
 # Corte de red de 20 s y vuelta: la descarga explícita debe reanudarse.
 adb_run shell svc wifi disable; adb_run shell svc data disable
+abortar_si_desconectado "corte de red"
 sleep 20
 B3=$(bytes_parte)
 adb_run shell svc wifi enable; adb_run shell svc data enable
+abortar_si_desconectado "recuperación de red"
 sleep 45
 B4=$(bytes_parte); echo "Tras el corte: ${B3:-0} → ${B4:-0}" >> "$RES"
 
 T0=$(date +%s); ok=0
 for _ in $(seq 1 36); do
+  abortar_si_desconectado "verificación de descarga y SHA-256"
   if estado | grep -q '^listo=true'; then ok=1; break; fi
   if estado | grep -q '^falloFinal=true'; then break; fi
   sleep 10

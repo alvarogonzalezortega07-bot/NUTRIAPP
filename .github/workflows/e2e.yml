@@ -154,10 +154,11 @@ jobs:
           api-level: 35
           arch: x86_64
           target: google_apis
-          ram-size: 4096M
+          # Igualar los 6 GiB de la matriz de actualización API 34/35, que pasó.
+          ram-size: 6144M
           disk-size: 9G
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -no-snapshot
+          emulator-options: -no-window -gpu software -feature -Vulkan -noaudio -no-boot-anim -no-snapshot
           pre-emulator-launch-script: |
             python3 tools/e2e_modelo_fixture.py prepare /tmp/nutriapp-modelo-fixture.litertlm --size 33554432
             python3 tools/e2e_modelo_fixture.py serve /tmp/nutriapp-modelo-fixture.litertlm --port 8765 --delay 0.25 >/tmp/nutriapp-modelo-http.log 2>&1 &

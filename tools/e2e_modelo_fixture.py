@@ -33,6 +33,7 @@ def servidor(path: Path, port: int, pausa: float) -> None:
                 self.send_error(404)
                 return
             rango = self.headers.get("Range")
+            print(f"GET range={rango or 'none'}", flush=True)
             inicio = 0
             if rango:
                 try:
@@ -53,6 +54,7 @@ def servidor(path: Path, port: int, pausa: float) -> None:
                 self.send_header("Content-Range", f"bytes {inicio}-{fin}/{size}")
             self.end_headers()
             try:
+                enviados = 0
                 with path.open("rb") as source:
                     source.seek(inicio)
                     while True:
@@ -61,10 +63,12 @@ def servidor(path: Path, port: int, pausa: float) -> None:
                             break
                         self.wfile.write(data)
                         self.wfile.flush()
+                        enviados += len(data)
                         if pausa:
                             time.sleep(pausa)
+                print(f"GET complete start={inicio} sent={enviados}", flush=True)
             except (BrokenPipeError, ConnectionResetError):
-                pass
+                print(f"GET disconnected start={inicio} sent={enviados}", flush=True)
 
         def log_message(self, _format: str, *_args: object) -> None:
             pass
