@@ -59,7 +59,7 @@ void main() {
     final ajustes = ServicioAjustes(RepositorioAjustesMemoria());
     await tester.pumpWidget(appPrueba(sistema: sistema, ajustes: ajustes));
     await tester.pumpAndSettle();
-    expect(find.text('PREPARACIÓN AUTOMÁTICA'), findsNothing);
+    expect(find.text('ACTUALIZACIONES AUTOMÁTICAS'), findsNothing);
     expect(sistema.pedidos, isEmpty);
   });
 }
