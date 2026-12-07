@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
-import 'package:nutriapp/presentation/pantallas/inicio.dart' show recursosPortada;
 import 'package:nutriapp/presentation/tema/carpetas.dart';
 import 'package:nutriapp/presentation/widgets/barra_inferior.dart';
 import 'package:nutriapp/presentation/widgets/icono_carpeta.dart';

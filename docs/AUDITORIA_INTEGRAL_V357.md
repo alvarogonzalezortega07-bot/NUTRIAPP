@@ -26,7 +26,7 @@ La versión **0.1.357 está publicada** en la release fija `actual` y el workflo
 
 ## Capturas visuales
 
-En el CI 47800432037, `flutter test` principal pasó, pero las capturas informativas registraron 20 errores por precarga opcional. Se retiró la precarga previa de portada/interiores, pero el run 47807886030 aún tuvo 2 fallos de `pantallas tableta`: quedó un tercer bloque en el recorrido general de tabletas que precargaba `assets/barra/compra.png`. La rama `chatgpt/remove-screen-precache` elimina ese bloque; las pruebas siguen navegando por cada carpeta y capturando las pantallas, con la carga normal de recursos que la UI renderice. Falta validar en CI que los tests de capturas queden limpios. Las pruebas visuales físicas siguen requiriendo móvil/tableta.
+En el CI 47800432037, `flutter test` principal pasó, pero las capturas informativas registraron 20 fallos por precarga opcional. Se retiraron los bloques de precarga en portada, interiores y recorrido general de tabletas. El CI 47808811396 detuvo el análisis por un import `recursosPortada` que quedó sin uso; la rama `chatgpt/remove-unused-capture-import` lo elimina. La captura visual aún no quedó verificada tras esa limpieza; revisar la salida del siguiente CI. Las imágenes realmente renderizadas siguen siendo ejercitadas durante los recorridos y capturas.
 
 ## Pendiente: descarga real integral de Gemma
 
