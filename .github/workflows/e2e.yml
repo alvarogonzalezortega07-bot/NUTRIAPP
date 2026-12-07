@@ -13,7 +13,9 @@ permissions:
 
 concurrency:
   group: e2e-${{ github.ref }}
-  cancel-in-progress: false
+  # Una ejecución antigua puede quedar esperando 25 min tras un servidor
+  # de fixture inaccesible; la revisión nueva cancela ese ensayo obsoleto.
+  cancel-in-progress: true
 
 jobs:
   construir:
