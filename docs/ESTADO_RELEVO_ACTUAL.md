@@ -4,14 +4,16 @@
 
 ## Trabajo preparado para la siguiente versión
 
-- La siguiente versión de producto prevista es **0.1.358**. Aún no está publicada ni integrada en `main`.
-- PR #17: `chatgpt/mejora-gemma-v358`; base revisada `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`. El último SHA de código revisado es `8ce3695bcfbbd655851a7f6692c447513d9a52c1`; después se añadió documentación de esta ejecución.
-- Alcance preparado: descarga Gemma solo tras solicitud explícita; reanudación clínica desde checkpoint; pausas térmicas; control de errores terminales; contexto reducido; telemetría y pruebas del transporte; CI de PR sin publicación.
-- CI PR run `47878145102` sobre el SHA de código `8ce3695`: formato, análisis, pruebas Flutter y APK debug completados con éxito. Validación segura de rama run `47878132524`: correcta.
-- E2E run `47878126990`: las cinco APK de ensayo se compilaron y las actualizaciones Android API 34/35 pasaron; el ensayo de transporte falló. Tras instalar la variante de prueba, el emulador desapareció de ADB y la solicitud explícita observó 0 bytes. No hubo estado del servicio, logcat ni conexión ADB para verificar transporte/reanudación/SHA. Resultado guardado en [E2E status](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md). La causa no está determinada. El transporte con fixture sigue **no verificado**.
-- No integrar ni publicar 0.1.358 hasta resolver o reemplazar este E2E y revisar la evidencia. La fixture de 32 MiB no valida descarga/carga/inferencia del modelo E4B real.
-- Auditoría detallada y pendientes: `docs/AUDITORIA_INTEGRAL_V358.md`.
-- No están resueltos mediante evidencia física la temperatura/estabilidad, el uso prolongado, coexistencia con Spotify/WhatsApp, documentos clínicos extensos, calidad clínica ni continuidad tras cierre del proceso. Firebase, copias por cuenta y restauración en otro dispositivo también siguen pendientes de configuración y verificación.
+- La siguiente versión prevista es **0.1.358**; no está integrada en `main` ni publicada.
+- PR #17: `chatgpt/mejora-gemma-v358`; base `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`. Código más reciente revisado: `29496b83948aeed5d200d76d74ef55f9b19aefc5`; documentación del resultado incorporada en `45d79406e875567da83876aa11dae758bd7ea703`.
+- Alcance preparado: descarga bajo demanda, recuperación desde checkpoints, pausas térmicas, errores terminales recuperables, contexto menor y E2E con fixture sin publicación.
+- CI PR `47882119587` y validación de rama `47882119125` sobre el SHA `29496b8`: completadas correctamente. Análisis, pruebas Flutter y APK debug pasaron.
+- E2E `47882104373`: cinco APK de ensayo compiladas y actualización API 34/35 correcta. El transporte con fixture falló en Android 34: ADB quedó `offline`, luego perdió el emulador durante la espera de la solicitud explícita; se registró `bad color buffer handle 102`, sin logcat ni estado del servicio. No se conoce la causa definitiva y no se validó transporte, reanudación ni SHA. [Informe](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md) · [Ejecución](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47882104373).
+- No integrar ni publicar 0.1.358 hasta cerrar o reemplazar este E2E y revisar la evidencia. La fixture de 32 MiB no valida descarga/carga/inferencia del modelo E4B real.
+- Pendientes de dispositivo: descarga, integridad, carga e inferencia E4B real; sesiones prolongadas y medición de calor/RAM/CPU/fluidez; coexistencia con Spotify/WhatsApp; pruebas de PDF/Word/imagen extensas con muestras anonimizadas y calidad clínica; instalación 0.1.357→actualizador preservando datos.
+- Pendiente de infraestructura: Firebase/Google por UID, copias cifradas y restauración en otro dispositivo. Cloudflare no forma parte del sistema de copia de NUTRIAPP.
+- Auditoría completa: `docs/AUDITORIA_INTEGRAL_V358.md`.
+
 
 ## Fuente compartida
 
