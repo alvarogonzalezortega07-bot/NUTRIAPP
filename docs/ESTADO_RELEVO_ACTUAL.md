@@ -5,10 +5,11 @@
 ## Trabajo preparado para la siguiente versión
 
 - La siguiente versión de producto prevista es **0.1.358**. Aún no está publicada ni integrada en `main`.
-- PR #17: `chatgpt/mejora-gemma-v358`, basada en `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`; último SHA revisado antes del ajuste del ensayo: `40102d57c4d7c507b712b4194200e0f3941358eb`.
+- PR #17: `chatgpt/mejora-gemma-v358`, basada en `main` SHA `a2492343b71d7be47afce54b4209efcc1acc8885`; SHA de la rama antes del ajuste del ensayo: `22ec371143cabb4996a1379836054bc7b278ee8f`.
 - Alcance: descarga Gemma solo tras solicitud explícita; reanudación clínica desde checkpoint; pausas por temperatura; control de errores terminales; límite de contexto menor; pruebas del transporte y CI de PR.
-- CI PR run `47855964478`: análisis Flutter, 282 pruebas y APK debug completados correctamente. E2E run `47855964500`: actualización API 34/35 correcta; la comprobación de transporte seguía en curso más de 30 minutos en API 35. No declararla aprobada. El guion ahora limita las llamadas ADB; la nueva ejecución E2E debe cerrar antes de confirmar la reanudación.
+- CI PR run `47865352247` sobre `22ec371`: análisis Flutter, 282 pruebas y APK debug completados correctamente; el paso informativo de formato detecta diferencias. Validación de ramas run `47865352298` correcta. E2E run `47865352266`: actualización API 34 con 0 fallos; API 35 no arrancó porque el runner terminó con `Premature EOF` al descargar la imagen del emulador; prueba de transporte del modelo devolvió 0 bytes tras la solicitud explícita. No declarar aprobado el transporte. El siguiente ajuste usa temporizador independiente del primer frame y recopila estado del servicio, logcat y registro HTTP al fallar; repetir CI/E2E en la rama antes de confirmar.
 - Auditoría, cambios, verificaciones y límites: `docs/AUDITORIA_INTEGRAL_V358.md`.
+- Ajuste de diagnóstico del E2E pendiente de CI y ejecución: `lib/main.dart`, `e2e/prueba_modelo.sh`. No consta todavía un SHA de commit para ese ajuste.
 - No declarar resueltas la inferencia E4B real, la temperatura en el móvil, la continuidad tras cierre forzado, Firebase/restauración ni la calidad clínica en documentos largos hasta ejecutar sus pruebas correspondientes.
 
 ## Fuente compartida

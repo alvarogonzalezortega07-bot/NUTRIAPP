@@ -13,11 +13,25 @@ echo "# E2E transporte del modelo (fixture) · Android API $API" > "$RES"
 fallos=0
 paso() { if [ "$2" = ok ]; then echo "- ✅ $1" >> "$RES"; else echo "- ❌ $1" >> "$RES"; fallos=$((fallos+1)); fi; }
 adb_run() {
-  local limite=45
+  local limite=15
   case "${1:-}" in install) limite=180 ;; esac
   timeout --foreground --signal=TERM --kill-after=5s "${limite}s" adb "$@"
+  local rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "ADB_FAILED exit=$rc command=adb $*" >> "$RES"
+  fi
+  return "$rc"
 }
-trap 'adb_run logcat -d > "$OUT/logcat_modelo.txt" 2>/dev/null || true; cat "$RES"' EXIT
+diagnostico_fallo_inicio() {
+  echo "Estado del servicio tras la solicitud E2E:" >> "$RES"
+  estado >> "$RES" || echo "No se pudo leer estado_ia.txt" >> "$RES"
+  adb_run shell dumpsys activity services "$PKG" >> "$RES" 2>&1 || true
+  adb_run logcat -d -t 4000 > "$OUT/logcat_modelo.txt" 2>> "$RES" || true
+  if [ -f /tmp/nutriapp-modelo-http.log ]; then
+    cp /tmp/nutriapp-modelo-http.log "$OUT/servidor_fixture.log"
+  fi
+}
+trap 'adb_run logcat -d -t 4000 > "$OUT/logcat_modelo.txt" 2>> "$RES" || true; if [ -f /tmp/nutriapp-modelo-http.log ]; then cp /tmp/nutriapp-modelo-http.log "$OUT/servidor_fixture.log"; fi; cat "$RES"' EXIT
 estado() { adb_run shell cat /sdcard/Android/data/$PKG/files/estado_ia.txt 2>/dev/null | tr -d '\r'; }
 bytes_parte() { estado | grep '^bytes=' | cut -d= -f2; }
 archivos() { estado; }
@@ -49,6 +63,7 @@ echo "Bytes tras solicitud E2E explícita: ${B1:-0}" >> "$RES"
 [ "${B1:-0}" -gt 0 ] && paso "La solicitud E2E inicia el transporte del fixture" ok \
   || paso "La solicitud E2E inicia el transporte del fixture" ko
 if [ "${B1:-0}" -le 0 ]; then
+  diagnostico_fallo_inicio
   echo "**Fallos: $fallos**" >> "$RES"
   exit "$fallos"
 fi

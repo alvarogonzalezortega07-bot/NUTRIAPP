@@ -19,8 +19,12 @@ void main() {
   // El APK E2E solicita explícitamente Gemma para probar la descarga real.
   // Esta ruta solo se compila con NUTRIAPP_E2E_MODELO y nunca en producción.
   if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(dependencias.clinico.ia.instalar().drain<void>().catchError((_) {}));
+    // El ensayo no debe depender de que el primer frame visual haya terminado:
+    // su objetivo es medir el servicio de descarga, no la carga de la portada.
+    Timer.run(() {
+      unawaited(dependencias.clinico.ia.instalar().drain<void>().catchError((Object error) {
+        debugPrint('NUTRIAPP_E2E_MODELO: no se pudo iniciar la descarga: $error');
+      }));
     });
   }
 }
