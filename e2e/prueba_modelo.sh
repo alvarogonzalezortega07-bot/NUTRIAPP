@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Prueba real de la descarga de Gemma 4 E4B en el emulador: arranca sola al
-# abrir la app, sigue con la app en segundo plano, sobrevive a un corte de
-# red y termina verificada (marca .ok).
+# Prueba real de la descarga de Gemma 4 E4B en el emulador. Primero confirma
+# que producción no descarga sin petición; después usa un disparador E2E
+# explícito para probar descarga, continuidad, reanudación e integridad.
 set -uo pipefail
 API="${1:-?}"
 PKG=es.nutriapp.nutriapp
@@ -17,34 +17,51 @@ bytes_parte() { estado | grep '^bytes=' | cut -d= -f2; }
 archivos() { estado; }
 
 adb shell df -h /data >> "$RES"
-adb install -r e2e-apk/nutriapp-modelo.apk >> "$RES" 2>&1
+# Primero se instala la variante normal de producción. Abrir la app sin
+# adjuntar documentos ni pedir Gemma no debe activar una descarga de 3,7 GB.
+adb install -r e2e-apk/nutriapp-1000.apk >> "$RES" 2>&1
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 25
-B1=$(bytes_parte); echo "Bytes a los 25 s: ${B1:-0}" >> "$RES"
-# Criterio: a los 25 s ya hay datos descargados (el servicio puede haber
-# pasado ya de un tramo a otro cuando se consulta dumpsys).
-[ "${B1:-0}" -gt 0 ] && paso "La descarga de Gemma arranca sola al abrir la app" ok \
-  || paso "La descarga de Gemma arranca sola al abrir la app" ko
+B0=$(bytes_parte); B0=${B0:-0}; echo "Bytes sin solicitud explícita: $B0" >> "$RES"
+if [ "${B0:-0}" -eq 0 ] && ! adb shell dumpsys activity services $PKG | grep -q ServicioDescargaModelo; then
+  paso "La app normal no inicia Gemma al abrirse sin una solicitud" ok
+else
+  paso "La app normal no inicia Gemma al abrirse sin una solicitud" ko
+fi
 
-# Sale de la app: la descarga debe seguir.
+# Esta compilación E2E simula una solicitud explícita de preparación mediante
+# un punto de entrada exclusivo de pruebas; la ruta no existe en producción.
+adb install -r e2e-apk/nutriapp-modelo.apk >> "$RES" 2>&1
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+B1=0
+for _ in $(seq 1 12); do
+  B1=$(bytes_parte)
+  [ "${B1:-0}" -gt 0 ] && break
+  sleep 5
+done
+echo "Bytes tras solicitud E2E explícita: ${B1:-0}" >> "$RES"
+[ "${B1:-0}" -gt 0 ] && paso "La solicitud explícita inicia la descarga de Gemma" ok \
+  || paso "La solicitud explícita inicia la descarga de Gemma" ko
+
+# Sale de la app: la descarga solicitada explícitamente debe seguir.
 adb shell input keyevent 3
 sleep 60
 B2=$(bytes_parte); echo "Bytes 60 s después de salir: ${B2:-0}" >> "$RES"
-[ "${B2:-0}" -gt "${B1:-0}" ] && paso "Sigue descargando con la app en segundo plano" ok \
+[ "${B2:-0}" -gt "${B1:-0}" ] && paso "Continúa una descarga solicitada al pasar a segundo plano" ok \
   || paso "Sigue descargando con la app en segundo plano" ko
 
-# La app se actualiza (sin abrirla): la descarga debe continuar sola.
+# La app se actualiza (sin abrirla): la descarga ya solicitada debe continuar.
 adb install -r e2e-apk/nutriapp-modelo2.apk >> "$RES" 2>&1
 sleep 40
 B2b=$(bytes_parte); echo "Tras actualizarse sin abrir la app: ${B2:-0} → ${B2b:-0}" >> "$RES"
 V=$(adb shell dumpsys package $PKG | grep -m1 versionCode | sed -E 's/.*versionCode=([0-9]+).*/\1/')
 if [ "$V" = 2001 ] && { [ "${B2b:-0}" -gt "${B2:-0}" ] || estado | grep -q '^listo=true'; }; then
-  paso "Tras una actualización, Gemma sigue preparándose sin abrir la app" ok
+  paso "Tras actualizarse, continúa la preparación ya solicitada" ok
 else
   paso "Tras una actualización, Gemma sigue preparándose sin abrir la app" ko
 fi
 
-# Corte de red de 20 s y vuelta: debe reanudar sola.
+# Corte de red de 20 s y vuelta: la descarga explícita debe reanudarse.
 adb shell svc wifi disable; adb shell svc data disable
 sleep 20
 B3=$(bytes_parte)
@@ -59,7 +76,7 @@ for _ in $(seq 1 150); do
 done
 echo "Tiempo hasta terminar y verificar: $(( $(date +%s) - T0 )) s" >> "$RES"
 archivos >> "$RES"
-if [ $ok = 1 ] || [ "${B4:-0}" -gt "${B3:-0}" ]; then paso "Reanuda sola tras un corte de red" ok; else paso "Reanuda sola tras un corte de red" ko; fi
+if [ $ok = 1 ] || [ "${B4:-0}" -gt "${B3:-0}" ]; then paso "Reanuda tras un corte de red la descarga solicitada" ok; else paso "Reanuda sola tras un corte de red" ko; fi
 [ $ok = 1 ] && paso "Modelo completo y verificado con SHA-256 (marca .ok)" ok \
   || paso "Modelo completo y verificado con SHA-256 (marca .ok)" ko
 estado | grep -q '^error=$' && paso "Sin errores pendientes" ok || paso "Sin errores pendientes" ko
