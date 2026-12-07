@@ -148,10 +148,10 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Descarga de prueba reanudable, SHA y ciclo de vida (Android 35)
+      - name: Descarga de prueba reanudable, SHA y ciclo de vida (Android 34)
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 34
           arch: x86_64
           target: google_apis
           # Igualar los 6 GiB de la matriz de actualización API 34/35, que pasó.
@@ -163,7 +163,7 @@ jobs:
             python3 tools/e2e_modelo_fixture.py prepare /tmp/nutriapp-modelo-fixture.litertlm --size 33554432
             python3 tools/e2e_modelo_fixture.py serve /tmp/nutriapp-modelo-fixture.litertlm --port 8765 --delay 0.25 >/tmp/nutriapp-modelo-http.log 2>&1 &
             adb start-server
-          script: bash e2e/prueba_modelo.sh 35
+          script: bash e2e/prueba_modelo.sh 34
       - name: Publicar resultado
         if: always()
         run: |

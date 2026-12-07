@@ -45,15 +45,22 @@ diagnostico_fallo_inicio() {
   echo "Estado del servicio tras la solicitud E2E:" >> "$RES"
   estado >> "$RES" || echo "No se pudo leer estado_ia.txt" >> "$RES"
   adb_run shell dumpsys activity services "$PKG" >> "$RES" 2>&1 || true
-  adb_run logcat -d -t 4000 > "$OUT/logcat_modelo.txt" 2>> "$RES" || true
   if [ -f /tmp/nutriapp-modelo-http.log ]; then
     cp /tmp/nutriapp-modelo-http.log "$OUT/servidor_fixture.log"
   fi
 }
+LOGCAT_PID=""
+iniciar_logcat() {
+  : > "$OUT/logcat_modelo.txt"
+  adb logcat -v threadtime -T 1000 > "$OUT/logcat_modelo.txt" 2>&1 &
+  LOGCAT_PID=$!
+}
 guardar_diagnosticos() {
-  if dispositivo_disponible; then
-    adb_run logcat -d -t 4000 > "$OUT/logcat_modelo.txt" 2>> "$RES" || true
-  else
+  if [ -n "$LOGCAT_PID" ]; then
+    kill "$LOGCAT_PID" 2>/dev/null || true
+    wait "$LOGCAT_PID" 2>/dev/null || true
+  fi
+  if ! dispositivo_disponible; then
     echo "Logcat no disponible: ADB perdió el emulador." >> "$RES"
   fi
   if [ -f /tmp/nutriapp-modelo-http.log ]; then
@@ -70,6 +77,7 @@ bytes_parte() { estado | grep '^bytes=' | cut -d= -f2; }
 archivos() { estado; }
 
 adb_run shell df -h /data >> "$RES"
+iniciar_logcat
 # Primero se instala la variante normal de producción. Abrir la app sin
 # adjuntar documentos ni pedir Gemma no debe activar una descarga de 3,7 GB.
 adb_run install -r e2e-apk/nutriapp-1000.apk >> "$RES" 2>&1
@@ -90,6 +98,7 @@ adb_run shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>
 abortar_si_desconectado "solicitud explícita del fixture"
 B1=0
 for _ in $(seq 1 12); do
+  abortar_si_desconectado "espera del inicio explícito del transporte"
   B1=$(bytes_parte)
   [ "${B1:-0}" -gt 0 ] && break
   sleep 5
