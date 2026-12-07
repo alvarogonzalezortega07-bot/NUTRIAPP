@@ -174,7 +174,7 @@ jobs:
           gh release upload actual -R "$REPO" --clobber build/app/outputs/flutter-apk/app-release.apk
           gh release upload actual -R "$REPO" --clobber build/version.json
           gh release edit actual -R "$REPO" --latest >/dev/null
-          echo "publicada v0.1.${{ github.run_number }} en «actual»" | tee -a ci-logs/10-actualizacion.log
+          echo "publicada ${{ steps.version.outputs.version }} en «actual»" | tee -a ci-logs/10-actualizacion.log
 
       - name: Publicar estado en la rama ci-status
         if: always()
