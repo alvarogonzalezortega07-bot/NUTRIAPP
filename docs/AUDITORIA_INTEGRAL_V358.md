@@ -99,6 +99,15 @@ La CI de PR `47899136801` completó formato, análisis estático, pruebas Flutte
 
 El E2E `47899117711` terminó con 0 fallos, cinco APK de ensayo compiladas, actualizaciones API 34/35 aprobadas y transporte fixture de 32 MiB completo, con SHA-256, segundo plano, actualización y reanudación tras corte de red verificados. El informe detallado está en [RESULTADO_MODELO.md](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md).
 
-**Sigue faltando antes de considerar terminada/publicada la versión:** descargar el E4B real (~3,66 GB), validar su hash oficial, carga e inferencia; probar sesiones físicas de 5/30/120 min y temperatura/RAM/CPU/GPU/batería/fluidez y convivencia con Spotify/WhatsApp; validar PDF/Word/imagen de 5–100+ páginas y calidad clínica con datos anonimizados; verificar actualización 0.1.357 preservando datos; configurar autenticación y aislamiento Firebase/Google por UID, copias cifradas y restauración en otro dispositivo; recorrer módulos y orientaciones en teléfonos/tablets. La fixture no cubre ninguno de esos puntos reales.
+**No verificado y pendiente tras la publicación:** descarga E4B real (~3,66 GB), hash oficial, carga e inferencia; sesiones físicas de 5/30/120 min y temperatura/RAM/CPU/GPU/batería/fluidez; coexistencia con Spotify/WhatsApp; pruebas de PDF/Word/imagen de 5–100+ páginas y calidad clínica con datos anonimizados; actualización 0.1.357 preservando datos; Firebase/Google por UID, copias cifradas y restauración en otro dispositivo; recorridos de módulos y orientaciones en teléfonos/tablets. La fixture de 32 MiB no sustituye esas pruebas.
 
-PR #17 continúa sin integrar y la APK pública permanece en 0.1.357. No reutilizar las APK E2E como producto; una publicación de 0.1.358 requiere revisión/integración autorizada y CI de producción con URL, SHA-256 y certificado verificados.
+## Cierre de publicación verificado — 7 de diciembre de 2026
+
+PR #17 se integró en `main` mediante el commit `8c68799d13d7caaea39d3daed18f333711fa125e`. El CI de producción `47912386742` (run 372) finalizó correctamente: análisis, pruebas Flutter, capturas, web, APK, firma, manifiesto y publicación. NUTRIAPP 0.1.358 está publicada en la release fija `actual`.
+
+- APK: 128.592.778 bytes; SHA-256 `ababa97a3995c6488ef165c78ba745fe12f8070bfb7bc005865fec1b9ba7d4e5`.
+- Certificado SHA-256: `265fc82d6e136dbe128da033e7ad0d511e38cd1a5e8abaeb60d4e3d00ddd818c`.
+- Se descargó la URL pública y se comparó tamaño y SHA-256 con el `version.json` remoto: coincidencia exacta.
+- El paso informativo de formato indicó 145 archivos con cambios entre 161 revisados; no bloqueó la publicación y no se aplicó reformateo masivo.
+
+El E2E fixture `47899117711` pasó en API 34/35 y valida el transporte, reanudación, SHA, actualización y no redescarga; no valida el modelo E4B real ni su inferencia. El reintento real del run `47789544799` quedó cancelado cuando la ejecución `47912386814` entró en el mismo grupo de concurrencia aunque sus jobs se omitieron. PR #18 cambia la concurrencia a cola sin cancelar ejecuciones activas y sigue abierto hasta que CI lo valide.
