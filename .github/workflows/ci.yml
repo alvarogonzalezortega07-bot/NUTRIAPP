@@ -147,7 +147,7 @@ jobs:
           N=${{ steps.version.outputs.build }}
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           TAM=$(stat -c%s "$APK")
-          FIRMA=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' ci-logs/09-certificado.log | head -n 1 | tr -d ':[:space:]')
+          FIRMA=$(grep -E 'certificate SHA-256 digest:' ci-logs/09-certificado.log | sed -E 's/.*certificate SHA-256 digest: //' | head -n 1 | tr -d ':[:space:]')
           REVISION=$(sed -n "s/^[[:space:]]*revision: '\([^']*\)'.*/\1/p" lib/ai/gemma/modelos_gemma.dart | head -n 1)
           RUNTIME=${{ steps.runtime.outputs.version }}
           URL="https://github.com/${{ github.repository_owner }}/NUTRIAPP-actualizaciones/releases/download/actual/app-release.apk"
