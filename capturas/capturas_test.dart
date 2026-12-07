@@ -119,24 +119,6 @@ void main() {
       final planes = RepositorioPlanesMemoria();
       await servicioDietasPrueba(perfiles, planes).generar(noviembre2026());
       await t.pumpWidget(appPrueba(perfil: perfiles, planes: planes));
-      // Imágenes del diseño (portada, barra e interiores) ya decodificadas.
-      await t.runAsync(() async {
-        final ctx = t.element(find.byType(Scaffold).first);
-        for (final a in [
-          ...recursosPortada,
-          'assets/portada/perfil_holograma.png',
-          'assets/portada/ajustes_engranaje.png',
-          'assets/portada/ajustes_holograma.png',
-          'assets/barra/inicio.png',
-          for (final c in Carpeta.values) ...[c.imagen, 'assets/barra/${c.name}.png'],
-        ]) {
-          try {
-            await precacheImage(AssetImage(a), ctx);
-          } on Object {
-            // Sin imagen para esa carpeta (p. ej. Evolución en la barra).
-          }
-        }
-      });
       await t.pumpAndSettle();
       await _captura(t, '${nombre}_01_inicio');
       for (final c in [
