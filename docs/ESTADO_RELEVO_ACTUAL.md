@@ -21,12 +21,12 @@ No guardes datos sanitarios, credenciales, tokens, secretos ni modelos privados 
 
 - PR #4 corrigió la pantalla de preparación de Gemma: no debe exigir exención de batería ni inicio automático del fabricante; se mantiene el permiso Android de instalación si hace falta y se eliminó sondeo cada 2 segundos.
 - PR #5 corrigió el ensayo E2E para que compruebe que abrir la app no inicia una descarga masiva, y que la variante de ensayo solicite explícitamente analizar/descargar Gemma.
-- SHA de `main` con la documentación de cierre de v357: `b89fcba40a276c26cf9420609854367298937bd4`.
+- SHA de `main` con el cierre de v357 y ajustes CI: `628ab00c97cade8a1a31472b20bfa1d4b75f1085`.
 
 ## Evidencia automatizada
 
 - CI de producción run `47800432037`: análisis, pruebas Flutter, web, APK, firma, manifiesto y publicación completados correctamente. La matriz E2E previa API 34/35 tuvo 0 fallos.
-- La etapa informativa de capturas en ese CI sí registró 20 fallos de interiores al precargar imágenes opcionales inexistentes; la suite `flutter test` principal pasó. El ensayo se corrigió en la rama `chatgpt/limpiar-capturas-y-version-ci` (comprueba `AssetManifest` antes de precargar), junto con el mensaje de estado que confundía el run number 362 con la versión 0.1.357. Integrar tras verificar CI de la rama.
+- El CI de publicación 47800432037 completó la suite principal, APK, firma, manifiesto y release v0.1.357. Capturas era un paso informativo: 20 fallos por precargar recursos opcionales ausentes; `flutter test` principal pasó. La corrección mediante `AssetManifest` no bastó (persistieron 15 errores porque incluía rutas sin archivo físico). Rama activa `chatgpt/fix-capturas-file-check`: precarga solo cuando `File.existsSync()` confirma que el recurso está en disco. Requiere CI para confirmar capturas limpias. El mensaje de release fue corregido para usar versión de producto y no run number.
 - Cinco APK de ensayo se compilaron correctamente.
 - E2E de actualización en emuladores Android API 34 y 35: 0 fallos; se validó instalar una actualización al salir de la app y otra con la app cerrada.
 - **Gemma 4 E4B:** el job que descarga y verifica el modelo completo (aprox. 3,7 GB) sigue sin resultado terminal consultable. No afirmes que la descarga integral, reanudación, SHA-256 o inferencia real pasaron. Repetir y cerrar esta prueba en la siguiente iteración si este job no concluye antes de cerrar publicación.
