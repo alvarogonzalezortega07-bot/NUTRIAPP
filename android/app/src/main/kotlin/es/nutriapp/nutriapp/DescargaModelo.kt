@@ -43,6 +43,7 @@ object DescargaModelo {
     private const val CLAVE_SOLICITADA = "solicitada_por_usuario"
     private const val CLAVE_FALLO_FINAL = "fallo_final"
     private const val CLAVE_FALLOS_SHA = "fallos_sha"
+    private const val MAX_REINTENTOS_RED = 8
     const val CANAL = "descarga_ia"
     const val ID_NOTIF = 7203
 
@@ -261,11 +262,11 @@ object DescargaModelo {
                 } catch (e: Exception) {
                     intentos++
                     error(c, "Sin conexión o corte de red: se reintenta (${e.message ?: e.javaClass.simpleName})", "sin_conexion")
-                    if (intentos > 40) {
+                    if (intentos >= MAX_REINTENTOS_RED) {
                         falloFinal(c, "Se agotaron los reintentos de descarga. Pulsa de nuevo ANALIZAR DOCUMENTOS para reintentar.", "reintento_agotado")
                         return false
                     }
-                    Thread.sleep(minOf(60_000L, 3_000L * intentos))
+                    Thread.sleep(minOf(30_000L, 3_000L * intentos))
                 }
             }
             if (cancelar) return false

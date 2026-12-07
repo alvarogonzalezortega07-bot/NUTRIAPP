@@ -75,7 +75,7 @@ sleep 45
 B4=$(bytes_parte); echo "Tras el corte: ${B3:-0} → ${B4:-0}" >> "$RES"
 
 T0=$(date +%s); ok=0
-for _ in $(seq 1 150); do
+for _ in $(seq 1 36); do
   if estado | grep -q '^listo=true'; then ok=1; break; fi
   if estado | grep -q '^falloFinal=true'; then break; fi
   sleep 10
