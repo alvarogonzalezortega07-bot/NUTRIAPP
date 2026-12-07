@@ -18,10 +18,15 @@ La versión **0.1.357 está publicada** en la release fija `actual` y el workflo
 ## Verificaciones con resultado satisfactorio
 
 - CI de los cambios: `flutter analyze`, pruebas Flutter y compilación Android de depuración: **correctos**.
-- CI posterior a la integración en `main`: análisis, pruebas, capturas visuales y compilación web: **correctos**. El paso de publicación APK se omitió intencionadamente en esa ejecución.
+- CI de producción `47800432037`: análisis, pruebas Flutter, compilación web, APK, firma, manifiesto y publicación: **correctos**. La etapa de capturas era informativa y registró fallos que se detallan abajo; no confundir su conclusión `success` de `continue-on-error` con capturas limpias.
 - Cinco APK de ensayo Android: **compiladas correctamente**.
 - E2E de actualización en Android API 34 y 35: **correcto**, con 0 fallos; simuló las transiciones 1000→1001 al salir de la aplicación y 1001→1002 con la app cerrada.
-- El primer intento de producción compiló la APK 0.1.357 (128,6 MB) y verificó la firma, pero falló al generar el manifiesto porque el workflow esperaba una línea de huella distinta de la que realmente devuelve `apksigner`; por eso no se publicó en la release fija ni se actualizó la app. Se corrigió el parser en la rama `chatgpt/fix-firma-manifiesto-v357`. El intento de publicación tras integrar esa corrección debe volver a pasar CI y se verificará antes de anunciar descarga.
+- Primer intento: compiló/fimó el APK, pero no publicó por el parser de huella; se corrigió. Segundo intento: release fija `actual` contiene APK y `version.json` v0.1.357. CI run `47800432037`, commit `b89fcba40a276c26cf9420609854367298937bd4`; tamaño 128.592.782 bytes; SHA-256 `0b6de732893a5e1913899048d6cfb2196b2fdd50b1417e76c3d3d72c63536e86`; certificado SHA-256 `265fc82d6e136dbe128da033e7ad0d511e38cd1a5e8abaeb60d4e3d00ddd818c`.
+- URL de descarga/actualización: `https://github.com/alvarogonzalezortega07-bot/NUTRIAPP-actualizaciones/releases/download/actual/app-release.apk`.
+
+## Capturas visuales
+
+En el CI 47800432037, `flutter test` principal pasó, pero las capturas informativas registraron 20 fallos al precargar rutas opcionales no existentes (`assets/barra/*.png`). La variante inicial consultó `AssetManifest`, pero ese manifiesto enumeró rutas sin archivo físico y persistieron 15 fallos. La rama actual `chatgpt/fix-capturas-file-check` usa `File.existsSync()` antes de precargar; falta confirmar con CI que las capturas queden limpias. Los recorridos visuales reales de app siguen requiriendo teléfono/tableta.
 
 ## Pendiente: descarga real integral de Gemma
 
