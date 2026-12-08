@@ -1,0 +1,95 @@
+# Relevo técnico NUTRIAPP: bloqueo de publicación 0.1.360
+
+**Fecha de revisión:** 8 de diciembre de 2026  
+**Versión estable de referencia:** 0.1.359 (actual)  
+**Repositorio:** alvarogonzalezortega07-bot/NUTRIAPP  
+**Rama revisada:** main  
+**Commit de código vigente conocido:** 51ac57780dfae54252d0435dd1d0249cd62687ad  
+**Último commit de documentación conocido:** 5a1529734a70018ad88867f572bdf586beb6d851  
+**Firebase:** expresamente pendiente por instrucción del usuario.
+
+## Decisión de publicación
+
+**No publicar todavía la 0.1.360.** En el código actual hay un hueco P0 de recuperación: las fichas clínicas enumeradas por el sistema de copias no incluyen los bytes de los PDFs/adjuntos originales. Además, siguen sin estar ejecutadas las pruebas de restauración y verificación sobre dispositivo real requeridas por el protocolo maestro. La compilación de CI, por sí sola, no demuestra recuperación íntegra ni operación correcta del runtime Gemma en Android.
+
+Esta decisión evita presentar como segura una versión cuyo mecanismo de copia no cubre todos los datos que la interfaz permite adjuntar. No se modificaron datos de usuario, secretos, Firebase ni la rama main.
+
+## Evidencia comprobada en código
+
+### P0 — adjuntos clínicos excluidos de copias y snapshots
+
+- lib/data/clinico/repositorio_clinico_cifrado.dart: guardarOriginal delega en AlmacenCifrado.guardarBinario; el original vive bajo originales/<id>.bin. La ficha/metadatos vive en el documento JSON clinico.
+- lib/data/cifrado/almacen_cifrado.dart: AlmacenCifrado.nombres() enumera exclusivamente archivos con extensión .cifrado. Los originales binarios no aparecen ahí; leerBinario/guardarBinario son APIs separadas.
+- lib/application/copias/servicio_copias.dart: ServicioCopias._datos() enumera AlmacenDocumentos.nombres() y el formato de copia serializa solo documentos.
+- lib/application/copias/instantaneas.dart: ServicioInstantaneas.crear() recorre los mismos nombres y serializa solo esos documentos.
+
+**Impacto:** una copia puede parecer válida y conservar metadatos/resultado de IA, pero omitir el PDF original. La restauración no puede reconstruir el adjunto. No se ha probado que se pierdan todas las fichas; el defecto confirmado es la exclusión de los bytes originales del paquete.
+
+**Corrección requerida antes de release:** ampliar el formato de copia/instantánea de forma compatible hacia atrás para adjuntos binarios cifrados en tránsito, comprobar huellas y recuentos en exportación/lectura, y restaurar adjuntos antes de confirmar la recuperación. Añadir pruebas que cubran PDF grande, archivo ausente/corrupto, copia/restauración en almacenamiento limpio, versión antigua sin el campo de adjuntos y fallo a mitad de restauración. Evitar mantener copias múltiples grandes en RAM; definir procesamiento incremental o límites explícitos y no descartar silenciosamente adjuntos. La restauración manual debe conservar los documentos actuales no incluidos, dado el comportamiento de combinación descrito por su interfaz.
+
+### P1 — restauración no atómica
+
+- ServicioCopias.restaurar guarda cada documento en secuencia; una excepción intermedia deja el almacenamiento parcialmente actualizado.
+- ServicioInstantaneas.restaurar crea una instantánea previa, después guarda cada documento secuencialmente y puede dejar una mezcla si el proceso se interrumpe.
+
+La instantánea previa reduce el daño potencial, pero no convierte la operación en transacción ni reanuda automáticamente una restauración interrumpida. Diseñar diario de restauración/reanudación con comprobación previa del paquete y punto de recuperación; no borrar datos ajenos a la copia en restauraciones que la interfaz define como combinación.
+
+### Agente Gemma E4B
+
+**Confirmado en código/documentación de la 0.1.359:**
+
+- El widget de comentario IA ya no llama al modelo por navegación; el análisis requiere pulsación explícita y hay reintento.
+- El motor usa una cola serializada, contexto declarado de 4096 y timeout de respuesta de 5 minutos.
+- El análisis clínico inicia desde la acción de adjuntar y guarda checkpoints por bloques. La reanudación tras muerte del proceso requiere volver al módulo/flujo; no es una garantía de ejecución continua del sistema operativo.
+- ServicioDietas.generar() genera mediante lógica determinista y perfil/resumen clínico disponible; no llama a Gemma ni entrega contexto agregado de todas las pestañas al pulsar «Generar dieta».
+- Los campos deterministas, incluido IMC, no deben invocar IA por sí mismos.
+
+**No verificado:** instalación real, variante/cuanti­zación del artefacto descargado, carga e inferencia E4B en Android, selección efectiva CPU/GPU/NPU, consumo RAM/CPU, límites térmicos, liberación del runtime, rendimiento de PDFs >100 páginas, continuidad en segundo plano con proceso suspendido/matado y coexistencia con Spotify/WhatsApp. Una prueba previa de CI en Linux comprobó disponibilidad del archivo del modelo, pero no constituye prueba de ejecución en el móvil.
+
+**Regla de seguridad para la siguiente implementación:** no hacer que Gemma sustituya cálculos deterministas ni aplicar directamente cantidades clínicas propuestas por texto generado. Para «Generar dieta», agregar snapshot de perfil, preferencias, restricciones, informes y evolución en una entrada versionada; ejecutar inferencia solo por acción del usuario; validar la salida con reglas deterministas y rechazar o pedir revisión ante restricciones, datos insuficientes o contradicciones. Mantener una sola inferencia costosa, cancelación por solicitud obsoleta, timeout y persistencia local previa. No prometer background continuo sin un mecanismo Android apropiado y prueba física.
+
+## Estado de instrucciones del 7 de diciembre
+
+El protocolo maestro de 1.572 líneas fue leído completo. Estado contra sus criterios:
+
+| Área solicitada | Estado verificado | Evidencia / trabajo pendiente |
+|---|---|---|
+| Preservar Git, versión publicada y trabajo Claude | 🟡 Parcial | Repositorio y release 0.1.359 inspeccionados; sin cambios en main. Falta el gate de release con validación integral y manifiesto por APK nueva. |
+| Diagnóstico forense de bloqueos, RAM, CPU, temperatura y ANR | ⚪ No verificado | No hay acceso en esta ejecución a smartphone/ADB, Perfetto o perfiles del dispositivo. No inferir causalidad térmica ni declarar mejora. |
+| UI, navegación y precisión táctil | ⚪ No verificado en dispositivo | Existen verificaciones automatizadas previas; no cubren todos los tamaños, orientaciones ni gestos reales. |
+| IA Gemma, ciclo de vida e inactividad | 🟡 Parcial | Activación explícita del widget corregida; falta el runtime efectivo Android y medir carga/liberación, cancelación, thermal throttling y doble instancia. |
+| Análisis de documentos y segundo plano | 🟡 Parcial | Checkpoints del flujo clínico presentes; muerte del proceso y continuidad del análisis no están demostradas. |
+| «Generar dieta» con todas las pestañas | 🔴 Pendiente | El generador actual es determinista y no consume contexto agregado de IA. Requiere implementación y validación nutricional independiente. |
+| Guardado local cifrado | 🟡 Parcial | Escrituras de documento atómicas y retención de versiones comprobadas en código; probar cierres forzosos/migraciones en dispositivo. |
+| Copias manuales e instantáneas | 🔴 P0 | Los adjuntos binarios originales quedan fuera; restauración secuencial no transaccional. |
+| Offline y sincronización Firebase/nube | ⚪ Pendiente por instrucción | Firebase queda expresamente fuera de esta entrega; no afirmar sincronización en nube fiable. |
+| Apple / retirada segura | ⚪ No auditado integralmente | Verificar integraciones, dependencias y migración antes de cualquier retirada; no borrar autenticación/datos a ciegas. |
+| Pruebas de estrés 5–120 min y coexistencia | ⚪ No ejecutadas | Requiere dispositivo físico y capturar métricas; no declarar un 95% de confianza sin estos datos. |
+| CI/build APK | 🟢 Para 0.1.359 | Los workflows previos de PR y producción de v359 constan aprobados. No prueban el hardware/runtime ni restauración real. |
+| Compatibilidad Claude/ChatGPT | 🟡 Parcial | GitHub como fuente canónica y docs de relevo existen; este archivo deja los hallazgos y próximos gates. |
+
+## Próxima secuencia de trabajo (bloqueante)
+
+1. Implementar cobertura de adjuntos y compatibilidad de formatos antiguos.
+2. Implementar recuperación idempotente y protegida ante interrupción para importación/restauración.
+3. Crear pruebas de regresión de copias/snapshots y adjuntos; ejecutar flutter analyze y suite en CI.
+4. Auditar puntos de activación de Gemma, agregar contexto multi-pestaña y validación independiente a «Generar dieta» sin ejecutar IA en navegación.
+5. Validar runtime y documentos en Android físico; medir temperatura, RAM, latencias y coexistencia.
+6. Ejecutar actualización sobre instalación con datos sintéticos, restauración limpia y comprobación de firma/hash.
+7. Actualizar CHANGELOG, relevo y manifiesto; solo después producir la 0.1.360 desde el commit aprobado.
+
+## Instrucciones de relevo para Claude AI
+
+Antes de editar:
+
+1. Sincronizar main y leer este archivo junto a docs/AUDITORIA_INTEGRAL_V359.md y docs/ESTADO_RELEVO_ACTUAL.md.
+2. Revisar cambios recientes y PR abiertos; crear rama desde el SHA actual, sin reescribir historial ni tocar datos de usuarios.
+3. Resolver primero el P0 de adjuntos. Mantener lectura/restauración de copias anteriores con formato 1.
+4. Añadir pruebas de regresión que demuestren que restaurar una copia incluye bytes originales y metadatos, y que un fallo no deja una recuperación silenciosamente parcial.
+5. No tocar Firebase, credenciales ni datos de producción.
+6. No publicar mientras persista el P0 o falte una comprobación crítica de la restauración. No afirmar funcionamiento térmico/Gemma de Android a partir de CI Linux.
+7. Tras cada merge, registrar SHA, workflow, versión, etiqueta, APK y SHA-256; actualizar este relevo con resultados observados.
+
+## Limitaciones y nivel de confianza
+
+La inspección de código confirma la omisión de adjuntos en ambos formatos de backup. No se pudo ejecutar Flutter/Dart, CI nuevo ni prueba sobre teléfono desde esta ejecución; por tanto, no hay base para declarar la reparación ni para asignar el 95% de fiabilidad solicitado. El riesgo de publicar con el defecto confirmado es mayor que el beneficio de emitir un número de versión nuevo sin la corrección.
