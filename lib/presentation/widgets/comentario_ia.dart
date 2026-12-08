@@ -51,9 +51,11 @@ class _ComentarioIaState extends State<ComentarioIa> {
   }
 
   void _reintentar() {
+    final servicio = AmbitoAsistente.de(context);
+    if (servicio == null) return;
     setState(() {
-      _solicitado = false;
-      _texto = null;
+      _solicitado = true;
+      _texto = servicio.comentar(widget.clave, widget.instruccion);
     });
   }
 
