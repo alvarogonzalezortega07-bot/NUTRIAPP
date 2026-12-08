@@ -36,11 +36,43 @@ void main() {
     expect(motor.inferencias, 1);
     expect(find.text('Comentario generado'), findsOneWidget);
   });
+
+  testWidgets('un fallo de Gemma ofrece reintentar sin mantenerla activa',
+      (tester) async {
+    final motor = _MotorContador()..fallarPrimeraInferencia = true;
+    final servicio = ServicioAsistente(
+      ia: motor,
+      cache: CacheAsistenteMemoria(),
+    );
+
+    await tester.pumpWidget(MaterialApp(
+      home: AmbitoAsistente(
+        servicio: servicio,
+        child: const Scaffold(
+          body: ComentarioIa(clave: 'dieta_prueba', instruccion: 'Resume estos datos'),
+        ),
+      ),
+    ));
+    expect(motor.inferencias, 0);
+
+    await tester.tap(find.byKey(const Key('consultar_ia_dieta_prueba')));
+    await tester.pumpAndSettle();
+    expect(find.text('Gemma no está disponible ahora.'), findsOneWidget);
+    expect(find.text('Reintentar'), findsOneWidget);
+    expect(motor.inferencias, 1);
+
+    await tester.tap(find.text('Reintentar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Comentario generado'), findsOneWidget);
+    expect(motor.inferencias, 2);
+    expect(motor.consultasInfo, 2);
+  });
 }
 
 class _MotorContador implements MotorAnalisis {
   int consultasInfo = 0;
   int inferencias = 0;
+  bool fallarPrimeraInferencia = false;
 
   @override
   Future<InfoIa> info() async {
@@ -58,6 +90,9 @@ class _MotorContador implements MotorAnalisis {
   @override
   Future<String> redactar(String instruccion) async {
     inferencias++;
+    if (fallarPrimeraInferencia && inferencias == 1) {
+      throw StateError('Fallo temporal de inferencia');
+    }
     return 'Comentario generado';
   }
 
