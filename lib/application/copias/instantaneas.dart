@@ -210,8 +210,9 @@ class ServicioInstantaneas {
       }
       final almacenaAdjuntos = datos;
       if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
-        for (final n in await almacenaAdjuntos.nombresAdjuntosCopia()) {
-          final bytes = await almacenaAdjuntos.leerAdjuntoCopia(n);
+        final proveedor = almacenaAdjuntos as AlmacenAdjuntosCopia;
+        for (final n in await proveedor.nombresAdjuntosCopia()) {
+          final bytes = await proveedor.leerAdjuntoCopia(n);
           if (bytes == null) throw StateError('No se pudo leer el adjunto "$n"; instantánea cancelada.');
           docs[_prefijoAdjunto + n] = {'base64': base64Encode(bytes)};
         }
@@ -317,8 +318,9 @@ class ServicioInstantaneas {
       }
     }
     if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+      final destinoAdjuntos = almacenaAdjuntos as AlmacenAdjuntosCopia;
       for (final e in adjuntos) {
-        await almacenaAdjuntos.guardarAdjuntoCopia(e.key, e.value);
+        await destinoAdjuntos.guardarAdjuntoCopia(e.key, e.value);
       }
     }
     for (final e in documentos) {
