@@ -58,7 +58,7 @@ class ClaveNoDisponible implements Exception {
 ///   la nube está cifrada de extremo a extremo con el bloqueo de pantalla
 ///   (reglas `clientSideEncryption`), y en un dispositivo nuevo se recupera
 ///   sola, sin contraseña ni ninguna acción del usuario.
-class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios {
+class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, GestorClave, RegistroCambios {
   AlmacenCifrado({
     required this.clave,
     required this.directorio,
@@ -393,6 +393,155 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios 
       escribirBinarioEn(await _archivoBinario(nombre), datos);
 
   Future<Uint8List?> leerBinario(String nombre) async => leerBinarioDe(await _archivoBinario(nombre));
+
+  @override
+  Future<List<String>> nombresAdjuntosCopia() async {
+    final dir = Directory((await directorio()).path + Platform.pathSeparator + 'originales');
+    if (!await dir.exists()) return const [];
+    return [
+      await for (final e in dir.list())
+        if (e is File && e.path.endsWith('.bin'))
+          e.uri.pathSegments.last.substring(0, e.uri.pathSegments.last.length - 4),
+    ]..sort();
+  }
+
+  static bool _nombreAdjuntoValido(String nombre) =>
+      RegExp(r'^[A-Za-z0-9._-]+ (AES-256-GCM con la clave del dispositivo) en
+  /// [f] de forma atómica. Formato: nonce (12 B) + mac (16 B) + cifrado.
+  Future<void> escribirBinarioEn(File f, Uint8List datos) async {
+    final clave = await (await _obtenerClave()).extractBytes();
+    final caja = await Isolate.run(() =>
+        AesGcm.with256bits().encrypt(datos, secretKey: SecretKeyData(clave)));
+    await f.parent.create(recursive: true);
+    final b = BytesBuilder(copy: false)
+      ..add(caja.nonce)
+      ..add(caja.mac.bytes)
+      ..add(caja.cipherText);
+    final tmp = File('${f.path}.tmp');
+    await tmp.writeAsBytes(b.takeBytes(), flush: true);
+    await tmp.rename(f.path);
+  }
+
+  Future<Uint8List?> leerBinarioDe(File f) async {
+    if (!await f.exists()) return null;
+    final todo = await f.readAsBytes();
+    if (todo.length < 28) throw const ErrorDescifrado('El archivo está dañado.');
+    final clave = await (await _obtenerClave()).extractBytes();
+    try {
+      final claro = await Isolate.run(() => AesGcm.with256bits().decrypt(
+          SecretBox(todo.sublist(28),
+              nonce: todo.sublist(0, 12), mac: Mac(todo.sublist(12, 28))),
+          secretKey: SecretKeyData(clave)));
+      return Uint8List.fromList(claro);
+    } on SecretBoxAuthenticationError {
+      throw const ErrorDescifrado('El archivo está dañado o se cifró con otra clave.');
+    }
+  }
+
+  Future<void> borrarBinario(String nombre) async {
+    final f = await _archivoBinario(nombre);
+    if (await f.exists()) await f.delete();
+  }
+
+  /// Borra el documento y todas sus versiones (p. ej. un informe clínico que
+  /// el usuario elimina: no debe quedar en el historial).
+  Future<void> eliminarDefinitivamente(String nombre) async {
+    await borrar(nombre);
+    final h = await _dirHistorial(nombre);
+    if (await h.exists()) await h.delete(recursive: true);
+    await _anotar(nombre, 'eliminado', null);
+  }
+
+  // ---------------- GestorClave ----------------
+
+  CifradorCopias get _cifrador {
+    final c = cifradorRespaldo;
+    if (c == null) throw StateError('Falta el cifrador del respaldo de clave.');
+    return c;
+  }
+
+  @override
+  Future<EstadoClave> estado() async {
+    final k = await _leerClaveSegura();
+    if (k != null && k.length == 32) {
+      await _asegurarAuto(k);
+      return EstadoClave.lista;
+    }
+    final auto = await _leerAuto();
+    if (auto != null) {
+      await _escribirClave(auto); // dispositivo restaurado: recuperación sola
+      _autoComprobado = true;
+      return EstadoClave.lista;
+    }
+    if (!await _hayDatos()) return EstadoClave.sinDatos;
+    return await (await _archivoRespaldo()).exists()
+        ? EstadoClave.requiereContrasena
+        : EstadoClave.irrecuperable;
+  }
+
+  @override
+  Future<bool> protegida() async =>
+      (respaldoAutomatico && await (await _archivoAuto()).exists()) ||
+      await (await _archivoRespaldo()).exists();
+
+  @override
+  Future<void> proteger(String contrasena) async {
+    final k = await (await _obtenerClave()).extractBytes();
+    final sobre = await _cifrador.cifrar(k, contrasena);
+    final f = await _archivoRespaldo();
+    final tmp = File('${f.path}.tmp');
+    await tmp.writeAsBytes(sobre, flush: true);
+    await tmp.rename(f.path);
+  }
+
+  @override
+  Future<bool> recuperar(String contrasena) async {
+    final f = await _archivoRespaldo();
+    if (!await f.exists()) return false;
+    try {
+      final k = await _cifrador.descifrar(await f.readAsBytes(), contrasena);
+      if (k.length != 32) return false;
+      await _escribirClave(k);
+      return true;
+    } on ContrasenaIncorrecta {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> empezarDeCero() async {
+    final d = await directorio();
+    final s = Platform.pathSeparator;
+    final destino = Directory(
+        '${d.path}${s}apartado_${DateTime.now().millisecondsSinceEpoch}');
+    await destino.create(recursive: true);
+    _autoComprobado = false;
+    await for (final e in d.list()) {
+      final nombre = e.uri.pathSegments.where((x) => x.isNotEmpty).last;
+      if (nombre.startsWith('apartado_')) continue;
+      if (e is File &&
+          (nombre.endsWith(_ext) || nombre == _respaldo || nombre == _auto)) {
+        await e.rename('${destino.path}$s$nombre');
+      } else if (e is Directory &&
+          (nombre == 'historial' || nombre == 'originales' || nombre == 'instantaneas' || nombre == 'registro')) {
+        await e.rename('${destino.path}$s$nombre');
+      }
+    }
+  }
+}
+).hasMatch(nombre) && nombre != '.' && nombre != '..';
+
+  @override
+  Future<Uint8List?> leerAdjuntoCopia(String nombre) async {
+    if (!_nombreAdjuntoValido(nombre)) throw ArgumentError.value(nombre, 'nombre');
+    return leerBinario(nombre);
+  }
+
+  @override
+  Future<void> guardarAdjuntoCopia(String nombre, Uint8List bytes) async {
+    if (!_nombreAdjuntoValido(nombre)) throw ArgumentError.value(nombre, 'nombre');
+    await guardarBinario(nombre, bytes);
+  }
 
   /// Escribe [datos] cifrados (AES-256-GCM con la clave del dispositivo) en
   /// [f] de forma atómica. Formato: nonce (12 B) + mac (16 B) + cifrado.
