@@ -133,8 +133,9 @@ class ServicioCopias {
     final adjuntos = <String, String>{};
     final almacenaAdjuntos = almacen;
     if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
-      for (final n in await almacenaAdjuntos.nombresAdjuntosCopia()) {
-        final bytes = await almacenaAdjuntos.leerAdjuntoCopia(n);
+      final proveedor = almacenaAdjuntos as AlmacenAdjuntosCopia;
+      for (final n in await proveedor.nombresAdjuntosCopia()) {
+        final bytes = await proveedor.leerAdjuntoCopia(n);
         if (bytes == null) throw StateError('No se pudo leer el adjunto "$n"; copia cancelada.');
         adjuntos[n] = base64Encode(bytes);
       }
@@ -233,8 +234,9 @@ class ServicioCopias {
     }
     // Primero escribir originales para evitar fichas restauradas con su PDF ausente.
     if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+      final destinoAdjuntos = almacenaAdjuntos as AlmacenAdjuntosCopia;
       for (final e in c.adjuntos.entries) {
-        await almacenaAdjuntos.guardarAdjuntoCopia(e.key, e.value);
+        await destinoAdjuntos.guardarAdjuntoCopia(e.key, e.value);
       }
     }
     for (final e in c.documentos.entries) {
