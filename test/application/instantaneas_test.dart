@@ -7,6 +7,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/application/copias/instantaneas.dart';
 import 'package:nutriapp/application/copias/servicio_copias.dart';
 
+class _AlmacenAdjuntosMemoria extends AlmacenDocumentosMemoria implements AlmacenAdjuntosCopia {
+  final Map<String, Uint8List> adjuntos = {};
+
+  @override
+  Future<List<String>> nombresAdjuntosCopia() async => adjuntos.keys.toList()..sort();
+
+  @override
+  Future<Uint8List?> leerAdjuntoCopia(String nombre) async => adjuntos[nombre];
+
+  @override
+  Future<void> guardarAdjuntoCopia(String nombre, Uint8List bytes) async =>
+      adjuntos[nombre] = Uint8List.fromList(bytes);
+}
+
 void main() {
   late AlmacenDocumentosMemoria datos;
   late AlmacenInstantaneasMemoria destino;
@@ -81,6 +95,24 @@ void main() {
     expect((await s.contenido(l.first.id))!['perfil'], {'peso': 1.0});
   });
 
+
+  test('instantánea conserva y restaura originales binarios junto con sus fichas', () async {
+    final datosConAdjuntos = _AlmacenAdjuntosMemoria();
+    await datosConAdjuntos.guardar('clinico', {'documentos': [{'id': 'doc-1'}]});
+    final original = Uint8List.fromList(List<int>.generate(4096, (i) => (i * 3) % 256));
+    await datosConAdjuntos.guardarAdjuntoCopia('clinico_original_doc-1', original);
+    final destinoLocal = AlmacenInstantaneasMemoria();
+    final servicio = ServicioInstantaneas(
+        datos: datosConAdjuntos, destino: destinoLocal, reloj: () => ahora);
+    final i = await servicio.crear();
+    expect(i.verificada, isTrue);
+    expect(i.documentos, ['clinico']);
+    await datosConAdjuntos.guardarAdjuntoCopia(
+        'clinico_original_doc-1', Uint8List.fromList([1, 2, 3]));
+    await servicio.restaurar(i.id);
+    expect(datosConAdjuntos.adjuntos['clinico_original_doc-1'], original);
+    expect(await servicio.verificar(i.id), isTrue);
+  });
   test('copia diaria: una sola por día', () async {
     expect(await s.diariaSiToca(), isNotNull);
     ahora = ahora.add(const Duration(hours: 5));

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/application/copias/servicio_copias.dart';
@@ -41,6 +42,8 @@ void main() {
     await serv.generar(noviembre2026()); // versión 2
     await RepositorioMarcasCompraCifrado(a).guardar('S1', {'pollo_pechuga', 'avena'});
     await a.guardar('dato_futuro', {'cualquier': 'cosa', 'n': 42});
+    final originalClinico = Uint8List.fromList(List<int>.generate(8192, (i) => i % 251));
+    await a.guardarBinario('clinico_original_adjunto-test', originalClinico);
 
     final canal = CanalCopiasFalso();
     final copiasA = copiasPrueba(a, canal);
@@ -74,6 +77,7 @@ void main() {
     expect(await RepositorioMarcasCompraCifrado(b).cargar('S1'),
         {'pollo_pechuga', 'avena'});
     expect(await b.leer('dato_futuro'), {'cualquier': 'cosa', 'n': 42});
+    expect(await b.leerBinario('clinico_original_adjunto-test'), originalClinico);
   });
 
   test('contraseña incorrecta, archivo alterado o ajeno: no se restaura nada',

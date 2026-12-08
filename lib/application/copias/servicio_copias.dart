@@ -13,6 +13,13 @@ abstract interface class AlmacenDocumentos {
   Future<void> guardar(String nombre, Map<String, Object?> datos);
 }
 
+/// Adjunto binario separado del almacén de documentos JSON.
+abstract interface class AlmacenAdjuntosCopia {
+  Future<List<String>> nombresAdjuntosCopia();
+  Future<Uint8List?> leerAdjuntoCopia(String nombre);
+  Future<void> guardarAdjuntoCopia(String nombre, Uint8List bytes);
+}
+
 class AlmacenDocumentosMemoria implements AlmacenDocumentos {
   final Map<String, Map<String, Object?>> documentos = {};
 
@@ -56,9 +63,10 @@ abstract interface class CanalCopias {
 }
 
 class ContenidoCopia {
-  const ContenidoCopia(this.creada, this.documentos);
+  const ContenidoCopia(this.creada, this.documentos, {this.adjuntos = const {}});
   final DateTime creada;
   final Map<String, Map<String, Object?>> documentos;
+  final Map<String, Uint8List> adjuntos;
 }
 
 /// Copias de seguridad cifradas de TODOS los datos del usuario.
@@ -82,7 +90,7 @@ class ServicioCopias {
   static const minimoContrasena = 8;
   static const diasRecordatorio = 30;
   static const _meta = 'meta_copias';
-  static const _formato = 1;
+  static const _formato = 2;
 
   Future<DateTime?> ultimaCopia() async {
     final m = await almacen.leer(_meta);
@@ -116,17 +124,27 @@ class ServicioCopias {
     return 'NUTRIAPP_COPIA_${f.year}-${d(f.month)}-${d(f.day)}_${d(f.hour)}${d(f.minute)}.nutriapp';
   }
 
-  /// Crea la copia cifrada con todos los documentos.
+  /// Formato 2 incluye también los originales binarios; abrir() admite v1.
   Future<Uint8List> crear(String contrasena) async {
     final documentos = <String, Object?>{};
     for (final n in await _datos()) {
       documentos[n] = await almacen.leer(n);
+    }
+    final adjuntos = <String, String>{};
+    final almacenaAdjuntos = almacen;
+    if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+      for (final n in await almacenaAdjuntos.nombresAdjuntosCopia()) {
+        final bytes = await almacenaAdjuntos.leerAdjuntoCopia(n);
+        if (bytes == null) throw StateError('No se pudo leer el adjunto "$n"; copia cancelada.');
+        adjuntos[n] = base64Encode(bytes);
+      }
     }
     final claro = utf8.encode(jsonEncode({
       'app': 'NUTRIAPP',
       'formato': _formato,
       'creada': reloj().toIso8601String(),
       'documentos': documentos,
+      'adjuntos': adjuntos,
     }));
     return cifrador.cifrar(claro, contrasena);
   }
@@ -137,7 +155,13 @@ class ServicioCopias {
     final bytes = await crear(contrasena);
     final prueba = await abrir(bytes, contrasena);
     final total = (await _datos()).length;
-    if (!prueba.esValido || prueba.valor!.documentos.length != total) {
+    final actualesAdjuntos = almacen is AlmacenAdjuntosCopia
+        ? await (almacen as AlmacenAdjuntosCopia).nombresAdjuntosCopia()
+        : const <String>[];
+    if (!prueba.esValido ||
+        prueba.valor!.documentos.length != total ||
+        prueba.valor!.adjuntos.length != actualesAdjuntos.length ||
+        !prueba.valor!.adjuntos.keys.toSet().containsAll(actualesAdjuntos)) {
       return const Resultado.error([
         ErrorValidacion('copia', 'La verificación de la copia ha fallado.'),
       ]);
@@ -164,7 +188,29 @@ class ServicioCopias {
           if (e.value is Map)
             e.key as String: (e.value as Map).cast<String, Object?>(),
       };
-      return Resultado.ok(ContenidoCopia(DateTime.parse(j['creada'] as String), docs));
+      final rawAdjuntos = j['adjuntos'];
+      if (rawAdjuntos != null && rawAdjuntos is! Map) {
+        throw const CopiaNoValida('La sección de adjuntos no es válida.');
+      }
+      final adjuntos = <String, Uint8List>{};
+      if (rawAdjuntos is Map) {
+        for (final e in rawAdjuntos.entries) {
+          if (e.key is! String || e.value is! String) {
+            throw const CopiaNoValida('Un adjunto de la copia no es válido.');
+          }
+          final nombre = e.key as String;
+          if (!RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(nombre) || nombre == '.' || nombre == '..') {
+            throw const CopiaNoValida('El nombre de un adjunto no es válido.');
+          }
+          try {
+            adjuntos[nombre] = Uint8List.fromList(base64Decode(e.value as String));
+          } on FormatException {
+            throw const CopiaNoValida('Los bytes de un adjunto están dañados.');
+          }
+        }
+      }
+      return Resultado.ok(ContenidoCopia(
+          DateTime.parse(j['creada'] as String), docs, adjuntos: adjuntos));
     } on ContrasenaIncorrecta {
       return const Resultado.error([
         ErrorValidacion('contrasena', 'Contraseña incorrecta o archivo alterado.'),
@@ -181,6 +227,16 @@ class ServicioCopias {
   /// Restaura todos los documentos de la copia (se vuelven a cifrar con la
   /// clave de este dispositivo). Devuelve cuántos se han restaurado.
   Future<int> restaurar(ContenidoCopia c) async {
+    final almacenaAdjuntos = almacen;
+    if (c.adjuntos.isNotEmpty && almacenaAdjuntos is! AlmacenAdjuntosCopia) {
+      throw StateError('Este almacén no permite restaurar los adjuntos de la copia.');
+    }
+    // Primero escribir originales para evitar fichas restauradas con su PDF ausente.
+    if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+      for (final e in c.adjuntos.entries) {
+        await almacenaAdjuntos.guardarAdjuntoCopia(e.key, e.value);
+      }
+    }
     for (final e in c.documentos.entries) {
       await almacen.guardar(e.key, e.value);
     }

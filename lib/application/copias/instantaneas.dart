@@ -165,6 +165,8 @@ class ServicioInstantaneas {
   static const diasCompletos = 30;
   static const mesesMensuales = 12;
   static const _estado = 'estado_instantaneas';
+  static const _prefijoAdjunto = '__nutriapp_adjunto_original__:';
+
 
   /// Documentos internos que no forman parte de los datos del usuario.
   static const internos = {'meta_copias', _estado};
@@ -206,6 +208,14 @@ class ServicioInstantaneas {
         if (internos.contains(n)) continue;
         docs[n] = await datos.leer(n);
       }
+      final almacenaAdjuntos = datos;
+      if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+        for (final n in await almacenaAdjuntos.nombresAdjuntosCopia()) {
+          final bytes = await almacenaAdjuntos.leerAdjuntoCopia(n);
+          if (bytes == null) throw StateError('No se pudo leer el adjunto "$n"; instantánea cancelada.');
+          docs[_prefijoAdjunto + n] = {'base64': base64Encode(bytes)};
+        }
+      }
       final creada = ahora.toIso8601String();
       final (comprimido, huella) = await _ejecutar(() => _empaquetar(docs, creada));
       var id = _id(ahora);
@@ -220,7 +230,7 @@ class ServicioInstantaneas {
         id: id,
         creada: ahora,
         sha256: huella,
-        documentos: docs.keys.toList()..sort(),
+        documentos: docs.keys.where((n) => !n.startsWith(_prefijoAdjunto)).toList()..sort(),
         bytes: comprimido.length,
         motivo: motivo,
         verificada: verificada,
@@ -291,10 +301,30 @@ class ServicioInstantaneas {
     final docs = await contenido(id);
     if (docs == null) throw StateError('La instantánea no existe o está dañada.');
     await crear(motivo: 'antes_restaurar');
+    final almacenaAdjuntos = datos;
+    final adjuntos = <MapEntry<String, Uint8List>>[];
+    final documentos = <MapEntry<String, Map<String, Object?>> >[];
     for (final e in docs.entries) {
+      if (e.key.startsWith(_prefijoAdjunto)) {
+        if (almacenaAdjuntos is! AlmacenAdjuntosCopia) {
+          throw StateError('Este almacén no permite restaurar adjuntos de la instantánea.');
+        }
+        final encoded = e.value['base64'];
+        if (encoded is! String) throw StateError('Un adjunto de la instantánea no es válido.');
+        adjuntos.add(MapEntry(e.key.substring(_prefijoAdjunto.length), Uint8List.fromList(base64Decode(encoded))));
+      } else {
+        documentos.add(e);
+      }
+    }
+    if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+      for (final e in adjuntos) {
+        await almacenaAdjuntos.guardarAdjuntoCopia(e.key, e.value);
+      }
+    }
+    for (final e in documentos) {
       await datos.guardar(e.key, e.value);
     }
-    return docs.length;
+    return documentos.length;
   }
 
   /// Retención: todo lo de los últimos 30 días; después, la más reciente de

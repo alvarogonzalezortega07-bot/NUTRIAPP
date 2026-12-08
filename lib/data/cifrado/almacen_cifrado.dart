@@ -58,7 +58,7 @@ class ClaveNoDisponible implements Exception {
 ///   la nube está cifrada de extremo a extremo con el bloqueo de pantalla
 ///   (reglas `clientSideEncryption`), y en un dispositivo nuevo se recupera
 ///   sola, sin contraseña ni ninguna acción del usuario.
-class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios {
+class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, GestorClave, RegistroCambios {
   AlmacenCifrado({
     required this.clave,
     required this.directorio,
@@ -393,6 +393,32 @@ class AlmacenCifrado implements AlmacenDocumentos, GestorClave, RegistroCambios 
       escribirBinarioEn(await _archivoBinario(nombre), datos);
 
   Future<Uint8List?> leerBinario(String nombre) async => leerBinarioDe(await _archivoBinario(nombre));
+
+  @override
+  Future<List<String>> nombresAdjuntosCopia() async {
+    final dir = Directory((await directorio()).path + Platform.pathSeparator + 'originales');
+    if (!await dir.exists()) return const [];
+    return [
+      await for (final e in dir.list())
+        if (e is File && e.path.endsWith('.bin'))
+          e.uri.pathSegments.last.substring(0, e.uri.pathSegments.last.length - 4),
+    ]..sort();
+  }
+
+  static bool _nombreAdjuntoValido(String nombre) =>
+      RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(nombre) && nombre != '.' && nombre != '..';
+
+  @override
+  Future<Uint8List?> leerAdjuntoCopia(String nombre) async {
+    if (!_nombreAdjuntoValido(nombre)) throw ArgumentError.value(nombre, 'nombre');
+    return leerBinario(nombre);
+  }
+
+  @override
+  Future<void> guardarAdjuntoCopia(String nombre, Uint8List bytes) async {
+    if (!_nombreAdjuntoValido(nombre)) throw ArgumentError.value(nombre, 'nombre');
+    await guardarBinario(nombre, bytes);
+  }
 
   /// Escribe [datos] cifrados (AES-256-GCM con la clave del dispositivo) en
   /// [f] de forma atómica. Formato: nonce (12 B) + mac (16 B) + cifrado.
