@@ -15,8 +15,8 @@ class AmbitoAsistente extends InheritedWidget {
   bool updateShouldNotify(AmbitoAsistente old) => old.servicio != servicio;
 }
 
-/// Comentario breve de Gemma sobre datos ya calculados por el motor. Si la
-/// IA no está lista, no muestra nada (sin avisos ni recuadros vacíos).
+/// Comentario breve y opcional de Gemma sobre datos ya calculados por el motor.
+/// Construir o mostrar la pantalla no activa la IA: el usuario debe solicitarlo.
 class ComentarioIa extends StatefulWidget {
   const ComentarioIa({super.key, required this.clave, required this.instruccion});
 
@@ -28,29 +28,50 @@ class ComentarioIa extends StatefulWidget {
 }
 
 class _ComentarioIaState extends State<ComentarioIa> {
+  bool _solicitado = false;
   Future<String?>? _texto;
-  String? _clave;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _cargar();
-  }
 
   @override
   void didUpdateWidget(ComentarioIa old) {
     super.didUpdateWidget(old);
-    if (old.clave != widget.clave) _cargar();
+    if (old.clave != widget.clave || old.instruccion != widget.instruccion) {
+      _texto = null;
+      _solicitado = false;
+    }
   }
 
-  void _cargar() {
-    if (_clave == widget.clave && _texto != null) return;
-    _clave = widget.clave;
-    _texto = AmbitoAsistente.de(context)?.comentar(widget.clave, widget.instruccion);
+  void _consultar() {
+    if (_solicitado) return;
+    final servicio = AmbitoAsistente.de(context);
+    if (servicio == null) return;
+    setState(() {
+      _solicitado = true;
+      _texto = servicio.comentar(widget.clave, widget.instruccion);
+    });
+  }
+
+  void _reintentar() {
+    final servicio = AmbitoAsistente.de(context);
+    if (servicio == null) return;
+    setState(() {
+      _solicitado = true;
+      _texto = servicio.comentar(widget.clave, widget.instruccion);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    if (!_solicitado) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          key: Key('consultar_ia_${widget.clave}'),
+          onPressed: _consultar,
+          icon: const Icon(Icons.auto_awesome_rounded),
+          label: const Text('Consultar a Gemma'),
+        ),
+      );
+    }
     final f = _texto;
     if (f == null) return const SizedBox.shrink();
     return FutureBuilder<String?>(
@@ -64,7 +85,20 @@ class _ComentarioIaState extends State<ComentarioIa> {
           );
         }
         final t = s.data;
-        if (t == null) return const SizedBox.shrink();
+        if (t == null) {
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Flexible(
+                child: Text('Gemma no está disponible ahora.'),
+              ),
+              TextButton(
+                onPressed: _reintentar,
+                child: const Text('Reintentar'),
+              ),
+            ]),
+          );
+        }
         return Padding(
           key: Key('comentario_ia_${widget.clave}'),
           padding: const EdgeInsets.symmetric(vertical: 8),
