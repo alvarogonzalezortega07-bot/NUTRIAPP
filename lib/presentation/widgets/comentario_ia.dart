@@ -15,8 +15,8 @@ class AmbitoAsistente extends InheritedWidget {
   bool updateShouldNotify(AmbitoAsistente old) => old.servicio != servicio;
 }
 
-/// Comentario breve de Gemma sobre datos ya calculados por el motor. Si la
-/// IA no está lista, no muestra nada (sin avisos ni recuadros vacíos).
+/// Comentario breve y opcional de Gemma sobre datos ya calculados por el motor.
+/// Construir o mostrar la pantalla no activa la IA: el usuario debe solicitarlo.
 class ComentarioIa extends StatefulWidget {
   const ComentarioIa({super.key, required this.clave, required this.instruccion});
 
@@ -28,18 +28,13 @@ class ComentarioIa extends StatefulWidget {
 }
 
 class _ComentarioIaState extends State<ComentarioIa> {
-  Future<String?>? _texto;
-  String? _clave;
-
   bool _solicitado = false;
   Future<String?>? _texto;
-  String? _clave;
 
   @override
   void didUpdateWidget(ComentarioIa old) {
     super.didUpdateWidget(old);
     if (old.clave != widget.clave || old.instruccion != widget.instruccion) {
-      _clave = null;
       _texto = null;
       _solicitado = false;
     }
@@ -51,7 +46,6 @@ class _ComentarioIaState extends State<ComentarioIa> {
     if (servicio == null) return;
     setState(() {
       _solicitado = true;
-      _clave = widget.clave;
       _texto = servicio.comentar(widget.clave, widget.instruccion);
     });
   }
