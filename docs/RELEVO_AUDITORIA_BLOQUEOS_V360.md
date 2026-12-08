@@ -1,5 +1,16 @@
 # Relevo técnico NUTRIAPP: bloqueo de publicación 0.1.360
 
+## Estado más reciente — 8 de diciembre de 2026
+
+**Corrección P0 de cobertura de adjuntos integrada** en main mediante commit `a19d45fb60a68e5088a5711274b5b16055921f17` (PR #26, con tipado corregido en PR #27). Las copias cifradas formato 2 incluyen adjuntos binarios y `abrir()` mantiene compatibilidad con formato 1; las snapshots incorporan bytes en el contenido cuya SHA-256 se valida. La restauración escribe originales primero y fichas después.
+
+**CI 48055310519: éxito** sobre el commit indicado. Análisis estático, pruebas Flutter, capturas y compilación web pasaron; APK, firma y manifiesto quedaron omitidos porque no se pidió publicación binaria en ese commit. Pruebas nuevas: copia cifrada entre dispositivos que conserva PDF binario y snapshot que restaura bytes originales.
+
+**Riesgo residual P1:** restauración manual y snapshot siguen siendo escrituras secuenciales, no transaccionales. Los bytes se materializan en JSON/base64 y en memoria; falta medir adjuntos grandes en dispositivo y diseñar streaming o límites si las pruebas revelan presión de RAM. El arreglo de cobertura no autoriza a declarar recuperación atómica.
+
+La numeración de release pública/internal sigue por reconciliar (v0.1.87 frente a canal anterior 0.1.359/actual). No emitir una release APK hasta reconciliar manifiesto, commit y hashes. Las pruebas físicas de Gemma, temperatura, proceso en segundo plano, Spotify/WhatsApp y actualización conservando datos siguen pendientes. Firebase continúa fuera de alcance por instrucción expresa.
+
+
 **Fecha de revisión:** 8 de diciembre de 2026  
 **Versión estable de referencia:** 0.1.359 (actual)  
 **Repositorio:** alvarogonzalezortega07-bot/NUTRIAPP  
@@ -61,7 +72,7 @@ El protocolo maestro de 1.572 líneas fue leído completo. Estado contra sus cri
 | Análisis de documentos y segundo plano | 🟡 Parcial | Checkpoints del flujo clínico presentes; muerte del proceso y continuidad del análisis no están demostradas. |
 | «Generar dieta» con todas las pestañas | 🔴 Pendiente | El generador actual es determinista y no consume contexto agregado de IA. Requiere implementación y validación nutricional independiente. |
 | Guardado local cifrado | 🟡 Parcial | Escrituras de documento atómicas y retención de versiones comprobadas en código; probar cierres forzosos/migraciones en dispositivo. |
-| Copias manuales e instantáneas | 🔴 P0 | Los adjuntos binarios originales quedan fuera; restauración secuencial no transaccional. |
+| Copias manuales e instantáneas | 🟡 P1 residual | La omisión de adjuntos se corrigió en commit a19d45f y la CI pasó; la restauración sigue secuencial y falta probar PDFs grandes en móvil. |
 | Offline y sincronización Firebase/nube | ⚪ Pendiente por instrucción | Firebase queda expresamente fuera de esta entrega; no afirmar sincronización en nube fiable. |
 | Apple / retirada segura | ⚪ No auditado integralmente | Verificar integraciones, dependencias y migración antes de cualquier retirada; no borrar autenticación/datos a ciegas. |
 | Pruebas de estrés 5–120 min y coexistencia | ⚪ No ejecutadas | Requiere dispositivo físico y capturar métricas; no declarar un 95% de confianza sin estos datos. |
@@ -70,9 +81,9 @@ El protocolo maestro de 1.572 líneas fue leído completo. Estado contra sus cri
 
 ## Próxima secuencia de trabajo (bloqueante)
 
-1. Implementar cobertura de adjuntos y compatibilidad de formatos antiguos.
-2. Implementar recuperación idempotente y protegida ante interrupción para importación/restauración.
-3. Crear pruebas de regresión de copias/snapshots y adjuntos; ejecutar flutter analyze y suite en CI.
+1. ✅ Incluir adjuntos en copias/snapshots y conservar lectura del formato antiguo; CI verde en 48055310519.
+2. Implementar recuperación idempotente/protegida ante interrupción y evaluar streaming para PDFs grandes.
+3. ✅ Pruebas de regresión de adjuntos ejecutadas en CI; ampliar con fallo a mitad de restauración y cargas grandes.
 4. Auditar puntos de activación de Gemma, agregar contexto multi-pestaña y validación independiente a «Generar dieta» sin ejecutar IA en navegación.
 5. Validar runtime y documentos en Android físico; medir temperatura, RAM, latencias y coexistencia.
 6. Ejecutar actualización sobre instalación con datos sintéticos, restauración limpia y comprobación de firma/hash.
@@ -84,7 +95,7 @@ Antes de editar:
 
 1. Sincronizar main y leer este archivo junto a docs/AUDITORIA_INTEGRAL_V359.md y docs/ESTADO_RELEVO_ACTUAL.md.
 2. Revisar cambios recientes y PR abiertos; crear rama desde el SHA actual, sin reescribir historial ni tocar datos de usuarios.
-3. Resolver primero el P0 de adjuntos. Mantener lectura/restauración de copias anteriores con formato 1.
+3. P0 de cobertura de adjuntos ya corregido en a19d45f; mantener lectura/restauración de copias anteriores con formato 1. Resolver el P1 de restauración secuencial antes de declarar recuperación íntegra.
 4. Añadir pruebas de regresión que demuestren que restaurar una copia incluye bytes originales y metadatos, y que un fallo no deja una recuperación silenciosamente parcial.
 5. No tocar Firebase, credenciales ni datos de producción.
 6. No publicar mientras persista el P0 o falte una comprobación crítica de la restauración. No afirmar funcionamiento térmico/Gemma de Android a partir de CI Linux.
