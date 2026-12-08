@@ -93,3 +93,9 @@ Antes de editar:
 ## Limitaciones y nivel de confianza
 
 La inspección de código confirma la omisión de adjuntos en ambos formatos de backup. No se pudo ejecutar Flutter/Dart, CI nuevo ni prueba sobre teléfono desde esta ejecución; por tanto, no hay base para declarar la reparación ni para asignar el 95% de fiabilidad solicitado. El riesgo de publicar con el defecto confirmado es mayor que el beneficio de emitir un número de versión nuevo sin la corrección.
+
+## Hallazgo adicional: numeración pública e interna por reconciliar
+
+En la consulta de GitHub API realizada el 8 de diciembre de 2026, la lista de releases públicas devolvió como versión más reciente etiquetada **v0.1.87** (publicada el 27 de noviembre de 2026). El registro operativo de la auditoría anterior identifica el canal de actualización para la instalación como **0.1.359 / actual**. No se debe tratar esto automáticamente como una única versión: puede haber numeración de canal/build diferente, pero no se verificó aquí el manifiesto remoto del canal interno ni la versión instalada.
+
+Antes de la próxima publicación, reconciliar el tag/release público, el commit objetivo, versionName/versionCode, el manifiesto de actualización y el APK que recibe el móvil. El release público v0.1.87 no prueba que ese sea el binario más reciente distribuido por el canal actual; el dato del canal interno tampoco prueba la release pública. Mantener el gate de publicación bloqueado hasta documentar ambas referencias con sus hashes y correspondencia de commit.
