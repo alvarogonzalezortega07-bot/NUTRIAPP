@@ -108,3 +108,18 @@ Este resultado **no valida** el modelo E4B real (descarga aprox. 3,66 GB, hash o
 - La caída del emulador GitHub y la caída/desconexión del entorno local de Codex son eventos distintos. El runner Linux alternativo completó correctamente y evitó depender de ADB para verificar el archivo.
 
 Evidencia: [workflow de verificación real](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47930783073) · [E2E Android cancelado](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/47789544799) · [resultado del E2E](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md) · [PR #20](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/pull/20).
+
+
+## Relevo confirmado — v0.1.359 (8 de diciembre de 2026)
+
+- **Producción vigente:** NUTRIAPP 0.1.359, build 359, release fija `actual`.
+- **Código/commit de producción:** `main` SHA `51ac57780dfae54252d0435dd1d0249cd62687ad`, integrado desde PR #22.
+- **CI producción:** run `48045855469` (run 377), correcto: análisis, suite Flutter, capturas, web, APK, firma, manifiesto y publicación.
+- **APK:** 128.674.698 bytes; SHA-256 `3503efab470f1d2b667328dd238007bedca2672975f68e6473be5809149c81ad`; certificado SHA-256 `265fc82d6e136dbe128da033e7ad0d511e38cd1a5e8abaeb60d4e3d00ddd818c`.
+- **Verificación cruzada:** el artefacto `nutriapp-apk-0.1.359` del run 377 contiene una APK del mismo tamaño y SHA-256 que el asset de la release; digest de GitHub API y SHA del manifiesto coinciden. El hash del JSON coincide con el asset `version.json`.
+- **Gemma:** revisión declarada `2eee7ac325f20eb8c9ac1d0e972f7c84663062da`; runtime `flutter_edge_ai_litertlm@1.23.1`. PR #22 hace explícitos los comentarios IA en dieta/evolución, añade un reintento real y dos pruebas widget. No modifica el motor documental ni los almacenes.
+- **Resultados de CI exactos de la revisión:** run PR `48044475638` y validación `48044475625`, ambos correctos después de reparar la prueba del reintento.
+- **Pendientes críticos:** inferencia E4B real en Android; medición térmica y uso prolongado/Spotify/WhatsApp en teléfono; actualización conservando datos en móvil; continuidad de documentos después de que Android mate el proceso; restauración interrumpida; pruebas anonimizadas con documentos extensos; módulos y orientación en equipo físico.
+- **Firebase/sync nube:** expresamente fuera del trabajo de esta iteración, por indicación del usuario. La aplicación no debe describirse como sincronizando perfiles o informes médicos en nube.
+- **Alcance del PR:** rama `chatgpt/ia-explicita-20261208`; archivos `lib/presentation/widgets/comentario_ia.dart` y `test/presentation/comentario_ia_test.dart`. PR #22 integrado por squash. El primer test de reintento falló porque el botón solo volvía a mostrar la consulta; se corrigió para lanzar directamente una segunda inferencia, y la suite final pasó.
+- **Reporte detallado:** `docs/AUDITORIA_INTEGRAL_V359.md` (incluye estado por las 9 áreas, evidencia, límites y checklist de lo pendiente).
