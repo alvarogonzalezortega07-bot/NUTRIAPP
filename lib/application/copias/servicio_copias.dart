@@ -199,40 +199,7 @@ class ServicioCopias {
             throw const CopiaNoValida('Un adjunto de la copia no es válido.');
           }
           final nombre = e.key as String;
-          if (!RegExp(r'^[A-Za-z0-9._-]+
-    } on ContrasenaIncorrecta {
-      return const Resultado.error([
-        ErrorValidacion('contrasena', 'Contraseña incorrecta o archivo alterado.'),
-      ]);
-    } on CopiaNoValida catch (e) {
-      return Resultado.error([ErrorValidacion('copia', e.motivo)]);
-    } on FormatException {
-      return const Resultado.error([
-        ErrorValidacion('copia', 'El archivo no es una copia de NUTRIAPP.'),
-      ]);
-    }
-  }
-
-  /// Restaura todos los documentos de la copia (se vuelven a cifrar con la
-  /// clave de este dispositivo). Devuelve cuántos se han restaurado.
-  Future<int> restaurar(ContenidoCopia c) async {
-    final almacenaAdjuntos = almacen;
-    if (c.adjuntos.isNotEmpty && almacenaAdjuntos is! AlmacenAdjuntosCopia) {
-      throw StateError('Este almacén no permite restaurar los adjuntos de la copia.');
-    }
-    // Primero escribir originales para evitar fichas restauradas con su PDF ausente.
-    if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
-      for (final e in c.adjuntos.entries) {
-        await almacenaAdjuntos.guardarAdjuntoCopia(e.key, e.value);
-      }
-    }
-    for (final e in c.documentos.entries) {
-      await almacen.guardar(e.key, e.value);
-    }
-    return c.documentos.length;
-  }
-}
-).hasMatch(nombre) || nombre == '.' || nombre == '..') {
+          if (!RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(nombre) || nombre == '.' || nombre == '..') {
             throw const CopiaNoValida('El nombre de un adjunto no es válido.');
           }
           try {
@@ -260,6 +227,16 @@ class ServicioCopias {
   /// Restaura todos los documentos de la copia (se vuelven a cifrar con la
   /// clave de este dispositivo). Devuelve cuántos se han restaurado.
   Future<int> restaurar(ContenidoCopia c) async {
+    final almacenaAdjuntos = almacen;
+    if (c.adjuntos.isNotEmpty && almacenaAdjuntos is! AlmacenAdjuntosCopia) {
+      throw StateError('Este almacén no permite restaurar los adjuntos de la copia.');
+    }
+    // Primero escribir originales para evitar fichas restauradas con su PDF ausente.
+    if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+      for (final e in c.adjuntos.entries) {
+        await almacenaAdjuntos.guardarAdjuntoCopia(e.key, e.value);
+      }
+    }
     for (final e in c.documentos.entries) {
       await almacen.guardar(e.key, e.value);
     }
