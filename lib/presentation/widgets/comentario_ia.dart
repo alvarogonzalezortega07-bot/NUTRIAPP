@@ -50,6 +50,13 @@ class _ComentarioIaState extends State<ComentarioIa> {
     });
   }
 
+  void _reintentar() {
+    setState(() {
+      _solicitado = false;
+      _texto = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_solicitado) {
@@ -77,9 +84,17 @@ class _ComentarioIaState extends State<ComentarioIa> {
         }
         final t = s.data;
         if (t == null) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 6),
-            child: Text('Gemma no está disponible. Puedes volver a intentarlo.'),
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Flexible(
+                child: Text('Gemma no está disponible ahora.'),
+              ),
+              TextButton(
+                onPressed: _reintentar,
+                child: const Text('Reintentar'),
+              ),
+            ]),
           );
         }
         return Padding(
