@@ -1,0 +1,8 @@
+Analyzing NUTRIAPP...                                           
+
+   info • Use a function declaration rather than a variable assignment to bind a function to a name. Try rewriting the closure assignment as a function declaration • lib/application/clinico/servicio_clinico.dart:549:21 • prefer_function_declarations_over_variables
+   info • Use interpolation to compose strings and values. Try using string interpolation to build the composite string • lib/data/cifrado/almacen_cifrado.dart:541:55 • prefer_interpolation_to_compose_strings
+   info • Use 'const' with the constructor to improve performance. Try adding the 'const' keyword to the constructor invocation • lib/presentation/widgets/portada/carpeta_holografica.dart:414:52 • prefer_const_constructors
+   info • Parameter 'p' could be a super parameter. Trying converting 'p' to a super parameter • test/widget_test.dart:784:3 • use_super_parameters
+
+4 issues found. (ran in 16.6s)

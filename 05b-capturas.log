@@ -1,0 +1,27 @@
+
+::group::✅ Passing tests
+✅ iconos de la barra inferior
+✅ iconos de carpeta
+✅ pantallas movil
+✅ pantallas tableta
+✅ portada 16x9
+✅ portada 18x9
+✅ portada 19-5x9
+✅ portada 20x9_xiaomi14
+✅ portada 4x3
+✅ portada 3x2
+✅ portada 16x10
+✅ portada h_16x9
+✅ portada h_18x9
+✅ portada h_20x9
+✅ portada h_4x3
+✅ portada h_3x2_pad6s
+✅ portada h_16x10
+✅ interiores movil
+✅ interiores muesca
+✅ interiores tableta_v
+✅ interiores tableta_h
+✅ interiores movil_h
+::endgroup::
+
+🎉 22 tests passed.
