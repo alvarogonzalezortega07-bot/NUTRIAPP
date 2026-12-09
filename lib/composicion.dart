@@ -212,6 +212,7 @@ Dependencias crearDependencias() {
     repoImc = RepositorioInterpretacionImcCifrado(almacen);
   }
   final motorIa = crearMotorIa();
+  final evolucion = ServicioEvolucion(mediciones: mediciones, perfiles: perfiles);
   final clinico = ServicioClinico(
     repositorio: clinicoRepo,
     conversor: const ConversorDocumentosSistema(),
@@ -227,6 +228,9 @@ Dependencias crearDependencias() {
       planes: planes,
       cargarBase: cargarBaseAlimentos,
       clinico: clinico.perfil,
+      iaLista: () async => (await motorIa.info()).modeloEnDispositivo,
+      interpretarConIa: motorIa.redactar,
+      evolucion: () async => (await evolucion.resumen()).$1,
       // El plan mensual se calcula en otro isolate: la interfaz no se congela.
       ejecutor: kIsWeb ? null : (trabajo) => Isolate.run(trabajo));
   return Dependencias(
@@ -243,7 +247,7 @@ Dependencias crearDependencias() {
         canal: const CanalCopiasSistema(),
         gestor: gestor),
     gestorClave: gestor,
-    evolucion: ServicioEvolucion(mediciones: mediciones, perfiles: perfiles),
+    evolucion: evolucion,
     hidratacion: ServicioHidratacion(repositorio: agua, perfiles: perfiles),
     clinico: clinico,
     asistente: ServicioAsistente(ia: motorIa, cache: cacheAsistente),

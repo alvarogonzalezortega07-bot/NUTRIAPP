@@ -17,6 +17,7 @@ class ParametrosDieta {
     required this.numeroComidas,
     this.alergenosExcluidos = const {},
     this.alimentosExcluidos = const {},
+    this.alimentosPreferidos = const {},
     this.alternativas = 4,
     this.personalizacion = const [],
   });
@@ -29,6 +30,7 @@ class ParametrosDieta {
   final int numeroComidas;
   final Set<Alergeno> alergenosExcluidos;
   final Set<String> alimentosExcluidos;
+  final Set<String> alimentosPreferidos;
   final int alternativas;
 }
 
@@ -277,7 +279,12 @@ class GeneradorDietas {
     final base = [
       for (final a in this.base.alimentos)
         if (a.roles.contains(rol) && _permitido(a, par)) a,
-    ]..sort((x, y) => x.id.compareTo(y.id));
+    ]..sort((x, y) {
+      final xp = par.alimentosPreferidos.contains(x.id);
+      final yp = par.alimentosPreferidos.contains(y.id);
+      if (xp != yp) return xp ? -1 : 1;
+      return x.id.compareTo(y.id);
+    });
     return [
       for (var ronda = 1; ronda <= 3; ronda++)
         for (final a in base)

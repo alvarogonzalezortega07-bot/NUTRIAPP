@@ -106,6 +106,44 @@ void main() {
         contains('no admitidos'));
   });
 
+  test('un fallo a mitad de restauración revierte el lote y conserva el estado anterior', () async {
+    final destino = _dispositivo(nuevaTablet);
+    await destino.guardar('a', {'valor': 'actual'});
+    await destino.guardar('falla', {'valor': 'actual'});
+    final copias = copiasPrueba(destino, CanalCopiasFalso());
+    final contenido = ContenidoCopia(DateTime(2026, 12, 9), {
+      'a': {'valor': 'copia'},
+      'falla': {'valor': Object()},
+    });
+
+    await expectLater(
+      copias.restaurar(contenido),
+      throwsA(isA<JsonUnsupportedObjectError>()),
+    );
+    expect(await destino.leer('a'), {'valor': 'actual'});
+    expect(await destino.leer('falla'), {'valor': 'actual'});
+  });
+
+  test('el siguiente arranque revierte una restauración interrumpida', () async {
+    final clave = AlmacenClaveMemoria();
+    final actual = AlmacenCifrado(clave: clave, directorio: () async => nuevaTablet);
+    await actual.guardar('perfil', {'valor': 'antes'});
+    final raiz = nuevaTablet.path;
+    final transaccion = Directory('$raiz/.restauracion_nutriapp')..createSync(recursive: true);
+    final destino = File('$raiz/perfil.cifrado');
+    await destino.copy('${transaccion.path}/original_0.bin');
+    await File('${transaccion.path}/journal.json').writeAsString(jsonEncode({
+      'entries': [
+        {'tipo': 'documento', 'nombre': 'perfil', 'existia': true, 'copia': 'original_0.bin'},
+      ],
+    }));
+    await destino.writeAsString('escritura incompleta', flush: true);
+
+    final trasReinicio = AlmacenCifrado(clave: clave, directorio: () async => nuevaTablet);
+    expect(await trasReinicio.leer('perfil'), {'valor': 'antes'});
+    expect(await transaccion.exists(), isFalse);
+  });
+
   test('cifrado por defecto: Argon2id con parámetros OWASP (19 MiB, t=2, p=1)',
       () async {
     const c = CifradorCopiasArgon2();

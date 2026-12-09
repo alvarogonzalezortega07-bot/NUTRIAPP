@@ -20,7 +20,15 @@ abstract interface class AlmacenAdjuntosCopia {
   Future<void> guardarAdjuntoCopia(String nombre, Uint8List bytes);
 }
 
-class AlmacenDocumentosMemoria implements AlmacenDocumentos {
+/// A storage adapter that can apply an entire restore as a recoverable unit.
+abstract interface class AlmacenRestauracionAtomica {
+  Future<void> restaurarAtomico({
+    required Map<String, Map<String, Object?>> documentos,
+    Map<String, Uint8List> adjuntos = const {},
+  });
+}
+
+class AlmacenDocumentosMemoria implements AlmacenDocumentos, AlmacenRestauracionAtomica {
   final Map<String, Map<String, Object?>> documentos = {};
 
   @override
@@ -32,6 +40,21 @@ class AlmacenDocumentosMemoria implements AlmacenDocumentos {
   @override
   Future<void> guardar(String nombre, Map<String, Object?> datos) async =>
       documentos[nombre] = jsonDecode(jsonEncode(datos)) as Map<String, Object?>;
+
+  @override
+  Future<void> restaurarAtomico({
+    required Map<String, Map<String, Object?>> documentos,
+    Map<String, Uint8List> adjuntos = const {},
+  }) async {
+    if (adjuntos.isNotEmpty) throw StateError('El almacén en memoria no admite adjuntos de restauración.');
+    final siguientes = Map<String, Map<String, Object?>>.from(this.documentos);
+    for (final entrada in documentos.entries) {
+      siguientes[entrada.key] = jsonDecode(jsonEncode(entrada.value)) as Map<String, Object?>;
+    }
+    this.documentos
+      ..clear()
+      ..addAll(siguientes);
+  }
 }
 
 /// Cifrado de la copia con contraseña del usuario (portátil entre
@@ -232,15 +255,21 @@ class ServicioCopias {
     if (c.adjuntos.isNotEmpty && almacenaAdjuntos is! AlmacenAdjuntosCopia) {
       throw StateError('Este almacén no permite restaurar los adjuntos de la copia.');
     }
-    // Primero escribir originales para evitar fichas restauradas con su PDF ausente.
-    if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
-      final destinoAdjuntos = almacenaAdjuntos as AlmacenAdjuntosCopia;
-      for (final e in c.adjuntos.entries) {
-        await destinoAdjuntos.guardarAdjuntoCopia(e.key, e.value);
+    final atomica = almacen;
+    if (atomica is AlmacenRestauracionAtomica) {
+      await (atomica as AlmacenRestauracionAtomica)
+          .restaurarAtomico(documentos: c.documentos, adjuntos: c.adjuntos);
+    } else {
+      // Fallback for external stores without a transaction journal.
+      if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+        for (final e in c.adjuntos.entries) {
+          await (almacenaAdjuntos as AlmacenAdjuntosCopia)
+              .guardarAdjuntoCopia(e.key, e.value);
+        }
       }
-    }
-    for (final e in c.documentos.entries) {
-      await almacen.guardar(e.key, e.value);
+      for (final e in c.documentos.entries) {
+        await almacen.guardar(e.key, e.value);
+      }
     }
     return c.documentos.length;
   }
