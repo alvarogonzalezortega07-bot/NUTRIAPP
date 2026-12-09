@@ -16,6 +16,22 @@ import '../apoyo.dart';
 AlmacenCifrado _dispositivo(Directory d) =>
     AlmacenCifrado(clave: AlmacenClaveMemoria(), directorio: () async => d);
 
+class _AlmacenConFalloDeRestauracion extends AlmacenCifrado {
+  _AlmacenConFalloDeRestauracion(Directory d)
+      : super(clave: AlmacenClaveMemoria(), directorio: () async => d);
+
+  bool fallarSiguiente = true;
+
+  @override
+  Future<void> guardar(String nombre, Map<String, Object?> datos) async {
+    if (nombre == 'falla' && fallarSiguiente) {
+      fallarSiguiente = false;
+      throw StateError('fallo de prueba durante la restauración');
+    }
+    await super.guardar(nombre, datos);
+  }
+}
+
 void main() {
   late Directory tablet;
   late Directory nuevaTablet;
@@ -104,6 +120,43 @@ void main() {
             .single
             .mensaje,
         contains('no admitidos'));
+  });
+
+  test('un fallo a mitad de restauración revierte el lote y conserva el estado anterior', () async {
+    final origen = _dispositivo(tablet);
+    await origen.guardar('a', {'valor': 'copia'});
+    await origen.guardar('falla', {'valor': 'copia'});
+    final bytes = await copiasPrueba(origen, CanalCopiasFalso()).crear('contraseña-segura');
+
+    final destino = _AlmacenConFalloDeRestauracion(nuevaTablet);
+    await destino.guardar('a', {'valor': 'actual'});
+    await destino.guardar('falla', {'valor': 'actual'});
+    final copias = copiasPrueba(destino, CanalCopiasFalso());
+    final contenido = (await copias.abrir(bytes, 'contraseña-segura')).valor!;
+
+    await expectLater(copias.restaurar(contenido), throwsStateError);
+    expect(await destino.leer('a'), {'valor': 'actual'});
+    expect(await destino.leer('falla'), {'valor': 'actual'});
+  });
+
+  test('el siguiente arranque revierte una restauración interrumpida', () async {
+    final clave = AlmacenClaveMemoria();
+    final actual = AlmacenCifrado(clave: clave, directorio: () async => nuevaTablet);
+    await actual.guardar('perfil', {'valor': 'antes'});
+    final raiz = nuevaTablet.path;
+    final transaccion = Directory('$raiz/.restauracion_nutriapp')..createSync(recursive: true);
+    final destino = File('$raiz/perfil.cifrado');
+    await destino.copy('${transaccion.path}/original_0.bin');
+    await File('${transaccion.path}/journal.json').writeAsString(jsonEncode({
+      'entries': [
+        {'tipo': 'documento', 'nombre': 'perfil', 'existia': true, 'copia': 'original_0.bin'},
+      ],
+    }));
+    await destino.writeAsString('escritura incompleta', flush: true);
+
+    final trasReinicio = AlmacenCifrado(clave: clave, directorio: () async => nuevaTablet);
+    expect(await trasReinicio.leer('perfil'), {'valor': 'antes'});
+    expect(await transaccion.exists(), isFalse);
   });
 
   test('cifrado por defecto: Argon2id con parámetros OWASP (19 MiB, t=2, p=1)',

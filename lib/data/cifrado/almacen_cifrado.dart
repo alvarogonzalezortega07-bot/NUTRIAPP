@@ -58,7 +58,7 @@ class ClaveNoDisponible implements Exception {
 ///   la nube está cifrada de extremo a extremo con el bloqueo de pantalla
 ///   (reglas `clientSideEncryption`), y en un dispositivo nuevo se recupera
 ///   sola, sin contraseña ni ninguna acción del usuario.
-class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, GestorClave, RegistroCambios {
+class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, AlmacenRestauracionAtomica, GestorClave, RegistroCambios {
   AlmacenCifrado({
     required this.clave,
     required this.directorio,
@@ -81,6 +81,110 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, GestorC
   static const _ext = '.cifrado';
   static const _respaldo = 'llave_respaldo.json';
   static const _auto = 'llave_auto.json';
+  static const _directorioTransaccion = '.restauracion_nutriapp';
+  bool _escribiendoRestauracion = false;
+
+  File _archivoTransaccion(Directory raiz, String nombre) =>
+      File('${raiz.path}${Platform.pathSeparator}$_directorioTransaccion${Platform.pathSeparator}$nombre');
+
+  /// Si Android terminó el proceso en medio de una restauración, revierte el
+  /// lote antes de permitir que cualquier repositorio lea los datos.
+  Future<void> _recuperarRestauracionPendiente() async {
+    if (_escribiendoRestauracion) return;
+    final raiz = await directorio();
+    final transaccion = Directory('${raiz.path}${Platform.pathSeparator}$_directorioTransaccion');
+    if (!await transaccion.exists()) return;
+    final manifiesto = _archivoTransaccion(raiz, 'journal.json');
+    if (!await manifiesto.exists()) {
+      await transaccion.delete(recursive: true);
+      return;
+    }
+    final datos = jsonDecode(await manifiesto.readAsString());
+    if (datos is! Map || datos['entries'] is! List) {
+      throw StateError('El diario de restauración está dañado; no se han modificado los datos.');
+    }
+    final entradas = (datos['entries'] as List).whereType<Map>().toList();
+    for (final entrada in entradas.reversed) {
+      final tipo = entrada['tipo'];
+      final nombre = entrada['nombre'];
+      final copiaNombre = entrada['copia'];
+      if (nombre is! String || !_nombreAdjuntoValido(nombre) ||
+          (tipo != 'documento' && tipo != 'adjunto') || copiaNombre is! String ||
+          !RegExp(r'^original_[0-9]+\.bin$').hasMatch(copiaNombre)) {
+        throw StateError('El diario de restauración contiene una ruta no válida.');
+      }
+      final destino = tipo == 'documento' ? await _archivo(nombre) : await _archivoBinario(nombre);
+      if (entrada['existia'] == true) {
+        final copia = _archivoTransaccion(raiz, copiaNombre);
+        if (!await copia.exists()) {
+          throw StateError('Falta una copia temporal de recuperación; se conserva el diario.');
+        }
+        await destino.parent.create(recursive: true);
+        final temporal = File('${destino.path}.rollback');
+        await copia.copy(temporal.path);
+        await temporal.rename(destino.path);
+      } else if (await destino.exists()) {
+        await destino.delete();
+      }
+      if (tipo == 'documento') _cache.remove(nombre);
+    }
+    await transaccion.delete(recursive: true);
+  }
+
+  @override
+  Future<void> restaurarAtomico({
+    required Map<String, Map<String, Object?>> documentos,
+    Map<String, Uint8List> adjuntos = const {},
+  }) async {
+    await _recuperarRestauracionPendiente();
+    for (final nombre in [...documentos.keys, ...adjuntos.keys]) {
+      if (!_nombreAdjuntoValido(nombre)) throw ArgumentError.value(nombre, 'nombre');
+    }
+    final raiz = await directorio();
+    final transaccion = Directory('${raiz.path}${Platform.pathSeparator}$_directorioTransaccion');
+    await transaccion.create(recursive: true);
+    final destinos = <(String, String, File)>[];
+    for (final nombre in documentos.keys) {
+      destinos.add(('documento', nombre, await _archivo(nombre)));
+    }
+    for (final nombre in adjuntos.keys) {
+      destinos.add(('adjunto', nombre, await _archivoBinario(nombre)));
+    }
+    final entradas = <Map<String, Object?>>[];
+    try {
+      for (var i = 0; i < destinos.length; i++) {
+        final (tipo, nombre, archivo) = destinos[i];
+        final existia = await archivo.exists();
+        final copiaNombre = 'original_$i.bin';
+        if (existia) await archivo.copy(_archivoTransaccion(raiz, copiaNombre).path);
+        entradas.add({'tipo': tipo, 'nombre': nombre, 'existia': existia, 'copia': copiaNombre});
+      }
+      final manifiesto = _archivoTransaccion(raiz, 'journal.json');
+      await manifiesto.writeAsString(jsonEncode({'entries': entradas}), flush: true);
+      _escribiendoRestauracion = true;
+      for (final e in documentos.entries) {
+        await guardar(e.key, e.value);
+      }
+      for (final e in adjuntos.entries) {
+        await guardarAdjuntoCopia(e.key, e.value);
+      }
+      // Removing the journal marks the commit before cleanup. If the process
+      // dies during cleanup, recovery removes the orphan directory only.
+      await manifiesto.delete();
+      await transaccion.delete(recursive: true);
+    } catch (_) {
+      if (await _archivoTransaccion(raiz, 'journal.json').exists()) {
+        _escribiendoRestauracion = false;
+        await _recuperarRestauracionPendiente();
+      } else if (await transaccion.exists()) {
+        await transaccion.delete(recursive: true);
+      }
+      rethrow;
+    } finally {
+      _escribiendoRestauracion = false;
+      _cache.clear();
+    }
+  }
 
   Future<bool> _hayDatos() async => (await nombres()).isNotEmpty;
 
@@ -178,6 +282,7 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, GestorC
   /// Nombres de todos los documentos guardados (para las copias).
   @override
   Future<List<String>> nombres() async {
+    await _recuperarRestauracionPendiente();
     final dir = await directorio();
     if (!await dir.exists()) return const [];
     const ext = _ext;
@@ -191,6 +296,7 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, GestorC
 
   @override
   Future<void> guardar(String nombre, Map<String, Object?> datos) async {
+    await _recuperarRestauracionPendiente();
     final k = await (await _obtenerClave()).extractBytes();
     _cache.remove(nombre);
     // Documentos grandes: cifrado en otro isolate (interfaz fluida).
@@ -346,6 +452,7 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, GestorC
   /// automáticamente la versión válida más reciente del historial.
   @override
   Future<Map<String, Object?>?> leer(String nombre) async {
+    await _recuperarRestauracionPendiente();
     final archivo = await _archivo(nombre);
     if (!await archivo.exists()) {
       _cache.remove(nombre);
@@ -375,6 +482,7 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, GestorC
   }
 
   Future<void> borrar(String nombre) async {
+    await _recuperarRestauracionPendiente();
     _cache.remove(nombre);
     final archivo = await _archivo(nombre);
     if (await archivo.exists()) await archivo.delete();
@@ -389,13 +497,19 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, GestorC
   /// Guarda un archivo grande (p. ej. el PDF original de un informe) cifrado
   /// con AES-256-GCM en un aislado, para no bloquear la interfaz. Formato:
   /// nonce (12 B) + mac (16 B) + datos cifrados.
-  Future<void> guardarBinario(String nombre, Uint8List datos) async =>
-      escribirBinarioEn(await _archivoBinario(nombre), datos);
+  Future<void> guardarBinario(String nombre, Uint8List datos) async {
+    await _recuperarRestauracionPendiente();
+    await escribirBinarioEn(await _archivoBinario(nombre), datos);
+  }
 
-  Future<Uint8List?> leerBinario(String nombre) async => leerBinarioDe(await _archivoBinario(nombre));
+  Future<Uint8List?> leerBinario(String nombre) async {
+    await _recuperarRestauracionPendiente();
+    return leerBinarioDe(await _archivoBinario(nombre));
+  }
 
   @override
   Future<List<String>> nombresAdjuntosCopia() async {
+    await _recuperarRestauracionPendiente();
     final dir = Directory((await directorio()).path + Platform.pathSeparator + 'originales');
     if (!await dir.exists()) return const [];
     return [
