@@ -147,8 +147,9 @@ class ServicioDietas {
       final fuentes = _normalizar(instrucciones.join(' '));
       final preferidas = _terminosValidados(json['preferir'], fuentes);
       final excluidas = _terminosValidados(json['excluir'], fuentes);
-      final preferir = _resolverAlimentos(preferidas, base);
-      final excluir = _resolverAlimentos(excluidas, base);
+      final directas = _preferenciasDirectas(instrucciones, base);
+      final excluir = {..._resolverAlimentos(excluidas, base), ...directas.excluir};
+      final preferir = _resolverAlimentos(preferidas, base).difference(excluir);
       return (preferir: preferir, excluir: excluir);
     } on Object {
       // Si Gemma falla, se conservan las preferencias que el catálogo local

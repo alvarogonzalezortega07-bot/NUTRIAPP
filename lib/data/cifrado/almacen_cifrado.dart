@@ -100,10 +100,10 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
       return;
     }
     final datos = jsonDecode(await manifiesto.readAsString());
-    if (datos is! Map || datos['entries'] is! List) {
+    if (datos is! Map<Object?, Object?> || datos['entries'] is! List) {
       throw StateError('El diario de restauración está dañado; no se han modificado los datos.');
     }
-    final entradas = (datos['entries'] as List).whereType<Map>().toList();
+    final entradas = (datos['entries'] as List).whereType<Map<Object?, Object?>>().toList();
     for (final entrada in entradas.reversed) {
       final tipo = entrada['tipo'];
       final nombre = entrada['nombre'];
