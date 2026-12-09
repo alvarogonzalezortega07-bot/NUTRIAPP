@@ -110,3 +110,41 @@ La inspección de código confirma la omisión de adjuntos en ambos formatos de 
 En la consulta de GitHub API realizada el 8 de diciembre de 2026, la lista de releases públicas devolvió como versión más reciente etiquetada **v0.1.87** (publicada el 27 de noviembre de 2026). El registro operativo de la auditoría anterior identifica el canal de actualización para la instalación como **0.1.359 / actual**. No se debe tratar esto automáticamente como una única versión: puede haber numeración de canal/build diferente, pero no se verificó aquí el manifiesto remoto del canal interno ni la versión instalada.
 
 Antes de la próxima publicación, reconciliar el tag/release público, el commit objetivo, versionName/versionCode, el manifiesto de actualización y el APK que recibe el móvil. El release público v0.1.87 no prueba que ese sea el binario más reciente distribuido por el canal actual; el dato del canal interno tampoco prueba la release pública. Mantener el gate de publicación bloqueado hasta documentar ambas referencias con sus hashes y correspondencia de commit.
+
+---
+
+## Revisión de continuidad — 9 de diciembre de 2026
+
+**Rama principal revisada:** main permanece en 2b19489bc0eb6c245e14ba08dd6b5e55034a74cf (último commit: actualización de documentación tras CI, 8 de diciembre, 12:05 UTC). No hay PR abiertos en el repositorio. La CI de ese commit concluyó correctamente en 48056037710; fue CI de documentación, no compiló una APK nueva. El commit de corrección de adjuntos a19d45fb60a68e5088a5711274b5b16055921f17 mantiene CI correcta en 48055310519.
+
+### Reconciliación de las dos distribuciones
+
+- **Canal interno de actualización actual:** la release existe y GitHub registra su actualización el 8 de diciembre a las 11:12:21 UTC. Su APK, subida a las 11:12:14 UTC, tiene tamaño 128.674.698 bytes y digest publicado sha256:3503efab470f1d2b667328dd238007bedca2672975f68e6473be5809149c81ad. El asset version.json tiene digest sha256:d0f175efea7d3e1a9766c1a8572253b5f807bb5e5ecfde1eb55237e2eb691058.
+- **Release pública de código:** la más reciente sigue siendo v0.1.87, publicada el 27 de noviembre. Su APK tiene tamaño 135.316.083 bytes y digest sha256:e0ea4a2f1ff7a8cbe114b41ba4d8d1b93abdbfa3d573451db879f165d542136a.
+- El asset del manifiesto del canal actual no pudo leerse como texto en esta revisión; por ello la versión interna, el commit asociado y su correspondencia con v0.1.87 quedan **sin confirmar**. pubspec.yaml contiene 0.1.0+1 como valor declarado, pero CI suministra explícitamente la versión de producción y el número de compilación; ese valor del archivo no identifica la APK instalada.
+- **Consecuencia temporal comprobada:** el asset APK de actual precede al commit que integró la corrección de adjuntos (3f778722, 11:58:26 UTC) y su corrección de tipado (a19d45f, 12:00:48 UTC). No se puede atribuir a la APK distribuida la cobertura de adjuntos corregida. La nueva versión debe incluir el arreglo y producir un nuevo manifiesto/APK desde el commit aprobado.
+
+### Estado del requisito prioritario de IA
+
+El botón «Generar dieta» llama a ServicioDietas.generar(). Ese método genera el plan mediante el motor nutricional determinista y puede aplicar un resumen clínico guardado; no invoca MotorAnalisis.redactar() ni reúne una instantánea coherente de todas las pestañas. El contrato de Gemma está separado en MotorAnalisis; la integración clínica demuestra que el runtime puede ser solicitado explícitamente, pero no resuelve la generación integral del plan. Por tanto, **el requisito de agente de IA para generar dieta sigue pendiente y es bloqueante para dar por terminada la instrucción del usuario**. Los gramos, alérgenos, energía y reglas clínicas deben continuar validados por el motor determinista; una salida textual de Gemma no debe convertirse directamente en una prescripción sin validación estructurada.
+
+### Decisión actual de publicación
+
+**No iniciar aún la publicación de la siguiente APK.** No es una decisión por falta de autorización: la autorización para trabajar y publicar ya consta. Los bloqueos son verificables en el código y en el flujo de release:
+
+1. No está implementado el uso de Gemma bajo demanda para generar dieta con contexto multi-pestaña y validación determinista.
+2. La restauración de copias/snapshots continúa siendo secuencial y puede interrumpirse parcialmente; no hay prueba de fallo a mitad de restauración.
+3. No se verificó en dispositivo real el APK instalado, el modelo E4B, consumo térmico/RAM ni reanudación tras muerte del proceso.
+4. Debe conservarse el gate del workflow: un commit de main marcado [apk] incrementa el build de actual, firma, produce hashes y reemplaza la release automática; usarlo ahora publicaría código sin cerrar los requisitos prioritarios.
+
+### Próximos pasos técnicos para Claude AI
+
+1. Partir de 2b19489bc0eb6c245e14ba08dd6b5e55034a74cf y trabajar en rama; no reescribir el historial.
+2. Diseñar una instantánea versionada de perfil, preferencias, restricciones, informes clínicos procesados y evolución que se capture solo al pulsar «Generar dieta». Debe excluir archivos clínicos crudos innecesarios del prompt, respetar consentimiento y límites de contexto y tratar errores, timeout y cancelación.
+3. Mantener el generador nutricional determinista como autoridad para alimentos, cantidades, macros y alérgenos; validar cualquier propuesta estructurada de Gemma y rechazar la salida ante datos insuficientes o contradicciones.
+4. Mantener el runtime inactivo al navegar; probar cancelación de solicitudes obsoletas, una sola inferencia costosa, guardado local previo y liberación al quedar inactivo. No prometer ejecución continua tras el cierre forzoso del proceso.
+5. Hacer idempotente o reanudable la restauración, con validación completa antes de aplicar cambios y preservación de documentos ajenos al paquete; cubrir interrupción y cargas grandes.
+6. Ejecutar análisis, pruebas, emulador Android y pruebas físicas. El emulador no acredita temperatura ni comportamiento en hardware del usuario.
+7. Actualizar este documento y CHANGELOG.md con los commits, resultados de CI, versión interna, hash APK, huella de firma y manifiesto legible; producir el commit de release solo cuando esos gates pasen.
+
+**Firebase:** permanece pendiente por instrucción expresa. No se tocó Firebase, sus workflows, credenciales ni datos.
