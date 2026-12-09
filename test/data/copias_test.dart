@@ -16,22 +16,6 @@ import '../apoyo.dart';
 AlmacenCifrado _dispositivo(Directory d) =>
     AlmacenCifrado(clave: AlmacenClaveMemoria(), directorio: () async => d);
 
-class _AlmacenConFalloDeRestauracion extends AlmacenCifrado {
-  _AlmacenConFalloDeRestauracion(Directory d)
-      : super(clave: AlmacenClaveMemoria(), directorio: () async => d);
-
-  bool fallarSiguiente = true;
-
-  @override
-  Future<void> guardar(String nombre, Map<String, Object?> datos) async {
-    if (nombre == 'falla' && fallarSiguiente) {
-      fallarSiguiente = false;
-      throw StateError('fallo de prueba durante la restauración');
-    }
-    await super.guardar(nombre, datos);
-  }
-}
-
 void main() {
   late Directory tablet;
   late Directory nuevaTablet;
@@ -123,18 +107,19 @@ void main() {
   });
 
   test('un fallo a mitad de restauración revierte el lote y conserva el estado anterior', () async {
-    final origen = _dispositivo(tablet);
-    await origen.guardar('a', {'valor': 'copia'});
-    await origen.guardar('falla', {'valor': 'copia'});
-    final bytes = await copiasPrueba(origen, CanalCopiasFalso()).crear('contraseña-segura');
-
-    final destino = _AlmacenConFalloDeRestauracion(nuevaTablet);
+    final destino = _dispositivo(nuevaTablet);
     await destino.guardar('a', {'valor': 'actual'});
     await destino.guardar('falla', {'valor': 'actual'});
     final copias = copiasPrueba(destino, CanalCopiasFalso());
-    final contenido = (await copias.abrir(bytes, 'contraseña-segura')).valor!;
+    final contenido = ContenidoCopia(DateTime(2026, 12, 9), {
+      'a': {'valor': 'copia'},
+      'falla': {'valor': Object()},
+    });
 
-    await expectLater(copias.restaurar(contenido), throwsStateError);
+    await expectLater(
+      copias.restaurar(contenido),
+      throwsA(isA<JsonUnsupportedObjectError>()),
+    );
     expect(await destino.leer('a'), {'valor': 'actual'});
     expect(await destino.leer('falla'), {'valor': 'actual'});
   });
