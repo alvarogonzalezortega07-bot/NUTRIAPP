@@ -257,12 +257,14 @@ class ServicioCopias {
     }
     final atomica = almacen;
     if (atomica is AlmacenRestauracionAtomica) {
-      await atomica.restaurarAtomico(documentos: c.documentos, adjuntos: c.adjuntos);
+      await (atomica as AlmacenRestauracionAtomica)
+          .restaurarAtomico(documentos: c.documentos, adjuntos: c.adjuntos);
     } else {
       // Fallback for external stores without a transaction journal.
       if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
         for (final e in c.adjuntos.entries) {
-          await almacenaAdjuntos.guardarAdjuntoCopia(e.key, e.value);
+          await (almacenaAdjuntos as AlmacenAdjuntosCopia)
+              .guardarAdjuntoCopia(e.key, e.value);
         }
       }
       for (final e in c.documentos.entries) {

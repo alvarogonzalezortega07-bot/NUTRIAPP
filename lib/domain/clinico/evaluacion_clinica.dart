@@ -431,6 +431,7 @@ ParametrosDieta aplicarClinica(
     numeroComidas: par.numeroComidas,
     alergenosExcluidos: {...par.alergenosExcluidos, ...pc.alergenos},
     alimentosExcluidos: excluir,
+    alimentosPreferidos: par.alimentosPreferidos,
     alternativas: par.alternativas,
     personalizacion: [
       for (final a in AjusteDietetico.values)

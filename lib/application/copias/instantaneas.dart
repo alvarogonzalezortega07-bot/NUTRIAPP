@@ -319,14 +319,15 @@ class ServicioInstantaneas {
     }
     final atomica = datos;
     if (atomica is AlmacenRestauracionAtomica) {
-      await atomica.restaurarAtomico(
+      await (atomica as AlmacenRestauracionAtomica).restaurarAtomico(
         documentos: Map.fromEntries(documentos),
         adjuntos: Map.fromEntries(adjuntos),
       );
     } else {
       if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
         for (final e in adjuntos) {
-          await almacenaAdjuntos.guardarAdjuntoCopia(e.key, e.value);
+          await (almacenaAdjuntos as AlmacenAdjuntosCopia)
+              .guardarAdjuntoCopia(e.key, e.value);
         }
       }
       for (final e in documentos) {
