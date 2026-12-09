@@ -148,3 +148,33 @@ El botón «Generar dieta» llama a ServicioDietas.generar(). Ese método genera
 7. Actualizar este documento y CHANGELOG.md con los commits, resultados de CI, versión interna, hash APK, huella de firma y manifiesto legible; producir el commit de release solo cuando esos gates pasen.
 
 **Firebase:** permanece pendiente por instrucción expresa. No se tocó Firebase, sus workflows, credenciales ni datos.
+
+---
+
+## Cierre de implementación y publicación — 9 de diciembre de 2026
+
+**Esta sección sustituye las decisiones de publicación anteriores de este relevo.** La comprobación física se realizará después de entregar esta versión al usuario; no bloquea la publicación de la APK candidata. No se declaran completadas las verificaciones que requieren teléfono real.
+
+### Correcciones integradas
+
+PR #30, integrado en main como commit `d7599678d1a72741b7aefd123ad2c4bf425ec7e0`:
+
+- La restauración de copias y snapshots usa un diario transaccional recuperable. Ante interrupción, revierte antes de exponer los datos; se serializan las operaciones de lectura durante la restauración.
+- La generación de dieta incorpora preferencias explícitas del usuario mediante Gemma cuando el runtime está disponible. Las restricciones explícitas y las reglas deterministas de alimentos, cantidades, macros y alérgenos siguen siendo la autoridad; si Gemma falla, se aplica una resolución local. No se envían documentos clínicos originales sin procesar al modelo.
+- Se añadieron pruebas de recuperación tras interrupción y fallo durante la restauración, y pruebas de preferencias negativas/fallback de dieta.
+
+### CI y artefacto publicado
+
+- Workflow de main: run `48294011697`, ejecución `385`; resultado **success**. Análisis, 289 pruebas, capturas, compilación APK, comprobación del certificado, manifiesto y publicación del canal terminaron correctamente.
+- Versión interna: **0.1.360**, build **360**, canal `actual`.
+- Commit fuente: `d7599678d1a72741b7aefd123ad2c4bf425ec7e0`.
+- APK: 128.773.002 bytes; SHA-256 `694d51e5c592548c6dec667fa3a6317a068a73407b0ee213e79d4711c25e1526`.
+- Huella SHA-256 del certificado de firma: `265fc82d6e136dbe128da033e7ad0d511e38cd1a5e8abaeb60d4e3d00ddd818c`, coincide con la firma fija de versiones anteriores.
+- Manifiesto de canal: `10-actualizacion.log`, rama `ci-status`; declara versión, build, hash del APK, huella de firma, commit y run ID concordantes.
+
+### Validaciones pendientes del usuario en dispositivo físico
+
+La versión queda disponible para validación manual. Registrar resultados observados para: instalación/actualización sobre la instalación existente conservando datos; generación de dieta con preferencias y restricciones reales; carga/inferencia de Gemma en Android; comportamiento con documentos grandes; temperatura, RAM y autonomía; y coexistencia con Spotify/WhatsApp y cambios de aplicación. CI y pruebas automatizadas no acreditan estos resultados.
+
+**Firebase:** continúa pendiente por instrucción expresa; no se modificó ni se utilizó.
+
