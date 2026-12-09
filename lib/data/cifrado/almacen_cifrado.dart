@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
@@ -82,7 +83,7 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
   static const _respaldo = 'llave_respaldo.json';
   static const _auto = 'llave_auto.json';
   static const _directorioTransaccion = '.restauracion_nutriapp';
-  bool _escribiendoRestauracion = false;
+  Completer<void>? _restauracionEnCurso;
 
   File _archivoTransaccion(Directory raiz, String nombre) =>
       File('${raiz.path}${Platform.pathSeparator}$_directorioTransaccion${Platform.pathSeparator}$nombre');
@@ -90,7 +91,12 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
   /// Si Android terminó el proceso en medio de una restauración, revierte el
   /// lote antes de permitir que cualquier repositorio lea los datos.
   Future<void> _recuperarRestauracionPendiente() async {
-    if (_escribiendoRestauracion) return;
+    final actual = _restauracionEnCurso;
+    if (actual != null) await actual.future;
+    await _revertirRestauracionPendiente();
+  }
+
+  Future<void> _revertirRestauracionPendiente() async {
     final raiz = await directorio();
     final transaccion = Directory('${raiz.path}${Platform.pathSeparator}$_directorioTransaccion');
     if (!await transaccion.exists()) return;
@@ -137,6 +143,28 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
     Map<String, Uint8List> adjuntos = const {},
   }) async {
     await _recuperarRestauracionPendiente();
+    while (_restauracionEnCurso != null) {
+      await _restauracionEnCurso!.future;
+    }
+    // Resuelve o crea la clave antes del bloqueo: la primera escritura en una
+    // instalación vacía consulta nombres() para confirmar que no hay datos.
+    await _obtenerClave();
+    final puerta = Completer<void>();
+    _restauracionEnCurso = puerta;
+    try {
+      await _restaurarAtomico(documentos: documentos, adjuntos: adjuntos);
+    } finally {
+      _restauracionEnCurso = null;
+      _cache.clear();
+      puerta.complete();
+    }
+  }
+
+  Future<void> _restaurarAtomico({
+    required Map<String, Map<String, Object?>> documentos,
+    required Map<String, Uint8List> adjuntos,
+  }) async {
+    await _revertirRestauracionPendiente();
     for (final nombre in [...documentos.keys, ...adjuntos.keys]) {
       if (!_nombreAdjuntoValido(nombre)) throw ArgumentError.value(nombre, 'nombre');
     }
@@ -161,12 +189,11 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
       }
       final manifiesto = _archivoTransaccion(raiz, 'journal.json');
       await manifiesto.writeAsString(jsonEncode({'entries': entradas}), flush: true);
-      _escribiendoRestauracion = true;
       for (final e in documentos.entries) {
-        await guardar(e.key, e.value);
+        await _guardarSinRecuperacion(e.key, e.value);
       }
       for (final e in adjuntos.entries) {
-        await guardarAdjuntoCopia(e.key, e.value);
+        await _guardarAdjuntoSinRecuperacion(e.key, e.value);
       }
       // Removing the journal marks the commit before cleanup. If the process
       // dies during cleanup, recovery removes the orphan directory only.
@@ -174,15 +201,11 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
       await transaccion.delete(recursive: true);
     } catch (_) {
       if (await _archivoTransaccion(raiz, 'journal.json').exists()) {
-        _escribiendoRestauracion = false;
-        await _recuperarRestauracionPendiente();
+        await _revertirRestauracionPendiente();
       } else if (await transaccion.exists()) {
         await transaccion.delete(recursive: true);
       }
       rethrow;
-    } finally {
-      _escribiendoRestauracion = false;
-      _cache.clear();
     }
   }
 
@@ -297,6 +320,11 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
   @override
   Future<void> guardar(String nombre, Map<String, Object?> datos) async {
     await _recuperarRestauracionPendiente();
+    await _guardarSinRecuperacion(nombre, datos);
+  }
+
+  Future<void> _guardarSinRecuperacion(
+      String nombre, Map<String, Object?> datos) async {
     final k = await (await _obtenerClave()).extractBytes();
     _cache.remove(nombre);
     // Documentos grandes: cifrado en otro isolate (interfaz fluida).
@@ -532,6 +560,12 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
   Future<void> guardarAdjuntoCopia(String nombre, Uint8List bytes) async {
     if (!_nombreAdjuntoValido(nombre)) throw ArgumentError.value(nombre, 'nombre');
     await guardarBinario(nombre, bytes);
+  }
+
+  Future<void> _guardarAdjuntoSinRecuperacion(
+      String nombre, Uint8List bytes) async {
+    if (!_nombreAdjuntoValido(nombre)) throw ArgumentError.value(nombre, 'nombre');
+    await escribirBinarioEn(await _archivoBinario(nombre), bytes);
   }
 
   /// Escribe [datos] cifrados (AES-256-GCM con la clave del dispositivo) en
