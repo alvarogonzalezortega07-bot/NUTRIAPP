@@ -123,7 +123,18 @@ class _CabeceraInterior extends StatelessWidget {
                         border: Border.all(color: neonCian, width: 1.6),
                         boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.5), blurRadius: 10)],
                       ),
-                      child: Row(children: [
+                      child: LayoutBuilder(builder: (context, r) {
+                        // Título medido de verdad (TextPainter): ninguna
+                        // palabra se parte (antes «SUPLEMENTACIÓ / N» en
+                        // móviles de 390 dp). Si con la miniatura el título
+                        // no cabe legible (≥ 9), se prescinde de ella.
+                        final alto = r.maxHeight - 2;
+                        final conMiniatura =
+                            tituloCabeceraCabe(c.titulo, r.maxWidth - 52, alto, 9);
+                        final anchoTexto = conMiniatura ? r.maxWidth - 52 : r.maxWidth;
+                        final tam = tamanoTituloCabecera(c.titulo, anchoTexto, alto);
+                        return Row(children: [
+                        if (conMiniatura) ...[
                         // La misma ilustración que la carpeta de la portada
                         // (identidad visual entre exterior e interior).
                         ClipRRect(
@@ -141,41 +152,29 @@ class _CabeceraInterior extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
+                        ],
                         Expanded(
                           child: Semantics(
                             header: true,
                             // Título que se reparte en dos o tres líneas
                             // cuando no cabe en una (como «PERFIL /
-                            // NUTRICIONAL» en la referencia), sin encogerse.
-                            child: LayoutBuilder(builder: (context, r) {
-                              // Tamaño para que ninguna palabra se parta y el
-                              // título quepa en el alto de la placa.
-                              final palabras = c.titulo.split(' ');
-                              final larga = palabras.fold<int>(0, (m, p) => p.length > m ? p.length : m);
-                              final lineas = r.maxWidth >= c.titulo.length * 8.6 ? 1 : (palabras.length >= 3 ? 3 : 2);
-                              final tam = [15.0, r.maxWidth / (larga * 0.74), (r.maxHeight - 2) / (lineas * 1.04)]
-                                  .reduce((a, b) => a < b ? a : b)
-                                  .clamp(8.0, 15.0);
-                              return Align(
-                                alignment: Alignment.centerLeft,
-                                child: MediaQuery.withNoTextScaling(
-                                  child: Text(c.titulo,
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                          fontFamily: 'Montserrat',
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w800,
-                                          fontSize: tam,
-                                          height: 1.02,
-                                          letterSpacing: 0.2,
-                                          shadows: const [Shadow(color: Color(0x88000000), blurRadius: 4)])),
-                                ),
-                              );
-                            }),
+                            // NUTRICIONAL» en la referencia).
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: MediaQuery.withNoTextScaling(
+                                child: Text(c.titulo,
+                                    key: const Key('titulo_cabecera'),
+                                    maxLines: 3,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: estiloTituloCabecera(tam).copyWith(
+                                        color: Colors.white,
+                                        shadows: const [Shadow(color: Color(0x88000000), blurRadius: 4)])),
+                              ),
+                            ),
                           ),
                         ),
-                      ]),
+                      ]);
+                      }),
                     ),
                   ),
                   if (conMarca) ...[
@@ -225,4 +224,36 @@ class _CabeceraInterior extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Estilo base del título de las cabeceras interiores.
+TextStyle estiloTituloCabecera(double tam) => TextStyle(
+    fontFamily: 'Montserrat', fontWeight: FontWeight.w800, fontSize: tam, height: 1.02, letterSpacing: 0.2);
+
+/// ¿Cabe [titulo] a tamaño [tam] en [ancho]×[alto] sin partir ninguna
+/// palabra y en tres líneas como máximo?
+bool tituloCabeceraCabe(String titulo, double ancho, double alto, double tam) {
+  if (ancho <= 0 || alto <= 0) return false;
+  final estilo = estiloTituloCabecera(tam);
+  for (final palabra in titulo.split(' ')) {
+    final p = TextPainter(text: TextSpan(text: palabra, style: estilo), textDirection: TextDirection.ltr, maxLines: 1)
+      ..layout();
+    final cabe = p.width <= ancho;
+    p.dispose();
+    if (!cabe) return false;
+  }
+  final todo = TextPainter(text: TextSpan(text: titulo, style: estilo), textDirection: TextDirection.ltr, maxLines: 3)
+    ..layout(maxWidth: ancho);
+  final cabe = !todo.didExceedMaxLines && todo.height <= alto;
+  todo.dispose();
+  return cabe;
+}
+
+/// Mayor tamaño (15 → 7, en pasos de 0,5) con el que el título de la
+/// cabecera cabe sin partir palabras; 7 como mínimo absoluto.
+double tamanoTituloCabecera(String titulo, double ancho, double alto) {
+  for (var tam = 15.0; tam > 7.0; tam -= 0.5) {
+    if (tituloCabeceraCabe(titulo, ancho, alto, tam)) return tam;
+  }
+  return 7.0;
 }
