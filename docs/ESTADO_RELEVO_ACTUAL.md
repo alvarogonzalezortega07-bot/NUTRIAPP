@@ -1,5 +1,14 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Revisión semanal automática — 14 de diciembre de 2026 (Claude)
+
+- **Producción: 0.1.361** (build 361), release fija `actual`, commit `d9bfe6753a0d43bfae2af6166febd8eb8ebd37ec` (PR #32), CI run `49239726501` (ejecución 387): análisis, 295 pruebas, capturas, web, APK, firma, manifiesto y publicación correctos.
+- APK descargada y comprobada: 130.722.686 bytes; SHA-256 `6c224b0dbeedbba17927e0634bf9918638dbb1ba5f5c8f217b66b24a9514c928` (coincide con `version.json`); certificado SHA-256 `265fc82d6e136dbe128da033e7ad0d511e38cd1a5e8abaeb60d4e3d00ddd818c` (firma fija).
+- Cambio: la cabecera interior partía «SUPLEMENTACIÓ / N» en móviles de 390 dp; ahora el título se mide con TextPainter y la miniatura decorativa se omite si el título no cabe legible. Prueba `test/presentation/cabecera_titulo_test.dart`. Portada sin cambios.
+- Respaldo: ramas `respaldo-v357`…`respaldo-v361` creadas desde los commits publicados (faltaban 357–360).
+- ⚠️ Sin `pubspec.lock` versionado: el runtime de Gemma pasó de `flutter_edge_ai_litertlm` 1.23.1 (v0.1.360) a 1.24.0 (v0.1.361) por la restricción `^1.21.1`. Recomendado versionar `pubspec.lock` o fijar la versión tras validar en el teléfono.
+- Siguen pendientes: E4B real (descarga/carga/inferencia), pruebas físicas, Firebase/Google por cuenta. Cloudflare no forma parte de NUTRIAPP.
+
 Última revisión: 7 de diciembre de 2026.
 
 ## Versión de producción actual
