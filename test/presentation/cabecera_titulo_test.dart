@@ -49,9 +49,10 @@ void main() {
   test('tamanoTituloCabecera: mayor tamaño que cabe y nunca menor que 7', () {
     TestWidgetsFlutterBinding.ensureInitialized();
     expect(tamanoTituloCabecera('DIETA ACTUAL', 400, 40), 15.0);
-    final estrecho = tamanoTituloCabecera('SUPLEMENTACIÓN', 100, 40);
+    final estrecho = tamanoTituloCabecera('SUPLEMENTACIÓN', 150, 40);
     expect(estrecho, lessThan(15.0));
-    expect(tituloCabeceraCabe('SUPLEMENTACIÓN', 100, 40, estrecho), isTrue);
+    expect(tituloCabeceraCabe('SUPLEMENTACIÓN', 150, 40, estrecho), isTrue);
+    expect(tituloCabeceraCabe('SUPLEMENTACIÓN', 150, 40, estrecho + 0.5), isFalse, reason: 'es el mayor que cabe');
     expect(tamanoTituloCabecera('SUPLEMENTACIÓN', 5, 40), 7.0);
   });
 }
