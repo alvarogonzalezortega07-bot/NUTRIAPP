@@ -11,6 +11,8 @@ import '../dieta/generador.dart';
 import '../motor/modelos.dart';
 import 'analitos.dart';
 import 'documento_clinico.dart';
+import 'pipeline_documental.dart';
+import 'revision_hallazgos.dart';
 
 enum Nivel {
   normal('En rango'),
@@ -282,7 +284,7 @@ const _diagnosticos = <String, (Set<AjusteDietetico>, Alergeno?)>{
 };
 
 /// Último resultado de cada analito, valorado por el motor.
-PerfilClinico evaluarClinica(List<DocumentoClinico> docs) {
+PerfilClinico evaluarClinica(List<DocumentoClinico> docs, {bool paraDieta = false}) {
   final ordenados = [...docs]
     ..sort((a, b) => (a.fecha ?? a.subido).compareTo(b.fecha ?? b.subido));
   final ultimos = <String, ResultadoEvaluado>{};
@@ -304,6 +306,8 @@ PerfilClinico evaluarClinica(List<DocumentoClinico> docs) {
     if (d.estado != EstadoAnalisis.analizado) continue;
     for (final h in d.hallazgos) {
       if (h.descartado) continue;
+      if (h.negado || hallazgoNegado(h.texto)) continue;
+      if (paraDieta && !hallazgoUsableEnDieta(h)) continue;
       switch (h.tipo) {
         case TipoHallazgo.resultado:
           final a = identificarAnalito(h.analito ?? h.texto);

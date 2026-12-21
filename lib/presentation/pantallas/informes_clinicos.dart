@@ -21,10 +21,12 @@ class PantallaInformesClinicos extends StatefulWidget {
   final ServicioClinico servicio;
 
   @override
-  State<PantallaInformesClinicos> createState() => _PantallaInformesClinicosState();
+  State<PantallaInformesClinicos> createState() =>
+      _PantallaInformesClinicosState();
 }
 
-class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> with WidgetsBindingObserver {
+class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
+    with WidgetsBindingObserver {
   PerfilClinico? _perfil;
   (String, DateTime)? _narrativa;
   InfoIa? _ia;
@@ -117,7 +119,9 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> wit
       children: [
         Aparicion(
             orden: orden++,
-            child: _BotonAdjuntar(alPulsar: _guardando ? null : _adjuntar, guardando: _guardando)),
+            child: _BotonAdjuntar(
+                alPulsar: _guardando ? null : _adjuntar,
+                guardando: _guardando)),
         if (!p.vacio) ...[
           const SizedBox(height: 10),
           _Documentos(
@@ -129,9 +133,12 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> wit
                 context: context,
                 builder: (context) => AlertDialog(
                   title: const Text('¿Eliminar este documento?'),
-                  content: Text('Se borrará «${d.nombre}» y todo lo extraído de él.'),
+                  content: Text(
+                      'Se borrará «${d.nombre}» y todo lo extraído de él.'),
                   actions: [
-                    TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+                    TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Cancelar')),
                     FilledButton(
                         key: const Key('confirmar_borrar_documento'),
                         onPressed: () => Navigator.pop(context, true),
@@ -153,7 +160,8 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> wit
             Text(
               'Gemma se está descargando sola (${(ia?.tamanoGb ?? 3.66).toStringAsFixed(2)} GB). '
               'Los documentos quedan en cola y se analizarán cuando esté lista.',
-              style: const TextStyle(fontSize: 11.5, color: ColoresApp.textoSecundario),
+              style: const TextStyle(
+                  fontSize: 11.5, color: ColoresApp.textoSecundario),
             ),
           FilledButton.icon(
             key: const Key('reanudar_analisis_pendiente'),
@@ -181,11 +189,56 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> wit
             perfil: p,
             narrativa: _narrativa,
             alDescartar: (r) => _s.descartarDato(
-                documentoId: r.documentoId!, pagina: r.pagina, analitoClave: r.analito.clave),
+                documentoId: r.documentoId!,
+                pagina: r.pagina,
+                analitoClave: r.analito.clave),
           ),
         ..._descartados(p.documentos),
+        ..._pendientesRevision(p.documentos),
       ],
     );
+  }
+
+  List<Widget> _pendientesRevision(List<DocumentoClinico> docs) {
+    final filas = <Widget>[];
+    for (final d in docs) {
+      for (final h in d.hallazgos) {
+        if (!h.pendienteRevision || h.confirmado || h.descartado) continue;
+        filas.add(ListTile(
+          key: Key('revision_${d.id}_${h.pagina}_${h.texto.hashCode}'),
+          dense: true,
+          contentPadding: EdgeInsets.zero,
+          leading: const IconoTono(Icons.rate_review_rounded, tam: 22),
+          title: Text(h.texto),
+          subtitle: Text('«${d.nombre}» · folio ${h.pagina}'
+              '${h.motivoRevision == null ? '' : ' · ${h.motivoRevision}'}'),
+          trailing: TextButton(
+            key: Key('confirmar_${d.id}_${h.pagina}'),
+            onPressed: () => _s.confirmarDato(
+                documentoId: d.id, pagina: h.pagina, texto: h.texto),
+            child: const Text('Confirmar'),
+          ),
+        ));
+      }
+      final inv = d.inventario;
+      if (inv != null) {
+        filas.add(Text(
+          'Inventario «${d.nombre}»: ${inv.leidas}/${inv.total} unidades'
+          '${inv.todasContabilizadas ? '' : ' · FALTAN UNIDADES'}',
+          key: Key('inventario_${d.id}'),
+          style:
+              const TextStyle(fontSize: 11, color: ColoresApp.textoSecundario),
+        ));
+      }
+    }
+    if (filas.isEmpty) return const [];
+    return [
+      const SizedBox(height: 12),
+      const Text('REVISIÓN PENDIENTE',
+          style:
+              TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF092A43))),
+      ...filas,
+    ];
   }
 
   /// Valores que el usuario marcó como mal leídos, con opción de restaurarlos.
@@ -201,12 +254,17 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> wit
           dense: true,
           contentPadding: EdgeInsets.zero,
           leading: const IconoTono(Icons.flag_rounded, tam: 22),
-          title: Text('${a.nombre}: ${h.valor ?? '—'} ${h.unidad ?? ''}'.trim()),
-          subtitle: Text('Folio ${h.pagina} de «${d.nombre}» · descartado por ti'),
+          title:
+              Text('${a.nombre}: ${h.valor ?? '—'} ${h.unidad ?? ''}'.trim()),
+          subtitle:
+              Text('Folio ${h.pagina} de «${d.nombre}» · descartado por ti'),
           trailing: TextButton(
             key: Key('restaurar_${a.clave}_${h.pagina}'),
             onPressed: () => _s.descartarDato(
-                documentoId: d.id, pagina: h.pagina, analitoClave: a.clave, descartar: false),
+                documentoId: d.id,
+                pagina: h.pagina,
+                analitoClave: a.clave,
+                descartar: false),
             child: const Text('Restaurar'),
           ),
         ));
@@ -216,7 +274,8 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> wit
     return [
       const SizedBox(height: 12),
       Text('DATOS DESCARTADOS (${filas.length})',
-          style: const TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF092A43))),
+          style: const TextStyle(
+              fontWeight: FontWeight.w900, color: Color(0xFF092A43))),
       ...filas,
     ];
   }
@@ -238,7 +297,10 @@ class _BotonAdjuntar extends StatelessWidget {
           gradient: c.degradadoVivo,
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
-            BoxShadow(color: c.colorOscuro.withValues(alpha: 0.4), blurRadius: 18, offset: const Offset(0, 8)),
+            BoxShadow(
+                color: c.colorOscuro.withValues(alpha: 0.4),
+                blurRadius: 18,
+                offset: const Offset(0, 8)),
           ],
         ),
         child: InkWell(
@@ -251,21 +313,33 @@ class _BotonAdjuntar extends StatelessWidget {
                 const SizedBox(
                     width: 30,
                     height: 30,
-                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 3))
+                    child: CircularProgressIndicator(
+                        color: Colors.white, strokeWidth: 3))
               else
-                const Icon(Icons.upload_file_rounded, color: Colors.white, size: 30),
+                const Icon(Icons.upload_file_rounded,
+                    color: Colors.white, size: 30),
               const SizedBox(width: 14),
               Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(guardando ? 'GUARDANDO Y CIFRANDO…' : 'ADJUNTAR DOCUMENTOS',
-                      style: const TextStyle(
-                          color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15, letterSpacing: 0.5)),
-                  const SizedBox(height: 2),
-                  const Text('PDF, fotos, Word o texto',
-                      style: TextStyle(color: Colors.white, fontSize: 11.5)),
-                ]),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                          guardando
+                              ? 'GUARDANDO Y CIFRANDO…'
+                              : 'ADJUNTAR DOCUMENTOS',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                              letterSpacing: 0.5)),
+                      const SizedBox(height: 2),
+                      const Text('PDF, fotos, Word o texto',
+                          style:
+                              TextStyle(color: Colors.white, fontSize: 11.5)),
+                    ]),
               ),
-              const Icon(Icons.add_circle_rounded, color: Colors.white, size: 24),
+              const Icon(Icons.add_circle_rounded,
+                  color: Colors.white, size: 24),
             ]),
           ),
         ),
@@ -287,10 +361,13 @@ class _LineaEstado extends StatelessWidget {
           Text(texto,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11.5, color: ColoresApp.textoSecundario)),
+              style: const TextStyle(
+                  fontSize: 11.5, color: ColoresApp.textoSecundario)),
           const SizedBox(height: 4),
           LinearProgressIndicator(
-              value: valor, minHeight: 3, borderRadius: BorderRadius.circular(3)),
+              value: valor,
+              minHeight: 3,
+              borderRadius: BorderRadius.circular(3)),
         ],
       );
 }
@@ -323,7 +400,9 @@ class _Documentos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final esperando = documentos
-        .where((d) => d.estado == EstadoAnalisis.sinIa || d.estado == EstadoAnalisis.pendiente)
+        .where((d) =>
+            d.estado == EstadoAnalisis.sinIa ||
+            d.estado == EstadoAnalisis.pendiente)
         .map((d) => d.id)
         .toList();
     return Column(
@@ -338,82 +417,106 @@ class _Documentos extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                  Row(children: [
-                    Icon(_icono(d.tipo), size: 20, color: const Color(0xFF2F46D6)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text(d.nombre,
-                            key: Key('documento_${d.id}'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                        Text('${d.tipo.etiqueta} · ${d.paginas} folios',
-                            style: const TextStyle(
-                                fontSize: 11, color: ColoresApp.textoSecundario)),
-                      ]),
-                    ),
-                    if (d.estado == EstadoAnalisis.error)
-                      IconButton(
-                        tooltip: 'Reanudar el análisis',
-                        visualDensity: VisualDensity.compact,
-                        icon: const Icon(Icons.refresh_rounded, size: 20),
-                        onPressed: () => alReanudar(d),
-                      ),
-                    IconButton(
-                      key: Key('borrar_${d.id}'),
-                      tooltip: 'Eliminar',
-                      icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                      onPressed: () => alBorrar(d),
-                    ),
-                  ]),
-                  // Aviso SOLO mientras se analiza (o espera a la IA).
-                  if (progreso != null && progreso!.documento == d.nombre &&
-                      d.estado != EstadoAnalisis.analizado)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
-                      child: _LineaEstado(
-                          key: const Key('progreso_analisis'),
-                          texto: 'Gemma está analizando · folio ${progreso!.pagina}/${progreso!.total}',
-                          valor: progreso!.total == 0 ? null : progreso!.pagina / progreso!.total),
-                    )
-                  else if (preparando != null && esperando.isNotEmpty && esperando.first == d.id)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
-                      child: _LineaEstado(
-                          key: const Key('tarjeta_preparando_ia'),
-                          texto: 'Preparando Gemma 4 · $preparando % (solo la primera vez)',
-                          valor: preparando! / 100),
-                    )
-                  else if (d.estado == EstadoAnalisis.analizado)
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
-                      child: Row(key: Key('analizado_${d.id}'), children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                              color: const Color(0xFFE6F6EC), borderRadius: BorderRadius.circular(10)),
-                          child: const Text('Analizado ✅',
-                              style: TextStyle(
-                                  fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF14663C))),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(children: [
+                        Icon(_icono(d.tipo),
+                            size: 20, color: const Color(0xFF2F46D6)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(d.nombre,
+                                    key: Key('documento_${d.id}'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13.5)),
+                                Text('${d.tipo.etiqueta} · ${d.paginas} folios',
+                                    style: const TextStyle(
+                                        fontSize: 11,
+                                        color: ColoresApp.textoSecundario)),
+                              ]),
                         ),
-                        const SizedBox(width: 6),
-                        Flexible(
+                        if (d.estado == EstadoAnalisis.error)
+                          IconButton(
+                            tooltip: 'Reanudar el análisis',
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.refresh_rounded, size: 20),
+                            onPressed: () => alReanudar(d),
+                          ),
+                        IconButton(
+                          key: Key('borrar_${d.id}'),
+                          tooltip: 'Eliminar',
+                          icon: const Icon(Icons.delete_outline_rounded,
+                              size: 20),
+                          onPressed: () => alBorrar(d),
+                        ),
+                      ]),
+                      // Aviso SOLO mientras se analiza (o espera a la IA).
+                      if (progreso != null &&
+                          progreso!.documento == d.nombre &&
+                          d.estado != EstadoAnalisis.analizado)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
+                          child: _LineaEstado(
+                              key: const Key('progreso_analisis'),
+                              texto:
+                                  'Gemma está analizando · folio ${progreso!.pagina}/${progreso!.total}',
+                              valor: progreso!.total == 0
+                                  ? null
+                                  : progreso!.pagina / progreso!.total),
+                        )
+                      else if (preparando != null &&
+                          esperando.isNotEmpty &&
+                          esperando.first == d.id)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
+                          child: _LineaEstado(
+                              key: const Key('tarjeta_preparando_ia'),
+                              texto:
+                                  'Preparando Gemma 4 · $preparando % (solo la primera vez)',
+                              valor: preparando! / 100),
+                        )
+                      else if (d.estado == EstadoAnalisis.analizado)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
+                          child: Row(key: Key('analizado_${d.id}'), children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                  color: const Color(0xFFE6F6EC),
+                                  borderRadius: BorderRadius.circular(10)),
+                              child: const Text('Analizado ✅',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFF14663C))),
+                            ),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                  '${d.hallazgos.length} ${d.hallazgos.length == 1 ? 'dato extraído' : 'datos extraídos'}',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      color: ColoresApp.textoSecundario)),
+                            ),
+                          ]),
+                        )
+                      else if (d.estado == EstadoAnalisis.error)
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(30, 0, 8, 4),
                           child: Text(
-                              '${d.hallazgos.length} ${d.hallazgos.length == 1 ? 'dato extraído' : 'datos extraídos'}',
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11, color: ColoresApp.textoSecundario)),
+                              'Análisis detenido: pulsa REANUDAR para continuar',
+                              style: TextStyle(
+                                  fontSize: 11, color: Color(0xFFB45F00))),
                         ),
-                      ]),
-                    )
-                  else if (d.estado == EstadoAnalisis.error)
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(30, 0, 8, 4),
-                      child: Text('Análisis detenido: pulsa REANUDAR para continuar',
-                          style: TextStyle(fontSize: 11, color: Color(0xFFB45F00))),
-                    ),
-                ]),
+                    ]),
               ),
             ),
           ),

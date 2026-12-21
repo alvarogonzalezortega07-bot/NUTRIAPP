@@ -236,6 +236,8 @@ Dependencias crearDependencias() {
       iaLista: () async => (await motorIa.info()).modeloEnDispositivo,
       interpretarConIa: motorIa.redactar,
       evolucion: () async => (await evolucion.resumen()).$1,
+      documentosClinicos: clinico.documentos,
+      mediciones: evolucion.listar,
       // El plan mensual se calcula en otro isolate: la interfaz no se congela.
       ejecutor: kIsWeb ? null : (trabajo) => Isolate.run(trabajo));
   return Dependencias(
