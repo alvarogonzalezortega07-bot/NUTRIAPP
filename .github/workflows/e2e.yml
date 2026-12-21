@@ -5,7 +5,7 @@ name: E2E actualización automática
 # cerrada, trabajo en segundo plano), sin ningún toque.
 on:
   push:
-    branches: [main, 'chatgpt/**', 'claude/**']
+    branches: [main, 'chatgpt/**', 'claude/**', 'grok/**']
   workflow_dispatch:
 
 permissions:

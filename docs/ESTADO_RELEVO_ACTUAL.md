@@ -2,11 +2,23 @@
 
 ## Bot 3 · pipeline documental y dieta — 21 de diciembre de 2026
 
-- Rama: `grok/document-pipeline-diet-context`, HEAD de la rama (el SHA exacto queda en el PR) (base `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`).
+- Rama: `grok/document-pipeline-diet-context`, HEAD de la rama (el SHA exacto queda en el PR). Integrado `main` `e826c66a1ab74a5bcb2d41221163027320dc8581` (Bot 1, PR #34).
 - Alcance: IA-01 (ingesta de todos los formatos del selector, inventario, checkpoints por huella+pipeline, sin truncado silencioso, duplicados, inyección, atribución) e IA-04/IA-05 (contexto versionado, espera si hay informes a medias, validación determinista, dieta «Desactualizada», cambios IA tipados y coherencia gráfico/tabla).
 - No se tocó la portada cerrada, la barra inferior, el escáner, la descarga/ciclo de Gemma ni la política de copias.
 - Verificación local: `flutter analyze --no-fatal-infos` (solo infos previas) y `flutter test` **317/317**.
 - Pendiente físico: PDF reales digital/escaneado/mixto, HEIC en dispositivo, documentos >100 páginas en el móvil y Gemma E4B real. No declarar esas pruebas como aprobadas.
+
+## Bot 1 · CI, lockfile, escáner y Firebase — 21 de diciembre de 2026
+
+- Rama: `grok/ci-branches-lock-audit` (PR hacia `main`). Base: `e5c6697de9ee7234485bbd822940d610e43a98aa`. Commit de trabajo: `b4cceaf3b7e626a587804063c84669a616e6d6dc`.
+- CI: `ci-pr.yml`, `validate-branches.yml` y `e2e.yml` aceptan `grok/**` junto a `chatgpt/**` y `claude/**`. `main` sigue siendo la única rama que publica.
+- Dependencias: `pubspec.lock` versionado; `flutter_edge_ai_litertlm` fijado a **1.24.0** y `flutter_edge_ai` a **2.9.1** (runtime de la APK 0.1.361). No se adopta 1.25.0.
+- APP-01: sin pantallas, rutas, permiso de cámara ni dependencias del escáner. Retirado el texto de usuario que pedía escanear el código de barras.
+- Firebase: `firebase.yml` ya no despliega Firestore, Storage ni Functions aunque exista `FIREBASE_SERVICE_ACCOUNT`. Las copias de usuario deben ir al Drive (`appDataFolder`) de cada cuenta.
+- **Blaze: no hace falta** para Authentication con Google ni para configurar el acceso. Blaze solo sería necesario si se reactivara el servidor de copias en el proyecto, que no debe desplegarse.
+- Informe: `docs/AUDITORIA_BOT1_CI_LOCK_ESCANER_FIREBASE.md`.
+- Verificado en esta rama: `flutter analyze --no-fatal-infos` correcto; `flutter test` 295/295; emuladores Firebase 11/11. El SHA final se anota en el PR.
+- Pendiente ajeno a este PR: validación física de Gemma E4B, cliente Google/Drive, política de Auto Backup (Bot 4).
 
 ## Revisión semanal automática — 14 de diciembre de 2026 (Claude)
 

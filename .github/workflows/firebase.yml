@@ -1,9 +1,14 @@
 name: Firebase NUTRIAPP
 
-# Servidor: reglas de seguridad por cuenta, copias diarias y restauración.
-# Las pruebas usan los emuladores oficiales con cuentas ficticias A y B
-# (sin datos reales). El despliegue solo ocurre si existe el secreto
-# FIREBASE_SERVICE_ACCOUNT (lo crea el usuario en GitHub; nunca en el código).
+# Pruebas del servidor histórico (reglas, copias, restauración) con emuladores
+# y cuentas ficticias A y B. El código de firebase/ guarda copias en Firestore
+# y Storage DEL PROYECTO, no en el Drive de cada usuario.
+#
+# Decisión del propietario (21/12/2026): los datos personales viven en la
+# cuenta Google de cada usuario (Drive appDataFolder). Por eso este workflow
+# NUNCA despliega reglas, almacenamiento ni funciones, aunque exista el
+# secreto FIREBASE_SERVICE_ACCOUNT. El acceso con Google solo necesita
+# Authentication; no hace falta desplegar este servidor.
 
 on:
   push:
@@ -61,29 +66,17 @@ jobs:
     needs: pruebas
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    defaults:
-      run:
-        shell: bash
-        working-directory: firebase
-    env:
-      HAY_CUENTA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' && 'si' || 'no' }}
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Desplegar reglas y funciones
-        if: env.HAY_CUENTA == 'si'
+      - name: No desplegar copias en Firestore ni Storage del proyecto
         env:
-          CUENTA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          HAY_CUENTA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' && 'si' || 'no' }}
         run: |
-          printf '%s' "$CUENTA" > "$RUNNER_TEMP/cuenta.json"
-          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/cuenta.json"
-          PROYECTO=$(python3 -c "import json,os;print(json.load(open(os.environ['GOOGLE_APPLICATION_CREDENTIALS']))['project_id'])")
-          cd functions && npm install --no-audit --no-fund --omit=dev 2>&1 | tail -n 3 && cd ..
-          npx --yes firebase-tools@13 deploy --only firestore:rules,storage,functions --project "$PROYECTO" --force --non-interactive
-          rm -f "$RUNNER_TEMP/cuenta.json"
-      - name: Sin credenciales
-        if: env.HAY_CUENTA != 'si'
-        run: echo "Falta el secreto FIREBASE_SERVICE_ACCOUNT, no se despliega (las pruebas sí se ejecutan)."
+          set -euo pipefail
+          echo "Despliegue de firebase/ desactivado a propósito."
+          echo "Motivo: las funciones copiarían datos personales a Firestore/Storage del proyecto."
+          echo "Destino correcto: Drive appDataFolder de cada cuenta Google."
+          echo "Authentication (Google Sign-In) no requiere este despliegue ni el plan Blaze."
+          echo "FIREBASE_SERVICE_ACCOUNT presente: ${HAY_CUENTA}"
+          echo "No se ejecuta firebase deploy."
