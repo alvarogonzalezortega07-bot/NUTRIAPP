@@ -11,7 +11,7 @@ Estados usados:
 | Estado | Significado |
 | --- | --- |
 | Verificado en código/CI | Prueba automática o CI con recuento exacto |
-| Pendiente E2E | Emulador Android; se cierra con el workflow `e2e.yml` de este PR |
+| Verificado E2E | Emulador Android del workflow `e2e.yml` de este PR, con 0 fallos |
 | Pendiente físico | Lo ejecuta Álvaro en Xiaomi 14 y Pad 6S Pro |
 | Pendiente Bot 5 | Bloqueado por secretos Spark / Drive `appDataFolder` |
 | No aplica | Requisito anulado (escáner) |
@@ -66,9 +66,25 @@ que CI.
 | Formato Dart | Informativo; CI lo marca `failure` y no bloquea |
 | Firebase emuladores (Bot 1) | 11/11 en el PR #34; no reejecutado aquí |
 
-Tras la corrección E2E de esta rama, la suite local pasa a **348/348**
-(345 + 3 de `politica_e2e_test.dart`). El recuento definitivo de CI queda
-en el PR.
+Tras la corrección E2E de esta rama, la suite local y CI del PR pasan a
+**348/348** (345 + 3 de `politica_e2e_test.dart`). CI PR run
+[`50820773125`](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/50820773125):
+análisis, 348 pruebas y APK debug correctos.
+
+E2E Android run
+[`50820750188`](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/50820750188)
+sobre `d6349a7b810af9f51f99709269bb1d131239c054`:
+
+| Ensayo | Resultado |
+| --- | --- |
+| Actualización API 34 | **0 fallos**: permiso, 1000→1001 al salir, 1001→1002 con la app cerrada |
+| Actualización API 35 | **0 fallos**: mismos pasos |
+| Fixture 32 MiB API 34 | **0 fallos**: abrir inicia sola la descarga; segundo plano; actualización; corte de red; SHA-256; no redescarga |
+
+Informes: [API 34](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-api34/api34/RESULTADO.md),
+[API 35](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-api35/api35/RESULTADO.md),
+[fixture](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/blob/e2e-status-modelo/modelo/RESULTADO_MODELO.md).
+El fixture **no** valida Gemma 4 E4B real ni inferencia.
 
 `pubspec.yaml` permanece en `0.1.0+1`. CI solo calcula 0.1.362 si un
 commit de `main` contiene `[apk]`. Ningún commit de esta rama lo contiene.
@@ -119,15 +135,15 @@ clínicos reales anonimizados.
 | Antes / después | 0.1.361: descarga bajo demanda. Candidata: descarga al entrar |
 | Dispositivo | Fixture E2E en emulador API 34. Teléfono físico pendiente |
 | Commit | PR #36 + corrección QA de esta rama |
-| Estado | **Verificado en código/CI** el contrato Dart. **Pendiente E2E** del fixture sobre el código unificado (este PR). **Pendiente físico:** instalación limpia, descarga real, «Lista», inferencia, corte de red, actualización sin redescarga |
+| Estado | **Verificado en código/CI** el contrato Dart. **Verificado E2E** el fixture: abrir inicia sola la descarga, segundo plano, actualización, corte de red, SHA-256 y no redescarga (**0 fallos**). **Pendiente físico:** instalación limpia, descarga real E4B, «Lista», inferencia |
 
 Aceptación obligatoria de IA-03 (especificación §9) — estado honesto:
 
 | Criterio | Estado |
 | --- | --- |
-| Instalación limpia: la descarga empieza sola y termina en «Lista» | Código sí. E2E fixture pendiente. E4B real pendiente físico |
-| Cortes de red, cierre, reinicio y falta de espacio: reanuda sin empezar de cero | Código y E2E histórico del fixture. Revalidar en este PR. Físico pendiente |
-| Una actualización no vuelve a descargar un modelo válido | Código sí. E2E fixture pendiente en unificado. Físico pendiente |
+| Instalación limpia: la descarga empieza sola y termina en «Lista» | Código sí. E2E fixture: abrir inicia sola y el SHA cierra en `listo=true`. E4B real pendiente físico |
+| Cortes de red, cierre, reinicio y falta de espacio: reanuda sin empezar de cero | **Verificado E2E** en el fixture de este PR (corte de red y segundo plano). Falta de espacio y reinicio físico pendientes |
+| Una actualización no vuelve a descargar un modelo válido | **Verificado E2E** en el fixture (`descargas` 2 → 2). Físico pendiente |
 | Informe adjuntado durante la descarga queda en cola | **Verificado** en `agente_ia_test.dart` |
 | Recorrido por pestañas sin pedir nada: 0 inferencias | **Verificado** en pruebas Dart. Físico pendiente |
 | El mismo documento dos veces: un solo análisis | **Verificado** en corpus y agente |
@@ -192,11 +208,11 @@ Aceptación obligatoria de IA-03 (especificación §9) — estado honesto:
 | Campo | Contenido |
 | --- | --- |
 | Síntoma original | Riesgo de romper módulos al unir cuatro frentes; restos del escáner |
-| Evidencia automática | **345/345** en `a753264`; capturas **22/22**; portada exige `portada_escaner` inexistente; cabeceras, IMC, copias, Health Connect (simulado), lista de la compra, PDF de plan e informe |
+| Evidencia automática | **345/345** en `a753264`; **348/348** en esta rama; capturas **22/22**; E2E actualización API 34/35 y fixture con **0 fallos**; portada exige `portada_escaner` inexistente; cabeceras, IMC, copias, Health Connect (simulado), lista de la compra, PDF de plan e informe |
 | Escáner | Eliminado de forma permanente. No se prueba el escáner. Solo se comprueba que no quedan restos |
 | Portada y barra | Cerradas. Sin retoques |
 | Recorrido físico | Pendiente: perfil, informes, dietas, suplementación, evolución/Health Connect, lista de la compra, informe completo, vertical/horizontal, móvil y tableta |
-| Estado | **Verificado en código/CI** la suite y las capturas. **Pendiente E2E** de actualización API 34/35 y fixture. **Pendiente físico** el recorrido en dispositivos reales |
+| Estado | **Verificado en código/CI** la suite y las capturas. **Verificado E2E** actualización API 34/35 y fixture (**0 fallos**). **Pendiente físico** el recorrido en dispositivos reales |
 
 ---
 
@@ -346,7 +362,9 @@ cierran o reabren IA-02, IA-03 y APP-01.
 ## 6. Relevo
 
 - Rama de este trabajo: `grok/qa-e2e-changelog-v362`
+- SHA E2E verde: `d6349a7b810af9f51f99709269bb1d131239c054`
 - Base: `a7532641c1798845964848e1e8e1f87036e109b4`
+- PR: https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/pull/38
 - No publicar APK desde esta rama
 - Siguiente: Bot 5 cuando Álvaro escriba «Secretos listos»; pruebas
   físicas de este guion; publicación 0.1.362 solo desde `main` con `[apk]`

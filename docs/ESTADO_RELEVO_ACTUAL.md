@@ -2,13 +2,13 @@
 
 ## QA · candidata 0.1.362 — 21 de diciembre de 2026
 
-- Rama: `grok/qa-e2e-changelog-v362`. Base unificada: `main` `a7532641c1798845964848e1e8e1f87036e109b4` (PRs #34, #37, #36 y #35).
+- Rama: `grok/qa-e2e-changelog-v362` (PR #38). SHA E2E verde: `d6349a7b810af9f51f99709269bb1d131239c054`. Base unificada: `main` `a7532641c1798845964848e1e8e1f87036e109b4` (PRs #34, #37, #36 y #35).
 - Producción vigente: **0.1.361**. La 0.1.362 es candidata; no se publica APK desde esta rama ni se usa `[apk]`.
-- Integración: `flutter analyze --no-fatal-infos` sin errores; `flutter test` **345/345** sobre `a753264`. CI de `main` run `50819167490`: análisis, 345 pruebas, capturas 22/22 y web correctos.
+- Integración: `flutter analyze --no-fatal-infos` sin errores; `flutter test` **345/345** sobre `a753264` y **348/348** en esta rama. CI de `main` run `50819167490`: análisis, 345 pruebas, capturas 22/22 y web correctos. CI PR `50820773125`: 348/348.
 - Hallazgo: el E2E de actualización abre la app; con la descarga automática eso iniciaría Gemma real (3,66 GB). Corregido en `lib/application/ia/politica_e2e.dart`. El fixture E2E sigue descargándose solo.
+- E2E run `50820750188`: actualización API 34/35 **0 fallos**; fixture API 34 **0 fallos** (abrir inicia sola la descarga, segundo plano, actualización, corte de red, SHA-256, no redescarga). No valida E4B real ni inferencia.
 - Entrega: `CHANGELOG.md` y `docs/INFORME_ACEPTACION_v362.md` (incluye el guion físico para Xiaomi 14 y Pad 6S Pro).
-- Pendiente: E2E Android de este PR; E4B real y sesiones físicas; DAT-02/DAT-03 (Bot 5, secretos Spark / Drive `appDataFolder`).
-- El SHA final de la rama se anota en el PR.
+- Pendiente: E4B real y sesiones físicas; DAT-02/DAT-03 (Bot 5, secretos Spark / Drive `appDataFolder`).
 
 ## Bot 4 · DAT-01 política de copias locales — 21 de diciembre de 2026
 

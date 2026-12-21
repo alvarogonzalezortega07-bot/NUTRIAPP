@@ -98,6 +98,9 @@ Candidata de integración sobre `main` `a7532641c1798845964848e1e8e1f87036e109b4
   producción omitida (el commit no contiene `[apk]`).
 - Formato Dart: el paso de CI es informativo y sigue en rojo; no se
   aplicó un reformateo masivo.
+- CI del PR #38 sobre `d6349a7`: **348/348** pruebas. E2E run
+  `50820750188`: actualización API 34/35 y fixture de descarga automática
+  con **0 fallos**. El fixture no valida E4B real ni inferencia.
 
 ## [0.1.361] — 14 de diciembre de 2026
 
