@@ -2,7 +2,8 @@
 
 ## Trabajo en curso — Bot 2 Gemma (21 de diciembre de 2026)
 
-- Rama: `grok/gemma-auto-download-lifecycle` desde `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`.
+- Rama: `grok/gemma-auto-download-lifecycle` desde `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`. SHA de trabajo: `0ecc789883d1c0bfb851a201ac304ede508bdcce`.
+- Verificación local: `flutter analyze --no-fatal-infos` sin errores; `flutter test` 306/306. E4B real, E2E Android y teléfono físico siguen pendientes.
 - Alcance: descarga automática de Gemma 4 E4B al entrar, ciclo de vida del agente único, cola de documentos, 0 inferencias al navegar y presupuestos de rendimiento.
 - No se publica APK desde esta rama. E4B real en teléfono sigue pendiente de validación física.
 - Portada cerrada, barra inferior, escáner y política de copias de Bot 4 no se tocan.
