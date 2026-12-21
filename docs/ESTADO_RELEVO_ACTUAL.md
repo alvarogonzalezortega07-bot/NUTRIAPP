@@ -2,7 +2,7 @@
 
 ## Bot 1 · CI, lockfile, escáner y Firebase — 21 de diciembre de 2026
 
-- Rama: `grok/ci-branches-lock-audit` (PR hacia `main`). Base: `e5c6697de9ee7234485bbd822940d610e43a98aa`.
+- Rama: `grok/ci-branches-lock-audit` (PR hacia `main`). Base: `e5c6697de9ee7234485bbd822940d610e43a98aa`. Commit de trabajo: `b4cceaf3b7e626a587804063c84669a616e6d6dc`.
 - CI: `ci-pr.yml`, `validate-branches.yml` y `e2e.yml` aceptan `grok/**` junto a `chatgpt/**` y `claude/**`. `main` sigue siendo la única rama que publica.
 - Dependencias: `pubspec.lock` versionado; `flutter_edge_ai_litertlm` fijado a **1.24.0** y `flutter_edge_ai` a **2.9.1** (runtime de la APK 0.1.361). No se adopta 1.25.0.
 - APP-01: sin pantallas, rutas, permiso de cámara ni dependencias del escáner. Retirado el texto de usuario que pedía escanear el código de barras.

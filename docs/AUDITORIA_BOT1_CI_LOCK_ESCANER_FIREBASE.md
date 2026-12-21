@@ -2,7 +2,7 @@
 
 Fecha: 21 de diciembre de 2026.  
 Base: `main` `e5c6697de9ee7234485bbd822940d610e43a98aa` (documentación sobre la 0.1.361).  
-Rama: `grok/ci-branches-lock-audit`.
+Rama: `grok/ci-branches-lock-audit`. Commit: `b4cceaf3b7e626a587804063c84669a616e6d6dc`.
 
 Este informe cubre solo el alcance de Bot 1: habilitar ramas `grok/`, versionar dependencias, auditar la eliminación permanente del escáner (APP-01) y decidir qué hace falta de Firebase sin guardar datos personales fuera de la cuenta Google de cada usuario.
 
