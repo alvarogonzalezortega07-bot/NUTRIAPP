@@ -10,6 +10,7 @@ import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../motor_analisis.dart';
+import '../../application/ia/politica_e2e.dart';
 import '../../data/descargas/descarga_modelo_android.dart';
 import '../../data/descargas/descarga_verificada.dart';
 import 'modelos_gemma.dart';
@@ -300,7 +301,13 @@ class MotorGemma implements MotorAnalisis {
   /// una en curso, devuelve la misma. Si el modelo ya está verificado en el
   /// dispositivo, termina al instante sin descargar nada.
   @override
-  Stream<int> instalar() => _preparacion ??= _preparar().asBroadcastStream();
+  Stream<int> instalar() {
+    // El E2E de actualización no debe iniciar la descarga real de 3,66 GB.
+    if (omitirDescargaRealEnE2eActualizacion()) {
+      return Stream<int>.value(0);
+    }
+    return _preparacion ??= _preparar().asBroadcastStream();
+  }
 
   Stream<int> _preparar() {
     final c = StreamController<int>();

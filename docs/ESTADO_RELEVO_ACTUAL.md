@@ -1,5 +1,15 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## QA · candidata 0.1.362 — 21 de diciembre de 2026
+
+- Rama: `grok/qa-e2e-changelog-v362`. Base unificada: `main` `a7532641c1798845964848e1e8e1f87036e109b4` (PRs #34, #37, #36 y #35).
+- Producción vigente: **0.1.361**. La 0.1.362 es candidata; no se publica APK desde esta rama ni se usa `[apk]`.
+- Integración: `flutter analyze --no-fatal-infos` sin errores; `flutter test` **345/345** sobre `a753264`. CI de `main` run `50819167490`: análisis, 345 pruebas, capturas 22/22 y web correctos.
+- Hallazgo: el E2E de actualización abre la app; con la descarga automática eso iniciaría Gemma real (3,66 GB). Corregido en `lib/application/ia/politica_e2e.dart`. El fixture E2E sigue descargándose solo.
+- Entrega: `CHANGELOG.md` y `docs/INFORME_ACEPTACION_v362.md` (incluye el guion físico para Xiaomi 14 y Pad 6S Pro).
+- Pendiente: E2E Android de este PR; E4B real y sesiones físicas; DAT-02/DAT-03 (Bot 5, secretos Spark / Drive `appDataFolder`).
+- El SHA final de la rama se anota en el PR.
+
 ## Bot 4 · DAT-01 política de copias locales — 21 de diciembre de 2026
 
 - Rama: `grok/backup-policy-local-isolation` (PR #35). Base inicial `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`; integrada después `main` `e826c66` (Bot 1 / PR #34), `a809a8d` (Bot 3 / PR #37) y `41e555751a667bfa2c2a7c116759bcd0d7e9dff2` (Bot 2 / PR #36).
