@@ -4,9 +4,9 @@ import 'dart:typed_data';
 import '../../application/copias/instantaneas.dart';
 import '../cifrado/almacen_cifrado.dart';
 
-/// Instantáneas cifradas con la clave del dispositivo en la carpeta
-/// `instantaneas/` (excluida de la copia de Android en la nube por su límite
-/// de 25 MB; sí viaja en la transferencia directa entre dispositivos).
+/// Instantáneas cifradas con la clave del dispositivo en
+/// `cuentas/local/instantaneas/`. Permanecen en el terminal: no entran en
+/// Auto Backup ni en la transferencia directa (DAT-01).
 class AlmacenInstantaneasCifrado implements AlmacenInstantaneas {
   AlmacenInstantaneasCifrado(this.almacen);
 

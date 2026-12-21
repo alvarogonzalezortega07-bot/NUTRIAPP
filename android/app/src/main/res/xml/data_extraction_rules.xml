@@ -1,18 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+: copia en la nube (solo cifrada de extremo a extremo; sin el
-     modelo de IA, el historial local ni los originales, por el límite de
-     25 MB) y transferencia directa entre dispositivos (todo salvo el modelo,
-     que se prepara solo en el dispositivo nuevo). -->
+<!-- Android 12+. DAT-01: nube y transferencia directa usan las mismas
+     exclusiones. Las reglas no ramifican por método de acceso; el modo
+     local vive en cuentas/local/ y el de Google (futuro Drive) en
+     cuentas/google/&lt;uid&gt;/. Ninguna de las dos secciones incluye datos
+     personales, originales ni llave_auto.json. -->
 <data-extraction-rules>
     <cloud-backup disableIfNoEncryptionCapabilities="true">
-        <include domain="file" path="." />
-        <exclude domain="file" path="modelos/" />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="root" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="file" path="cuentas/" />
+        <exclude domain="file" path="cuentas/local/" />
+        <exclude domain="file" path="cuentas/google/" />
+        <exclude domain="file" path="originales/" />
         <exclude domain="file" path="historial/" />
         <exclude domain="file" path="instantaneas/" />
-        <exclude domain="file" path="originales/" />
+        <exclude domain="file" path="registro/" />
+        <exclude domain="file" path="llave_auto.json" />
+        <exclude domain="file" path="llave_respaldo.json" />
+        <exclude domain="file" path="modelos/" />
     </cloud-backup>
     <device-transfer>
-        <include domain="file" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="root" path="." />
+        <exclude domain="external" path="." />
+        <exclude domain="file" path="cuentas/" />
+        <exclude domain="file" path="cuentas/local/" />
+        <exclude domain="file" path="cuentas/google/" />
+        <exclude domain="file" path="originales/" />
+        <exclude domain="file" path="historial/" />
+        <exclude domain="file" path="instantaneas/" />
+        <exclude domain="file" path="registro/" />
+        <exclude domain="file" path="llave_auto.json" />
+        <exclude domain="file" path="llave_respaldo.json" />
         <exclude domain="file" path="modelos/" />
     </device-transfer>
 </data-extraction-rules>

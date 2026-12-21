@@ -5,6 +5,7 @@ on:
     branches:
       - 'chatgpt/**'
       - 'claude/**'
+      - 'grok/**'
   pull_request:
     branches: [main]
 

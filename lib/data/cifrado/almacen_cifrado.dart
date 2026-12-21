@@ -55,10 +55,9 @@ class ClaveNoDisponible implements Exception {
 ///   un archivo se daña, se lee la última versión válida;
 /// * respaldo de la clave cifrado con la contraseña del usuario
 ///   (`llave_respaldo.json`) y respaldo automático de la clave
-///   (`llave_auto.json`): viaja con la copia de Android solo si la copia en
-///   la nube está cifrada de extremo a extremo con el bloqueo de pantalla
-///   (reglas `clientSideEncryption`), y en un dispositivo nuevo se recupera
-///   sola, sin contraseña ni ninguna acción del usuario.
+///   (`llave_auto.json`) en la carpeta de la cuenta. En modo local ese
+///   archivo NO viaja con Auto Backup ni con la transferencia directa: solo
+///   recupera la misma clave si el Keystore falla en este dispositivo.
 class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, AlmacenRestauracionAtomica, GestorClave, RegistroCambios {
   AlmacenCifrado({
     required this.clave,
@@ -67,8 +66,8 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
     this.respaldoAutomatico = false,
   });
 
-  /// Mantiene `llave_auto.json` para que la copia de Android sea
-  /// recuperable sin intervención del usuario.
+  /// Mantiene `llave_auto.json` como respaldo local si falla el Keystore.
+  /// No autoriza a incluir la clave en Auto Backup.
   final bool respaldoAutomatico;
 
   final AlmacenClave clave;

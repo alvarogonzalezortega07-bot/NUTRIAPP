@@ -1,5 +1,14 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Bot 4 · DAT-01 política de copias locales — 21 de diciembre de 2026
+
+- Rama: `grok/backup-policy-local-isolation` (base `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`).
+- DAT-01: modo local en `cuentas/local/`; `llave_auto.json` se conserva como respaldo del Keystore y queda excluido de Auto Backup y de la transferencia directa, junto con datos personales y originales, en `backup_rules.xml` y en las dos secciones de `data_extraction_rules.xml`.
+- `allowBackup="true"` se mantiene para que Android aplique esas reglas; la guía `docs/COPIAS_DE_SEGURIDAD.md` ya no afirma que Auto Backup esté desactivado.
+- Drive `appDataFolder` no está implementado (Bot 5). La carpeta `cuentas/google/<uid>/` queda reservada.
+- Verificación local: `flutter analyze --no-fatal-infos` sin errores (4 infos previas); `flutter test` 312/312. CI del PR pendiente de la ejecución en GitHub.
+- No se publica APK desde esta rama.
+
 ## Revisión semanal automática — 14 de diciembre de 2026 (Claude)
 
 - **Producción: 0.1.361** (build 361), release fija `actual`, commit `d9bfe6753a0d43bfae2af6166febd8eb8ebd37ec` (PR #32), CI run `49239726501` (ejecución 387): análisis, 295 pruebas, capturas, web, APK, firma, manifiesto y publicación correctos.

@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../application/copias/gestor_clave.dart';
 import '../tema/carpetas.dart';
 
-/// Arranque: si los datos vienen de la copia automática (dispositivo nuevo
-/// o reinstalación), pide la contraseña de copias para recuperarlos.
+/// Arranque: si hay datos cifrados y falta la clave del Keystore, pide la
+/// contraseña de copias. En modo local Auto Backup no restaura esos datos.
 class Arranque extends StatefulWidget {
   const Arranque({super.key, required this.gestor, required this.app});
 
@@ -96,12 +96,11 @@ class _ArranqueState extends State<Arranque> {
                 const SizedBox(height: 10),
                 Text(
                   requiere
-                      ? 'Se han restaurado tus datos desde la copia automática. '
-                          'Escribe la contraseña de tus copias de seguridad para abrirlos.'
-                      : 'Hay datos cifrados de una instalación anterior, pero no se '
-                          'activó la copia automática con contraseña, así que no se pueden '
-                          'abrir en este dispositivo. Si tienes una copia .nutriapp, '
-                          'restáurala desde Ajustes tras empezar.',
+                      ? 'Hay datos cifrados protegidos con la contraseña de tus copias. '
+                          'Escríbela para abrirlos en este dispositivo.'
+                      : 'Hay datos cifrados de una instalación anterior, pero no hay '
+                          'clave ni copia de la clave en este dispositivo. Si tienes una '
+                          'copia .nutriapp, restáurala desde Ajustes tras empezar.',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),

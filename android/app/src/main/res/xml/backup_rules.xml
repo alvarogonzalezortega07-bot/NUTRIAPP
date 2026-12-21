@@ -1,15 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 9–11: copia automática de los datos cifrados de NUTRIAPP. Solo se
-     sube a la nube si la copia de Google está cifrada de extremo a extremo
-     con el bloqueo de pantalla (clientSideEncryption). Se excluyen el modelo
-     de IA (se vuelve a preparar solo), el historial local de versiones y los
-     archivos originales, para no superar el límite de 25 MB de la copia
-     automática de Android (si se supera, Android no copia nada). Los datos
-     extraídos de cada informe sí viajan. El Keystore no se copia. -->
+<!-- Android 9–11 (minSdk 30 incluye Android 11). DAT-01: las reglas XML son
+     globales y no distinguen usuario/contraseña de cuenta Google. El modo
+     local guarda datos, originales y llave_auto.json en cuentas/local/.
+     Se excluye todo el almacenamiento privado, SharedPreferences (clave del
+     Keystore envuelta), bases de datos y la raíz de la app. Las exclusiones
+     nominativas cubren también el diseño anterior en la raíz, por si Auto
+     Backup corre antes de abrir la app actualizada. El modelo de IA se
+     vuelve a preparar en el dispositivo. La copia manual .nutriapp no usa
+     este mecanismo. -->
 <full-backup-content>
-    <include domain="file" path="." requireFlags="clientSideEncryption" />
-    <exclude domain="file" path="modelos/" />
-    <exclude domain="file" path="historial/" />
-        <exclude domain="file" path="instantaneas/" />
+    <exclude domain="file" path="." />
+    <exclude domain="database" path="." />
+    <exclude domain="sharedpref" path="." />
+    <exclude domain="root" path="." />
+    <exclude domain="external" path="." />
+    <exclude domain="file" path="cuentas/" />
+    <exclude domain="file" path="cuentas/local/" />
+    <exclude domain="file" path="cuentas/google/" />
     <exclude domain="file" path="originales/" />
+    <exclude domain="file" path="historial/" />
+    <exclude domain="file" path="instantaneas/" />
+    <exclude domain="file" path="registro/" />
+    <exclude domain="file" path="llave_auto.json" />
+    <exclude domain="file" path="llave_respaldo.json" />
+    <exclude domain="file" path="modelos/" />
 </full-backup-content>

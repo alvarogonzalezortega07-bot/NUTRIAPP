@@ -591,7 +591,6 @@ void main() {
     final copias = copiasPrueba(almacen, canal);
     await tester.pumpWidget(appPrueba(copias: copias));
     await tester.pumpAndSettle();
-    // La copia es automática: la portada ya no pide ninguna acción.
     expect(find.byKey(const Key('aviso_copia')), findsNothing);
     await tester.tap(find.byKey(const Key('boton_ajustes')));
     await tester.pumpAndSettle();
@@ -652,7 +651,7 @@ void main() {
     expect(find.byKey(const Key('titulo_mes_portada')), findsOneWidget);
   });
 
-  testWidgets('AJUSTES: la copia automática está siempre activa sin acción',
+  testWidgets('AJUSTES: el modo local explica qué se recupera si se pierde el móvil',
       (tester) async {
     await _tamano(tester, const Size(390, 1400));
     final gestor = GestorClaveMemoria();
@@ -668,7 +667,10 @@ void main() {
     expect(find.byKey(const Key('aviso_copia')), findsNothing);
     await tester.tap(find.byKey(const Key('boton_ajustes')));
     await tester.pumpAndSettle();
-    expect(find.text('☁️ Copia automática: ACTIVA'), findsOneWidget);
+    expect(find.text('Acceso local en este dispositivo'), findsOneWidget);
+    expect(find.byKey(const Key('aviso_recuperacion_local')), findsOneWidget);
+    expect(find.textContaining('copia cifrada .nutriapp'), findsWidgets);
+    expect(find.text('☁️ Copia automática: ACTIVA'), findsNothing);
     expect(find.byKey(const Key('boton_activar_auto')), findsNothing);
     expect(find.byKey(const Key('version_instalada')), findsOneWidget);
   });

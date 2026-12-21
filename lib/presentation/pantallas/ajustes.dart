@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../application/actualizacion/servicio_actualizacion.dart';
 import '../../application/copias/servicio_copias.dart';
+import '../../domain/identidad/politica_copia.dart';
 import '../tema/version.dart';
 import 'ajustes_extra.dart';
 import 'ajustes_servicios.dart';
@@ -688,13 +689,14 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
           _fila(
               Icons.logout_rounded,
               'Cerrar sesión',
-              const Text('Sin cuenta en la nube',
+              const Text('Modo local',
                   textAlign: TextAlign.right,
                   style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF28536A))),
               key: const Key('cerrar_sesion'),
               alPulsar: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('NUTRIAPP no usa cuentas en la nube: tus datos están solo en este dispositivo, '
-                      'cifrados. No hay ninguna sesión que cerrar.')))),
+                  content: Text('Estás en modo local: tus datos están solo en este dispositivo, '
+                      'cifrados. Android no los copia a la nube. Exporta una copia .nutriapp '
+                      'para recuperarlos si pierdes el móvil.')))),
         ]),
       );
 
@@ -705,8 +707,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     f();
   }
 
-  /// La contraseña protege la clave de las copias automáticas (y es la que
-  /// se pide al recuperar los datos en un móvil nuevo).
+  /// La contraseña protege la clave de las copias cifradas exportadas.
   Future<void> _cambiarContrasena() async {
     final g = widget.copias.gestor;
     final m = ScaffoldMessenger.of(context);
@@ -732,18 +733,30 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       icono: Icons.cloud_upload_rounded,
       color: const Color(0xFF1252C4),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (_automatica != null)
-          Text(
-            _automatica! ? '☁️ Copia automática: ACTIVA' : '☁️ Copia automática: INACTIVA',
-            key: const Key('estado_copia_auto'),
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
-          ),
-        if (_automatica != null)
-          const Text(
-            'Cada cambio guarda al instante una versión cifrada en el dispositivo (las 10 últimas de cada '
-            'apartado) y Android la sube a tu cuenta de Google con Wi-Fi y cargando.',
-            style: TextStyle(fontSize: 12),
-          ),
+        const Text(
+          'Acceso local en este dispositivo',
+          key: Key('estado_copia_auto'),
+          style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          PoliticaCopia.recuperacionLocal,
+          key: Key('aviso_recuperacion_local'),
+          style: TextStyle(fontSize: 12),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          _automatica == true
+              ? 'Clave de cifrado: respaldada en este dispositivo (Keystore y llave_auto.json).'
+              : 'Clave de cifrado: se crea al guardar el primer dato.',
+          style: const TextStyle(fontSize: 12),
+        ),
+        const SizedBox(height: 6),
+        const Text(
+          'Cada cambio guarda al instante una versión cifrada en el dispositivo '
+          '(las 10 últimas de cada apartado). Esas instantáneas no salen del teléfono.',
+          style: TextStyle(fontSize: 12),
+        ),
         if (widget.instantaneas != null) ...[
           const SizedBox(height: 8),
           PanelInstantaneas(

@@ -280,7 +280,7 @@ class _PantallaPerfilState extends State<PantallaPerfil> with WidgetsBindingObse
       _generacionImc++;
       mensajero.showSnackBar(const SnackBar(
           content: Text('Perfil guardado en este dispositivo (cifrado). '
-              'Se incluye en la copia automática de Android.')));
+              'Exporta una copia .nutriapp para recuperarlo si pierdes el móvil.')));
     } on Exception catch (e) {
       mensajero.showSnackBar(
           SnackBar(content: Text('No se pudo guardar el perfil: $e')));

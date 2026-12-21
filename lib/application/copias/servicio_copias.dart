@@ -102,7 +102,8 @@ class ServicioCopias {
     this.gestor,
   });
 
-  /// Copia automática en la nube (clave respaldada con contraseña).
+  /// Gestor de la clave local. `protegida()` indica respaldo en el
+  /// dispositivo (`llave_auto.json` o contraseña), no Auto Backup.
   final GestorClave? gestor;
 
   final AlmacenDocumentos almacen;
@@ -124,12 +125,11 @@ class ServicioCopias {
   Future<List<String>> _datos() async =>
       (await almacen.nombres()).where((n) => n != _meta && n != 'estado_instantaneas').toList();
 
-  /// Hay datos del usuario sin protección: copia automática inactiva o, sin
-  /// ella, ninguna copia manual en los últimos 30 días.
+  /// Hay datos del usuario y ninguna copia manual exportada en 30 días.
+  /// En modo local Auto Backup no protege el teléfono perdido: el respaldo
+  /// de clave en el dispositivo no sustituye al archivo `.nutriapp`.
   Future<bool> necesitaCopia() async {
     if ((await _datos()).isEmpty) return false;
-    final g = gestor;
-    if (g != null && await g.protegida()) return false;
     final u = await ultimaCopia();
     return u == null || reloj().difference(u).inDays >= diasRecordatorio;
   }
