@@ -1,4 +1,5 @@
 // Apoyo común de pruebas (pruebas de widgets y capturas visuales).
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'dart:convert';
 import 'dart:io';
@@ -11,6 +12,8 @@ import 'package:nutriapp/application/actualizacion/servicio_actualizacion.dart';
 import 'package:nutriapp/application/asistente/servicio_asistente.dart';
 import 'package:nutriapp/data/actualizacion/actualizador_android.dart';
 import 'package:nutriapp/application/clinico/servicio_clinico.dart';
+import 'package:nutriapp/application/ia/agente_ia.dart';
+import 'package:nutriapp/application/sistema/estado_red.dart';
 import 'package:nutriapp/application/compra/servicio_compra.dart';
 import 'package:nutriapp/application/copias/gestor_clave.dart';
 import 'package:nutriapp/application/copias/servicio_copias.dart';
@@ -168,11 +171,15 @@ NutriApp appPrueba(
     GestorClave? gestorClave,
     ServicioClinico? clinico,
     ServicioAjustes? ajustes,
-    ServicioSistema? sistema}) {
+    ServicioSistema? sistema,
+    AgenteIa? agente,
+    ValueListenable<EstadoRed>? red}) {
   final perfiles = perfil ?? RepositorioPerfilMemoria();
   final dietas = servicioDietasPrueba(perfiles, planes ?? RepositorioPlanesMemoria());
   final c = clinico ?? clinicoPrueba();
   dietas.clinico = c.perfil;
+  // Igual que producción: la dieta ve todos los documentos, no solo el perfil.
+  dietas.documentosClinicos = c.documentos;
   return NutriApp(
     reloj: noviembre2026,
     dependencias: Dependencias(
@@ -203,6 +210,8 @@ NutriApp appPrueba(
       cargarBaseCompleta: () async => baseCompletaPrueba,
       ajustes: ajustes,
       sistema: sistema,
+      agente: agente,
+      red: red,
     ),
   );
 }

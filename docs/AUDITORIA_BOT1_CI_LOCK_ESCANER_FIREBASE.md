@@ -46,7 +46,7 @@ Decisión de este PR:
 - Versionar `pubspec.lock` generado con Flutter 3.50.3 (misma versión que CI de `main`).
 - No se sube a 1.24.1 ni 1.25.0: la inferencia E4B en teléfono sigue sin demostrarse.
 
-La validación física de Gemma en Xiaomi 14 / Pad 6S Pro sigue pendiente; este pin evita una deriva accidental mientras tanto.
+La validación física de Gemma en Xiaomi 18 Pro / Pad 6S Pro sigue pendiente; este pin evita una deriva accidental mientras tanto.
 
 Lock generado con Flutter 3.50.3 / Dart 3.14.3: `flutter_edge_ai` 2.9.1, `flutter_edge_ai_litertlm` 1.24.0, `litertlm_dart` 0.20.2+1.
 

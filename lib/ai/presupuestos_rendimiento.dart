@@ -1,7 +1,8 @@
 /// Presupuestos numéricos para validar Gemma en los dispositivos de referencia.
 ///
 /// No sustituyen la medición física: son los objetivos p50/p95, jank, RAM y
-/// térmico contra los que se compara Xiaomi 14 (12 GB) y Xiaomi Pad 6S Pro (8 GB).
+/// térmico contra los que se compara Xiaomi 18 Pro (12 GB, configuración
+/// global publicada; hay variantes de 16 GB) y Xiaomi Pad 6S Pro (8 GB).
 library;
 
 class PresupuestoDispositivo {
@@ -41,8 +42,8 @@ class PresupuestoDispositivo {
   final Duration liberacionInactividad;
 }
 
-const xiaomi14 = PresupuestoDispositivo(
-  nombre: 'Xiaomi 14',
+const xiaomi18Pro = PresupuestoDispositivo(
+  nombre: 'Xiaomi 18 Pro',
   ramGb: 12,
   aperturaUiP95Ms: 1500,
   cambioPestanaP95Ms: 300,
@@ -67,7 +68,7 @@ const xiaomiPad6sPro = PresupuestoDispositivo(
   liberacionInactividad: Duration(minutes: 3),
 );
 
-const dispositivosReferencia = [xiaomi14, xiaomiPad6sPro];
+const dispositivosReferencia = [xiaomi18Pro, xiaomiPad6sPro];
 
 /// Pausa por batería crítica (porcentaje) si el dispositivo no está cargando.
 const bateriaCriticaPorcentaje = 15;

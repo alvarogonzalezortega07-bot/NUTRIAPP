@@ -1,0 +1,121 @@
+# Changelog de NUTRIAPP
+
+Todas las versiones publicadas usan el canal fijo `actual`. El número de
+ejecución de GitHub Actions no es la versión del producto.
+
+## [0.1.362] — candidata (build 362) — 21 de diciembre de 2026
+
+Candidata de integración sobre `main` `a7532641c1798845964848e1e8e1f87036e109b4`.
+**No está publicada.** La producción vigente sigue siendo **0.1.361**.
+`pubspec.yaml` no se incrementa: CI asigna `0.1.N` solo cuando un commit de
+`main` contiene `[apk]`. Este changelog describe el trabajo verificado desde
+0.1.361. No incluye secretos, datos clínicos ni modelos de IA.
+
+### Añadido
+
+- **Bot 1 · CI y dependencias (PR #34).** Las ramas `grok/**` ejecutan
+  `ci-pr.yml`, `validate-branches.yml` y `e2e.yml`. Se versiona
+  `pubspec.lock`. Runtime fijado: `flutter_edge_ai` 2.9.1 y
+  `flutter_edge_ai_litertlm` 1.24.0 (el de la APK 0.1.361).
+- **Bot 2 · Gemma 4 E4B (PR #36).** La descarga empieza sola al entrar en
+  la app, sin pulsar nada. Artefacto fijado: `gemma-4-E4B-it.litertlm`,
+  revisión `2eee7ac325f20eb8c9ac1d0e972f7c84663062da`, 3.659.530.240 bytes,
+  SHA-256 `0b2a8980ce155fd97673d8e820b4d29d9c7d99b8fa6806f425d969b145bd52e0`.
+  Progreso, tamaño, tiempo restante, pausa, aviso en datos móviles,
+  reanudación, verificación SHA-256 e inferencia de humo antes de «Lista».
+  Un único agente y una cola para todos los apartados. Los documentos
+  adjuntados durante la descarga esperan y se analizan al quedar lista.
+- **Bot 3 · documentos y dieta (PR #37).** Ingesta de PDF, imágenes
+  (incluido HEIC/HEIF), TXT/CSV/MD, RTF, DOCX y ODT. Inventario por folio,
+  checkpoints por huella SHA-256 y versión del pipeline, sin truncado
+  silencioso. Instantánea versionada de contexto para la dieta. Si hay
+  informes a medias o datos pendientes de confirmación, la generación espera.
+- **Bot 4 · copias locales (PR #35).** Modo local en `cuentas/local/`.
+  Datos personales, originales, `llave_auto.json` y `llave_respaldo.json`
+  quedan fuera de Auto Backup y de la transferencia directa. La copia
+  manual `.nutriapp` se conserva. `llave_auto.json` no se borra: sigue
+  siendo el respaldo si falla el Keystore.
+- **QA · candidata 0.1.362.** Informe `docs/INFORME_ACEPTACION_v362.md`,
+  este changelog y corrección de integración: el E2E de actualización ya
+  no inicia la descarga real de 3,66 GB al abrir la APK de ensayo.
+
+### Cambiado
+
+- Gemma ya no exige una petición explícita para descargarse. Queda anulada
+  la regla anterior de `CLAUDE.md`.
+- `firebase.yml` ya no despliega Firestore, Storage ni Functions aunque
+  exista `FIREBASE_SERVICE_ACCOUNT`. Las copias de cada usuario deben ir
+  al Drive (`appDataFolder`) de su cuenta, no al proyecto Firebase.
+- El plan Blaze **no hace falta** para Authentication con Google ni para
+  configurar el acceso.
+- `docs/COPIAS_DE_SEGURIDAD.md` coincide con el manifiesto:
+  `allowBackup="true"` para que Android aplique las reglas XML; eso no
+  incluye datos personales en modo local.
+- Si cambian el perfil o los informes, la dieta se marca «Desactualizada»
+  y no se muta sola.
+- El motor determinista valida alimentos USDA (326), alérgenos, cantidades,
+  energía, macros y lista de la compra. Gemma propone; no calcula.
+
+### Corregido
+
+- Deriva del runtime LiteRT-LM: sin lockfile, 0.1.360 usaba 1.23.1 y
+  0.1.361 pasó a 1.24.0 sin decisión explícita.
+- Texto de usuario que aún pedía escanear un código de barras. El escáner
+  sigue eliminado: no hay pantallas, permiso `CAMERA` ni dependencias.
+- Guía de copias que afirmaba Auto Backup desactivado mientras el
+  manifiesto tenía `allowBackup="true"` e incluía datos y la clave.
+- Integración E2E: las APK de actualización (`NUTRIAPP_E2E=true`) abren
+  la app; sin esta corrección arrancarían la descarga real de Gemma.
+
+### Seguridad y privacidad
+
+- Repositorio público: no se versionan `google-services.json`, claves,
+  keystores, datos sanitarios ni modelos.
+- El análisis clínico ocurre en el dispositivo. Los documentos no se
+  envían a un servidor de IA.
+- Portada cerrada, barra inferior (6 accesos + INICIO) y escáner
+  eliminado: sin cambios de diseño.
+
+### Pendiente (no declarar aprobado)
+
+- Descarga, carga e inferencia reales de Gemma 4 E4B en Xiaomi 18 Pro y
+  Xiaomi Pad 6S Pro.
+- Sesiones físicas de 5, 30 y 120 minutos, temperatura, batería y
+  convivencia con Spotify y WhatsApp.
+- Documentos clínicos reales PDF/HEIC y actualización 0.1.361 → 0.1.362
+  conservando datos, cuando exista APK candidata.
+- **DAT-02 y DAT-03:** acceso con Google, Drive `appDataFolder` y
+  restauración en otro móvil. Esperan a que Álvaro configure los secretos
+  Spark. Bot 5 no ha empezado.
+- Publicación de la APK 0.1.362: solo desde `main` con `[apk]`, después
+  de CI, E2E y las pruebas físicas aplicables.
+
+### Verificación de esta candidata
+
+- Base unificada: `main` `a753264` (PRs #34, #37, #36 y #35).
+- CI de `main` run `50819167490` (ejecución 392): análisis correcto,
+  **345/345** pruebas, capturas **22/22**, web correcta. APK de
+  producción omitida (el commit no contiene `[apk]`).
+- Formato Dart: el paso de CI es informativo y sigue en rojo; no se
+  aplicó un reformateo masivo.
+- CI del PR #38 sobre `d6349a7`: **348/348** pruebas. E2E run
+  `50820750188`: actualización API 34/35 y fixture de descarga automática
+  con **0 fallos**. El fixture no valida E4B real ni inferencia.
+- Dispositivo de referencia del teléfono: Xiaomi 18 Pro (sustituye a
+  Xiaomi 14). Tableta: Xiaomi Pad 6S Pro.
+- Suite de verificación de interfaz, agente, dieta y copias:
+  `test/presentation/verificacion_ecosistema_test.dart`. Suite local
+  **361/361**.
+- El banner interior muestra el estado «Lista». El arnés de pruebas
+  cablea los documentos clínicos igual que producción.
+
+## [0.1.361] — 14 de diciembre de 2026
+
+Publicada. Commit `d9bfe6753a0d43bfae2af6166febd8eb8ebd37ec` (PR #32).
+CI `49239726501`. APK 130.722.686 bytes. SHA-256
+`6c224b0dbeedbba17927e0634bf9918638dbb1ba5f5c8f217b66b24a9514c928`.
+Certificado SHA-256
+`265fc82d6e136dbe128da033e7ad0d511e38cd1a5e8abaeb60d4e3d00ddd818c`.
+
+- Cabeceras interiores: el título ya no parte palabras en móviles de
+  390 dp. Portada sin cambios.

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'application/suplementacion/servicio_suplementacion.dart';
 import 'application/actualizacion/servicio_actualizacion.dart';
+import 'application/ia/politica_e2e.dart';
 import 'composicion.dart';
 import 'domain/dieta/plan.dart';
 import 'domain/perfil/perfil.dart';
@@ -107,7 +108,10 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     unawaited(_preparacionSiFalta());
     // Primera entrada: Gemma se descarga sola, sin pulsar nada.
-    unawaited(widget.dependencias.agente?.arrancar() ?? Future<void>.value());
+    // El E2E de actualización no descarga el modelo real de 3,66 GB.
+    if (arrancarAgenteAlAbrir()) {
+      unawaited(widget.dependencias.agente?.arrancar() ?? Future<void>.value());
+    }
     final a = widget.dependencias.actualizacion;
     unawaited(a.comprobar());
     // Mientras usas la app también busca versiones nuevas: así la nueva se
