@@ -107,6 +107,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_preparacionSiFalta());
+    unawaited(_iniciarCuenta());
     // Primera entrada: Gemma se descarga sola, sin pulsar nada.
     // El E2E de actualización no descarga el modelo real de 3,66 GB.
     if (arrancarAgenteAlAbrir()) {
@@ -120,6 +121,21 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
       // Cada 15 min (antes 5): al abrir/volver ya se comprueba y Android lo
       // hace cada 30 min en segundo plano; menos consultas de red y batería.
       _temporizador = Timer.periodic(const Duration(minutes: 15), (_) => a.comprobar());
+    }
+  }
+
+  Future<void> _iniciarCuenta() async {
+    final cuenta = widget.dependencias.cuenta;
+    if (cuenta == null) return;
+    await cuenta.iniciar();
+    await widget.dependencias.copiaDrive?.cargarEstado();
+    widget.dependencias.red?.addListener(_reintentarDrive);
+  }
+
+  void _reintentarDrive() {
+    final red = widget.dependencias.red?.value;
+    if (red != null && !red.sinConexion) {
+      unawaited(widget.dependencias.copiaDrive?.alVolverLaRed() ?? Future<void>.value());
     }
   }
 
@@ -187,6 +203,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    widget.dependencias.red?.removeListener(_reintentarDrive);
     WidgetsBinding.instance.removeObserver(this);
     _temporizador?.cancel();
     super.dispose();
@@ -203,6 +220,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
       unawaited(a.comprobar());
       unawaited(_mantenimiento());
       unawaited(widget.dependencias.agente?.alVolver() ?? Future<void>.value());
+      unawaited(widget.dependencias.copiaDrive?.alVolverLaRed() ?? Future<void>.value());
     }
     if (estado == AppLifecycleState.paused || estado == AppLifecycleState.hidden) {
       unawaited(widget.dependencias.clinico.ia.liberarMemoria());
@@ -256,6 +274,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
               registro: widget.dependencias.registro,
               avisos: widget.dependencias.avisos,
               salud: widget.dependencias.salud,
+              cuenta: widget.dependencias.cuenta,
+              copiaDrive: widget.dependencias.copiaDrive,
               alGestionarCuenta: () => _abrir(Carpeta.perfil))),
     );
     if (!mounted) return;

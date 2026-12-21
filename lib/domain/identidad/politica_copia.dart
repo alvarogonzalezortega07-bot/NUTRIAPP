@@ -12,8 +12,8 @@ enum MetodoAcceso {
   /// acceso con Google). Datos solo en este terminal.
   local,
 
-  /// Cuenta Google. La copia irá a Drive `appDataFolder` (Bot 5); no usa
-  /// Auto Backup de Android para mezclar datos con el modo local.
+  /// Cuenta Google. La copia cifrada va a Drive `appDataFolder` de esa
+  /// cuenta; Auto Backup de Android no mezcla estos datos con el modo local.
   google,
 }
 
@@ -86,7 +86,7 @@ class PoliticaCopia {
   /// Auto Backup, nube del sistema y transferencia directa.
   bool get incluyeDatosEnCopiaSistema => false;
 
-  /// Sincronización propia de la app (Drive). Aún no implementada.
+  /// Copia cifrada propia de la app en Drive `appDataFolder`.
   bool get sincronizacionNubeApp => metodo == MetodoAcceso.google;
 
   /// Instantáneas diarias: permanecen en el dispositivo.

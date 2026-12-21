@@ -7,6 +7,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Sin google-services.json (PR, fork, desarrollo) se omite el plugin: la
+// app compila y el modo local funciona. CI inyecta el archivo desde el
+// secreto GOOGLE_SERVICES_JSON_BASE64 cuando está disponible.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 // Firma fija de NUTRIAPP: CI crea android/key.properties a partir de los
 // secretos del repositorio. Sin ellos se usa la firma de depuración.
 val propiedadesFirma = Properties()

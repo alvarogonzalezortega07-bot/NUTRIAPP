@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/actualizacion/servicio_actualizacion.dart';
+import '../../application/copias/servicio_copia_drive.dart';
 import '../../application/copias/servicio_copias.dart';
+import '../../application/identidad/servicio_cuenta.dart';
 import '../../domain/identidad/politica_copia.dart';
 import '../tema/version.dart';
 import 'ajustes_extra.dart';
@@ -38,6 +40,8 @@ class PantallaAjustes extends StatefulWidget {
     this.avisos,
     this.salud,
     this.alGestionarCuenta,
+    this.cuenta,
+    this.copiaDrive,
   });
 
   /// Copias diarias (instantáneas verificadas e inmutables).
@@ -52,6 +56,12 @@ class PantallaAjustes extends StatefulWidget {
 
   /// «Gestionar cuenta» y el avatar abren PERFIL NUTRICIONAL.
   final VoidCallback? alGestionarCuenta;
+
+  /// Sesión local o Google. Null en pruebas antiguas: se muestra modo local.
+  final ServicioCuenta? cuenta;
+
+  /// Copia cifrada en Drive. Solo con sesión Google.
+  final ServicioCopiaDrive? copiaDrive;
 
   /// Para el «Objetivo principal» de la configuración general.
   final RepositorioPerfil? perfiles;
@@ -73,6 +83,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   bool? _automatica;
   bool _ocupado = false;
   bool _restaurado = false;
+  bool _cuentaCambiada = false;
 
   PerfilNutricional? _perfil;
   int _seccionActiva = 0;
@@ -362,7 +373,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.pop(context, _restaurado);
+        if (!didPop) Navigator.pop(context, _restaurado || _cuentaCambiada);
       },
       child: Scaffold(
         backgroundColor: const Color(0xFF3F86CF),
@@ -675,30 +686,105 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     );
   }
 
-  Widget _panelCuenta() => PanelConfort(
+  Widget _panelCuenta() {
+    final cuenta = widget.cuenta;
+    final sesion = cuenta?.sesion;
+    final google = sesion?.esGoogle == true;
+    return PanelConfort(
         titulo: 'Cuenta y seguridad',
         icono: Icons.shield_rounded,
         color: const Color(0xFF1252C4),
-        child: Column(children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           _fila(Icons.person_rounded, 'Gestionar cuenta (perfil nutricional)', const Icon(Icons.chevron_right_rounded),
               key: const Key('gestionar_cuenta'), alPulsar: _gestionarCuenta),
           _fila(Icons.lock_rounded, 'Cambiar contraseña de las copias', const Icon(Icons.chevron_right_rounded),
               key: const Key('cambiar_contrasena'), alPulsar: _cambiarContrasena),
           _fila(Icons.verified_user_rounded, 'Datos cifrados en el dispositivo (AES-256)',
               const Icon(Icons.verified_rounded, color: Color(0xFF1E9E1A))),
-          _fila(
-              Icons.logout_rounded,
-              'Cerrar sesión',
-              const Text('Modo local',
-                  textAlign: TextAlign.right,
-                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF28536A))),
-              key: const Key('cerrar_sesion'),
-              alPulsar: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                  content: Text('Estás en modo local: tus datos están solo en este dispositivo, '
-                      'cifrados. Android no los copia a la nube. Exporta una copia .nutriapp '
-                      'para recuperarlos si pierdes el móvil.')))),
+          if (cuenta != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              google
+                  ? 'Sesión Google: ${sesion?.correo ?? sesion?.uid ?? ''}'
+                  : 'Modo local: los datos no se mezclan con ninguna cuenta Google.',
+              key: const Key('estado_sesion'),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5),
+            ),
+            const SizedBox(height: 8),
+            if (!google)
+              FilledButton.icon(
+                key: const Key('continuar_con_google'),
+                onPressed: _ocupado ? null : _continuarConGoogle,
+                icon: const Icon(Icons.login_rounded),
+                label: const Text('Continuar con Google'),
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFF1252C4)),
+              ),
+            if (!google) const SizedBox(height: 6),
+            OutlinedButton.icon(
+              key: const Key('continuar_sin_cuenta'),
+              onPressed: _ocupado ? null : _continuarSinCuenta,
+              icon: const Icon(Icons.person_off_rounded),
+              label: Text(google ? 'Cerrar sesión' : 'Continuar sin cuenta'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+            ),
+          ] else
+            _fila(
+                Icons.logout_rounded,
+                'Cerrar sesión',
+                const Text('Modo local',
+                    textAlign: TextAlign.right,
+                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF28536A))),
+                key: const Key('cerrar_sesion'),
+                alPulsar: () => ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                    content: Text('Estás en modo local: tus datos están solo en este dispositivo, '
+                        'cifrados. Android no los copia a la nube. Exporta una copia .nutriapp '
+                        'para recuperarlos si pierdes el móvil.')))),
         ]),
       );
+  }
+
+  Future<void> _continuarConGoogle() async {
+    final cuenta = widget.cuenta;
+    final m = ScaffoldMessenger.of(context);
+    if (cuenta == null) return;
+    setState(() => _ocupado = true);
+    try {
+      if (!await cuenta.googleDisponible()) {
+        m.showSnackBar(const SnackBar(
+            content: Text('El acceso con Google no está configurado en esta instalación. '
+                'Puedes seguir en modo local, sin conexión.')));
+        return;
+      }
+      await cuenta.continuarConGoogle();
+      _cuentaCambiada = true;
+      await widget.copiaDrive?.cargarEstado();
+      if (!mounted) return;
+      setState(() {});
+      m.showSnackBar(const SnackBar(
+          content: Text('Sesión Google abierta. Los datos locales de este dispositivo no se han mezclado.')));
+    } on Object catch (e) {
+      m.showSnackBar(SnackBar(content: Text('No se pudo entrar con Google: $e')));
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  Future<void> _continuarSinCuenta() async {
+    final cuenta = widget.cuenta;
+    if (cuenta == null) return;
+    setState(() => _ocupado = true);
+    try {
+      await cuenta.continuarSinCuenta();
+      _cuentaCambiada = true;
+      if (!mounted) return;
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Has vuelto al modo local. Los datos de la cuenta Google siguen en su carpeta, sin mezclarse.')));
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
 
   void _gestionarCuenta() {
     final f = widget.alGestionarCuenta;
@@ -803,9 +889,101 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
           ),
         ],
+        if (widget.copiaDrive != null && widget.cuenta?.sesion.esGoogle == true) ...[
+          const Divider(height: 18),
+          const Text('Copia cifrada en tu Google Drive',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13)),
+          const SizedBox(height: 6),
+          const Text(
+            'Se cifra en el móvil con AES-256-GCM y se guarda solo en la carpeta privada '
+            'de NUTRIAPP de tu cuenta (appDataFolder). Nadie más la ve. Sirve para '
+            'recuperarla en otro dispositivo con la misma cuenta.',
+            style: TextStyle(fontSize: 12),
+          ),
+          const SizedBox(height: 8),
+          ValueListenableBuilder<EstadoCopiaDrive>(
+            valueListenable: widget.copiaDrive!.estado,
+            builder: (context, e, _) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text(
+                e.ultimaCorrecta == null
+                    ? 'Aún no hay copia en Drive.'
+                    : 'Última copia en Drive: ${_fecha(e.ultimaCorrecta!)}',
+                key: const Key('estado_copia_drive'),
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+              if (e.mensaje != null) ...[
+                const SizedBox(height: 4),
+                Text(e.mensaje!, key: const Key('mensaje_copia_drive'), style: const TextStyle(fontSize: 12)),
+              ],
+              const SizedBox(height: 8),
+              FilledButton.icon(
+                key: const Key('boton_copia_drive'),
+                onPressed: _ocupado ? null : _copiaDriveAhora,
+                icon: const Icon(Icons.cloud_upload_rounded),
+                label: const Text('Hacer copia ahora'),
+                style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48), backgroundColor: const Color(0xFF1252C4)),
+              ),
+              const SizedBox(height: 6),
+              OutlinedButton.icon(
+                key: const Key('boton_restaurar_drive'),
+                onPressed: _ocupado ? null : _restaurarDrive,
+                icon: const Icon(Icons.cloud_download_rounded),
+                label: const Text('Restaurar desde Google Drive'),
+                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+              ),
+            ]),
+          ),
+        ],
         if (_ocupado) const Padding(padding: EdgeInsets.only(top: 8), child: LinearProgressIndicator()),
       ]),
     );
+  }
+
+  Future<void> _copiaDriveAhora() async {
+    final d = widget.copiaDrive;
+    if (d == null) return;
+    setState(() => _ocupado = true);
+    try {
+      final e = await d.hacerCopiaAhora();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.mensaje ?? 'Copia terminada.')));
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  Future<void> _restaurarDrive() async {
+    final d = widget.copiaDrive;
+    if (d == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Restaurar desde Google Drive?'),
+        content: const Text(
+            'Se descifrará la copia de tu cuenta y se sustituirán los datos de esta sesión Google. '
+            'Los datos del modo local no se tocan. Antes se recomienda tener una copia reciente.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(
+              key: const Key('confirmar_restaurar_drive'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Restaurar')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _ocupado = true);
+    try {
+      final e = await d.restaurarDesdeDrive();
+      if (e.fase == FaseCopiaDrive.lista && (e.mensaje?.startsWith('Restaurados') ?? false)) {
+        _restaurado = true;
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.mensaje ?? 'Restauración terminada.')));
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
   }
 
   Widget _panelIntegraciones() => PanelConfort(

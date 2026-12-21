@@ -5,9 +5,12 @@ import 'package:material_ui/material_ui.dart';
 import 'ai/gemma/motor_gemma.dart';
 import 'app.dart';
 import 'composicion.dart';
+import 'data/identidad/arranque_firebase.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Sin google-services.json Firebase no arranca y el modo local sigue igual.
+  await ArranqueFirebase.iniciar();
   if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) {
     // Aísla la prueba del transporte de la portada, Firebase, OCR y tareas de
     // actualización. Se mantiene la misma Activity y el mismo canal Android.
