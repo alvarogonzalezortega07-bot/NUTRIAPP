@@ -5,7 +5,10 @@ import '../../ai/motor_analisis.dart';
 import '../../domain/clinico/analitos.dart';
 import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
+import '../../domain/clinico/pipeline_documental.dart';
+import '../../domain/clinico/revision_hallazgos.dart';
 import 'extraccion.dart';
+import 'huella_archivo.dart';
 import 'lectura_rapida.dart';
 
 /// Página lista para la IA: imagen (PDF rasterizado, foto) o texto.
@@ -93,7 +96,8 @@ class RepositorioClinicoMemoria implements RepositorioClinico {
   }
 
   @override
-  Future<void> guardarOriginal(String id, String nombre, Uint8List bytes) async =>
+  Future<void> guardarOriginal(
+          String id, String nombre, Uint8List bytes) async =>
       originales[id] = bytes;
 
   @override
@@ -135,24 +139,8 @@ class ServicioClinico {
   static const maxCaracteresBloque = 6000;
   static const maxFoliosBloque = 6;
 
-  static List<String> _fragmentosTexto(String texto) {
-    final partes = <String>[];
-    var inicio = 0;
-    while (inicio < texto.length) {
-      final limite = inicio + maxCaracteresBloque;
-      if (limite >= texto.length) {
-        partes.add(texto.substring(inicio));
-        break;
-      }
-      final salto = texto.lastIndexOf('\n', limite - 1);
-      final espacio = texto.lastIndexOf(' ', limite - 1);
-      final preferido = salto > inicio + maxCaracteresBloque ~/ 2 ? salto + 1 : espacio + 1;
-      final fin = preferido > inicio + maxCaracteresBloque ~/ 2 ? preferido : limite;
-      partes.add(texto.substring(inicio, fin));
-      inicio = fin;
-    }
-    return partes;
-  }
+  static List<String> _fragmentosTexto(String texto) =>
+      fragmentarSinTruncar(texto, maximo: maxCaracteresBloque);
 
   static AnalisisPagina _unirFragmentos(List<AnalisisPagina> paginas) {
     final unicos = <String, Hallazgo>{};
@@ -175,7 +163,10 @@ class ServicioClinico {
     return AnalisisPagina(
       tipo: tipoDominante(tipos),
       fecha: paginas.map((p) => p.fecha).whereType<DateTime>().firstOrNull,
-      resumen: paginas.map((p) => p.resumen.trim()).where((s) => s.isNotEmpty).join(' '),
+      resumen: paginas
+          .map((p) => p.resumen.trim())
+          .where((s) => s.isNotEmpty)
+          .join(' '),
       hallazgos: unicos.values.toList(),
     );
   }
@@ -219,7 +210,8 @@ class ServicioClinico {
   void _avisarActividad() {
     final ahora = DateTime.now();
     final ultima = _ultimaActividad;
-    if (ultima == null || ahora.difference(ultima) >= const Duration(milliseconds: 250)) {
+    if (ultima == null ||
+        ahora.difference(ultima) >= const Duration(milliseconds: 250)) {
       _ultimaActividad = ahora;
       _actividad.add(null);
       return;
@@ -233,7 +225,8 @@ class ServicioClinico {
 
   Future<List<DocumentoClinico>> documentos() => repositorio.listar();
 
-  Future<PerfilClinico> perfil() async => evaluarClinica(await repositorio.listar());
+  Future<PerfilClinico> perfil() async =>
+      evaluarClinica(await repositorio.listar());
 
   Future<InfoIa> infoIa() => ia.info();
 
@@ -256,8 +249,9 @@ class ServicioClinico {
     if (_procesando) return;
     await iniciar();
     final pendientes = await repositorio.listar();
-    if (!pendientes.any(
-        (d) => d.estado != EstadoAnalisis.analizado && d.estado != EstadoAnalisis.error)) {
+    if (!pendientes.any((d) =>
+        d.estado != EstadoAnalisis.analizado &&
+        d.estado != EstadoAnalisis.error)) {
       return;
     }
     await _prepararIa();
@@ -278,7 +272,8 @@ class ServicioClinico {
         await _prepararIaUnaVez();
       } on Object catch (e) {
         _preparacionIa = null;
-        _avisos.add('No se pudo iniciar el análisis: $e. Puedes volver a intentarlo.');
+        _avisos.add(
+            'No se pudo iniciar el análisis: $e. Puedes volver a intentarlo.');
         _avisar();
       }
     }
@@ -315,6 +310,23 @@ class ServicioClinico {
     final errores = <String>[];
     for (final a in archivos) {
       try {
+        if (a.bytes.isEmpty) {
+          errores.add('«${a.nombre}»: el archivo está vacío.');
+          continue;
+        }
+        final huella = huellaSha256(a.bytes);
+        final existentes = await repositorio.listar();
+        final duplicado = existentes.where((d) =>
+            d.huellaArchivo == huella &&
+            (d.versionPipeline ?? versionPipelineDocumental) ==
+                versionPipelineDocumental);
+        if (duplicado.isNotEmpty) {
+          final d = duplicado.first;
+          _avisos.add(d.estado == EstadoAnalisis.analizado
+              ? '«${a.nombre}»: ya estaba analizado (misma huella y versión del pipeline). Se reutiliza el resultado.'
+              : '«${a.nombre}»: ya está en cola o a medias. Se reanuda el análisis existente.');
+          continue;
+        }
         final abierto = await conversor.abrir(a.nombre, a.bytes);
         if (abierto.total == 0) {
           errores.add('«${a.nombre}»: no tiene páginas legibles.');
@@ -328,7 +340,11 @@ class ServicioClinico {
             nombre: a.nombre,
             subido: ahora,
             paginas: abierto.total,
-            estado: EstadoAnalisis.pendiente));
+            estado: EstadoAnalisis.pendiente,
+            huellaArchivo: huella,
+            versionPipeline: versionPipelineDocumental,
+            inventario: inventarioPendiente(
+                huellaArchivo: huella, total: abierto.total)));
       } on FormatoNoCompatible catch (e) {
         errores.add('«${a.nombre}»: ${e.mensaje}');
       } on Object catch (e) {
@@ -344,8 +360,13 @@ class ServicioClinico {
   /// un analito en un folio concreto. El dato original se conserva en el
   /// documento; solo deja de contar en la evaluación y en la dieta.
   Future<void> descartarDato(
-      {required String documentoId, required int pagina, required String analitoClave, bool descartar = true}) async {
-    final d = (await repositorio.listar()).where((x) => x.id == documentoId).firstOrNull;
+      {required String documentoId,
+      required int pagina,
+      required String analitoClave,
+      bool descartar = true}) async {
+    final d = (await repositorio.listar())
+        .where((x) => x.id == documentoId)
+        .firstOrNull;
     if (d == null) return;
     var cambio = false;
     final nuevos = [
@@ -366,6 +387,38 @@ class ServicioClinico {
     _avisar();
   }
 
+  /// El usuario confirma un dato crítico, dudoso o contradictorio. Hasta
+  /// entonces no entra en la dieta.
+  Future<void> confirmarDato(
+      {required String documentoId,
+      required int pagina,
+      required String texto}) async {
+    final d = (await repositorio.listar())
+        .where((x) => x.id == documentoId)
+        .firstOrNull;
+    if (d == null) return;
+    var cambio = false;
+    final nuevos = [
+      for (final h in d.hallazgos)
+        if (h.pagina == pagina && h.texto == texto && h.pendienteRevision)
+          () {
+            cambio = true;
+            return h.conConfirmado(true);
+          }()
+        else
+          h,
+    ];
+    if (!cambio) return;
+    await repositorio.guardar(d.copiar(hallazgos: nuevos));
+    _avisar();
+  }
+
+  /// Documentos cuyo análisis no ha terminado (la dieta no debe ignorarlos).
+  Future<List<DocumentoClinico>> documentosInacabados() async => [
+        for (final d in await repositorio.listar())
+          if (d.estado != EstadoAnalisis.analizado) d,
+      ];
+
   /// Vuelve a analizar un documento desde el primer folio.
   Future<void> reanalizar(String id) async {
     final d = (await repositorio.listar()).where((x) => x.id == id).firstOrNull;
@@ -375,7 +428,13 @@ class ServicioClinico {
         nombre: d.nombre,
         subido: d.subido,
         paginas: d.paginas,
-        estado: EstadoAnalisis.pendiente));
+        estado: EstadoAnalisis.pendiente,
+        huellaArchivo: d.huellaArchivo,
+        versionPipeline: versionPipelineDocumental,
+        inventario: d.huellaArchivo == null
+            ? null
+            : inventarioPendiente(
+                huellaArchivo: d.huellaArchivo!, total: d.paginas)));
     _avisar();
     await _prepararIa();
   }
@@ -407,14 +466,17 @@ class ServicioClinico {
     try {
       while (true) {
         final pendientes = (await repositorio.listar())
-            .where((d) => d.estado != EstadoAnalisis.analizado && d.estado != EstadoAnalisis.error)
+            .where((d) =>
+                d.estado != EstadoAnalisis.analizado &&
+                d.estado != EstadoAnalisis.error)
             .toList()
           ..sort((a, b) => a.subido.compareTo(b.subido));
         if (pendientes.isEmpty) break;
         final info = await ia.info();
         if (!info.modeloEnDispositivo) {
           for (final d in pendientes) {
-            if (d.estado == EstadoAnalisis.pendiente && d.paginasAnalizadas == 0) {
+            if (d.estado == EstadoAnalisis.pendiente &&
+                d.paginasAnalizadas == 0) {
               await repositorio.guardar(d.copiar(estado: EstadoAnalisis.sinIa));
             }
           }
@@ -436,30 +498,74 @@ class ServicioClinico {
   Future<bool> _analizar(DocumentoClinico doc, String modelo) async {
     try {
       final bytes = await repositorio.original(doc.id);
-      if (bytes == null) throw StateError('No se encuentra el archivo original.');
+      if (bytes == null)
+        throw StateError('No se encuentra el archivo original.');
       final abierto = await conversor.abrir(doc.nombre, bytes);
       final total = abierto.total;
+      final huella = doc.huellaArchivo ?? huellaSha256(bytes);
+      final mismaVersion = (doc.versionPipeline ?? versionPipelineDocumental) ==
+          versionPipelineDocumental;
+      if (!mismaVersion) {
+        doc = doc.copiar(
+            paginasAnalizadas: 0,
+            hallazgos: const [],
+            resumen: '',
+            versionPipeline: versionPipelineDocumental,
+            huellaArchivo: huella,
+            inventario:
+                inventarioPendiente(huellaArchivo: huella, total: total),
+            paginas: total);
+      }
       final hallazgos = [...doc.hallazgos];
       final resumenes = [
         if (doc.resumen.isNotEmpty) ...doc.resumen.split('\n'),
       ];
       final tipos = [if (doc.tipo != TipoDocumento.otro) doc.tipo];
       var fecha = doc.fecha;
-      var d = doc.copiar(estado: EstadoAnalisis.pendiente, motor: modelo);
+      var inventario = doc.inventario ??
+          inventarioPendiente(huellaArchivo: huella, total: total);
+      var d = doc.copiar(
+          estado: EstadoAnalisis.pendiente,
+          motor: modelo,
+          huellaArchivo: huella,
+          versionPipeline: versionPipelineDocumental,
+          inventario: inventario,
+          paginas: total);
 
       Future<void> registrar(AnalisisPagina r, int desde, int hasta) async {
-        final etiqueta = desde == hasta ? 'Folio $desde' : 'Folios $desde–$hasta';
+        final etiqueta =
+            desde == hasta ? 'Folio $desde' : 'Folios $desde–$hasta';
         tipos.add(r.tipo);
-        resumenes.add('$etiqueta: ${r.resumen.isEmpty ? 'sin datos clínicos' : r.resumen}');
+        resumenes.add(
+            '$etiqueta: ${r.resumen.isEmpty ? 'sin datos clínicos' : r.resumen}');
         hallazgos.addAll(r.hallazgos);
         fecha ??= r.fecha;
+        inventario = InventarioDocumento(
+          huellaArchivo: huella,
+          versionPipeline: versionPipelineDocumental,
+          unidades: [
+            for (final u in inventario.unidades)
+              if (u.indice >= desde && u.indice <= hasta)
+                u.copiar(
+                    estado: EstadoUnidad.leida,
+                    origen: u.origen == OrigenUnidad.vacio
+                        ? OrigenUnidad.textoDirecto
+                        : u.origen,
+                    confianza: u.confianza == 0 ? 0.8 : u.confianza)
+              else
+                u,
+          ],
+        );
         d = d.copiar(
             paginasAnalizadas: hasta,
             tipo: tipoDominante(tipos),
             fecha: fecha,
             resumen: resumenes.join('\n'),
             hallazgos: List.of(hallazgos),
-            estado: hasta == total ? EstadoAnalisis.analizado : EstadoAnalisis.pendiente);
+            inventario: inventario,
+            estado: hasta == total
+                ? EstadoAnalisis.analizado
+                : EstadoAnalisis.pendiente);
         // Se guarda tras cada bloque: si la app se cierra, sigue desde aquí.
         await repositorio.guardar(d);
         _progreso = ProgresoAnalisis(doc.nombre, hasta, total);
@@ -481,9 +587,13 @@ class ServicioClinico {
         bloque.clear();
         rapidos.clear();
         bloqueDesde = 0;
-        final r = await _consultar(() => instruccionBloque(texto, desde, hasta, total), desde);
+        final r = await _consultar(
+            () => instruccionBloque(
+                envolverContenidoNoConfiable(texto), desde, hasta, total),
+            desde);
         if (r == null) {
-          throw StateError('Gemma devolvió una respuesta incompleta en los folios $desde–$hasta. No se marcaron como analizados.');
+          throw StateError(
+              'Gemma devolvió una respuesta incompleta en los folios $desde–$hasta. No se marcaron como analizados.');
         }
         await registrar(_combinar(r, leidos)!, desde, hasta);
       }
@@ -495,8 +605,31 @@ class ServicioClinico {
         final p = await abierto.pagina(i);
         var texto = p.texto;
         final imagen = p.imagen;
+        inventario = InventarioDocumento(
+          huellaArchivo: huella,
+          versionPipeline: versionPipelineDocumental,
+          unidades: [
+            for (final u in inventario.unidades)
+              if (u.indice == n)
+                u.copiar(
+                    origen: texto != null
+                        ? OrigenUnidad.textoDirecto
+                        : (ocr != null
+                            ? OrigenUnidad.ocr
+                            : OrigenUnidad.imagen),
+                    caracteres: texto?.length ?? 0,
+                    tablas: texto == null ? 0 : contarTablas(texto),
+                    unidadesDetectadas:
+                        texto == null ? const [] : unidadesEnTexto(texto),
+                    necesitaRevision:
+                        texto != null && contieneIntentoInyeccion(texto))
+              else
+                u,
+          ],
+        );
         if (texto == null && imagen == null) {
-          throw StateError('El folio $n no contiene texto ni una imagen que se pueda analizar.');
+          throw StateError(
+              'El folio $n no contiene texto ni una imagen que se pueda analizar.');
         }
         if (texto == null && imagen != null && ocr != null) {
           try {
@@ -522,7 +655,9 @@ class ServicioClinico {
             } else {
               await registrar(
                   AnalisisPagina(
-                      tipo: rapida.resultados.isEmpty ? TipoDocumento.otro : TipoDocumento.analitica,
+                      tipo: rapida.resultados.isEmpty
+                          ? TipoDocumento.otro
+                          : TipoDocumento.analitica,
                       resumen: rapida.resultados.isEmpty
                           ? 'sin datos clínicos para la dieta'
                           : '${rapida.resultados.length} resultados de analítica leídos',
@@ -547,18 +682,23 @@ class ServicioClinico {
             for (var k = 0; k < partes.length; k++) {
               final parte = partes[k];
               final instruccion = () => instruccionBloque(
-                    '=== FOLIO $n · FRAGMENTO ${k + 1}/${partes.length} ===\n$parte',
+                    envolverContenidoNoConfiable(
+                        '=== FOLIO $n · FRAGMENTO ${k + 1}/${partes.length} ===\n$parte'),
                     n,
                     n,
                     total,
                   );
               final resultado = await _consultar(instruccion, n);
               if (resultado == null) {
-                throw StateError('Gemma devolvió una respuesta incompleta en el folio $n, fragmento ${k + 1}/${partes.length}.');
+                throw StateError(
+                    'Gemma devolvió una respuesta incompleta en el folio $n, fragmento ${k + 1}/${partes.length}.');
               }
               respuestas.add(resultado);
             }
-            await registrar(_combinar(_unirFragmentos(respuestas), rapida.resultados)!, n, n);
+            await registrar(
+                _combinar(_unirFragmentos(respuestas), rapida.resultados)!,
+                n,
+                n);
             continue;
           }
           rapidos.addAll(rapida.resultados);
@@ -566,37 +706,68 @@ class ServicioClinico {
           bloqueHasta = n;
           bloque
             ..writeln('=== FOLIO $n ===')
-            ..writeln(texto.length > maxCaracteresBloque
-                ? texto.substring(0, maxCaracteresBloque)
-                : texto);
+            ..writeln(texto);
           continue;
         }
         // Poco texto reconocible (foto, gráfico): la IA mira la imagen.
         await enviarBloque();
         final r = await _consultarImagen(imagen!, n, total);
         if (r == null) {
-          throw StateError('Gemma no pudo interpretar el folio $n. No se marcará como analizado.');
+          throw StateError(
+              'Gemma no pudo interpretar el folio $n. No se marcará como analizado.');
         }
         await registrar(r, n, n);
       }
       await enviarBloque();
-      if (d.estado != EstadoAnalisis.analizado) {
-        await repositorio.guardar(
-            d.copiar(estado: EstadoAnalisis.analizado, paginasAnalizadas: total));
+      final revisados = revisarHallazgos(hallazgos, documento: doc.nombre);
+      inventario = InventarioDocumento(
+        huellaArchivo: huella,
+        versionPipeline: versionPipelineDocumental,
+        unidades: [
+          for (final u in inventario.unidades)
+            u.estado == EstadoUnidad.pendiente
+                ? u.copiar(
+                    estado: EstadoUnidad.error,
+                    error: 'Unidad no leída',
+                    necesitaRevision: true)
+                : u.copiar(
+                    necesitaRevision: revisados.any(
+                        (h) => h.pagina == u.indice && h.pendienteRevision),
+                    estado: revisados.any(
+                            (h) => h.pagina == u.indice && h.pendienteRevision)
+                        ? EstadoUnidad.revisionPendiente
+                        : EstadoUnidad.leida),
+        ],
+      );
+      if (!inventario.todasContabilizadas) {
+        throw StateError(
+            'El inventario no contabiliza todas las páginas del documento.');
       }
+      await repositorio.guardar(d.copiar(
+          estado: EstadoAnalisis.analizado,
+          paginasAnalizadas: total,
+          hallazgos: revisados,
+          inventario: inventario));
       return true;
     } on AnalisisPausadoPorTemperatura {
-      final actual =
-          (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull ?? doc;
-      await repositorio.guardar(actual.copiar(estado: EstadoAnalisis.pendiente));
-      _avisos.add('«${doc.nombre}»: Gemma se pausó por temperatura. El análisis se reanudará desde el último folio guardado cuando el dispositivo se enfríe.');
+      final actual = (await repositorio.listar())
+              .where((x) => x.id == doc.id)
+              .firstOrNull ??
+          doc;
+      await repositorio
+          .guardar(actual.copiar(estado: EstadoAnalisis.pendiente));
+      _avisos.add(
+          '«${doc.nombre}»: Gemma se pausó por temperatura. El análisis se reanudará desde el último folio guardado cuando el dispositivo se enfríe.');
       _avisar();
       return false;
     } on Object catch (e) {
-      final actual =
-          (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull ?? doc;
+      final actual = (await repositorio.listar())
+              .where((x) => x.id == doc.id)
+              .firstOrNull ??
+          doc;
       await repositorio.guardar(actual.copiar(estado: EstadoAnalisis.error));
-      _avisos.add('«${doc.nombre}»: el análisis se detuvo ($e). Al volver a INFORMES se reanudará desde el último folio guardado.');
+      _avisos.add(
+          '«${doc.nombre}»: el análisis se detuvo ($e). Al volver a INFORMES se reanudará desde el último folio guardado.');
       _avisar();
       return false;
     }
@@ -608,7 +779,8 @@ class ServicioClinico {
     if (leidos.isEmpty) return ia;
     final claves = {for (final h in leidos) '${h.analito}@${h.pagina}'};
     final deIa = (ia?.hallazgos ?? const <Hallazgo>[])
-        .where((h) => !(h.tipo == TipoHallazgo.resultado && claves.contains('${h.analito}@${h.pagina}')))
+        .where((h) => !(h.tipo == TipoHallazgo.resultado &&
+            claves.contains('${h.analito}@${h.pagina}')))
         .toList();
     return AnalisisPagina(
       tipo: ia?.tipo ?? TipoDocumento.analitica,
@@ -622,20 +794,25 @@ class ServicioClinico {
       'IMPORTANTE: responde SOLO con el objeto JSON, sin texto antes ni después.\n';
 
   /// Consulta de texto con un reintento si la respuesta no es JSON válido.
-  Future<AnalisisPagina?> _consultar(String Function() instruccion, int pagina) async {
+  Future<AnalisisPagina?> _consultar(
+      String Function() instruccion, int pagina) async {
     for (var intento = 0; intento < 2; intento++) {
       final previo = intento == 0 ? '' : _soloJson;
-      final r = interpretarPagina(await ia.redactar(previo + instruccion()), pagina);
+      final r =
+          interpretarPagina(await ia.redactar(previo + instruccion()), pagina);
       if (r != null) return r;
     }
     return null;
   }
 
-  Future<AnalisisPagina?> _consultarImagen(Uint8List imagen, int pagina, int total) async {
+  Future<AnalisisPagina?> _consultarImagen(
+      Uint8List imagen, int pagina, int total) async {
     for (var intento = 0; intento < 2; intento++) {
       final previo = intento == 0 ? '' : _soloJson;
       final r = interpretarPagina(
-          await ia.leerImagen(imagen, previo + instruccionParaPagina(pagina, total)), pagina);
+          await ia.leerImagen(
+              imagen, previo + instruccionParaPagina(pagina, total)),
+          pagina);
       if (r != null) return r;
     }
     return null;
@@ -677,13 +854,17 @@ String instruccionNarrativa(PerfilClinico p) {
   for (final r in p.resultados) {
     b.writeln('- ${r.analito.nombre}: ${r.mensaje} (${r.nivel.etiqueta})');
   }
-  if (p.diagnosticos.isNotEmpty) b.writeln('Diagnósticos: ${p.diagnosticos.join('; ')}');
-  if (p.medicaciones.isNotEmpty) b.writeln('Medicación: ${p.medicaciones.join('; ')}');
+  if (p.diagnosticos.isNotEmpty)
+    b.writeln('Diagnósticos: ${p.diagnosticos.join('; ')}');
+  if (p.medicaciones.isNotEmpty)
+    b.writeln('Medicación: ${p.medicaciones.join('; ')}');
   if (p.alergenos.isNotEmpty) {
-    b.writeln('Alergias/intolerancias: ${p.alergenos.map((a) => a.etiqueta).join(', ')}');
+    b.writeln(
+        'Alergias/intolerancias: ${p.alergenos.map((a) => a.etiqueta).join(', ')}');
   }
   if (p.ajustes.isNotEmpty) {
-    b.writeln('Ajustes de la dieta: ${p.ajustes.keys.map((a) => a.etiqueta).join(', ')}');
+    b.writeln(
+        'Ajustes de la dieta: ${p.ajustes.keys.map((a) => a.etiqueta).join(', ')}');
   }
   return b.toString();
 }

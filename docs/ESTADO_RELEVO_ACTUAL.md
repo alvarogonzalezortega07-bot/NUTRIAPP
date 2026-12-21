@@ -1,5 +1,13 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Bot 3 · pipeline documental y dieta — 21 de diciembre de 2026
+
+- Rama: `grok/document-pipeline-diet-context` (base `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`).
+- Alcance: IA-01 (ingesta de todos los formatos del selector, inventario, checkpoints por huella+pipeline, sin truncado silencioso, duplicados, inyección, atribución) e IA-04/IA-05 (contexto versionado, espera si hay informes a medias, validación determinista, dieta «Desactualizada», cambios IA tipados y coherencia gráfico/tabla).
+- No se tocó la portada cerrada, la barra inferior, el escáner, la descarga/ciclo de Gemma ni la política de copias.
+- Verificación local: `flutter analyze --no-fatal-infos` (solo infos previas) y `flutter test` **317/317**.
+- Pendiente físico: PDF reales digital/escaneado/mixto, HEIC en dispositivo, documentos >100 páginas en el móvil y Gemma E4B real. No declarar esas pruebas como aprobadas.
+
 ## Revisión semanal automática — 14 de diciembre de 2026 (Claude)
 
 - **Producción: 0.1.361** (build 361), release fija `actual`, commit `d9bfe6753a0d43bfae2af6166febd8eb8ebd37ec` (PR #32), CI run `49239726501` (ejecución 387): análisis, 295 pruebas, capturas, web, APK, firma, manifiesto y publicación correctos.

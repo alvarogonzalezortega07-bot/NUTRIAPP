@@ -78,8 +78,8 @@ void main() {
     final ia = MotorIaFalso(respuestas: ['no es json', _folio2, _folio1]);
     final s = clinicoPrueba(ia: ia);
     await s.adjuntar([
-      ArchivoAdjunto('a_1.pdf', Uint8List(1)),
-      ArchivoAdjunto('b_1.jpg', Uint8List(1)),
+      ArchivoAdjunto('a_1.pdf', Uint8List.fromList([1])),
+      ArchivoAdjunto('b_1.jpg', Uint8List.fromList([2])),
     ]);
     await s.esperar();
     final docs = await s.documentos();
@@ -253,6 +253,13 @@ void main() {
     dietas.clinico = s.perfil;
     await s.adjuntar([ArchivoAdjunto('analitica_2.pdf', Uint8List(2))]);
     await s.esperar();
+    for (final d in await s.documentos()) {
+      for (final h in d.hallazgos) {
+        if (h.pendienteRevision) {
+          await s.confirmarDato(documentoId: d.id, pagina: h.pagina, texto: h.texto);
+        }
+      }
+    }
     final plan = (await dietas.generar(noviembre2026())).valor!;
     expect(plan.modo, 'inteligente');
     expect(plan.alergenosExcluidos, contains(Alergeno.leche));

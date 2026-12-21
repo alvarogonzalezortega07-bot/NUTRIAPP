@@ -56,6 +56,8 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
   List<String> _pendientes = const [];
   Set<Alergeno> _restricciones = const {};
   String? _error;
+  bool _desactualizada = false;
+  List<String> _contextoUsado = const [];
 
   @override
   void initState() {
@@ -68,11 +70,15 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
       final plan = await widget.servicio.planDelMes(widget.reloj());
       final pendientes = await widget.servicio.datosPendientes();
       final restricciones = await widget.servicio.restriccionesActivas();
+      final desactualizada =
+          await widget.servicio.dietaDesactualizada(widget.reloj());
       if (!mounted) return;
       setState(() {
         _plan = plan;
         _pendientes = pendientes;
         _restricciones = restricciones;
+        _desactualizada = desactualizada;
+        _contextoUsado = plan?.contextoUsado ?? const [];
         _cargando = false;
       });
     } on Exception catch (e) {
@@ -143,8 +149,8 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
     );
     if (elegida == null || !mounted) return;
     final mensajero = ScaffoldMessenger.of(context);
-    final res = await widget.servicio
-        .sustituir(plan, c, a, r, elegida, widget.reloj());
+    final res =
+        await widget.servicio.sustituir(plan, c, a, r, elegida, widget.reloj());
     if (!mounted) return;
     if (res.esValido) {
       setState(() => _plan = res.valor);
@@ -190,7 +196,9 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
         ),
         const SizedBox(height: 14),
         if (widget.hidratacion != null) ...[
-          Aparicion(orden: 1, child: TarjetaHidratacion(servicio: widget.hidratacion!)),
+          Aparicion(
+              orden: 1,
+              child: TarjetaHidratacion(servicio: widget.hidratacion!)),
           const SizedBox(height: 14),
         ],
         if (_error != null) ...[
@@ -203,11 +211,14 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
           ),
           const SizedBox(height: 10),
         ],
-        if (plan == null) ..._sinPlan() else ...[
+        if (plan == null)
+          ..._sinPlan()
+        else ...[
           BotonesPdf(plan: plan, informes: widget.informes),
           const SizedBox(height: 12),
           if (plan.personalizacion.isNotEmpty) ...[
-            Aparicion(orden: 2, child: _TarjetaPersonalizacion(plan.personalizacion)),
+            Aparicion(
+                orden: 2, child: _TarjetaPersonalizacion(plan.personalizacion)),
             const SizedBox(height: 12),
           ],
           Builder(builder: (context) {
@@ -234,6 +245,48 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
             icon: const Icon(Icons.refresh_rounded),
             label: const Text('Generar nueva versión'),
           ),
+          if (_desactualizada) ...[
+            const SizedBox(height: 12),
+            Card(
+              key: const Key('dieta_desactualizada'),
+              color: const Color(0xFFFFF4D6),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Text('Desactualizada',
+                          style: TextStyle(
+                              fontWeight: FontWeight.w900,
+                              color: Color(0xFF8A5A00))),
+                      const SizedBox(height: 4),
+                      const Text(
+                          'El perfil, los informes o la evolución han cambiado. El plan actual se conserva; genera una nueva versión si quieres actualizarlo.'),
+                      const SizedBox(height: 8),
+                      FilledButton(
+                        key: const Key('boton_regenerar_desactualizada'),
+                        onPressed:
+                            _generando ? null : () => _generar(confirmar: true),
+                        child: const Text('Regenerar dieta'),
+                      ),
+                    ]),
+              ),
+            ),
+          ],
+          if (plan.modoAlternativoLocal)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                  'Modo local alternativo: el motor determinista generó el plan.',
+                  key: Key('modo_local_dieta')),
+            ),
+          if (_contextoUsado.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Contexto usado (${_contextoUsado.length} datos)',
+                key: const Key('contexto_dieta'),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+          ],
         ],
       ],
     );
@@ -322,7 +375,8 @@ class _Comprobacion extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(texto, style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(texto,
+                    style: const TextStyle(fontWeight: FontWeight.w600)),
                 if (detalle != null)
                   Text(detalle!,
                       style: const TextStyle(
@@ -365,8 +419,8 @@ class _BotonGenerar extends StatelessWidget {
             minimumSize: const Size.fromHeight(64),
             foregroundColor: const Color(0xFF2A1200),
             disabledForegroundColor: const Color(0xFF2A1200),
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(24)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           ),
           icon: generando
               ? const SizedBox(
@@ -398,8 +452,8 @@ class _HojaSustitucion extends StatelessWidget {
     final o = original.nutrientes;
     return SafeArea(
       child: ConstrainedBox(
-        constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
         child: FutureBuilder<List<PropuestaSustitucion>>(
           future: propuestas,
           builder: (context, snap) {
@@ -441,7 +495,8 @@ class _HojaSustitucion extends StatelessWidget {
                       child: ListTile(
                         key: Key('sustituto_$i'),
                         title: Text(lista[i].alimento.nombre,
-                            style: const TextStyle(fontWeight: FontWeight.w700)),
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text(
                             '${lista[i].estado.etiqueta.isEmpty ? '' : 'Peso ${lista[i].estado.etiqueta} · '}'
                             '${_g(lista[i].nutrientes.kcal)} kcal · '
@@ -463,7 +518,6 @@ class _HojaSustitucion extends StatelessWidget {
   }
 }
 
-
 /// Qué ha cambiado en la dieta a partir de los informes clínicos.
 class _TarjetaPersonalizacion extends StatelessWidget {
   const _TarjetaPersonalizacion(this.ajustes);
@@ -483,15 +537,20 @@ class _TarjetaPersonalizacion extends StatelessWidget {
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('🧠 DIETA PERSONALIZADA CON TUS INFORMES CLÍNICOS',
-              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14)),
+              style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14)),
           const SizedBox(height: 8),
           for (final a in ajustes)
             Padding(
               padding: const EdgeInsets.only(bottom: 4),
-              child: Text('✔️ $a', style: const TextStyle(color: Colors.white, height: 1.3)),
+              child: Text('✔️ $a',
+                  style: const TextStyle(color: Colors.white, height: 1.3)),
             ),
           const SizedBox(height: 4),
-          const Text('Gemma 4 extrajo los datos; el motor nutricional los validó y '
+          const Text(
+              'Gemma 4 extrajo los datos; el motor nutricional los validó y '
               'calculó el plan.',
               style: TextStyle(color: Colors.white70, fontSize: 11)),
         ]),

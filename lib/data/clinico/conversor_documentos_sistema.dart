@@ -1,53 +1,78 @@
-import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:archive/archive.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:printing/printing.dart';
 
+import '../../application/clinico/extraccion_formatos.dart';
 import '../../application/clinico/servicio_clinico.dart';
 
-/// Convierte cada documento en TODAS sus páginas: PDF rasterizado folio a
-/// folio, imágenes normalizadas a PNG, Word/ODT y texto en bloques.
+/// Convierte cada documento en TODAS sus páginas: PDF digital (texto) o
+/// rasterizado folio a folio, imágenes normalizadas a PNG, Word/ODT y texto.
 class ConversorDocumentosSistema implements ConversorDocumentos {
   const ConversorDocumentosSistema();
 
   static const _maxLado = 1600;
-  // ~1.400 tokens por bloque: cabe con holgura en el contexto de Gemma.
-  static const _bloque = 4000;
 
   @override
   Future<DocumentoAbierto> abrir(String nombre, Uint8List bytes) async {
-    final ext = nombre.contains('.') ? nombre.split('.').last.toLowerCase() : '';
-    switch (ext) {
+    if (bytes.isEmpty) {
+      throw const FormatoNoCompatible('El archivo está vacío.');
+    }
+    final ext = extensionDe(nombre);
+    final magia = formatoPorMagia(bytes);
+    final fmt = magia == 'zip'
+        ? (ext == 'odt' ? 'odt' : (ext == 'docx' ? 'docx' : ext))
+        : (magia ?? ext);
+
+    switch (fmt) {
       case 'pdf':
         return _Pdf.abrir(bytes);
-      case 'jpg' || 'jpeg' || 'png' || 'webp' || 'bmp' || 'gif' || 'heic' || 'heif':
-        return DocumentoEnMemoria([PaginaDocumento.imagen(await _png(bytes))]);
-      // Descompresión y extracción de texto en otro isolate: un Word grande
-      // no congela la interfaz mientras se adjunta.
-      case 'txt' || 'csv' || 'md' || 'rtf':
-        return DocumentoEnMemoria(await _aislado(() => _texto(utf8.decode(bytes, allowMalformed: true))));
-      case 'docx':
+      case 'jpg' ||
+            'jpeg' ||
+            'png' ||
+            'webp' ||
+            'bmp' ||
+            'gif' ||
+            'heic' ||
+            'heif':
+        final rot = (fmt == 'jpg' || fmt == 'jpeg')
+            ? gradosDeOrientacion(orientacionJpeg(bytes))
+            : 0;
         return DocumentoEnMemoria(
-            await _aislado(() => _texto(_xmlATexto(_entrada(bytes, 'word/document.xml'), 'w:p'))));
-      case 'odt':
-        return DocumentoEnMemoria(await _aislado(() => _texto(_xmlATexto(_entrada(bytes, 'content.xml'), 'text:p'))));
+            [PaginaDocumento.imagen(await _png(bytes, rotacion: rot))]);
+      case 'txt' || 'csv' || 'md' || 'rtf' || 'docx' || 'odt':
+        return DocumentoEnMemoria(
+            await _aislado(() => _paginasTexto(nombre, bytes)));
       default:
-        throw FormatoNoCompatible('El formato .$ext no es compatible. Adjunta PDF, '
+        throw FormatoNoCompatible(
+            'El formato .$ext no es compatible. Adjunta PDF, '
             'fotos o imágenes, Word (.docx), ODT o texto.');
     }
   }
 
-  Future<Uint8List> _png(Uint8List bytes) async {
+  static List<PaginaDocumento> _paginasTexto(String nombre, Uint8List bytes) {
+    final e = extraerPorNombre(nombre, bytes);
+    if (e.protegido) {
+      throw FormatoNoCompatible(
+          e.error ?? 'El documento está protegido con contraseña.');
+    }
+    if (e.error != null && e.paginas.isEmpty) {
+      throw FormatoNoCompatible(e.error!);
+    }
+    if (e.paginas.isEmpty) {
+      throw const FormatoNoCompatible(
+          'El documento no contiene texto legible.');
+    }
+    return [for (final p in e.paginas) PaginaDocumento.texto(p)];
+  }
+
+  Future<Uint8List> _png(Uint8List bytes, {int rotacion = 0}) async {
     ui.Codec? codec;
     ui.Image? image;
+    ui.Image? rotada;
     try {
-      // Limita la decodificación desde el principio: decodificar primero la
-      // foto original completa puede reservar decenas de MB y competir con
-      // Gemma en móviles con poca memoria.
       codec = await ui.instantiateImageCodec(
         bytes,
         targetWidth: _maxLado,
@@ -55,92 +80,118 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
         allowUpscaling: false,
       );
       image = (await codec.getNextFrame()).image;
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (data == null) throw const FormatoNoCompatible('No se pudo leer la imagen.');
+      if (rotacion != 0) {
+        rotada = await _rotar(image, rotacion);
+      }
+      final fuente = rotada ?? image;
+      final data = await fuente.toByteData(format: ui.ImageByteFormat.png);
+      if (data == null)
+        throw const FormatoNoCompatible('No se pudo leer la imagen.');
       return data.buffer.asUint8List();
     } on FormatoNoCompatible {
       rethrow;
     } on Object {
-      throw const FormatoNoCompatible('No se pudo abrir la imagen (formato no admitido '
+      throw const FormatoNoCompatible(
+          'No se pudo abrir la imagen (formato no admitido '
           'por el dispositivo). Prueba con JPG o PNG.');
     } finally {
+      rotada?.dispose();
       image?.dispose();
       codec?.dispose();
     }
   }
 
-  /// Ejecuta [trabajo] en otro isolate. Si falla el procesamiento, se informa
-  /// y no se repite el mismo trabajo pesado en el hilo de la interfaz.
-  static Future<List<PaginaDocumento>> _aislado(List<PaginaDocumento> Function() trabajo) async {
-    // dart:isolate no está disponible en Web; esa plataforma no ejecuta la
-    // IA local y mantiene la lectura documental ligera en el hilo web.
+  Future<ui.Image> _rotar(ui.Image src, int grados) async {
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder);
+    final w = src.width.toDouble();
+    final h = src.height.toDouble();
+    if (grados == 90) {
+      canvas.translate(h, 0);
+      canvas.rotate(1.5707963267948966);
+    } else if (grados == 180) {
+      canvas.translate(w, h);
+      canvas.rotate(3.141592653589793);
+    } else if (grados == 270) {
+      canvas.translate(0, w);
+      canvas.rotate(-1.5707963267948966);
+    }
+    canvas.drawImage(src, ui.Offset.zero, ui.Paint());
+    final pic = recorder.endRecording();
+    final outW = (grados == 90 || grados == 270) ? src.height : src.width;
+    final outH = (grados == 90 || grados == 270) ? src.width : src.height;
+    return pic.toImage(outW, outH);
+  }
+
+  static Future<List<PaginaDocumento>> _aislado(
+      List<PaginaDocumento> Function() trabajo) async {
     if (kIsWeb) return trabajo();
     try {
       return await Isolate.run(trabajo);
     } on FormatoNoCompatible {
       rethrow;
     } on Object catch (e) {
-      throw FormatoNoCompatible('No se pudo procesar el documento en segundo plano: $e');
+      throw FormatoNoCompatible(
+          'No se pudo procesar el documento en segundo plano: $e');
     }
-  }
-
-  static String _entrada(Uint8List zip, String ruta) {
-    try {
-      final a = ZipDecoder().decodeBytes(zip);
-      final f = a.findFile(ruta);
-      if (f == null) throw const FormatoNoCompatible('El documento está vacío o dañado.');
-      return utf8.decode(List<int>.from(f.content as List), allowMalformed: true);
-    } on FormatoNoCompatible {
-      rethrow;
-    } on Object {
-      throw const FormatoNoCompatible('No se pudo abrir el documento (¿está dañado?).');
-    }
-  }
-
-  static String _xmlATexto(String xml, String parrafo) => xml
-      .replaceAll(RegExp('</$parrafo>'), '\n')
-      .replaceAll(RegExp(r'<[^>]+>'), '')
-      .replaceAll('&lt;', '<')
-      .replaceAll('&gt;', '>')
-      .replaceAll('&quot;', '"')
-      .replaceAll('&apos;', "'")
-      .replaceAll('&amp;', '&');
-
-  static List<PaginaDocumento> _texto(String t) {
-    final limpio = t.trim();
-    if (limpio.isEmpty) return const [];
-    return [
-      for (var i = 0; i < limpio.length; i += _bloque)
-        PaginaDocumento.texto(
-            limpio.substring(i, i + _bloque > limpio.length ? limpio.length : i + _bloque)),
-    ];
   }
 }
 
-/// PDF: cuenta sus folios y rasteriza cada uno solo cuando la IA lo lee.
+/// PDF: texto digital por folio si existe; si no, rasterizado para OCR/IA.
 class _Pdf implements DocumentoAbierto {
-  _Pdf(this._bytes, this.total);
+  _Pdf(this._bytes, this._textos, this.total);
 
   final Uint8List _bytes;
+  final List<String> _textos;
   @override
   final int total;
 
   static Future<_Pdf> abrir(Uint8List bytes) async {
-    var n = 0;
-    try {
-      await for (final _ in Printing.raster(bytes, dpi: 2)) {
-        n++;
-      }
-    } on Object {
-      throw const FormatoNoCompatible('No se pudo abrir el PDF (¿está protegido con '
-          'contraseña o dañado?).');
+    final digital = extraerPdfDigital(bytes);
+    if (digital.protegido) {
+      throw FormatoNoCompatible(
+          digital.error ?? 'El PDF está protegido con contraseña.');
     }
-    return _Pdf(bytes, n);
+    if (digital.error != null && digital.total == 0) {
+      throw FormatoNoCompatible(digital.error!);
+    }
+    var n = digital.total;
+    if (n == 0) {
+      try {
+        await for (final _ in Printing.raster(bytes, dpi: 2)) {
+          n++;
+        }
+      } on Object {
+        throw const FormatoNoCompatible(
+            'No se pudo abrir el PDF (¿está protegido con '
+            'contraseña o dañado?).');
+      }
+    }
+    if (n == 0) {
+      throw const FormatoNoCompatible('El PDF no tiene páginas legibles.');
+    }
+    final textos = digital.paginasTexto.length == n
+        ? digital.paginasTexto
+        : [
+            ...digital.paginasTexto,
+            ...List.filled(n - digital.paginasTexto.length, '')
+          ];
+    return _Pdf(bytes, textos, n);
   }
 
   @override
   Future<PaginaDocumento> pagina(int indice) async {
-    final r = await Printing.raster(_bytes, pages: [indice], dpi: 144).first;
-    return PaginaDocumento.imagen(await r.toPng());
+    final directo = indice < _textos.length ? _textos[indice].trim() : '';
+    if (directo.length >= 40) {
+      return PaginaDocumento.texto(directo);
+    }
+    try {
+      final r = await Printing.raster(_bytes, pages: [indice], dpi: 144).first;
+      return PaginaDocumento.imagen(await r.toPng());
+    } on Object {
+      if (directo.isNotEmpty) return PaginaDocumento.texto(directo);
+      throw FormatoNoCompatible(
+          'No se pudo rasterizar el folio ${indice + 1} del PDF.');
+    }
   }
 }
