@@ -3,7 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
-import 'package:flutter/widgets.dart' show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
+import 'package:flutter/widgets.dart'
+    show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 import 'package:path_provider/path_provider.dart';
@@ -12,20 +13,21 @@ import '../motor_analisis.dart';
 import '../../data/descargas/descarga_modelo_android.dart';
 import '../../data/descargas/descarga_verificada.dart';
 import 'modelos_gemma.dart';
+import 'proteccion_recursos.dart';
 import 'proteccion_termica.dart';
 
 MotorAnalisis crearMotorIa() => MotorGemma();
 
-/// Gemma 4 en el dispositivo (LiteRT-LM). Solo se descarga y carga cuando una
-/// función de IA la solicita:
-/// - descarga única y reanudable de E4B (3,66 GB) desde el repositorio
+/// Gemma 4 en el dispositivo (LiteRT-LM).
+/// - Al entrar en la app se descarga sola E4B (3,66 GB) desde el repositorio
 ///   oficial litert-community (Apache 2.0, sin cuenta), con la revisión y la
 ///   huella SHA-256 fijadas en [gemma4E4b];
 /// - el archivo verificado se conserva entre actualizaciones de la app y no
 ///   se vuelve a descargar mientras su huella siga siendo válida;
-/// - «Lista» solo tras cargar el modelo y superar una inferencia de
-///   comprobación;
-/// - si E4B no carga por memoria en dos sesiones distintas, pasa a E2B.
+/// - «Lista» solo tras verificar tamaño + SHA-256, promoción atómica y una
+///   inferencia de humo;
+/// - si las mediciones demuestran que E4B no funciona en el dispositivo, pasa
+///   a E2B y la variante activa se muestra siempre.
 class MotorGemma implements MotorAnalisis {
   static final _e4bRuntime = LiteRtLmModels.gemma4E4bIt.generic;
   static final _e2bRuntime = LiteRtLmModels.gemma4E2bIt.generic;
@@ -59,12 +61,19 @@ class MotorGemma implements MotorAnalisis {
   int _generando = 0;
   _Memoria? _memoria;
   final ProteccionTermica _proteccionTermica = ProteccionTermica();
+  final ProteccionRecursos _proteccionRecursos = ProteccionRecursos();
+  int _inferencias = 0;
+  int _bytes = 0;
+  DateTime? _inicioDescarga;
+  int _bytesInicio = 0;
+  bool _pausada = false;
 
   LiteRtLmVariant get _runtime => _usarE2b ? _e2bRuntime : _e4bRuntime;
   EspecModelo get _fijado => _usarE2b ? gemma4E2b : gemma4E4b;
   String get _nombre => _fijado.nombre;
 
-  static EspecModelo _deCatalogo(LiteRtLmVariant v, String nombre) => EspecModelo(
+  static EspecModelo _deCatalogo(LiteRtLmVariant v, String nombre) =>
+      EspecModelo(
         nombre: nombre,
         repositorio: v.file.repo,
         revision: v.file.revision,
@@ -98,9 +107,11 @@ class MotorGemma implements MotorAnalisis {
     // app cerrada, por Wi-Fi o datos). Misma ruta y marca «.ok» que la
     // descarga Dart, así se aprovecha lo ya descargado.
     if (Platform.isAndroid) {
-      return DescargaModeloAndroid(url: url, destino: destino, tamano: tam, sha256: sha);
+      return DescargaModeloAndroid(
+          url: url, destino: destino, tamano: tam, sha256: sha);
     }
-    return DescargaVerificada(url: url, destino: destino, tamano: tam, sha256: sha);
+    return DescargaVerificada(
+        url: url, destino: destino, tamano: tam, sha256: sha);
   }
 
   /// Descarga de la variante en uso: si un candidato aceptado ya está
@@ -110,10 +121,13 @@ class MotorGemma implements MotorAnalisis {
     final usar = e2b ?? _usarE2b;
     final fijado = usar ? gemma4E2b : gemma4E4b;
     _trazaE2e('ruta de descarga solicitada: ${fijado.nombre}');
-    final catalogo = _deCatalogo(usar ? _e2bRuntime : _e4bRuntime, fijado.nombre);
+    final catalogo =
+        _deCatalogo(usar ? _e2bRuntime : _e4bRuntime, fijado.nombre);
     final dir = await _carpeta();
     _trazaE2e('directorio local resuelto');
-    final lista = [for (final m in candidatos(fijado, catalogo)) _crear(m, dir)];
+    final lista = [
+      for (final m in candidatos(fijado, catalogo)) _crear(m, dir)
+    ];
     _trazaE2e('candidatos locales: ${lista.length}');
     for (final d in lista) {
       _trazaE2e('comprobando archivo candidato');
@@ -126,7 +140,8 @@ class MotorGemma implements MotorAnalisis {
     return lista.first;
   }
 
-  File _archivoFallos(Directory dir) => File('${dir.path}${Platform.pathSeparator}.fallos_e4b');
+  File _archivoFallos(Directory dir) =>
+      File('${dir.path}${Platform.pathSeparator}.fallos_e4b');
 
   Future<int> _fallosE4b() async {
     try {
@@ -182,9 +197,20 @@ class MotorGemma implements MotorAnalisis {
       // de inferencia. Este se carga solo al preparar o utilizar Gemma.
       await _seleccionarVariante();
     } on Object catch (e) {
-      return InfoIa(EstadoIa.error, detalle: 'No se pudo comprobar el modelo local: $e');
+      return InfoIa(EstadoIa.error,
+          detalle: 'No se pudo comprobar el modelo local: $e');
     }
     final gb = _fijado.gb;
+    if (_pausada || DescargaModeloAndroid.pausada) {
+      return InfoIa(EstadoIa.enPausa,
+          modelo: _nombre,
+          progreso: _progreso,
+          tamanoGb: gb,
+          detalle: 'Descarga en pausa. Los bytes ya recibidos se conservan.',
+          bytes: _bytes,
+          bytesTotales: _fijado.tamano,
+          inferencias: _inferencias);
+    }
     if (_progreso != null) {
       final estado = DescargaModeloAndroid.verificando
           ? EstadoIa.verificando
@@ -194,34 +220,80 @@ class MotorGemma implements MotorAnalisis {
               _ => EstadoIa.descargando,
             };
       return InfoIa(estado,
-          modelo: _nombre, progreso: _progreso, tamanoGb: gb, detalle: DescargaModeloAndroid.ultimoError);
+          modelo: _nombre,
+          progreso: _progreso,
+          tamanoGb: gb,
+          detalle: DescargaModeloAndroid.ultimoError,
+          bytes: _bytes,
+          bytesTotales: _fijado.tamano,
+          restante: _restante(),
+          inferencias: _inferencias);
     }
     if (Platform.isAndroid) {
       final nativo = await DescargaModeloAndroid.estadoActual(_fijado.tamano);
       if (nativo != null) {
-        final estado = nativo.verificando
-            ? EstadoIa.verificando
-            : switch (nativo.codigo) {
-                'sin_conexion' => EstadoIa.sinConexion,
-                'sin_espacio' => EstadoIa.sinEspacio,
-                _ when nativo.progreso != null => EstadoIa.descargando,
-                _ => EstadoIa.error,
-              };
-        return InfoIa(estado, modelo: _nombre, progreso: nativo.progreso, tamanoGb: gb, detalle: nativo.error);
+        _bytes = nativo.bytes;
+        final estado = nativo.pausada
+            ? EstadoIa.enPausa
+            : nativo.verificando
+                ? EstadoIa.verificando
+                : switch (nativo.codigo) {
+                    'sin_conexion' => EstadoIa.sinConexion,
+                    'sin_espacio' => EstadoIa.sinEspacio,
+                    'pausada' => EstadoIa.enPausa,
+                    _ when nativo.progreso != null => EstadoIa.descargando,
+                    _ => EstadoIa.error,
+                  };
+        return InfoIa(estado,
+            modelo: _nombre,
+            progreso: nativo.progreso,
+            tamanoGb: gb,
+            detalle: nativo.error,
+            bytes: nativo.bytes,
+            bytesTotales: nativo.tamano,
+            restante: _restante(),
+            inferencias: _inferencias);
       }
     }
     if (await (await _descarga()).listo()) {
-      if (_comprobada) return InfoIa(EstadoIa.lista, modelo: _nombre, tamanoGb: gb, medicion: _medicion);
+      if (_comprobada || await _comprobacionGuardada()) {
+        _comprobada = true;
+        return InfoIa(EstadoIa.lista,
+            modelo: _nombre,
+            tamanoGb: gb,
+            medicion: _medicion,
+            inferencias: _inferencias);
+      }
       if (_errorCarga != null) {
-        return InfoIa(EstadoIa.error, modelo: _nombre, tamanoGb: gb, detalle: _errorCarga, medicion: _medicion);
+        return InfoIa(EstadoIa.error,
+            modelo: _nombre,
+            tamanoGb: gb,
+            detalle: _errorCarga,
+            medicion: _medicion);
       }
       return InfoIa(_cargando == null ? EstadoIa.disponible : EstadoIa.cargando,
-          modelo: _nombre, tamanoGb: gb, medicion: _medicion);
+          modelo: _nombre,
+          tamanoGb: gb,
+          medicion: _medicion,
+          inferencias: _inferencias);
     }
     if (_error != null) {
-      return InfoIa(_estadoError ?? EstadoIa.error, modelo: _nombre, tamanoGb: gb, detalle: _error);
+      return InfoIa(_estadoError ?? EstadoIa.error,
+          modelo: _nombre, tamanoGb: gb, detalle: _error);
     }
-    return InfoIa(EstadoIa.noInstalada, modelo: _nombre, tamanoGb: gb);
+    return InfoIa(EstadoIa.noInstalada,
+        modelo: _nombre, tamanoGb: gb, inferencias: _inferencias);
+  }
+
+  Duration? _restante() {
+    final inicio = _inicioDescarga;
+    if (inicio == null) return null;
+    final transcurrido = DateTime.now().difference(inicio).inMilliseconds;
+    final avanzado = _bytes - _bytesInicio;
+    if (transcurrido < 1500 || avanzado <= 0) return null;
+    final falta = (_fijado.tamano - _bytes).clamp(0, _fijado.tamano);
+    final ms = (falta * transcurrido / avanzado).round();
+    return Duration(milliseconds: ms);
   }
 
   /// Preparación automática (descarga reanudable + verificación). Si ya hay
@@ -246,11 +318,17 @@ class MotorGemma implements MotorAnalisis {
           _trazaE2e('lectura de bytes parciales iniciada');
           final bytesParciales = await d.descargado();
           _trazaE2e('lectura de bytes parciales finalizada: $bytesParciales');
+          _bytes = bytesParciales;
+          _bytesInicio = bytesParciales;
+          _inicioDescarga = DateTime.now();
           _progreso = bytesParciales * 100 ~/ _fijado.tamano;
           c.add(_progreso!);
           _trazaE2e('inicio del transporte Android');
           await d.ejecutar((p) {
             _progreso = p;
+            _bytes = DescargaModeloAndroid.bytesActuales > 0
+                ? DescargaModeloAndroid.bytesActuales
+                : (_fijado.tamano * p / 100).round();
             if (!c.isClosed) c.add(p);
           });
         }
@@ -259,7 +337,8 @@ class MotorGemma implements MotorAnalisis {
         _trazaE2e('preparacion finalizada');
         if (!c.isClosed) c.add(100);
       } on FileSystemException {
-        _error = 'Espacio insuficiente: Gemma necesita ${_fijado.gb.toStringAsFixed(1)} GB libres.';
+        _error =
+            'Espacio insuficiente: Gemma necesita ${_fijado.gb.toStringAsFixed(1)} GB libres.';
         _estadoError = EstadoIa.sinEspacio;
         _trazaE2e('error de sistema de archivos: $_error');
         if (!c.isClosed) c.addError(StateError(_error!));
@@ -276,6 +355,7 @@ class MotorGemma implements MotorAnalisis {
       } finally {
         _progreso = null;
         _preparacion = null;
+        _inicioDescarga = null;
         await c.close();
       }
     }();
@@ -288,11 +368,14 @@ class MotorGemma implements MotorAnalisis {
 
   Future<InferenceModel> _obtenerModelo({bool vision = false}) {
     final m = _modelo;
-    if (m != null && !m.isClosed && (!vision || _visionCargada)) return Future.value(m);
-    return _cargando ??= _cargarModelo(vision: vision).whenComplete(() => _cargando = null);
+    if (m != null && !m.isClosed && (!vision || _visionCargada))
+      return Future.value(m);
+    return _cargando ??=
+        _cargarModelo(vision: vision).whenComplete(() => _cargando = null);
   }
 
-  Future<InferenceModel> _crearModelo(PreferredBackend backend, {required bool vision}) {
+  Future<InferenceModel> _crearModelo(PreferredBackend backend,
+      {required bool vision}) {
     if (vision) {
       return FlutterEdgeAi.getActiveModel(
         defaults: _runtime.runtimeDefaults,
@@ -311,10 +394,12 @@ class MotorGemma implements MotorAnalisis {
 
   Future<InferenceModel> _cargarModelo({required bool vision}) async {
     // La prueba E2E (emulador) solo comprueba la descarga, no carga 3,7 GB.
-    if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) throw StateError('E2E: modelo no cargado');
+    if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO'))
+      throw StateError('E2E: modelo no cargado');
     await _iniciar();
     final d = await _descarga();
-    if (!await d.listo()) throw StateError('La IA local aún se está preparando.');
+    if (!await d.listo())
+      throw StateError('La IA local aún se está preparando.');
     final reloj = Stopwatch()..start();
     try {
       // Gemma carga el codificador visual en GPU al habilitar imágenes. La
@@ -374,11 +459,13 @@ class MotorGemma implements MotorAnalisis {
         _registrado = false;
         _comprobada = false;
         _errorCarga = null;
-        _error = 'Gemma 4 E4B no cabe en la memoria disponible de este dispositivo; se prepara Gemma 4 E2B.';
+        _error =
+            'Gemma 4 E4B no cabe en la memoria disponible de este dispositivo; se prepara Gemma 4 E2B.';
         _estadoError = EstadoIa.error;
         unawaited(instalar().drain<void>().catchError((_) {}));
       } else {
-        _errorCarga = 'Gemma 4 E4B no se pudo cargar ahora (memoria ocupada). Se reintentará al volver a abrir la app.';
+        _errorCarga =
+            'Gemma 4 E4B no se pudo cargar ahora (memoria ocupada). Se reintentará al volver a abrir la app.';
       }
       throw StateError(_errorCarga ?? _error!);
     }
@@ -388,7 +475,7 @@ class MotorGemma implements MotorAnalisis {
   bool _appEnSegundoPlano = false;
 
   /// Carga el modelo y hace una inferencia corta de comprobación (una sola
-  /// vez por sesión). Solo si supera la prueba el estado pasa a «Lista».
+  /// vez por huella). Solo si supera la prueba el estado pasa a «Lista».
   @override
   Future<void> precalentar() async {
     if (_comprobada) return;
@@ -398,36 +485,84 @@ class MotorGemma implements MotorAnalisis {
       _comprobada = true;
       return;
     }
-    await _proteccionTermica.comprobarAntesDeInferir();
+    if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) {
+      // El fixture E2E no es un LiteRT-LM: la integridad SHA ya se comprobó.
+      _comprobada = true;
+      return;
+    }
+    await _protegerAntesDeInferir();
     final reloj = Stopwatch()..start();
     try {
       final r = await _enCola(() async {
         final modelo = await _obtenerModelo();
-        await _proteccionTermica.comprobarAntesDeInferir();
+        await _protegerAntesDeInferir();
+        _inferencias++;
         final s = await modelo.openSession(maxOutputTokens: 8, temperature: 0);
         try {
           return await _responder(
             s,
             limitePrueba,
-            () => s.addQueryChunk(Message.text(text: 'Responde únicamente con la palabra: OK', isUser: true)),
+            () => s.addQueryChunk(Message.text(
+                text: 'Responde únicamente con la palabra: OK', isUser: true)),
           );
         } finally {
           await s.close();
         }
       });
       if (r.trim().isEmpty) throw StateError('respuesta vacía');
-      _medicion = MedicionIa(cargaMs: _cargaMs, pruebaMs: reloj.elapsedMilliseconds, motor: _motor, medida: DateTime.now());
+      _medicion = MedicionIa(
+          cargaMs: _cargaMs,
+          pruebaMs: reloj.elapsedMilliseconds,
+          motor: _motor,
+          medida: DateTime.now());
       _comprobada = true;
       _errorCarga = null;
       await _guardarComprobacion();
     } on AnalisisPausadoPorTemperatura {
       rethrow;
     } on Object catch (e) {
-      _errorCarga = 'La inferencia de comprobación no se superó ($e). Se reintentará.';
+      _errorCarga =
+          'La inferencia de comprobación no se superó ($e). Se reintentará.';
       rethrow;
     }
     await _limpiarModelosAntiguos();
+    _programarLiberacion();
   }
+
+  Future<void> _protegerAntesDeInferir() async {
+    await _proteccionTermica.comprobarAntesDeInferir();
+    await _proteccionRecursos.comprobarAntesDeInferir();
+  }
+
+  /// Carga el runtime sin inferir, para responder antes al entrar en INFORMES.
+  @override
+  Future<void> precargar() async {
+    if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) return;
+    if (!await (await _descarga()).listo()) return;
+    if (!_comprobada && !await _comprobacionGuardada()) return;
+    try {
+      await _obtenerModelo();
+      _programarLiberacion();
+    } on Object {
+      // La precarga es opcional: el siguiente uso real volverá a cargar.
+    }
+  }
+
+  @override
+  Future<void> pausarDescarga() async {
+    _pausada = true;
+    if (Platform.isAndroid) await DescargaModeloAndroid.pausar();
+  }
+
+  @override
+  Future<void> reanudarDescarga() async {
+    _pausada = false;
+    if (Platform.isAndroid) await DescargaModeloAndroid.reanudar();
+    instalar();
+  }
+
+  @override
+  Future<void> liberarMemoria() => _liberar();
 
   /// Marca de comprobación superada: huella del modelo + versión del runtime.
   Future<File> _archivoComprobacion() async =>
@@ -468,7 +603,8 @@ class MotorGemma implements MotorAnalisis {
 
   /// La primera respuesta real también confirma el runtime. Así el flujo de
   /// trabajo no paga una inferencia artificial antes de analizar el documento.
-  Future<void> _registrarInferenciaUtil(String respuesta, Stopwatch reloj) async {
+  Future<void> _registrarInferenciaUtil(
+      String respuesta, Stopwatch reloj) async {
     if (respuesta.trim().isEmpty) return;
     _medicion = MedicionIa(
       cargaMs: _cargaMs,
@@ -503,7 +639,9 @@ class MotorGemma implements MotorAnalisis {
       if (!await dir.exists()) return;
       await for (final e in dir.list()) {
         final nombre = e.uri.pathSegments.last;
-        if (e is File && !e.path.startsWith(actual.path) && !nombre.startsWith('.')) await e.delete();
+        if (e is File &&
+            !e.path.startsWith(actual.path) &&
+            !nombre.startsWith('.')) await e.delete();
       }
     } on Object {
       // Limpieza opcional.
@@ -522,8 +660,8 @@ class MotorGemma implements MotorAnalisis {
 
   /// Respuesta completa con tiempo máximo: si se supera, se detiene la
   /// generación en el motor nativo y se informa del error.
-  Future<String> _responder(
-      InferenceModelSession s, Duration limite, Future<void> Function() enviar) async {
+  Future<String> _responder(InferenceModelSession s, Duration limite,
+      Future<void> Function() enviar) async {
     var pausaTermica = false;
     Future<void> detener({bool porTemperatura = false}) async {
       if (pausaTermica) return;
@@ -542,13 +680,16 @@ class MotorGemma implements MotorAnalisis {
     Future<Never> detenerPorTiempo() async {
       await detener();
       throw TimeoutException(
-          'La IA tardó más de ${limite.inMinutes > 0 ? '${limite.inMinutes} min' : '${limite.inSeconds} s'}', limite);
+          'La IA tardó más de ${limite.inMinutes > 0 ? '${limite.inMinutes} min' : '${limite.inSeconds} s'}',
+          limite);
     }
+
     try {
       await enviar().timeout(limite, onTimeout: detenerPorTiempo);
       final restante = limite - reloj.elapsed;
       if (restante <= Duration.zero) await detenerPorTiempo();
-      final respuesta = await s.getResponse().timeout(restante, onTimeout: detenerPorTiempo);
+      final respuesta =
+          await s.getResponse().timeout(restante, onTimeout: detenerPorTiempo);
       if (pausaTermica) throw const AnalisisPausadoPorTemperatura();
       return respuesta;
     } on Object {
@@ -564,7 +705,7 @@ class MotorGemma implements MotorAnalisis {
   /// Una generación cada vez (el modelo es único en el dispositivo).
   Future<String> _enCola(Future<String> Function() tarea) {
     final r = _cola.then((_) async {
-      await _proteccionTermica.comprobarAntesDeInferir();
+      await _protegerAntesDeInferir();
       _generando++;
       _temporizadorInactivo?.cancel();
       try {
@@ -582,19 +723,21 @@ class MotorGemma implements MotorAnalisis {
   Future<String> leerImagen(Uint8List imagen, String instruccion) async {
     final reloj = Stopwatch()..start();
     final respuesta = await _enCola(() async {
-        final modelo = await _obtenerModelo(vision: true);
-        await _proteccionTermica.comprobarAntesDeInferir();
-        final s = await modelo.openSession(
-            enableVisionModality: true, maxOutputTokens: 2048, temperature: 0.1);
-        try {
-          return await _responder(
-              s,
-              limiteRespuesta,
-              () => s.addQueryChunk(Message.withImage(text: instruccion, imageBytes: imagen, isUser: true)));
-        } finally {
-          await s.close();
-        }
-      });
+      final modelo = await _obtenerModelo(vision: true);
+      await _protegerAntesDeInferir();
+      _inferencias++;
+      final s = await modelo.openSession(
+          enableVisionModality: true, maxOutputTokens: 2048, temperature: 0.1);
+      try {
+        return await _responder(
+            s,
+            limiteRespuesta,
+            () => s.addQueryChunk(Message.withImage(
+                text: instruccion, imageBytes: imagen, isUser: true)));
+      } finally {
+        await s.close();
+      }
+    });
     await _registrarInferenciaUtil(respuesta, reloj);
     return respuesta;
   }
@@ -603,15 +746,21 @@ class MotorGemma implements MotorAnalisis {
   Future<String> redactar(String instruccion) async {
     final reloj = Stopwatch()..start();
     final respuesta = await _enCola(() async {
-        final modelo = await _obtenerModelo();
-        await _proteccionTermica.comprobarAntesDeInferir();
-        final s = await modelo.openSession(maxOutputTokens: 1536, temperature: 0.1);
-        try {
-          return await _responder(s, limiteRespuesta, () => s.addQueryChunk(Message.text(text: instruccion, isUser: true)));
-        } finally {
-          await s.close();
-        }
-      });
+      final modelo = await _obtenerModelo();
+      await _protegerAntesDeInferir();
+      _inferencias++;
+      final s =
+          await modelo.openSession(maxOutputTokens: 1536, temperature: 0.1);
+      try {
+        return await _responder(
+            s,
+            limiteRespuesta,
+            () =>
+                s.addQueryChunk(Message.text(text: instruccion, isUser: true)));
+      } finally {
+        await s.close();
+      }
+    });
     await _registrarInferenciaUtil(respuesta, reloj);
     return respuesta;
   }
@@ -638,7 +787,8 @@ class _Memoria with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
-    motor._appEnSegundoPlano = estado == AppLifecycleState.paused || estado == AppLifecycleState.hidden;
+    motor._appEnSegundoPlano = estado == AppLifecycleState.paused ||
+        estado == AppLifecycleState.hidden;
     if (motor._appEnSegundoPlano) {
       // La pausa deja continuar la cola de análisis entre folios sin recargar
       // el modelo en cada bloque. Si queda inactiva, se libera tras 45 s;

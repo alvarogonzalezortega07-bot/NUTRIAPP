@@ -143,7 +143,7 @@ void main() {
     expect(l('Alergia a frutos secos').necesitaIa, isTrue);
   });
 
-  test('el arranque no activa Gemma; reanudar documentos sí la prepara y analiza', () async {
+  test('el arranque clínico no infiere; reanudar documentos prepara, comprueba y analiza', () async {
     final ia = MotorIaFalso(lista: false, respuestas: [_folio2]);
     final repo = RepositorioClinicoMemoria();
     final doc = DocumentoClinico(
@@ -156,17 +156,17 @@ void main() {
     await repo.guardar(doc);
     final s = clinicoPrueba(ia: ia, repo: repo);
 
-    await s.iniciar(); // recuperación ligera; no descarga ni carga Gemma
+    await s.iniciar(); // recuperación ligera; no infiere al abrir
     await s.esperar();
     expect(ia.precalentamientos, 0);
+    expect(ia.lecturas, 0);
     expect(ia.lista, isFalse);
     expect((await s.documentos()).single.estado, EstadoAnalisis.pendiente);
 
-    await s.reanudarPendientes(); // acción explícita desde INFORMES CLÍNICOS
+    await s.reanudarPendientes();
     await s.esperar();
     expect((await s.documentos()).single.estado, EstadoAnalisis.analizado);
-    expect(ia.precalentamientos, 0,
-        reason: 'El primer análisis real debe sustituir la inferencia ficticia de calentamiento');
+    expect(ia.precalentamientos, 1, reason: '«Lista» exige la inferencia de humo tras verificar el archivo');
   });
 
   test('una respuesta inválida no da el documento por analizado y se reanuda desde el checkpoint', () async {
@@ -234,8 +234,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect((await servicio.documentos()).single.estado, EstadoAnalisis.analizado);
-    expect(ia.precalentamientos, 0,
-        reason: 'La reanudación analiza directamente sin inferencia ficticia');
+    expect(ia.lecturas, greaterThan(0));
     expect(tester.takeException(), isNull);
   });
 

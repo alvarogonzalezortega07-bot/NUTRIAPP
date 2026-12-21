@@ -190,6 +190,7 @@ class ServicioClinico {
   int? _preparacionIa;
   bool _procesando = false;
   bool _iniciado = false;
+  bool _cancelado = false;
   Future<void>? _preparacionEnCurso;
   bool _preparacionSolicitada = false;
   int _secuencia = 0;
@@ -230,8 +231,8 @@ class ServicioClinico {
 
   Future<InfoIa> infoIa() => ia.info();
 
-  /// Recuperación ligera de registros incompletos. No inicializa Gemma,
-  /// descarga el modelo ni procesa documentos durante el arranque general.
+  /// Recuperación ligera de registros incompletos. El agente de IA inicia la
+  /// descarga al entrar en la app; aquí no se infiere al abrir un apartado.
   Future<void> iniciar() {
     if (_iniciado) return Future<void>.value();
     // Los documentos aún pendientes se reanudan desde su checkpoint.
@@ -241,10 +242,18 @@ class ServicioClinico {
     return Future<void>.value();
   }
 
-  /// Prepara el modelo solo tras una acción explícita (adjuntar, reanalizar o
-  /// pulsar «Reanudar análisis»). Las llamadas simultáneas comparten la misma
-  /// preparación. La primera inferencia es trabajo real sobre el documento:
-  /// no se ejecuta una consulta artificial de calentamiento antes del análisis.
+  /// Precarga el modelo en INFORMES sin inferir.
+  Future<void> precargarSinInferencia() => ia.precargar();
+
+  /// Cancela el análisis en curso y conserva checkpoints y originales.
+  Future<void> cancelarAnalisis() async {
+    _cancelado = true;
+    _avisos.add('Análisis cancelado. Los folios ya guardados se conservan.');
+    _avisar();
+  }
+
+  /// Reanuda documentos pendientes cuando Gemma ya está en el dispositivo.
+  /// Las llamadas simultáneas comparten la misma preparación.
   Future<void> reanudarPendientes() async {
     if (_procesando) return;
     await iniciar();
@@ -292,14 +301,20 @@ class ServicioClinico {
       } on Object {
         _preparacionIa = null;
         _avisos.add(
-            'No se pudo preparar Gemma. Corrige el problema indicado y pulsa «ANALIZAR DOCUMENTOS PENDIENTES» para reintentar.');
+            'Gemma aún se está preparando. Los documentos quedan en cola y se analizarán solos cuando el modelo esté listo.');
         _avisar();
-        // Sin temporizador permanente: el usuario puede reintentar cuando
-        // vuelva a tener conexión o espacio; la descarga conserva su avance.
         return;
       }
       _preparacionIa = null;
       _avisarActividad();
+    }
+    try {
+      await ia.precalentar();
+    } on Object {
+      _avisos.add(
+          'Gemma está verificada; la comprobación se reintentará antes de analizar.');
+      _avisar();
+      return;
     }
     await _procesar();
   }
@@ -461,6 +476,7 @@ class ServicioClinico {
   Future<void> _procesar() async {
     if (_procesando) return;
     _procesando = true;
+    _cancelado = false;
     _avisos.clear();
     var hubo = false;
     try {
@@ -472,6 +488,7 @@ class ServicioClinico {
             .toList()
           ..sort((a, b) => a.subido.compareTo(b.subido));
         if (pendientes.isEmpty) break;
+        if (_cancelado) break;
         final info = await ia.info();
         if (!info.modeloEnDispositivo) {
           for (final d in pendientes) {
@@ -599,6 +616,13 @@ class ServicioClinico {
       }
 
       for (var i = d.paginasAnalizadas; i < total; i++) {
+        if (_cancelado) {
+          await repositorio.guardar(d.copiar(estado: EstadoAnalisis.pendiente));
+          _avisos.add(
+              '«${doc.nombre}»: análisis cancelado. Se conservan los folios ya guardados.');
+          _avisar();
+          return false;
+        }
         final n = i + 1;
         _progreso = ProgresoAnalisis(doc.nombre, n, total);
         _avisarActividad();
@@ -758,6 +782,17 @@ class ServicioClinico {
           .guardar(actual.copiar(estado: EstadoAnalisis.pendiente));
       _avisos.add(
           '«${doc.nombre}»: Gemma se pausó por temperatura. El análisis se reanudará desde el último folio guardado cuando el dispositivo se enfríe.');
+      _avisar();
+      return false;
+    } on AnalisisPausadoPorRecursos catch (e) {
+      final actual = (await repositorio.listar())
+              .where((x) => x.id == doc.id)
+              .firstOrNull ??
+          doc;
+      await repositorio
+          .guardar(actual.copiar(estado: EstadoAnalisis.pendiente));
+      _avisos.add(
+          '«${doc.nombre}»: ${e.motivo} El análisis se reanudará desde el último folio guardado.');
       _avisar();
       return false;
     } on Object catch (e) {

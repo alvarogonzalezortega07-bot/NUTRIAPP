@@ -1,5 +1,14 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Trabajo en curso — Bot 2 Gemma (21 de diciembre de 2026)
+
+- Rama: `grok/gemma-auto-download-lifecycle` (PR #36). Integra `main` `a809a8d` (Bot 3: pipeline documental y dieta) sobre `e826c66` (Bot 1).
+- Verificación local tras integrar Bot 3: `flutter analyze --no-fatal-infos` sin errores; `flutter test` 328/328.
+- Alcance: descarga automática de Gemma 4 E4B al entrar, ciclo de vida del agente único, cola de documentos, 0 inferencias al navegar y presupuestos de rendimiento.
+- El pipeline de Bot 3 (huella, inventario, revisión, contexto de dieta) usa la misma cola y el mismo agente: adjuntar durante la descarga espera a «Lista» y entonces analiza.
+- No se publica APK desde esta rama. E4B real en teléfono sigue pendiente de validación física.
+- Portada cerrada, barra inferior, escáner y política de copias de Bot 4 no se tocan.
+
 ## Bot 3 · pipeline documental y dieta — 21 de diciembre de 2026
 
 - Rama: `grok/document-pipeline-diet-context`, HEAD de la rama (el SHA exacto queda en el PR). Integrado `main` `e826c66a1ab74a5bcb2d41221163027320dc8581` (Bot 1, PR #34).

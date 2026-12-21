@@ -98,15 +98,16 @@ class _HojaAvisos extends StatelessWidget {
                 if (i == null) return const SizedBox.shrink();
                 final (ic, co, tx) = switch (i.estado) {
                   EstadoIa.lista => (Icons.memory_rounded, const Color(0xFF1E9E1A), '${i.modelo} lista en el dispositivo.'),
-                  EstadoIa.disponible => (Icons.memory_rounded, const Color(0xFF1E9E1A), '${i.modelo} disponible y en reposo; se activa cuando se solicita.'),
+                  EstadoIa.disponible => (Icons.memory_rounded, const Color(0xFF1252C4), '${i.modelo} verificada; falta la inferencia de comprobación.'),
                   EstadoIa.descargando => (Icons.memory_rounded, const Color(0xFF1252C4),
-                      'Preparando ${i.modelo}${i.progreso != null ? ' (${i.progreso} %)' : ''}.'),
-                  EstadoIa.noInstalada => (Icons.memory_rounded, const Color(0xFFE2580B), '${i.modelo} aún no está descargada.'),
+                      'Descargando ${i.modelo}${i.progreso != null ? ' (${i.progreso} %)' : ''}.'),
+                  EstadoIa.noInstalada => (Icons.memory_rounded, const Color(0xFFE2580B), '${i.modelo} se descargará sola al entrar.'),
                   EstadoIa.verificando => (Icons.memory_rounded, const Color(0xFF1252C4), 'Verificando ${i.modelo} (SHA-256).'),
                   EstadoIa.cargando => (Icons.memory_rounded, const Color(0xFF1252C4), 'Cargando ${i.modelo} en memoria.'),
                   EstadoIa.sinConexion => (Icons.memory_rounded, const Color(0xFFE2580B), 'Sin conexión: ${i.modelo} se reanudará sola.'),
                   EstadoIa.sinEspacio => (Icons.memory_rounded, const Color(0xFFD62B3B), i.detalle ?? 'Espacio insuficiente para ${i.modelo}.'),
                   EstadoIa.error => (Icons.memory_rounded, const Color(0xFFD62B3B), 'La IA local tuvo un error: ${i.detalle ?? 'se reintentará'}.'),
+                  EstadoIa.enPausa => (Icons.memory_rounded, const Color(0xFFE2580B), '${i.modelo}: descarga en pausa.'),
                   EstadoIa.noDisponible => (Icons.memory_rounded, Colors.blueGrey, 'La IA local no está disponible en esta vista.'),
                 };
                 return _Aviso(icono: ic, color: co, texto: tx);

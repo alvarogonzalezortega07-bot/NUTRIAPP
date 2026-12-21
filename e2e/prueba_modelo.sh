@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prueba el mecanismo Android con un fixture determinista de 32 MiB. Primero
-# confirma que producción no descarga sin petición; luego prueba inicio
-# explícito, segundo plano, actualización, cortes de red y SHA-256. El fixture
+# confirma que abrir la app inicia sola la descarga; luego prueba segundo
+# plano, actualización, cortes de red y SHA-256. El fixture
 # NO es un modelo LiteRT-LM y esta prueba NO valida la inferencia de Gemma.
 set -uo pipefail
 API="${1:-?}"
@@ -79,47 +79,28 @@ archivos() { estado; }
 
 adb_run shell df -h /data >> "$RES"
 iniciar_logcat
-# Primero se instala la variante normal de producción. Abrir la app sin
-# adjuntar documentos ni pedir Gemma no debe activar una descarga de 3,7 GB.
-adb_run install -r e2e-apk/nutriapp-1000.apk >> "$RES" 2>&1
-# El permiso de instalación de APK abre Ajustes en el primer arranque. En el
-# E2E se concede por app-op para que la app siga en primer plano y la prueba
-# mida el transporte, no el flujo de permisos del sistema.
-adb_run shell appops set $PKG REQUEST_INSTALL_PACKAGES allow >> "$RES" 2>&1
-adb_run shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-abortar_si_desconectado "arranque de la variante sin petición"
-sleep 25
-B0=$(bytes_parte); B0=${B0:-0}; echo "Bytes sin solicitud explícita: $B0" >> "$RES"
-if [ "${B0:-0}" -eq 0 ] && ! adb_run shell dumpsys activity services $PKG | grep -q ServicioDescargaModelo; then
-  paso "La app normal no inicia Gemma al abrirse sin una solicitud" ok
-else
-  paso "La app normal no inicia Gemma al abrirse sin una solicitud" ko
-fi
-
-# Esta compilación E2E simula una solicitud explícita de preparación mediante
-# un punto de entrada exclusivo de pruebas; la ruta no existe en producción.
+# Abrir la app inicia sola la descarga del fixture, sin pulsar nada.
 adb_run install -r e2e-apk/nutriapp-modelo.apk >> "$RES" 2>&1
-# Arranque explícito en modo transporte: omite actualizador/permisos y deja
-# solo el canal Android de descarga bajo prueba.
+adb_run shell appops set $PKG REQUEST_INSTALL_PACKAGES allow >> "$RES" 2>&1
 adb_run shell am start -n "$PKG/.MainActivity" --ez nutriapp.e2e.modelo true
-abortar_si_desconectado "solicitud explícita del fixture"
+abortar_si_desconectado "arranque automático del fixture"
 B1=0
 for _ in $(seq 1 12); do
-  abortar_si_desconectado "espera del inicio explícito del transporte"
+  abortar_si_desconectado "espera del inicio automático del transporte"
   B1=$(bytes_parte)
   [ "${B1:-0}" -gt 0 ] && break
   sleep 5
 done
-echo "Bytes tras solicitud E2E explícita: ${B1:-0}" >> "$RES"
-[ "${B1:-0}" -gt 0 ] && paso "La solicitud E2E inicia el transporte del fixture" ok \
-  || paso "La solicitud E2E inicia el transporte del fixture" ko
+echo "Bytes tras abrir la app: ${B1:-0}" >> "$RES"
+[ "${B1:-0}" -gt 0 ] && paso "Abrir la app inicia sola la descarga del fixture" ok \
+  || paso "Abrir la app inicia sola la descarga del fixture" ko
 if [ "${B1:-0}" -le 0 ]; then
   diagnostico_fallo_inicio
   echo "**Fallos: $fallos**" >> "$RES"
   exit "$fallos"
 fi
 
-# Sale de la app: la descarga solicitada explícitamente debe seguir.
+# Sale de la app: la descarga iniciada al abrir debe seguir.
 adb_run shell input keyevent 3
 abortar_si_desconectado "salida de la app con la descarga activa"
 sleep 60
@@ -135,12 +116,12 @@ sleep 40
 B2b=$(bytes_parte); echo "Tras actualizarse sin abrir la app: ${B2:-0} → ${B2b:-0}" >> "$RES"
 V=$(adb_run shell dumpsys package $PKG | grep -m1 versionCode | sed -E 's/.*versionCode=([0-9]+).*/\1/')
 if [ "$V" = 2001 ] && { [ "${B2b:-0}" -gt "${B2:-0}" ] || estado | grep -q '^listo=true'; }; then
-  paso "Tras actualizarse, continúa la descarga del fixture solicitada" ok
+  paso "Tras actualizarse, continúa la descarga automática del fixture" ok
 else
   paso "Tras una actualización, el fixture sigue descargándose sin abrir la app" ko
 fi
 
-# Corte de red de 20 s y vuelta: la descarga explícita debe reanudarse.
+# Corte de red de 20 s y vuelta: la descarga debe reanudarse.
 adb_run shell svc wifi disable; adb_run shell svc data disable
 abortar_si_desconectado "corte de red"
 sleep 20
@@ -159,7 +140,7 @@ for _ in $(seq 1 36); do
 done
 echo "Tiempo hasta terminar y verificar: $(( $(date +%s) - T0 )) s" >> "$RES"
 archivos >> "$RES"
-if [ $ok = 1 ] || [ "${B4:-0}" -gt "${B3:-0}" ]; then paso "Reanuda tras un corte de red la descarga solicitada" ok; else paso "Reanuda tras un corte de red" ko; fi
+if [ $ok = 1 ] || [ "${B4:-0}" -gt "${B3:-0}" ]; then paso "Reanuda tras un corte de red la descarga automática" ok; else paso "Reanuda tras un corte de red" ko; fi
 [ $ok = 1 ] && paso "Fixture completo verificado con SHA-256 (mecanismo Android)" ok \
   || paso "Fixture completo verificado con SHA-256 (mecanismo Android)" ko
 estado | grep -q '^error=$' && paso "Sin errores pendientes" ok || paso "Sin errores pendientes" ko

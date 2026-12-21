@@ -29,10 +29,10 @@ class MainActivity : FlutterActivity() {
             .setStreamHandler(Red(applicationContext))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/rendimiento")
             .setMethodCallHandler { call, result ->
-                if (call.method == "estadoTermico") {
-                    result.success(EstadoTermicoAndroid.leer(this))
-                } else {
-                    result.notImplemented()
+                when (call.method) {
+                    "estadoTermico" -> result.success(EstadoTermicoAndroid.leer(this))
+                    "estadoRecursos" -> result.success(EstadoRecursosAndroid.leer(this))
+                    else -> result.notImplemented()
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/actualizador")
@@ -81,6 +81,14 @@ class MainActivity : FlutterActivity() {
                                 (call.argument<Number>("tamano")!!).toLong(),
                                 call.argument<String>("sha256")!!,
                             )
+                            result.success(null)
+                        }
+                        "pausar" -> {
+                            DescargaModelo.pausar(this)
+                            result.success(null)
+                        }
+                        "reanudar" -> {
+                            DescargaModelo.reanudarUsuario(this)
                             result.success(null)
                         }
                         "estado" -> result.success(DescargaModelo.estado(this))
