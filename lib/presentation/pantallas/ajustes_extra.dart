@@ -116,19 +116,20 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
     final i = _info;
     final prep = widget.clinico.preparacionIa;
     final (emoji, estado) = switch (i?.estado) {
-      EstadoIa.lista => ('🧠', 'Lista: ya respondió a una tarea real; se libera tras 3 min sin uso'),
-      EstadoIa.disponible => ('🧠', 'Disponible y en reposo; se activa al solicitar una tarea'),
+      EstadoIa.lista => ('🧠', 'Lista: descargada y comprobada; se libera tras 3 min sin uso'),
+      EstadoIa.disponible => ('🧠', 'Archivo verificado; falta la inferencia de comprobación'),
       EstadoIa.descargando => ('📥', 'Descargando el modelo (${i?.progreso ?? prep ?? 0} %)'),
-      EstadoIa.noInstalada => ('📥', 'Preparando la descarga del modelo'),
+      EstadoIa.noInstalada => ('📥', 'La descarga empieza sola al entrar en la app'),
       EstadoIa.verificando => ('🔎', 'Verificando la huella SHA-256 del modelo'),
-      EstadoIa.cargando => ('⏳', 'Cargando el modelo para la tarea solicitada'),
+      EstadoIa.cargando => ('⏳', 'Cargando el modelo para la comprobación o una tarea'),
       EstadoIa.sinConexion => ('📶', 'Sin conexión: la descarga se reanudará sola donde se quedó'),
       EstadoIa.sinEspacio => ('💾', i?.detalle ?? 'Espacio insuficiente para el modelo'),
       EstadoIa.error => ('⚠️', i?.detalle ?? 'Incidencia: se reintenta sola'),
+      EstadoIa.enPausa => ('⏸️', 'Descarga en pausa; los bytes recibidos se conservan'),
       EstadoIa.noDisponible => ('🚫', 'No disponible en este dispositivo'),
       null => ('⏳', 'Consultando…'),
     };
-    final lista = i?.estado == EstadoIa.lista || i?.estado == EstadoIa.disponible;
+    final lista = i?.estado == EstadoIa.lista;
     final pct = i?.estado == EstadoIa.descargando ? (i?.progreso ?? prep ?? 0) / 100 : (lista ? 1.0 : null);
     return Scaffold(
       appBar: AppBar(title: const Text('IA LOCAL · GEMMA 4')),
@@ -180,7 +181,12 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
                 final m => 'Carga ${(m.cargaMs / 1000).toStringAsFixed(1)} s · primera inferencia '
                     '${(m.pruebaMs / 1000).toStringAsFixed(1)} s · ${m.motor}',
               }),
-          const _Dato('⚡', 'Arranque', 'No retrasa la app: el modelo permanece inactivo hasta que una función de IA lo necesita y se libera tras 3 min sin uso.'),
+          _Dato('⚡', 'Arranque',
+              'La descarga empieza sola al entrar. Variante activa: ${i?.modelo ?? 'Gemma 4 E4B'}. El archivo permanece en disco y la RAM se libera tras 3 min sin uso.'),
+          if (i?.datosMoviles == true)
+            const _Dato('📶', 'Datos móviles', 'Estás usando datos móviles: la descarga de Gemma ocupa unos 3,66 GB.'),
+          if (i?.restante != null)
+            _Dato('⏱️', 'Tiempo restante', '${i!.restante!.inMinutes} min aprox.'),
           const _Dato('🔎', 'Lectura rápida', 'Las analíticas se leen al instante con el motor; Gemma solo analiza lo clínico.'),
           const _Dato('🔒', 'Privacidad', 'Todo se procesa en el teléfono: ningún informe sale del dispositivo.'),
           const SizedBox(height: 6),
@@ -193,10 +199,22 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
             label: Text(_probando ? 'GEMMA ESTÁ RESPONDIENDO…' : 'PROBAR GEMMA AHORA'),
             style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           ),
+          if (i?.estado == EstadoIa.descargando)
+            OutlinedButton(
+              key: const Key('pausar_descarga_ajustes'),
+              onPressed: () => unawaited(widget.clinico.ia.pausarDescarga()),
+              child: const Text('PAUSAR DESCARGA'),
+            ),
+          if (i?.estado == EstadoIa.enPausa)
+            FilledButton(
+              key: const Key('reanudar_descarga_ajustes'),
+              onPressed: () => unawaited(widget.clinico.ia.reanudarDescarga()),
+              child: const Text('REANUDAR DESCARGA'),
+            ),
           if (!lista)
             const Padding(
               padding: EdgeInsets.only(top: 6),
-              child: Text('La prueba se activa cuando el modelo esté descargado.',
+              child: Text('La prueba se activa cuando Gemma esté Lista (descargada y comprobada).',
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario)),
             ),
           if (_prueba != null)

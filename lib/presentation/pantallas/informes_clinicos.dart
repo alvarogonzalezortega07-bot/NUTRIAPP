@@ -48,7 +48,9 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> wit
     // proceso mientras la app estaba en segundo plano, reanuda desde ese
     // punto al volver a INFORMES, sin exigir un segundo toque.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(_s.reanudarPendientes());
+      if (!mounted) return;
+      unawaited(_s.precargarSinInferencia());
+      unawaited(_s.reanudarPendientes());
     });
   }
 
@@ -147,10 +149,10 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos> wit
             progreso == null &&
             preparando == null) ...[
           const SizedBox(height: 8),
-          if (ia?.estado == EstadoIa.noInstalada)
+          if (ia?.estado == EstadoIa.noInstalada || ia?.estado == EstadoIa.descargando)
             Text(
-              'Gemma se descargará al iniciar el análisis (${(ia?.tamanoGb ?? 3.66).toStringAsFixed(2)} GB). '
-              'Puedes seguir usando NUTRIAPP mientras se prepara.',
+              'Gemma se está descargando sola (${(ia?.tamanoGb ?? 3.66).toStringAsFixed(2)} GB). '
+              'Los documentos quedan en cola y se analizarán cuando esté lista.',
               style: const TextStyle(fontSize: 11.5, color: ColoresApp.textoSecundario),
             ),
           FilledButton.icon(

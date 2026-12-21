@@ -46,6 +46,7 @@ object DescargaModelo {
     private const val CLAVE_SOLICITADA = "solicitada_por_usuario"
     private const val CLAVE_FALLO_FINAL = "fallo_final"
     private const val CLAVE_FALLOS_SHA = "fallos_sha"
+    private const val CLAVE_PAUSADA = "pausada"
     private const val MAX_REINTENTOS_RED = 8
     const val CANAL = "descarga_ia"
     const val ID_NOTIF = 7203
@@ -70,8 +71,7 @@ object DescargaModelo {
 
     private fun spec(c: Context): Spec? {
         val p = prefs(c)
-        // Conservamos la ruta heredada para verificar o recuperar el modelo,
-        // pero encontrarla no autoriza a iniciar una descarga al arrancar.
+        // Conservamos la ruta heredada para verificar o recuperar el modelo.
         val destino = p.getString("destino", null)
             ?: p.getString("nombre", null)?.let { File(File(c.filesDir, "modelos"), it).path }
             ?: return null
@@ -86,6 +86,7 @@ object DescargaModelo {
     fun listoAhora(c: Context) = spec(c)?.let { listo(it) } ?: false
     fun ocupado() = enCurso.get()
     fun solicitada(c: Context) = prefs(c).getBoolean(CLAVE_SOLICITADA, false)
+    fun pausada(c: Context) = prefs(c).getBoolean(CLAVE_PAUSADA, false)
 
     fun listo(s: Spec) = s.destino.exists() && s.destino.length() == s.tamano &&
         s.marca.exists() && s.marca.readText().trim() == s.sha
@@ -95,17 +96,18 @@ object DescargaModelo {
         prefs(c).edit().putString("url", url).putString("destino", destino)
             .putLong("tamano", tamano).putString("sha", sha)
             .putBoolean(CLAVE_SOLICITADA, true).putBoolean(CLAVE_FALLO_FINAL, false)
+            .putBoolean(CLAVE_PAUSADA, false)
             .putInt(CLAVE_FALLOS_SHA, 0).remove("error").remove("codigo").apply()
         limpiarDescargaAntigua(c)
         asegurar(c)
     }
 
-    /** Tras reiniciar o actualizar, solo continúa una descarga pedida por el usuario. */
+    /** Tras reiniciar o actualizar, continúa una descarga ya iniciada. */
     fun reanudar(c: Context) {
         val s = spec(c) ?: return
         val p = prefs(c)
         p.edit().putInt("comprobaciones", p.getInt("comprobaciones", 0) + 1).apply()
-        if (!p.getBoolean(CLAVE_SOLICITADA, false)) {
+        if (!p.getBoolean(CLAVE_SOLICITADA, false) || p.getBoolean(CLAVE_PAUSADA, false)) {
             informe(c)
             return
         }
@@ -113,10 +115,27 @@ object DescargaModelo {
         informe(c)
     }
 
+    /** Pausa sin borrar el archivo parcial. */
+    fun pausar(c: Context) {
+        cancelar = true
+        prefs(c).edit().putBoolean(CLAVE_PAUSADA, true).putString("error", "Descarga en pausa")
+            .putString("codigo", "pausada").apply()
+        informe(c)
+    }
+
+    fun reanudarUsuario(c: Context) {
+        prefs(c).edit().putBoolean(CLAVE_PAUSADA, false).putBoolean(CLAVE_SOLICITADA, true)
+            .putBoolean(CLAVE_FALLO_FINAL, false).remove("error").remove("codigo").apply()
+        cancelar = false
+        asegurar(c)
+        informe(c)
+    }
+
     fun asegurar(c: Context) {
         val s = spec(c) ?: return
         val p = prefs(c)
         if (!p.getBoolean(CLAVE_SOLICITADA, false) || p.getBoolean(CLAVE_FALLO_FINAL, false)) return
+        if (p.getBoolean(CLAVE_PAUSADA, false)) return
         if (listo(s) || enCurso.get()) return
         try {
             Log.i(TAG_DESCARGA_MODELO, "solicitud aceptada; iniciando servicio")
@@ -132,6 +151,7 @@ object DescargaModelo {
     fun programarTrabajo(c: Context) {
         val p = prefs(c)
         if (!p.getBoolean(CLAVE_SOLICITADA, false) || p.getBoolean(CLAVE_FALLO_FINAL, false)) return
+        if (p.getBoolean(CLAVE_PAUSADA, false)) return
         val js = c.getSystemService(JobScheduler::class.java) ?: return
         js.schedule(
             JobInfo.Builder(ID_TRABAJO, ComponentName(c, TrabajoDescargaModelo::class.java))
@@ -167,6 +187,7 @@ object DescargaModelo {
             "tamano" to s.tamano,
             "verificando" to verificando,
             "solicitada" to p.getBoolean(CLAVE_SOLICITADA, false),
+            "pausada" to p.getBoolean(CLAVE_PAUSADA, false),
             "falloFinal" to p.getBoolean(CLAVE_FALLO_FINAL, false),
             "terminal" to (!p.getBoolean(CLAVE_SOLICITADA, false) || p.getBoolean(CLAVE_FALLO_FINAL, false)),
             "ocupado" to enCurso.get(),
@@ -223,6 +244,7 @@ object DescargaModelo {
                 "listo=${listo(s)}\nbytes=${if (listo(s)) s.tamano else parte}\ntotal=${s.tamano}\n" +
                     "verificando=$verificando\nerror=${prefs(c).getString("error", "")}\n" +
                     "solicitada=${prefs(c).getBoolean(CLAVE_SOLICITADA, false)}\n" +
+                    "pausada=${prefs(c).getBoolean(CLAVE_PAUSADA, false)}\n" +
                     "falloFinal=${prefs(c).getBoolean(CLAVE_FALLO_FINAL, false)}\n" +
                     "codigo=${prefs(c).getString("codigo", "")}\n" +
                     "descargas=${prefs(c).getInt("descargas", 0)}\n" +
@@ -239,6 +261,7 @@ object DescargaModelo {
     fun ejecutar(c: Context, progreso: (Long, Long) -> Unit): Boolean {
         val s = spec(c) ?: return false
         if (!prefs(c).getBoolean(CLAVE_SOLICITADA, false)) return false
+        if (prefs(c).getBoolean(CLAVE_PAUSADA, false)) return false
         if (listo(s)) {
             completar(c)
             return true
@@ -251,8 +274,9 @@ object DescargaModelo {
         try {
             s.destino.parentFile?.mkdirs()
             if (!hayEspacio(s)) {
-                falloFinal(c, "Espacio insuficiente: libera espacio y vuelve a pulsar ANALIZAR DOCUMENTOS " +
+                error(c, "Espacio insuficiente: libera espacio y la descarga continuará sola " +
                     "(Gemma necesita %.1f GB)".format(s.tamano / 1e9), "sin_espacio")
+                programarTrabajo(c)
                 return false
             }
             contarDescarga(c)
@@ -269,13 +293,17 @@ object DescargaModelo {
                     Log.w(TAG_DESCARGA_MODELO, "fallo de transporte; reintento $intentos", e)
                     error(c, "Sin conexión o corte de red: se reintenta (${e.message ?: e.javaClass.simpleName})", "sin_conexion")
                     if (intentos >= MAX_REINTENTOS_RED) {
-                        falloFinal(c, "Se agotaron los reintentos de descarga. Pulsa de nuevo ANALIZAR DOCUMENTOS para reintentar.", "reintento_agotado")
+                        error(c, "Sin conexión: la descarga se reanudará sola donde se quedó.", "sin_conexion")
+                        programarTrabajo(c)
                         return false
                     }
                     Thread.sleep(minOf(30_000L, 3_000L * intentos))
                 }
             }
-            if (cancelar) return false
+            if (cancelar) {
+                if (prefs(c).getBoolean(CLAVE_PAUSADA, false)) informe(c)
+                return false
+            }
             error(c, null)
             verificando = true
             val hex = huella(s.parte)
@@ -285,7 +313,7 @@ object DescargaModelo {
                 val fallos = prefs(c).getInt(CLAVE_FALLOS_SHA, 0) + 1
                 prefs(c).edit().putInt(CLAVE_FALLOS_SHA, fallos).apply()
                 if (fallos >= 3) {
-                    falloFinal(c, "El archivo no supera SHA-256 tras 3 intentos. Pulsa de nuevo ANALIZAR DOCUMENTOS para reintentar.", "verificacion")
+                    falloFinal(c, "El archivo no supera SHA-256 tras 3 intentos. Se puede reintentar desde Ajustes.", "verificacion")
                 } else {
                     error(c, "La descarga no superó SHA-256 (intento $fallos de 3); se volverá a descargar", "verificacion")
                 }
@@ -421,7 +449,7 @@ class ServicioDescargaModelo : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Log.i(TAG_DESCARGA_MODELO, "servicio recibido; solicitada=${DescargaModelo.solicitada(this)}")
-        if (!DescargaModelo.solicitada(this)) {
+        if (!DescargaModelo.solicitada(this) || DescargaModelo.pausada(this)) {
             stopSelf(startId)
             return START_NOT_STICKY
         }

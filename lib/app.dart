@@ -26,6 +26,7 @@ import 'presentation/widgets/barra_inferior.dart';
 import 'presentation/widgets/comentario_ia.dart';
 import 'presentation/widgets/insignia_ia.dart';
 import 'presentation/widgets/aviso_sin_conexion.dart';
+import 'presentation/widgets/banner_agente_ia.dart';
 import 'presentation/widgets/barra_superior.dart';
 import 'presentation/widgets/estilo.dart';
 import 'presentation/widgets/fondo_ecosistema.dart';
@@ -105,6 +106,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_preparacionSiFalta());
+    // Primera entrada: Gemma se descarga sola, sin pulsar nada.
+    unawaited(widget.dependencias.agente?.arrancar() ?? Future<void>.value());
     final a = widget.dependencias.actualizacion;
     unawaited(a.comprobar());
     // Mientras usas la app también busca versiones nuevas: así la nueva se
@@ -195,6 +198,10 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
       a.alVolver();
       unawaited(a.comprobar());
       unawaited(_mantenimiento());
+      unawaited(widget.dependencias.agente?.alVolver() ?? Future<void>.value());
+    }
+    if (estado == AppLifecycleState.paused || estado == AppLifecycleState.hidden) {
+      unawaited(widget.dependencias.clinico.ia.liberarMemoria());
     }
   }
 
@@ -380,6 +387,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
                 // no cambia). Todo sigue funcionando y guardándose en local.
                 if (_activa != Carpeta.inicio && widget.dependencias.red != null)
                   AvisoSinConexion(red: widget.dependencias.red!),
+                if (_activa != Carpeta.inicio && widget.dependencias.agente != null)
+                  BannerAgenteIa(agente: widget.dependencias.agente!),
                 Expanded(
                   child: KeyedSubtree(
                     key: ValueKey('$_activa-$_generacion'),

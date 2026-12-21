@@ -15,6 +15,7 @@ import 'ai/fabrica_ia.dart';
 import 'application/actualizacion/servicio_actualizacion.dart';
 import 'application/asistente/servicio_asistente.dart';
 import 'application/clinico/servicio_clinico.dart';
+import 'application/ia/agente_ia.dart';
 import 'application/compra/servicio_compra.dart';
 import 'application/copias/gestor_clave.dart';
 import 'application/avisos/servicio_avisos.dart';
@@ -76,6 +77,7 @@ class Dependencias {
     PlanificadorAvisos? planificadorAvisos,
     FuenteSalud fuenteSalud = const FuenteSaludNula(),
     RepositorioInterpretacionImc? repositorioInterpretacionImc,
+    this.agente,
   })  : _cargarBaseCompleta = cargarBaseCompleta,
         ajustes = ajustes ?? ServicioAjustes(RepositorioAjustesMemoria()),
         instantaneas = instantaneas ??
@@ -137,6 +139,9 @@ class Dependencias {
 
   /// Asistente Gemma común a todos los apartados.
   final ServicioAsistente asistente;
+
+  /// Agente único: descarga automática, cola y ciclo de vida.
+  final AgenteIa? agente;
   final Future<BaseCompleta> Function() _cargarBaseCompleta;
   Future<BaseCompleta>? _baseCompleta;
 
@@ -212,6 +217,7 @@ Dependencias crearDependencias() {
     repoImc = RepositorioInterpretacionImcCifrado(almacen);
   }
   final motorIa = crearMotorIa();
+  final red = kIsWeb ? null : RedAndroid();
   final evolucion = ServicioEvolucion(mediciones: mediciones, perfiles: perfiles);
   final clinico = ServicioClinico(
     repositorio: clinicoRepo,
@@ -221,8 +227,7 @@ Dependencias crearDependencias() {
     ocr: kIsWeb ? null : LectorTextoMlKit(),
     reloj: DateTime.now,
   );
-  // Gemma se activa al adjuntar documentos o cuando el usuario pulsa
-  // «Analizar documentos pendientes»; la navegación general no la prepara.
+  // Gemma se descarga sola al entrar; la navegación no infiere.
   final dietas = ServicioDietas(
       perfiles: perfiles,
       planes: planes,
@@ -251,6 +256,7 @@ Dependencias crearDependencias() {
     hidratacion: ServicioHidratacion(repositorio: agua, perfiles: perfiles),
     clinico: clinico,
     asistente: ServicioAsistente(ia: motorIa, cache: cacheAsistente),
+    agente: AgenteIa(ia: motorIa, clinico: clinico, red: red?.estado),
     actualizacion: ServicioActualizacion(
       buildInstalado: kIsWeb ? 0 : buildDeVersion(versionApp),
       fuente: const FuenteActualizacionesWeb(),
@@ -259,7 +265,7 @@ Dependencias crearDependencias() {
     cargarBaseCompleta: cargarBaseCompleta,
     ajustes: ServicioAjustes(repoAjustes),
     sistema: kIsWeb ? null : const SistemaAndroid(),
-    red: kIsWeb ? null : RedAndroid().estado,
+    red: red?.estado,
     instantaneas: ServicioInstantaneas(
         datos: documentos, destino: instantaneas, ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo)),
     registro: registro,

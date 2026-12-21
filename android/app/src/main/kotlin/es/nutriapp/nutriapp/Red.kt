@@ -27,6 +27,9 @@ class Red(private val contexto: Context) : EventChannel.StreamHandler {
     private fun estadoDe(caps: NetworkCapabilities): String = when {
         !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) -> "sin_red"
         !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) -> "sin_internet"
+        caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) &&
+            !caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+            !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "conectada_movil"
         else -> "conectada"
     }
 

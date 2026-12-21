@@ -14,7 +14,7 @@ void main() {
     runApp(const MaterialApp(home: SizedBox.shrink()));
     Timer.run(() {
       final motor = crearMotorIa();
-      debugPrint('NUTRIAPP_E2E_MODELO: solicitud de transporte iniciada');
+      debugPrint('NUTRIAPP_E2E_MODELO: descarga automática al abrir');
       motor.instalar().listen(
         (progreso) => debugPrint('NUTRIAPP_E2E_MODELO: progreso=$progreso'),
         onError: (Object error, StackTrace stack) =>

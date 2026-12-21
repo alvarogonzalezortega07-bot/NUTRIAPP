@@ -1,5 +1,12 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Trabajo en curso — Bot 2 Gemma (21 de diciembre de 2026)
+
+- Rama: `grok/gemma-auto-download-lifecycle` desde `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`.
+- Alcance: descarga automática de Gemma 4 E4B al entrar, ciclo de vida del agente único, cola de documentos, 0 inferencias al navegar y presupuestos de rendimiento.
+- No se publica APK desde esta rama. E4B real en teléfono sigue pendiente de validación física.
+- Portada cerrada, barra inferior, escáner y política de copias de Bot 4 no se tocan.
+
 ## Revisión semanal automática — 14 de diciembre de 2026 (Claude)
 
 - **Producción: 0.1.361** (build 361), release fija `actual`, commit `d9bfe6753a0d43bfae2af6166febd8eb8ebd37ec` (PR #32), CI run `49239726501` (ejecución 387): análisis, 295 pruebas, capturas, web, APK, firma, manifiesto y publicación correctos.
