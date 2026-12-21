@@ -2,7 +2,7 @@
 
 ## Bot 3 · pipeline documental y dieta — 21 de diciembre de 2026
 
-- Rama: `grok/document-pipeline-diet-context`, commit `1f8fdc457b88747b36534f4ca6d2b6f63c059f7f` (base `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`).
+- Rama: `grok/document-pipeline-diet-context`, HEAD de la rama (el SHA exacto queda en el PR) (base `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`).
 - Alcance: IA-01 (ingesta de todos los formatos del selector, inventario, checkpoints por huella+pipeline, sin truncado silencioso, duplicados, inyección, atribución) e IA-04/IA-05 (contexto versionado, espera si hay informes a medias, validación determinista, dieta «Desactualizada», cambios IA tipados y coherencia gráfico/tabla).
 - No se tocó la portada cerrada, la barra inferior, el escáner, la descarga/ciclo de Gemma ni la política de copias.
 - Verificación local: `flutter analyze --no-fatal-infos` (solo infos previas) y `flutter test` **317/317**.
