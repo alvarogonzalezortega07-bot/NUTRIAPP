@@ -16,7 +16,9 @@ import 'package:nutriapp/application/ia/agente_ia.dart';
 import 'package:nutriapp/application/sistema/estado_red.dart';
 import 'package:nutriapp/application/compra/servicio_compra.dart';
 import 'package:nutriapp/application/copias/gestor_clave.dart';
+import 'package:nutriapp/application/copias/servicio_copia_drive.dart';
 import 'package:nutriapp/application/copias/servicio_copias.dart';
+import 'package:nutriapp/application/identidad/servicio_cuenta.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/dieta/servicio_dietas.dart';
 import 'package:nutriapp/application/evolucion/servicio_evolucion.dart';
@@ -173,7 +175,9 @@ NutriApp appPrueba(
     ServicioAjustes? ajustes,
     ServicioSistema? sistema,
     AgenteIa? agente,
-    ValueListenable<EstadoRed>? red}) {
+    ValueListenable<EstadoRed>? red,
+    ServicioCuenta? cuenta,
+    ServicioCopiaDrive? copiaDrive}) {
   final perfiles = perfil ?? RepositorioPerfilMemoria();
   final dietas = servicioDietasPrueba(perfiles, planes ?? RepositorioPlanesMemoria());
   final c = clinico ?? clinicoPrueba();
@@ -212,6 +216,8 @@ NutriApp appPrueba(
       sistema: sistema,
       agente: agente,
       red: red,
+      cuenta: cuenta,
+      copiaDrive: copiaDrive,
     ),
   );
 }

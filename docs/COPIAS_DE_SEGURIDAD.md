@@ -18,7 +18,7 @@ sesión. Por eso cada método usa una carpeta distinta bajo
 | Método | Carpeta de datos | Copia fuera del dispositivo |
 | --- | --- | --- |
 | Local (usuario y contraseña / perfil de este terminal) | `cuentas/local/` | Solo la copia manual `.nutriapp` |
-| Google (cuando exista el acceso) | `cuentas/google/<uid>/` | Drive `appDataFolder` (aún no implementado) |
+| Google («Continuar con Google») | `cuentas/google/<uid>/` | Drive `appDataFolder` de esa cuenta, cifrado en el móvil |
 
 El modelo Gemma sigue en `modelos/`. Al actualizar desde el diseño anterior
 (archivos en la raíz de `filesDir`), la app migra perfil, historial,
@@ -96,6 +96,7 @@ tampoco los lleva. La interfaz de Ajustes lo explica con el mismo texto.
 - Datos en modo local: instalar la APK → Ajustes → RESTAURAR UNA COPIA →
   elegir el archivo `.nutriapp` → contraseña → confirmar.
 - Proyecto: clonar el repositorio o descargar el código de cualquier Release.
-- Google / Drive: pendiente de secretos y del trabajo de identidad en la nube.
-  La carpeta `cuentas/google/<uid>/` queda reservada para no mezclarla con
-  `cuentas/local/`.
+- Google / Drive: Ajustes → Continuar con Google → Copia de seguridad →
+  «Hacer copia ahora» o «Restaurar desde Google Drive». El diseño de clave
+  y sobre está en `docs/GOOGLE_CUENTA_Y_DRIVE.md`. `cuentas/local/` y
+  `cuentas/google/<uid>/` no se mezclan.

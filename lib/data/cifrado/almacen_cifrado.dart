@@ -244,6 +244,14 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
     }
   }
 
+  /// Tras cambiar de cuenta (local ↔ Google) hay que olvidar clave y caché:
+  /// el directorio y el Keystore pasan a ser los de la otra sesión.
+  void invalidarSesion() {
+    _claveEnMemoria = null;
+    _cache.clear();
+    _autoComprobado = false;
+  }
+
   /// Clave en memoria: leerla del Keystore en cada lectura/escritura (canal
   /// de plataforma) frenaba la interfaz. Se invalida al cambiar la clave.
   List<int>? _claveEnMemoria;

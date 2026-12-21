@@ -46,6 +46,11 @@ jobs:
         id: create
         run: flutter create --platforms=android,web --org es.nutriapp --project-name nutriapp . 2>&1 | tee ci-logs/01-create.log
 
+      - name: Inyectar google-services.json si hay secreto
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+        run: bash .github/scripts/inyectar_google_services.sh 2>&1 | tee ci-logs/01b-google-services.log
+
       - name: Dependencias
         id: deps
         run: flutter pub get 2>&1 | tee ci-logs/02-deps.log

@@ -21,5 +21,11 @@ android/key.properties
 *.litertlm
 datos_usuario/
 
+# Firebase / Google: el JSON vive solo en el puesto de compilación o en el
+# secreto de CI GOOGLE_SERVICES_JSON_BASE64. Nunca en el repositorio público.
+android/app/google-services.json
+google-services.json
+**/google-services.json
+
 # Capturas visuales generadas en CI
 capturas/salida/

@@ -122,8 +122,9 @@ class ServicioCopias {
     return t == null ? null : DateTime.parse(t);
   }
 
-  Future<List<String>> _datos() async =>
-      (await almacen.nombres()).where((n) => n != _meta && n != 'estado_instantaneas').toList();
+  Future<List<String>> _datos() async => (await almacen.nombres())
+      .where((n) => n != _meta && n != 'estado_instantaneas' && n != 'drive_estado' && n != 'drive_cola')
+      .toList();
 
   /// Hay datos del usuario y ninguna copia manual exportada en 30 días.
   /// En modo local Auto Backup no protege el teléfono perdido: el respaldo

@@ -19,7 +19,10 @@ import 'application/compra/servicio_compra.dart';
 import 'application/copias/gestor_clave.dart';
 import 'application/avisos/servicio_avisos.dart';
 import 'application/copias/instantaneas.dart';
+import 'application/copias/servicio_copia_drive.dart';
 import 'application/copias/servicio_copias.dart';
+import 'application/identidad/autenticacion_google.dart';
+import 'application/identidad/servicio_cuenta.dart';
 import 'application/salud/servicio_salud.dart';
 import 'application/dieta/repositorio_planes.dart';
 import 'application/dieta/servicio_dietas.dart';
@@ -29,7 +32,10 @@ import 'application/informes/servicio_informes.dart';
 import 'application/perfil/interpretacion_imc.dart';
 import 'application/perfil/repositorio_perfil.dart';
 import 'data/cifrado/almacen_cifrado.dart';
-import 'data/identidad/rutas_almacen.dart';
+import 'data/drive/cliente_drive_appdata.dart';
+import 'data/identidad/almacen_sesion.dart';
+import 'data/identidad/autenticacion_google_firebase.dart';
+import 'data/identidad/contexto_almacen.dart';
 import 'data/actualizacion/actualizador_android.dart';
 import 'data/asistente/cache_asistente_cifrada.dart';
 import 'data/clinico/conversor_documentos_sistema.dart';
@@ -78,6 +84,8 @@ class Dependencias {
     FuenteSalud fuenteSalud = const FuenteSaludNula(),
     RepositorioInterpretacionImc? repositorioInterpretacionImc,
     this.agente,
+    this.cuenta,
+    this.copiaDrive,
   })  : _cargarBaseCompleta = cargarBaseCompleta,
         ajustes = ajustes ?? ServicioAjustes(RepositorioAjustesMemoria()),
         instantaneas = instantaneas ??
@@ -142,6 +150,13 @@ class Dependencias {
 
   /// Agente único: descarga automática, cola y ciclo de vida.
   final AgenteIa? agente;
+
+  /// Sesión local o Google. Null en pruebas que no ejercitan la cuenta.
+  final ServicioCuenta? cuenta;
+
+  /// Copia cifrada en Drive `appDataFolder`. Null en modo local de pruebas.
+  final ServicioCopiaDrive? copiaDrive;
+
   final Future<BaseCompleta> Function() _cargarBaseCompleta;
   Future<BaseCompleta>? _baseCompleta;
 
@@ -184,6 +199,11 @@ Dependencias crearDependencias() {
   RepositorioInterpretacionImc repoImc = RepositorioInterpretacionImcMemoria();
   AlmacenInstantaneas instantaneas = AlmacenInstantaneasMemoria();
   RegistroCambios registro = const RegistroCambiosNulo();
+  ServicioCuenta? cuenta;
+  ServicioCopiaDrive? copiaDrive;
+  final contexto = ContextoAlmacen();
+  final red = kIsWeb ? null : RedAndroid();
+  final ajustes = ServicioAjustes(RepositorioAjustesMemoria());
   if (kIsWeb) {
     repoAjustes = RepositorioAjustesMemoria();
     cacheAsistente = CacheAsistenteMemoria();
@@ -195,14 +215,19 @@ Dependencias crearDependencias() {
     perfiles = RepositorioPerfilMemoria();
     planes = RepositorioPlanesMemoria();
     marcas = RepositorioMarcasCompraMemoria();
+    cuenta = ServicioCuenta(
+      auth: const AutenticacionGoogleNoDisponible(),
+      sesiones: AlmacenSesionMemoria(),
+      contexto: contexto,
+    );
   } else {
     final almacen = AlmacenCifrado(
-      clave: AlmacenClaveSeguro(),
-      // DAT-01: datos locales en cuentas/local/, fuera de Auto Backup.
-      directorio: () => RutasAlmacen.prepararLocal(),
+      clave: AlmacenClaveSeguro(null, contexto),
+      // DAT-01/DAT-02: local en cuentas/local/; Google en cuentas/google/<uid>/.
+      directorio: contexto.directorioActivo,
       cifradorRespaldo: const CifradorCopiasArgon2(),
       // Conserva llave_auto.json como respaldo si falla el Keystore.
-      // El archivo vive en cuentas/local/ y las reglas XML lo excluyen.
+      // El archivo vive en la carpeta de la sesión y las reglas XML lo excluyen.
       respaldoAutomatico: true,
     );
     documentos = almacen;
@@ -218,9 +243,50 @@ Dependencias crearDependencias() {
     planes = RepositorioPlanesCifrado(almacen);
     marcas = RepositorioMarcasCompraCifrado(almacen);
     repoImc = RepositorioInterpretacionImcCifrado(almacen);
+    final auth = AutenticacionGoogleFirebase();
+    final ajustesNativos = ServicioAjustes(repoAjustes);
+    cuenta = ServicioCuenta(
+      auth: auth,
+      sesiones: AlmacenSesionArchivo(),
+      contexto: contexto,
+      almacen: almacen,
+      alCambiar: ajustesNativos.cargar,
+    );
+    copiaDrive = ServicioCopiaDrive(
+      almacen: documentos,
+      copias: ServicioCopias(
+          almacen: documentos,
+          cifrador: const CifradorCopiasArgon2(),
+          canal: const CanalCopiasSistema(),
+          gestor: gestor),
+      auth: auth,
+      drive: ClienteDriveAppDataHttp(tokenAcceso: () => auth.tokenDrive()),
+      sesion: () => contexto.sesion,
+      hayRed: () {
+        final e = red?.estado.value;
+        return e == null || !e.sinConexion;
+      },
+    );
+    return _dependenciasArmadas(
+      perfiles: perfiles,
+      planes: planes,
+      marcas: marcas,
+      documentos: documentos,
+      gestor: gestor,
+      mediciones: mediciones,
+      agua: agua,
+      clinicoRepo: clinicoRepo,
+      cacheAsistente: cacheAsistente,
+      repoImc: repoImc,
+      instantaneas: instantaneas,
+      registro: registro,
+      red: red,
+      ajustes: ajustesNativos,
+      cuenta: cuenta,
+      copiaDrive: copiaDrive,
+    );
   }
   final motorIa = crearMotorIa();
-  final red = kIsWeb ? null : RedAndroid();
   final evolucion = ServicioEvolucion(mediciones: mediciones, perfiles: perfiles);
   final clinico = ServicioClinico(
     repositorio: clinicoRepo,
@@ -268,7 +334,7 @@ Dependencias crearDependencias() {
       instalador: kIsWeb ? const InstaladorApkNulo() : const InstaladorApkAndroid(),
     ),
     cargarBaseCompleta: cargarBaseCompleta,
-    ajustes: ServicioAjustes(repoAjustes),
+    ajustes: ajustes,
     sistema: kIsWeb ? null : const SistemaAndroid(),
     red: red?.estado,
     instantaneas: ServicioInstantaneas(
@@ -277,5 +343,85 @@ Dependencias crearDependencias() {
     planificadorAvisos: kIsWeb ? PlanificadorAvisosMemoria(concedido: false) : const PlanificadorAvisosAndroid(),
     fuenteSalud: kIsWeb ? const FuenteSaludNula() : const FuenteSaludAndroid(),
     repositorioInterpretacionImc: repoImc,
+    cuenta: cuenta,
+    copiaDrive: copiaDrive,
+  );
+}
+
+Dependencias _dependenciasArmadas({
+  required RepositorioPerfil perfiles,
+  required RepositorioPlanes planes,
+  required RepositorioMarcasCompra marcas,
+  required AlmacenDocumentos documentos,
+  required GestorClave gestor,
+  required RepositorioMediciones mediciones,
+  required RepositorioHidratacion agua,
+  required RepositorioClinico clinicoRepo,
+  required CacheAsistente cacheAsistente,
+  required RepositorioInterpretacionImc repoImc,
+  required AlmacenInstantaneas instantaneas,
+  required RegistroCambios registro,
+  required RedAndroid? red,
+  required ServicioAjustes ajustes,
+  required ServicioCuenta? cuenta,
+  required ServicioCopiaDrive? copiaDrive,
+}) {
+  final motorIa = crearMotorIa();
+  final evolucion = ServicioEvolucion(mediciones: mediciones, perfiles: perfiles);
+  final clinico = ServicioClinico(
+    repositorio: clinicoRepo,
+    conversor: const ConversorDocumentosSistema(),
+    ia: motorIa,
+    selector: const SelectorDocumentosSistema(),
+    ocr: kIsWeb ? null : LectorTextoMlKit(),
+    reloj: DateTime.now,
+  );
+  final dietas = ServicioDietas(
+      perfiles: perfiles,
+      planes: planes,
+      cargarBase: cargarBaseAlimentos,
+      clinico: clinico.perfil,
+      iaLista: () async => (await motorIa.info()).modeloEnDispositivo,
+      interpretarConIa: motorIa.redactar,
+      evolucion: () async => (await evolucion.resumen()).$1,
+      documentosClinicos: clinico.documentos,
+      mediciones: evolucion.listar,
+      ejecutor: kIsWeb ? null : (trabajo) => Isolate.run(trabajo));
+  return Dependencias(
+    perfiles: perfiles,
+    dietas: dietas,
+    compra: ServicioCompra(dietas: dietas, marcas: marcas),
+    informes: ServicioInformes(
+        renderizar: generarPdfPlan,
+        renderizarInforme: generarPdfInforme,
+        exportador: const ExportadorPdfSistema()),
+    copias: ServicioCopias(
+        almacen: documentos,
+        cifrador: const CifradorCopiasArgon2(),
+        canal: const CanalCopiasSistema(),
+        gestor: gestor),
+    gestorClave: gestor,
+    evolucion: evolucion,
+    hidratacion: ServicioHidratacion(repositorio: agua, perfiles: perfiles),
+    clinico: clinico,
+    asistente: ServicioAsistente(ia: motorIa, cache: cacheAsistente),
+    agente: AgenteIa(ia: motorIa, clinico: clinico, red: red?.estado),
+    actualizacion: ServicioActualizacion(
+      buildInstalado: kIsWeb ? 0 : buildDeVersion(versionApp),
+      fuente: const FuenteActualizacionesWeb(),
+      instalador: kIsWeb ? const InstaladorApkNulo() : const InstaladorApkAndroid(),
+    ),
+    cargarBaseCompleta: cargarBaseCompleta,
+    ajustes: ajustes,
+    sistema: kIsWeb ? null : const SistemaAndroid(),
+    red: red?.estado,
+    instantaneas: ServicioInstantaneas(
+        datos: documentos, destino: instantaneas, ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo)),
+    registro: registro,
+    planificadorAvisos: kIsWeb ? PlanificadorAvisosMemoria(concedido: false) : const PlanificadorAvisosAndroid(),
+    fuenteSalud: kIsWeb ? const FuenteSaludNula() : const FuenteSaludAndroid(),
+    repositorioInterpretacionImc: repoImc,
+    cuenta: cuenta,
+    copiaDrive: copiaDrive,
   );
 }

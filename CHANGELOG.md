@@ -38,6 +38,12 @@ Candidata de integración sobre `main` `a7532641c1798845964848e1e8e1f87036e109b4
 - **QA · candidata 0.1.362.** Informe `docs/INFORME_ACEPTACION_v362.md`,
   este changelog y corrección de integración: el E2E de actualización ya
   no inicia la descarga real de 3,66 GB al abrir la APK de ensayo.
+- **Bot 5 · Google y Drive (DAT-02/DAT-03).** «Continuar con Google»
+  (Firebase Authentication, plan Spark) y «Continuar sin cuenta». Copia
+  AES-256-GCM en Drive `appDataFolder` de cada usuario, restauración en
+  otro dispositivo, cola sin red y aislamiento `cuentas/local/` frente a
+  `cuentas/google/<uid>/`. CI inyecta `GOOGLE_SERVICES_JSON_BASE64` sin
+  versionar el JSON. Guía: `docs/GOOGLE_CUENTA_Y_DRIVE.md`.
 
 ### Cambiado
 
@@ -84,9 +90,11 @@ Candidata de integración sobre `main` `a7532641c1798845964848e1e8e1f87036e109b4
   convivencia con Spotify y WhatsApp.
 - Documentos clínicos reales PDF/HEIC y actualización 0.1.361 → 0.1.362
   conservando datos, cuando exista APK candidata.
-- **DAT-02 y DAT-03:** acceso con Google, Drive `appDataFolder` y
-  restauración en otro móvil. Esperan a que Álvaro configure los secretos
-  Spark. Bot 5 no ha empezado.
+- **DAT-02 y DAT-03 en dispositivo real:** consentimiento OAuth, copia y
+  restauración cruzada Xiaomi 18 Pro ↔ Pad 6S Pro, cuando Álvaro deje
+  listos Authentication, Drive API y el secreto
+  `GOOGLE_SERVICES_JSON_BASE64`. Las pruebas automáticas usan dobles, sin
+  red real.
 - Publicación de la APK 0.1.362: solo desde `main` con `[apk]`, después
   de CI, E2E y las pruebas físicas aplicables.
 

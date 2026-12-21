@@ -43,8 +43,11 @@ jobs:
           channel: stable
           cache: true
       - name: Plataformas y dependencias
+        env:
+          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           flutter create --platforms=android --org es.nutriapp --project-name nutriapp .
+          bash .github/scripts/inyectar_google_services.sh
           flutter pub get
       - name: Firma fija
         env:

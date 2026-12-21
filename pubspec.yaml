@@ -30,6 +30,10 @@ dependencies:
   google_mlkit_text_recognition: ^0.17.1
   # Lectura de documentos Word/ODT (ya la usa el paquete pdf).
   archive: any
+  # Identidad Google (plan Spark). Sin Firestore, Storage ni Functions.
+  firebase_core: ^4.13.0
+  firebase_auth: ^6.5.7
+  google_sign_in: ^7.2.0
 
 dev_dependencies:
   flutter_test:

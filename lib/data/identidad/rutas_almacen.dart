@@ -25,4 +25,13 @@ abstract final class RutasAlmacen {
     await local.create(recursive: true);
     return local;
   }
+
+  /// Crea `cuentas/google/<uid>/` sin tocar `cuentas/local/`.
+  static Future<Directory> prepararGoogle(String uid, {Directory? raiz}) async {
+    final base = raiz ?? await getApplicationSupportDirectory();
+    await MigracionAlmacenLocal.aplicar(base);
+    final google = directorioGoogle(base, uid);
+    await google.create(recursive: true);
+    return google;
+  }
 }

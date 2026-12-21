@@ -1,5 +1,14 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Bot 5 · DAT-02/DAT-03 Google Sign-In y Drive `appDataFolder` — 21 de diciembre de 2026
+
+- Rama: `grok/google-signin-drive-backup`. Base: `main` `0afb2fd85f2f5d84f2e8c318b9e10397b55f8ca8`.
+- Alcance: «Continuar con Google» (Firebase Auth, plan Spark) y «Continuar sin cuenta»; aislamiento `cuentas/local/` vs `cuentas/google/<uid>/`; copia AES-256-GCM en Drive `appDataFolder`; cola sin red; CI `GOOGLE_SERVICES_JSON_BASE64` sin versionar el JSON.
+- Guía: `docs/GOOGLE_CUENTA_Y_DRIVE.md`.
+- Verificación local: `flutter analyze --no-fatal-infos` sin errores (22 infos previas); `flutter test` **382/382**.
+- No se publica APK. El commit final lleva `[e2e]`, nunca `[apk]`. Producción sigue en 0.1.361.
+- Pendiente físico: OAuth real y restauración cruzada Xiaomi 18 Pro ↔ Pad 6S Pro cuando existan el proyecto Spark y el secreto.
+
 ## QA · candidata 0.1.362 — 21 de diciembre de 2026
 
 - Rama: `grok/qa-e2e-changelog-v362` (PR #38). SHA E2E verde: `d6349a7b810af9f51f99709269bb1d131239c054`. Base unificada: `main` `a7532641c1798845964848e1e8e1f87036e109b4` (PRs #34, #37, #36 y #35).

@@ -1,0 +1,187 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+/// Archivo en Drive `appDataFolder`.
+class ArchivoDrive {
+  const ArchivoDrive({required this.id, required this.nombre, this.modificado});
+  final String id;
+  final String nombre;
+  final DateTime? modificado;
+}
+
+class ErrorDrive implements Exception {
+  const ErrorDrive(this.mensaje, {this.codigo, this.sinRed = false});
+  final String mensaje;
+  final int? codigo;
+  final bool sinRed;
+  @override
+  String toString() => mensaje;
+}
+
+/// Cliente de Drive limitado a `appDataFolder` (alcance `drive.appdata`).
+abstract interface class ClienteDriveAppData {
+  Future<ArchivoDrive?> buscar(String nombre);
+  Future<ArchivoDrive> subir({
+    required String nombre,
+    required Uint8List bytes,
+    String? idExistente,
+  });
+  Future<Uint8List> descargar(String id);
+}
+
+/// Implementación HTTP (API Drive v3). El token lo aporta el inicio de sesión.
+class ClienteDriveAppDataHttp implements ClienteDriveAppData {
+  ClienteDriveAppDataHttp({
+    required this.tokenAcceso,
+    http.Client? cliente,
+  }) : _cliente = cliente ?? http.Client();
+
+  final Future<String> Function() tokenAcceso;
+  final http.Client _cliente;
+
+  static const _alcanceEspacio = 'appDataFolder';
+  static const _base = 'https://www.googleapis.com/drive/v3';
+  static const _subida = 'https://www.googleapis.com/upload/drive/v3';
+
+  Future<Map<String, String>> _cabeceras({String? tipo}) async {
+    final t = await tokenAcceso();
+    return {
+      'Authorization': 'Bearer $t',
+      if (tipo != null) 'Content-Type': tipo,
+    };
+  }
+
+  @override
+  Future<ArchivoDrive?> buscar(String nombre) async {
+    final q = Uri.encodeQueryComponent("name = '$nombre' and '$_alcanceEspacio' in parents");
+    final uri = Uri.parse(
+        '$_base/files?spaces=$_alcanceEspacio&q=$q&fields=files(id,name,modifiedTime)&pageSize=10');
+    final r = await _enviar(() async => _cliente.get(uri, headers: await _cabeceras()));
+    final j = jsonDecode(r.body);
+    if (j is! Map || j['files'] is! List) return null;
+    final archivos = (j['files'] as List).whereType<Map<Object?, Object?>>().toList();
+    if (archivos.isEmpty) return null;
+    final f = archivos.first;
+    return ArchivoDrive(
+      id: f['id']! as String,
+      nombre: f['name']! as String,
+      modificado: f['modifiedTime'] is String ? DateTime.tryParse(f['modifiedTime']! as String) : null,
+    );
+  }
+
+  @override
+  Future<ArchivoDrive> subir({
+    required String nombre,
+    required Uint8List bytes,
+    String? idExistente,
+  }) async {
+    const frontera = 'nutriapp_drive_v1';
+    final meta = jsonEncode({
+      'name': nombre,
+      if (idExistente == null) 'parents': [_alcanceEspacio],
+    });
+    final cuerpo = BytesBuilder()
+      ..add(utf8.encode('--$frontera\r\n'))
+      ..add(utf8.encode('Content-Type: application/json; charset=UTF-8\r\n\r\n'))
+      ..add(utf8.encode('$meta\r\n'))
+      ..add(utf8.encode('--$frontera\r\n'))
+      ..add(utf8.encode('Content-Type: application/octet-stream\r\n\r\n'))
+      ..add(bytes)
+      ..add(utf8.encode('\r\n--$frontera--\r\n'));
+    final tipo = 'multipart/related; boundary=$frontera';
+    final http.Response r;
+    if (idExistente == null) {
+      final uri = Uri.parse('$_subida/files?uploadType=multipart&fields=id,name,modifiedTime');
+      r = await _enviar(() async => _cliente.post(uri, headers: await _cabeceras(tipo: tipo), body: cuerpo.takeBytes()));
+    } else {
+      final uri = Uri.parse('$_subida/files/$idExistente?uploadType=multipart&fields=id,name,modifiedTime');
+      r = await _enviar(() async => _cliente.patch(uri, headers: await _cabeceras(tipo: tipo), body: cuerpo.takeBytes()));
+    }
+    final j = jsonDecode(r.body) as Map<String, Object?>;
+    return ArchivoDrive(
+      id: j['id']! as String,
+      nombre: (j['name'] as String?) ?? nombre,
+      modificado: j['modifiedTime'] is String ? DateTime.tryParse(j['modifiedTime']! as String) : null,
+    );
+  }
+
+  @override
+  Future<Uint8List> descargar(String id) async {
+    final uri = Uri.parse('$_base/files/$id?alt=media');
+    final r = await _enviar(() async => _cliente.get(uri, headers: await _cabeceras()));
+    return r.bodyBytes;
+  }
+
+  Future<http.Response> _enviar(Future<http.Response> Function() peticion) async {
+    try {
+      final r = await peticion();
+      if (r.statusCode == 401 || r.statusCode == 403) {
+        throw ErrorDrive('Drive rechazó el acceso. Vuelve a conceder el permiso de copia.', codigo: r.statusCode);
+      }
+      if (r.statusCode < 200 || r.statusCode >= 300) {
+        throw ErrorDrive('Drive respondió ${r.statusCode}.', codigo: r.statusCode);
+      }
+      return r;
+    } on ErrorDrive {
+      rethrow;
+    } on http.ClientException catch (e) {
+      throw ErrorDrive('Sin conexión con Drive: ${e.message}', sinRed: true);
+    } on Object catch (e) {
+      throw ErrorDrive('No se pudo hablar con Drive: $e', sinRed: true);
+    }
+  }
+}
+
+/// Drive en memoria para pruebas (sin red).
+class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
+  final Map<String, ({String nombre, Uint8List bytes, DateTime modificado})> archivos = {};
+  int _n = 0;
+  bool fallarSiguiente = false;
+  bool sinRed = false;
+  int subidas = 0;
+  int descargas = 0;
+
+  void _red() {
+    if (sinRed) throw const ErrorDrive('Sin conexión con Drive.', sinRed: true);
+    if (fallarSiguiente) {
+      fallarSiguiente = false;
+      throw const ErrorDrive('Fallo temporal de Drive.', codigo: 503);
+    }
+  }
+
+  @override
+  Future<ArchivoDrive?> buscar(String nombre) async {
+    _red();
+    for (final e in archivos.entries) {
+      if (e.value.nombre == nombre) {
+        return ArchivoDrive(id: e.key, nombre: nombre, modificado: e.value.modificado);
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<ArchivoDrive> subir({
+    required String nombre,
+    required Uint8List bytes,
+    String? idExistente,
+  }) async {
+    _red();
+    subidas++;
+    final id = idExistente ?? 'file_${++_n}';
+    final ahora = DateTime.now().toUtc();
+    archivos[id] = (nombre: nombre, bytes: Uint8List.fromList(bytes), modificado: ahora);
+    return ArchivoDrive(id: id, nombre: nombre, modificado: ahora);
+  }
+
+  @override
+  Future<Uint8List> descargar(String id) async {
+    _red();
+    descargas++;
+    final a = archivos[id];
+    if (a == null) throw const ErrorDrive('El archivo de Drive no existe.', codigo: 404);
+    return Uint8List.fromList(a.bytes);
+  }
+}

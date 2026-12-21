@@ -3,14 +3,18 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../cifrado/almacen_cifrado.dart';
+import '../identidad/contexto_almacen.dart';
 
 /// Clave guardada en el almacén seguro del sistema (Android Keystore).
 class AlmacenClaveSeguro implements AlmacenClave {
-  AlmacenClaveSeguro([FlutterSecureStorage? almacen])
+  AlmacenClaveSeguro([FlutterSecureStorage? almacen, this.contexto])
       : _almacen = almacen ?? const FlutterSecureStorage();
 
   final FlutterSecureStorage _almacen;
-  static const _nombre = 'nutriapp_clave_datos_v1';
+  final ContextoAlmacen? contexto;
+  static const _nombreLocal = 'nutriapp_clave_datos_v1';
+
+  String get _nombre => contexto?.nombreClave ?? _nombreLocal;
 
   @override
   Future<List<int>?> leer() async {
@@ -21,4 +25,19 @@ class AlmacenClaveSeguro implements AlmacenClave {
   @override
   Future<void> escribir(List<int> clave) =>
       _almacen.write(key: _nombre, value: base64Encode(clave));
+}
+
+/// Clave en memoria distinta por sesión (pruebas de aislamiento).
+class AlmacenClavePorCuentaMemoria implements AlmacenClave {
+  AlmacenClavePorCuentaMemoria(this.contexto);
+
+  final ContextoAlmacen contexto;
+  final Map<String, List<int>> _claves = {};
+
+  @override
+  Future<List<int>?> leer() async => _claves[contexto.nombreClave];
+
+  @override
+  Future<void> escribir(List<int> clave) async =>
+      _claves[contexto.nombreClave] = List.of(clave);
 }
