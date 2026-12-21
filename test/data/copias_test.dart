@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nutriapp/application/copias/gestor_clave.dart';
 import 'package:nutriapp/application/copias/servicio_copias.dart';
 import 'package:nutriapp/data/cifrado/almacen_cifrado.dart';
 import 'package:nutriapp/data/compra/repositorio_marcas_cifrado.dart';
@@ -172,6 +173,19 @@ void main() {
     expect(await s.ultimaCopia(), DateTime(2026, 11, 26));
     expect(await s.necesitaCopia(), isFalse);
     ahora = DateTime(2026, 12, 26);
+    expect(await s.necesitaCopia(), isTrue);
+  });
+
+  test('modo local: el respaldo de clave en el dispositivo no sustituye la copia .nutriapp',
+      () async {
+    final almacen = AlmacenDocumentosMemoria();
+    await almacen.guardar('perfil', {'edad': 35});
+    final s = ServicioCopias(
+        almacen: almacen,
+        cifrador: const CifradorCopiasArgon2(memoriaKiB: 64, pasadas: 1, enAislado: false),
+        canal: CanalCopiasFalso(),
+        gestor: GestorClaveMemoria());
+    expect(await s.gestor!.protegida(), isTrue);
     expect(await s.necesitaCopia(), isTrue);
   });
 

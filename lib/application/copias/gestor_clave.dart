@@ -6,21 +6,19 @@ enum EstadoClave {
   /// No hay datos ni clave (primera instalación).
   sinDatos,
 
-  /// Hay datos restaurados (p. ej. copia automática de Android en un
-  /// dispositivo nuevo) y la clave protegida con contraseña: se pide.
+  /// Hay datos y la clave protegida con contraseña: se pide.
   requiereContrasena,
 
   /// Hay datos pero ni clave ni respaldo de clave: no se pueden abrir.
   irrecuperable,
 }
 
-/// Gestión de la clave de datos y de su respaldo protegido con contraseña
-/// (necesario para que la copia automática en la nube sea recuperable).
+/// Gestión de la clave de datos y de su respaldo protegido con contraseña.
 abstract interface class GestorClave {
   Future<EstadoClave> estado();
 
-  /// La clave está respaldada (copia automática activa). En el dispositivo
-  /// se respalda sola, sin ninguna acción del usuario.
+  /// La clave tiene respaldo en este dispositivo (`llave_auto.json` o
+  /// `llave_respaldo.json`). Eso no incluye Auto Backup.
   Future<bool> protegida();
 
   /// Respalda la clave cifrada con [contrasena] (Argon2id + AES-256-GCM).

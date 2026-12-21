@@ -1,5 +1,14 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Bot 4 · DAT-01 política de copias locales — 21 de diciembre de 2026
+
+- Rama: `grok/backup-policy-local-isolation` (PR #35). Base inicial `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`; integrada después `main` `e826c66` (Bot 1 / PR #34), `a809a8d` (Bot 3 / PR #37) y `41e555751a667bfa2c2a7c116759bcd0d7e9dff2` (Bot 2 / PR #36).
+- DAT-01: modo local en `cuentas/local/`; `llave_auto.json` se conserva como respaldo del Keystore y queda excluido de Auto Backup y de la transferencia directa, junto con datos personales y originales, en `backup_rules.xml` y en las dos secciones de `data_extraction_rules.xml`.
+- `allowBackup="true"` se mantiene para que Android aplique esas reglas; la guía `docs/COPIAS_DE_SEGURIDAD.md` ya no afirma que Auto Backup esté desactivado.
+- Drive `appDataFolder` no está implementado (Bot 5). La carpeta `cuentas/google/<uid>/` queda reservada.
+- Verificación: `flutter analyze --no-fatal-infos` sin errores; `flutter test` **345/345** tras integrar Bot 2 (`41e5557`).
+- No se publica APK desde esta rama.
+
 ## Trabajo en curso — Bot 2 Gemma (21 de diciembre de 2026)
 
 - Rama: `grok/gemma-auto-download-lifecycle` (PR #36). Integra `main` `a809a8d` (Bot 3: pipeline documental y dieta) sobre `e826c66` (Bot 1).

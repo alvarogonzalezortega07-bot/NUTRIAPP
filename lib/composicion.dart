@@ -9,7 +9,6 @@ import 'dart:isolate';
 
 import 'package:flutter/foundation.dart' show ValueListenable, compute, kIsWeb;
 import 'package:flutter/services.dart' show rootBundle;
-import 'package:path_provider/path_provider.dart';
 
 import 'ai/fabrica_ia.dart';
 import 'application/actualizacion/servicio_actualizacion.dart';
@@ -30,6 +29,7 @@ import 'application/informes/servicio_informes.dart';
 import 'application/perfil/interpretacion_imc.dart';
 import 'application/perfil/repositorio_perfil.dart';
 import 'data/cifrado/almacen_cifrado.dart';
+import 'data/identidad/rutas_almacen.dart';
 import 'data/actualizacion/actualizador_android.dart';
 import 'data/asistente/cache_asistente_cifrada.dart';
 import 'data/clinico/conversor_documentos_sistema.dart';
@@ -198,8 +198,11 @@ Dependencias crearDependencias() {
   } else {
     final almacen = AlmacenCifrado(
       clave: AlmacenClaveSeguro(),
-      directorio: getApplicationSupportDirectory,
+      // DAT-01: datos locales en cuentas/local/, fuera de Auto Backup.
+      directorio: () => RutasAlmacen.prepararLocal(),
       cifradorRespaldo: const CifradorCopiasArgon2(),
+      // Conserva llave_auto.json como respaldo si falla el Keystore.
+      // El archivo vive en cuentas/local/ y las reglas XML lo excluyen.
       respaldoAutomatico: true,
     );
     documentos = almacen;

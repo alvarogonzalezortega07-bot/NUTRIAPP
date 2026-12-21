@@ -114,23 +114,38 @@ void main() {
         isTrue);
   });
 
-  test('copia 100 % automática: tablet nueva recupera los datos sin contraseña',
+  test('llave_auto.json permanece en el dispositivo y recupera la misma clave si falla el Keystore',
       () async {
+    final clave = AlmacenClaveMemoria();
     final origen = AlmacenCifrado(
-        clave: AlmacenClaveMemoria(),
+        clave: clave,
         directorio: () async => a,
         respaldoAutomatico: true);
     await RepositorioPerfilCifrado(origen).guardar(perfilCompletoPrueba);
     expect(await origen.protegida(), isTrue);
     expect(File('${a.path}/llave_auto.json').existsSync(), isTrue);
-    _copiarCarpeta(a, b); // lo que hace Android con la copia en la nube
-    // Dispositivo nuevo: el Keystore está vacío.
-    final nueva = AlmacenClaveMemoria();
-    final destino =
-        AlmacenCifrado(clave: nueva, directorio: () async => b, respaldoAutomatico: true);
+    // Mismo dispositivo: Keystore vacío, el archivo de respaldo sigue aquí.
+    final destino = AlmacenCifrado(
+        clave: AlmacenClaveMemoria(), directorio: () async => a, respaldoAutomatico: true);
     expect(await destino.estado(), EstadoClave.lista);
-    expect(await nueva.leer(), isNotNull);
     expect((await RepositorioPerfilCifrado(destino).cargar())!.aJson(),
         perfilCompletoPrueba.aJson());
+  });
+
+  test('modo local: copiar la carpeta como Auto Backup no es la vía de recuperación',
+      () async {
+    final origen = AlmacenCifrado(
+        clave: AlmacenClaveMemoria(),
+        directorio: () async => a,
+        respaldoAutomatico: true);
+    await origen.guardar('perfil', {'peso': 80});
+    expect(File('${a.path}/llave_auto.json').existsSync(), isTrue);
+    // Un dispositivo nuevo sin copia .nutriapp no recibe estos archivos
+    // (las reglas XML excluyen cuentas/local y llave_auto.json).
+    expect(b.listSync(), isEmpty);
+    final nueva = AlmacenCifrado(
+        clave: AlmacenClaveMemoria(), directorio: () async => b, respaldoAutomatico: true);
+    expect(await nueva.estado(), EstadoClave.sinDatos);
+    expect(await nueva.leer('perfil'), isNull);
   });
 }

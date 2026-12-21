@@ -24,9 +24,10 @@
     <uses-permission android:name="android.permission.health.READ_WEIGHT"/>
     <uses-permission android:name="android.permission.health.READ_BODY_FAT"/>
     <uses-permission android:name="android.permission.health.READ_HEIGHT"/>
-    <!-- Copia automática de Android (Google Drive): solo la carpeta de datos
-         cifrados, con la clave respaldada mediante la contraseña del usuario
-         (nunca el Keystore). Ver res/xml/*_rules.xml. -->
+    <!-- Auto Backup permanece activo para que Android aplique las reglas XML.
+         DAT-01: datos personales, originales y llave_auto.json quedan fuera
+         de la nube y de la transferencia directa (modo local). Ver
+         res/xml/backup_rules.xml y res/xml/data_extraction_rules.xml. -->
     <application
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
