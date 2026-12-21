@@ -40,9 +40,7 @@ class _BannerAgenteIaState extends State<BannerAgenteIa> {
   @override
   Widget build(BuildContext context) {
     final e = _e;
-    if (e == null ||
-        e.fase == FaseAgente.lista ||
-        e.fase == FaseAgente.noDisponible) {
+    if (e == null || e.fase == FaseAgente.noDisponible) {
       return const SizedBox.shrink();
     }
     final pct = e.progreso;

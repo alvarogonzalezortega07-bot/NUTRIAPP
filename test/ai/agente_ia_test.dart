@@ -177,9 +177,10 @@ void main() {
   });
 
   test('presupuestos de referencia y telemetría p50/p95', () {
-    expect(xiaomi14.ramGb, 12);
+    expect(xiaomi18Pro.nombre, 'Xiaomi 18 Pro');
+    expect(xiaomi18Pro.ramGb, 12);
     expect(xiaomiPad6sPro.ramGb, 8);
-    expect(xiaomi14.liberacionInactividad, const Duration(minutes: 3));
+    expect(xiaomi18Pro.liberacionInactividad, const Duration(minutes: 3));
     final t = TelemetriaIa();
     t.registrar(EtapaIa.inferencia, 10);
     t.registrar(EtapaIa.inferencia, 20);

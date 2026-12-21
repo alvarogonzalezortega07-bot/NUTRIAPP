@@ -12,7 +12,7 @@ Estados usados:
 | --- | --- |
 | Verificado en código/CI | Prueba automática o CI con recuento exacto |
 | Verificado E2E | Emulador Android del workflow `e2e.yml` de este PR, con 0 fallos |
-| Pendiente físico | Lo ejecuta Álvaro en Xiaomi 14 y Pad 6S Pro |
+| Pendiente físico | Lo ejecuta Álvaro en Xiaomi 18 Pro y Pad 6S Pro |
 | Pendiente Bot 5 | Bloqueado por secretos Spark / Drive `appDataFolder` |
 | No aplica | Requisito anulado (escáner) |
 
@@ -66,10 +66,13 @@ que CI.
 | Formato Dart | Informativo; CI lo marca `failure` y no bloquea |
 | Firebase emuladores (Bot 1) | 11/11 en el PR #34; no reejecutado aquí |
 
-Tras la corrección E2E de esta rama, la suite local y CI del PR pasan a
-**348/348** (345 + 3 de `politica_e2e_test.dart`). CI PR run
-[`50820773125`](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/50820773125):
-análisis, 348 pruebas y APK debug correctos.
+Tras la corrección E2E, la suite quedó en **348/348**. Tras la suite de
+ecosistema y el dispositivo Xiaomi 18 Pro, la suite local es **361/361**
+(348 + 12 de `verificacion_ecosistema_test.dart` + 1 del banner «Lista»).
+CI PR run
+[`50820773125`](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/50820773125)
+cubrió el SHA E2E anterior (348 pruebas). El recuento 361 se revalidará
+en CI de este nuevo commit.
 
 E2E Android run
 [`50820750188`](https://github.com/alvarogonzalezortega07-bot/NUTRIAPP/actions/runs/50820750188)
@@ -115,7 +118,7 @@ clínicos reales anonimizados.
 | Campo | Contenido |
 | --- | --- |
 | Síntoma original | Riesgo de bloquear la UI, inferir al navegar y no liberar RAM |
-| Evidencia automática | Cola única, 0 inferencias al abrir/consultar (`test/ai/agente_ia_test.dart`). Liberación a los 3 min, pausa térmica y de recursos (`test/ai/proteccion_termica_test.dart`, `test/ai/proteccion_recursos_test.dart`). Presupuestos p50/p95 definidos para Xiaomi 14 (12 GB) y Pad 6S Pro (8 GB) en `lib/ai/presupuestos_rendimiento.dart` |
+| Evidencia automática | Cola única, 0 inferencias al abrir/consultar (`test/ai/agente_ia_test.dart`). Liberación a los 3 min, pausa térmica y de recursos (`test/ai/proteccion_termica_test.dart`, `test/ai/proteccion_recursos_test.dart`). Presupuestos p50/p95 definidos para Xiaomi 18 Pro (12 GB, configuración global publicada) y Pad 6S Pro (8 GB) en `lib/ai/presupuestos_rendimiento.dart`. Suite de interfaz: `test/presentation/verificacion_ecosistema_test.dart` |
 | Causa / corrección | Bot 2 reutiliza la cola y la protección ya existentes; no las duplica |
 | Código | `lib/ai/gemma/motor_gemma.dart`, `lib/ai/telemetria_ia.dart`, `lib/application/ia/agente_ia.dart` |
 | Antes / después | Hay objetivos numéricos; **no hay medición física p50/p95** en esta candidata |
@@ -208,7 +211,7 @@ Aceptación obligatoria de IA-03 (especificación §9) — estado honesto:
 | Campo | Contenido |
 | --- | --- |
 | Síntoma original | Riesgo de romper módulos al unir cuatro frentes; restos del escáner |
-| Evidencia automática | **345/345** en `a753264`; **348/348** en esta rama; capturas **22/22**; E2E actualización API 34/35 y fixture con **0 fallos**; portada exige `portada_escaner` inexistente; cabeceras, IMC, copias, Health Connect (simulado), lista de la compra, PDF de plan e informe |
+| Evidencia automática | **345/345** en `a753264`; **361/361** en esta rama; capturas **22/22**; E2E actualización API 34/35 y fixture con **0 fallos** en `d6349a7`; `verificacion_ecosistema_test.dart` recorre INICIO y las 6 pestañas, desplaza, exige 0 inferencias, estados del agente, copias y cero restos de escáner |
 | Escáner | Eliminado de forma permanente. No se prueba el escáner. Solo se comprueba que no quedan restos |
 | Portada y barra | Cerradas. Sin retoques |
 | Recorrido físico | Pendiente: perfil, informes, dietas, suplementación, evolución/Health Connect, lista de la compra, informe completo, vertical/horizontal, móvil y tableta |
@@ -244,7 +247,7 @@ reales al chat ni al repositorio.
 
 | Equipo | RAM | SO | Papel |
 | --- | --- | --- | --- |
-| Xiaomi 14 | 12 GB | Android 16 | Teléfono principal; E4B |
+| Xiaomi 18 Pro | 12 GB (configuración global publicada; hay variantes de 16 GB) | el instalado (ficha oficial: Android 17 / HyperOS 4) | Teléfono principal; E4B. Anotar la RAM real del aparato |
 | Xiaomi Pad 6S Pro | 8 GB | el instalado | Tableta de referencia; vigilar E4B frente a E2B |
 
 Anotar en cada equipo: versión instalada, espacio libre (hace falta
@@ -325,8 +328,9 @@ análisis, pausa visible si hay temperatura alta o batería crítica.
 
 Presupuestos de código (objetivos, no mediciones actuales):
 
-- Xiaomi 14: apertura UI p95 ≤ 1500 ms; cambio de pestaña ≤ 300 ms;
-  RAM con E4B cargado ≤ 5500 MB; liberación a los 3 min.
+- Xiaomi 18 Pro: apertura UI p95 ≤ 1500 ms; cambio de pestaña ≤ 300 ms;
+  RAM con E4B cargado ≤ 5500 MB; liberación a los 3 min. Los techos se
+  mantienen: el teléfono nuevo es más potente, no más holgado en el criterio.
 - Pad 6S Pro: apertura ≤ 1800 ms; pestaña ≤ 350 ms; RAM cargado
   ≤ 4500 MB.
 

@@ -58,6 +58,18 @@ void main() {
     expect(find.byKey(const Key('aviso_datos_moviles_ia')), findsOneWidget);
   });
 
+  testWidgets('el banner muestra Lista cuando el agente ya está listo',
+      (tester) async {
+    final ia = MotorIaFalso();
+    final agente = AgenteIa(ia: ia, clinico: clinicoPrueba(ia: ia));
+    await agente.refrescar();
+    await tester.pumpWidget(
+        MaterialApp(home: Scaffold(body: BannerAgenteIa(agente: agente))));
+    await tester.pump();
+    expect(find.byKey(const Key('banner_agente_ia')), findsOneWidget);
+    expect(find.textContaining('Lista'), findsWidgets);
+  });
+
   testWidgets('recorrer pestañas no dispara inferencias', (tester) async {
     await tamanoPrueba(tester, const Size(390, 1600));
     final ia = MotorIaFalso();

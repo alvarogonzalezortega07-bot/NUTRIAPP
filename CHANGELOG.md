@@ -78,7 +78,7 @@ Candidata de integración sobre `main` `a7532641c1798845964848e1e8e1f87036e109b4
 
 ### Pendiente (no declarar aprobado)
 
-- Descarga, carga e inferencia reales de Gemma 4 E4B en Xiaomi 14 y
+- Descarga, carga e inferencia reales de Gemma 4 E4B en Xiaomi 18 Pro y
   Xiaomi Pad 6S Pro.
 - Sesiones físicas de 5, 30 y 120 minutos, temperatura, batería y
   convivencia con Spotify y WhatsApp.
@@ -101,6 +101,13 @@ Candidata de integración sobre `main` `a7532641c1798845964848e1e8e1f87036e109b4
 - CI del PR #38 sobre `d6349a7`: **348/348** pruebas. E2E run
   `50820750188`: actualización API 34/35 y fixture de descarga automática
   con **0 fallos**. El fixture no valida E4B real ni inferencia.
+- Dispositivo de referencia del teléfono: Xiaomi 18 Pro (sustituye a
+  Xiaomi 14). Tableta: Xiaomi Pad 6S Pro.
+- Suite de verificación de interfaz, agente, dieta y copias:
+  `test/presentation/verificacion_ecosistema_test.dart`. Suite local
+  **361/361**.
+- El banner interior muestra el estado «Lista». El arnés de pruebas
+  cablea los documentos clínicos igual que producción.
 
 ## [0.1.361] — 14 de diciembre de 2026
 

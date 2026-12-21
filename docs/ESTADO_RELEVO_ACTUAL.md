@@ -7,7 +7,10 @@
 - Integración: `flutter analyze --no-fatal-infos` sin errores; `flutter test` **345/345** sobre `a753264` y **348/348** en esta rama. CI de `main` run `50819167490`: análisis, 345 pruebas, capturas 22/22 y web correctos. CI PR `50820773125`: 348/348.
 - Hallazgo: el E2E de actualización abre la app; con la descarga automática eso iniciaría Gemma real (3,66 GB). Corregido en `lib/application/ia/politica_e2e.dart`. El fixture E2E sigue descargándose solo.
 - E2E run `50820750188`: actualización API 34/35 **0 fallos**; fixture API 34 **0 fallos** (abrir inicia sola la descarga, segundo plano, actualización, corte de red, SHA-256, no redescarga). No valida E4B real ni inferencia.
-- Entrega: `CHANGELOG.md` y `docs/INFORME_ACEPTACION_v362.md` (incluye el guion físico para Xiaomi 14 y Pad 6S Pro).
+- Entrega: `CHANGELOG.md` y `docs/INFORME_ACEPTACION_v362.md` (incluye el guion físico para Xiaomi 18 Pro y Pad 6S Pro).
+- Dispositivo de Álvaro: Xiaomi 18 Pro (ya no Xiaomi 14) + Xiaomi Pad 6S Pro. Presupuestos en `lib/ai/presupuestos_rendimiento.dart`.
+- Suite `test/presentation/verificacion_ecosistema_test.dart`: navegación, 0 inferencias, estados del agente, copias locales y ausencia de escáner.
+- El banner interior muestra también «Lista». El arnés de pruebas cablea `documentosClinicos` como producción.
 - Pendiente: E4B real y sesiones físicas; DAT-02/DAT-03 (Bot 5, secretos Spark / Drive `appDataFolder`).
 
 ## Bot 4 · DAT-01 política de copias locales — 21 de diciembre de 2026
