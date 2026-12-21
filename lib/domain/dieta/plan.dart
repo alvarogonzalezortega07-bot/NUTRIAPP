@@ -50,8 +50,9 @@ class Alternativa {
   Nutrientes get totales =>
       raciones.fold(Nutrientes.cero, (a, r) => a + r.nutrientes);
 
-  Map<String, Object?> aJson() =>
-      {'raciones': [for (final r in raciones) r.aJson()]};
+  Map<String, Object?> aJson() => {
+        'raciones': [for (final r in raciones) r.aJson()]
+      };
 
   static Alternativa deJson(Map<String, Object?> j) => Alternativa(
         raciones: [for (final r in _lista(j['raciones'])) Racion.deJson(r)],
@@ -103,6 +104,11 @@ class PlanMensual {
     this.alergenosExcluidos = const {},
     this.cambios = const [],
     this.personalizacion = const [],
+    this.huellaContexto,
+    this.contextoUsado = const [],
+    this.modoAlternativoLocal = false,
+    this.pendientesConfirmacion = const [],
+    this.documentosUsados = const [],
   });
 
   static const versionEsquema = 3;
@@ -132,7 +138,47 @@ class PlanMensual {
   /// Historial de ediciones (sustituciones) respecto a la versión anterior.
   final List<String> cambios;
 
+  /// Huella del contexto (perfil, informes, evolución) con el que se generó.
+  final String? huellaContexto;
+  final List<String> contextoUsado;
+  final bool modoAlternativoLocal;
+  final List<String> pendientesConfirmacion;
+  final List<String> documentosUsados;
+
   String get id => '${anio}_${mes.toString().padLeft(2, '0')}_v$version';
+
+  PlanMensual conMetadatos({
+    String? huellaContexto,
+    List<String>? contextoUsado,
+    bool? modoAlternativoLocal,
+    List<String>? pendientesConfirmacion,
+    List<String>? documentosUsados,
+    List<String>? avisos,
+    String? modo,
+  }) =>
+      PlanMensual(
+        anio: anio,
+        mes: mes,
+        version: version,
+        creado: creado,
+        kcalObjetivo: kcalObjetivo,
+        pctProteina: pctProteina,
+        pctGrasa: pctGrasa,
+        pctCarbohidratos: pctCarbohidratos,
+        comidas: comidas,
+        avisos: avisos ?? this.avisos,
+        fuenteDatos: fuenteDatos,
+        modo: modo ?? this.modo,
+        alergenosExcluidos: alergenosExcluidos,
+        cambios: cambios,
+        personalizacion: personalizacion,
+        huellaContexto: huellaContexto ?? this.huellaContexto,
+        contextoUsado: contextoUsado ?? this.contextoUsado,
+        modoAlternativoLocal: modoAlternativoLocal ?? this.modoAlternativoLocal,
+        pendientesConfirmacion:
+            pendientesConfirmacion ?? this.pendientesConfirmacion,
+        documentosUsados: documentosUsados ?? this.documentosUsados,
+      );
 
   Map<String, Object?> aJson() => {
         'esquema': versionEsquema,
@@ -151,6 +197,12 @@ class PlanMensual {
         'alergenos_excluidos': [for (final a in alergenosExcluidos) a.name],
         'cambios': cambios,
         if (personalizacion.isNotEmpty) 'personalizacion': personalizacion,
+        if (huellaContexto != null) 'huella_contexto': huellaContexto,
+        if (contextoUsado.isNotEmpty) 'contexto_usado': contextoUsado,
+        if (modoAlternativoLocal) 'modo_local': true,
+        if (pendientesConfirmacion.isNotEmpty)
+          'pendientes_confirmacion': pendientesConfirmacion,
+        if (documentosUsados.isNotEmpty) 'documentos_usados': documentosUsados,
       };
 
   /// Nueva versión con una ración sustituida. La versión original no se
@@ -186,7 +238,11 @@ class PlanMensual {
                             ? comidas[c].alternativas[a]
                             : Alternativa(raciones: [
                                 for (var r = 0;
-                                    r < comidas[c].alternativas[a].raciones.length;
+                                    r <
+                                        comidas[c]
+                                            .alternativas[a]
+                                            .raciones
+                                            .length;
                                     r++)
                                   r == indice
                                       ? racion
@@ -201,6 +257,11 @@ class PlanMensual {
         alergenosExcluidos: alergenosExcluidos,
         cambios: [...cambios, cambio],
         personalizacion: personalizacion,
+        huellaContexto: huellaContexto,
+        contextoUsado: contextoUsado,
+        modoAlternativoLocal: modoAlternativoLocal,
+        pendientesConfirmacion: pendientesConfirmacion,
+        documentosUsados: documentosUsados,
       );
 
   static PlanMensual deJson(Map<String, Object?> j) => PlanMensual(
@@ -217,7 +278,8 @@ class PlanMensual {
         fuenteDatos: j['fuente_datos']! as String,
         modo: j['modo']! as String,
         alergenosExcluidos: {
-          for (final a in (j['alergenos_excluidos'] as List<Object?>?) ?? const [])
+          for (final a
+              in (j['alergenos_excluidos'] as List<Object?>?) ?? const [])
             Alergeno.values.byName(a! as String),
         },
         cambios: [
@@ -226,6 +288,22 @@ class PlanMensual {
         ],
         personalizacion: [
           for (final c in (j['personalizacion'] as List<Object?>?) ?? const [])
+            c! as String
+        ],
+        huellaContexto: j['huella_contexto'] as String?,
+        contextoUsado: [
+          for (final c in (j['contexto_usado'] as List<Object?>?) ?? const [])
+            c! as String
+        ],
+        modoAlternativoLocal: j['modo_local'] == true,
+        pendientesConfirmacion: [
+          for (final c
+              in (j['pendientes_confirmacion'] as List<Object?>?) ?? const [])
+            c! as String
+        ],
+        documentosUsados: [
+          for (final c
+              in (j['documentos_usados'] as List<Object?>?) ?? const [])
             c! as String
         ],
       );
