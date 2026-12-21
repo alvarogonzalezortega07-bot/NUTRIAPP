@@ -39,6 +39,18 @@ class _IaCorpus implements MotorAnalisis {
   Future<void> precalentar() async {}
 
   @override
+  Future<void> precargar() async {}
+
+  @override
+  Future<void> pausarDescarga() async {}
+
+  @override
+  Future<void> reanudarDescarga() async {}
+
+  @override
+  Future<void> liberarMemoria() async {}
+
+  @override
   Future<String> leerImagen(Uint8List imagen, String instruccion) =>
       redactar(instruccion);
 

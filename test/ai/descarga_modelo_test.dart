@@ -57,6 +57,8 @@ void main() {
     expect(destino.readAsBytesSync(), datos);
     expect(await d.listo(), isTrue);
     expect(pcts.last, 100);
+    await d.ejecutar((_) {});
+    expect(rangos, ['bytes=120000-'], reason: 'un modelo ya verificado no se vuelve a descargar');
     await srv.close(force: true);
   });
 

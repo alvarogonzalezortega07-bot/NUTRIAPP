@@ -45,6 +45,12 @@ class DescargaModeloAndroid implements Descarga {
   /// Android está comprobando la huella SHA-256 del archivo completo.
   static bool verificando = false;
 
+  /// El usuario pausó la descarga; el archivo parcial se conserva.
+  static bool pausada = false;
+
+  static int bytesActuales = 0;
+  static int? bytesTotales;
+
   @override
   Future<bool> listo() async =>
       await destino.exists() &&
@@ -57,25 +63,70 @@ class DescargaModeloAndroid implements Descarga {
 
   /// Estado persistente del servicio para reconstruir el progreso al volver
   /// de segundo plano o tras recrearse el proceso Flutter. No inicia trabajos.
-  static Future<({int? progreso, String? error, String? codigo, bool verificando})?> estadoActual(
-      int tamanoEsperado) async {
+  static Future<
+      ({
+        int? progreso,
+        String? error,
+        String? codigo,
+        bool verificando,
+        bool pausada,
+        int bytes,
+        int tamano
+      })?> estadoActual(int tamanoEsperado) async {
     try {
       final e = await canal.invokeMapMethod<Object?, Object?>('estado') ?? const {};
       if (e['listo'] == true) return null;
       ultimoError = e['error'] as String?;
       codigo = e['codigo'] as String?;
       verificando = e['verificando'] == true;
-      if (e['solicitada'] != true) {
-        return ultimoError == null
-            ? null
-            : (progreso: null, error: ultimoError, codigo: codigo, verificando: verificando);
-      }
+      pausada = e['pausada'] == true;
       final total = (e['tamano'] as num?)?.toInt() ?? tamanoEsperado;
       final bytes = (e['bytes'] as num?)?.toInt() ?? 0;
+      bytesActuales = bytes;
+      bytesTotales = total;
+      if (e['solicitada'] != true && !pausada) {
+        return ultimoError == null
+            ? null
+            : (
+                progreso: null,
+                error: ultimoError,
+                codigo: codigo,
+                verificando: verificando,
+                pausada: pausada,
+                bytes: bytes,
+                tamano: total
+              );
+      }
       final pct = total > 0 ? (bytes * 100 ~/ total).clamp(0, 99) : 0;
-      return (progreso: pct, error: ultimoError, codigo: codigo, verificando: verificando);
+      return (
+        progreso: pct,
+        error: ultimoError,
+        codigo: codigo,
+        verificando: verificando,
+        pausada: pausada,
+        bytes: bytes,
+        tamano: total
+      );
     } on Object {
       return null;
+    }
+  }
+
+  static Future<void> pausar() async {
+    try {
+      await canal.invokeMethod<void>('pausar');
+      pausada = true;
+    } on Object {
+      // Plataforma sin canal nativo.
+    }
+  }
+
+  static Future<void> reanudar() async {
+    try {
+      await canal.invokeMethod<void>('reanudar');
+      pausada = false;
+    } on Object {
+      // Plataforma sin canal nativo.
     }
   }
 
@@ -119,11 +170,21 @@ class DescargaModeloAndroid implements Descarga {
       ultimoError = e['error'] as String?;
       codigo = e['codigo'] as String?;
       verificando = e['verificando'] == true;
+      pausada = e['pausada'] == true;
+      if (pausada) {
+        await Future<void>.delayed(const Duration(seconds: 1));
+        continue;
+      }
+      if (e['codigo'] == 'sin_espacio' || e['codigo'] == 'sin_conexion') {
+        throw StateError(ultimoError ?? 'La descarga se reanudará sola cuando haya red y espacio.');
+      }
       if (e['terminal'] == true || e['falloFinal'] == true) {
-        final mensaje = ultimoError ?? 'La descarga se detuvo. Pulsa de nuevo para reintentar.';
+        final mensaje = ultimoError ?? 'La descarga se detuvo. Se reintentará sola.';
         throw StateError(mensaje);
       }
       final b = (e['bytes'] as num?)?.toInt() ?? 0;
+      bytesActuales = b;
+      bytesTotales = tamano;
       final pct = (b * 100 ~/ tamano).clamp(0, 99);
       if (pct != ultimo) {
         ultimo = pct;

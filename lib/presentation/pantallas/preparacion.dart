@@ -6,7 +6,7 @@ import '../tema/carpetas.dart';
 /// Preparación opcional del sistema: Android requiere el permiso para instalar
 /// actualizaciones descargadas por NUTRIAPP. JobScheduler se ocupa de las
 /// comprobaciones en segundo plano; no se exige desactivar el ahorro de batería
-/// ni autorizar inicio automático del fabricante. Gemma se prepara bajo demanda.
+/// ni autorizar inicio automático del fabricante. Gemma se descarga sola al entrar.
 class PantallaPreparacion extends StatefulWidget {
   const PantallaPreparacion({super.key, required this.sistema});
 
@@ -96,8 +96,8 @@ class _PantallaPreparacionState extends State<PantallaPreparacion> with WidgetsB
           : ListView(padding: const EdgeInsets.all(16), children: [
               const Text(
                 'Android necesita este permiso para que NUTRIAPP instale sus actualizaciones. '
-                'Las comprobaciones en segundo plano usan JobScheduler; Gemma se prepara cuando '
-                'solicitas una función de IA.',
+                'Las comprobaciones en segundo plano usan JobScheduler; Gemma se descarga sola '
+                'al entrar en la app.',
                 style: TextStyle(fontSize: 14),
               ),
               const SizedBox(height: 14),

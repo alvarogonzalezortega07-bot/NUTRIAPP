@@ -15,17 +15,20 @@ enum EstadoIa {
   /// Descarga completa: comprobando la huella SHA-256.
   verificando,
 
-  /// Archivo verificado, runtime en reposo y listo para activarse bajo demanda.
+  /// Archivo verificado; falta la inferencia de humo para declarar «Lista».
   disponible,
 
-  /// El runtime se está cargando para una tarea solicitada.
+  /// El runtime se está cargando para la comprobación o una tarea.
   cargando,
 
-  /// Lista: el motor ya respondió correctamente a una tarea real.
+  /// Lista: archivo verificado y comprobación de humo superada.
   lista,
   sinConexion,
   sinEspacio,
   error,
+
+  /// Descarga detenida por el usuario; los bytes parciales se conservan.
+  enPausa,
 }
 
 /// La inferencia se detuvo de forma segura al alcanzar un nivel térmico alto.
@@ -37,9 +40,27 @@ class AnalisisPausadoPorTemperatura implements Exception {
   String toString() => 'La IA se pausó para dejar enfriar el dispositivo.';
 }
 
+/// Pausa recuperable por batería crítica o poca memoria.
+class AnalisisPausadoPorRecursos implements Exception {
+  const AnalisisPausadoPorRecursos(this.motivo);
+  final String motivo;
+
+  @override
+  String toString() => motivo;
+}
+
 class InfoIa {
   const InfoIa(this.estado,
-      {this.modelo = 'Gemma 4', this.progreso, this.detalle, this.tamanoGb, this.medicion});
+      {this.modelo = 'Gemma 4',
+      this.progreso,
+      this.detalle,
+      this.tamanoGb,
+      this.medicion,
+      this.bytes,
+      this.bytesTotales,
+      this.restante,
+      this.datosMoviles = false,
+      this.inferencias = 0});
 
   final EstadoIa estado;
   final String modelo;
@@ -49,29 +70,43 @@ class InfoIa {
 
   /// Tiempos reales medidos en este dispositivo (null hasta el primer uso).
   final MedicionIa? medicion;
+  final int? bytes;
+  final int? bytesTotales;
+  final Duration? restante;
+  final bool datosMoviles;
+  final int inferencias;
 
-  /// El archivo está verificado o el motor ya lo ha cargado.
-  bool get modeloEnDispositivo => estado == EstadoIa.lista ||
-      estado == EstadoIa.cargando || estado == EstadoIa.disponible;
+  /// El archivo está verificado (aunque aún no haya pasado el humo).
+  bool get modeloEnDispositivo =>
+      estado == EstadoIa.lista ||
+      estado == EstadoIa.cargando ||
+      estado == EstadoIa.disponible;
 
   /// Texto honesto del estado para la interfaz.
   String get rotulo => switch (estado) {
         EstadoIa.noDisponible => 'No disponible en esta plataforma',
         EstadoIa.noInstalada => 'Preparando',
-        EstadoIa.descargando => 'Descargando${progreso == null ? '' : ' ($progreso %)'}',
+        EstadoIa.descargando =>
+          'Descargando${progreso == null ? '' : ' ($progreso %)'}',
         EstadoIa.verificando => 'Verificando la huella SHA-256',
-        EstadoIa.disponible => 'Disponible; se activa al usarla',
+        EstadoIa.disponible =>
+          'Verificando: falta la inferencia de comprobación',
         EstadoIa.cargando => 'Cargando el modelo',
         EstadoIa.lista => 'Lista',
         EstadoIa.sinConexion => 'Sin conexión: reintenta cuando vuelva la red',
         EstadoIa.sinEspacio => 'Espacio insuficiente',
         EstadoIa.error => 'Error: se reintentará',
+        EstadoIa.enPausa => 'En pausa',
       };
 }
 
 /// Mediciones reales de la IA local en este dispositivo.
 class MedicionIa {
-  const MedicionIa({required this.cargaMs, required this.pruebaMs, required this.motor, required this.medida});
+  const MedicionIa(
+      {required this.cargaMs,
+      required this.pruebaMs,
+      required this.motor,
+      required this.medida});
 
   /// Tiempo de carga del modelo en memoria.
   final int cargaMs;
@@ -87,7 +122,7 @@ class MedicionIa {
 abstract interface class MotorAnalisis {
   Future<InfoIa> info();
 
-  /// Descarga y activa el modelo. Emite el progreso (0–100).
+  /// Descarga y verifica el modelo. Emite el progreso (0–100).
   Stream<int> instalar();
 
   /// Lee una página (imagen PNG/JPEG) siguiendo [instruccion].
@@ -96,9 +131,21 @@ abstract interface class MotorAnalisis {
   /// Responde a una instrucción solo de texto.
   Future<String> redactar(String instruccion);
 
-  /// Carga y comprueba el modelo antes de una tarea de IA solicitada.
-  /// No debe llamarse durante el arranque general ni la navegación.
+  /// Inferencia de humo obligatoria antes de declarar «Lista».
+  /// En accesos posteriores, si ya está comprobado, no vuelve a inferir.
   Future<void> precalentar();
+
+  /// Carga el modelo en memoria sin inferir (p. ej. al entrar en INFORMES).
+  Future<void> precargar();
+
+  /// Pausa la descarga y conserva el archivo parcial.
+  Future<void> pausarDescarga();
+
+  /// Reanuda una descarga pausada o interrumpida.
+  Future<void> reanudarDescarga();
+
+  /// Libera la RAM del modelo y conserva el archivo en disco.
+  Future<void> liberarMemoria();
 }
 
 /// Sin IA local (web y pruebas sin modelo): los documentos se guardan y se
@@ -123,4 +170,16 @@ class MotorAnalisisNoDisponible implements MotorAnalisis {
 
   @override
   Future<void> precalentar() async {}
+
+  @override
+  Future<void> precargar() async {}
+
+  @override
+  Future<void> pausarDescarga() async {}
+
+  @override
+  Future<void> reanudarDescarga() async {}
+
+  @override
+  Future<void> liberarMemoria() async {}
 }
