@@ -4,6 +4,7 @@
 library;
 
 import '../alimentos/alimento.dart';
+import 'pipeline_documental.dart';
 
 /// Clasificación automática del documento (la hace la IA; no hay carpetas
 /// visibles para el usuario).
@@ -20,10 +21,18 @@ enum TipoDocumento {
   final String etiqueta;
 
   static TipoDocumento deClave(String? c) =>
-      TipoDocumento.values.where((t) => t.name == c).firstOrNull ?? TipoDocumento.otro;
+      TipoDocumento.values.where((t) => t.name == c).firstOrNull ??
+      TipoDocumento.otro;
 }
 
-enum TipoHallazgo { resultado, diagnostico, medicacion, alergia, intolerancia, recomendacion }
+enum TipoHallazgo {
+  resultado,
+  diagnostico,
+  medicacion,
+  alergia,
+  intolerancia,
+  recomendacion
+}
 
 /// Un dato extraído de una página concreta del documento.
 class Hallazgo {
@@ -38,6 +47,13 @@ class Hallazgo {
     this.refMax,
     this.alergeno,
     this.descartado = false,
+    this.certeza = CertezaHallazgo.literal,
+    this.pendienteRevision = false,
+    this.confirmado = false,
+    this.negado = false,
+    this.motivoRevision,
+    this.documento,
+    this.seccion,
   });
 
   final TipoHallazgo tipo;
@@ -58,6 +74,19 @@ class Hallazgo {
   final double? refMax;
   final Alergeno? alergeno;
 
+  /// Lectura literal, inferencia de la IA o incertidumbre.
+  final CertezaHallazgo certeza;
+
+  /// Duda, conflicto o valor crítico: no entra en la dieta hasta confirmar.
+  final bool pendienteRevision;
+  final bool confirmado;
+  final bool negado;
+  final String? motivoRevision;
+
+  /// Archivo de origen (nombre) para atribuir el hallazgo.
+  final String? documento;
+  final String? seccion;
+
   Map<String, Object?> aJson() => {
         'tipo': tipo.name,
         'texto': texto,
@@ -69,9 +98,26 @@ class Hallazgo {
         if (refMax != null) 'ref_max': refMax,
         if (alergeno != null) 'alergeno': alergeno!.name,
         if (descartado) 'descartado': true,
+        if (certeza != CertezaHallazgo.literal) 'certeza': certeza.name,
+        if (pendienteRevision) 'pendiente_revision': true,
+        if (confirmado) 'confirmado': true,
+        if (negado) 'negado': true,
+        if (motivoRevision != null) 'motivo_revision': motivoRevision,
+        if (documento != null) 'documento': documento,
+        if (seccion != null) 'seccion': seccion,
       };
 
-  Hallazgo conDescartado(bool d) => Hallazgo(
+  Hallazgo copiar({
+    bool? descartado,
+    CertezaHallazgo? certeza,
+    bool? pendienteRevision,
+    bool? confirmado,
+    bool? negado,
+    String? motivoRevision,
+    String? documento,
+    String? seccion,
+  }) =>
+      Hallazgo(
         tipo: tipo,
         texto: texto,
         pagina: pagina,
@@ -81,8 +127,21 @@ class Hallazgo {
         refMin: refMin,
         refMax: refMax,
         alergeno: alergeno,
-        descartado: d,
+        descartado: descartado ?? this.descartado,
+        certeza: certeza ?? this.certeza,
+        pendienteRevision: pendienteRevision ?? this.pendienteRevision,
+        confirmado: confirmado ?? this.confirmado,
+        negado: negado ?? this.negado,
+        motivoRevision: motivoRevision ?? this.motivoRevision,
+        documento: documento ?? this.documento,
+        seccion: seccion ?? this.seccion,
       );
+
+  Hallazgo conDescartado(bool d) =>
+      copiar(descartado: d, pendienteRevision: d ? false : pendienteRevision);
+
+  Hallazgo conConfirmado(bool c) =>
+      copiar(confirmado: c, pendienteRevision: c ? false : pendienteRevision);
 
   static Hallazgo deJson(Map<String, Object?> j) => Hallazgo(
         tipo: TipoHallazgo.values.byName(j['tipo']! as String),
@@ -97,6 +156,15 @@ class Hallazgo {
             ? null
             : Alergeno.values.byName(j['alergeno']! as String),
         descartado: j['descartado'] == true,
+        certeza:
+            CertezaHallazgo.values.asNameMap()[j['certeza'] as String? ?? ''] ??
+                CertezaHallazgo.literal,
+        pendienteRevision: j['pendiente_revision'] == true,
+        confirmado: j['confirmado'] == true,
+        negado: j['negado'] == true,
+        motivoRevision: j['motivo_revision'] as String?,
+        documento: j['documento'] as String?,
+        seccion: j['seccion'] as String?,
       );
 }
 
@@ -115,6 +183,9 @@ class DocumentoClinico {
     this.hallazgos = const [],
     this.paginasAnalizadas = 0,
     this.motor,
+    this.huellaArchivo,
+    this.versionPipeline,
+    this.inventario,
   });
 
   final String id;
@@ -133,7 +204,16 @@ class DocumentoClinico {
   /// Modelo que lo analizó (p. ej. «Gemma 4 E4B»).
   final String? motor;
 
-  bool get completo => estado == EstadoAnalisis.analizado && paginasAnalizadas == paginas;
+  /// SHA-256 del archivo original. El checkpoint se indexa con [versionPipeline].
+  final String? huellaArchivo;
+  final String? versionPipeline;
+  final InventarioDocumento? inventario;
+
+  bool get completo =>
+      estado == EstadoAnalisis.analizado && paginasAnalizadas == paginas;
+
+  bool get mismaVersionPipeline =>
+      versionPipeline == null || versionPipeline == versionPipelineDocumental;
 
   DocumentoClinico copiar({
     EstadoAnalisis? estado,
@@ -143,12 +223,16 @@ class DocumentoClinico {
     List<Hallazgo>? hallazgos,
     int? paginasAnalizadas,
     String? motor,
+    String? huellaArchivo,
+    String? versionPipeline,
+    InventarioDocumento? inventario,
+    int? paginas,
   }) =>
       DocumentoClinico(
         id: id,
         nombre: nombre,
         subido: subido,
-        paginas: paginas,
+        paginas: paginas ?? this.paginas,
         estado: estado ?? this.estado,
         tipo: tipo ?? this.tipo,
         fecha: fecha ?? this.fecha,
@@ -156,6 +240,9 @@ class DocumentoClinico {
         hallazgos: hallazgos ?? this.hallazgos,
         paginasAnalizadas: paginasAnalizadas ?? this.paginasAnalizadas,
         motor: motor ?? this.motor,
+        huellaArchivo: huellaArchivo ?? this.huellaArchivo,
+        versionPipeline: versionPipeline ?? this.versionPipeline,
+        inventario: inventario ?? this.inventario,
       );
 
   Map<String, Object?> aJson() => {
@@ -170,13 +257,18 @@ class DocumentoClinico {
         'resumen': resumen,
         'hallazgos': [for (final h in hallazgos) h.aJson()],
         if (motor != null) 'motor': motor,
+        if (huellaArchivo != null) 'huella': huellaArchivo,
+        if (versionPipeline != null) 'pipeline': versionPipeline,
+        if (inventario != null) 'inventario': inventario!.aJson(),
       };
 
   static DocumentoClinico deJson(Map<String, Object?> j) => DocumentoClinico(
         id: j['id']! as String,
         nombre: j['nombre']! as String,
         subido: DateTime.parse(j['subido']! as String),
-        fecha: j['fecha'] == null ? null : DateTime.tryParse(j['fecha']! as String),
+        fecha: j['fecha'] == null
+            ? null
+            : DateTime.tryParse(j['fecha']! as String),
         paginas: (j['paginas'] as num?)?.toInt() ?? 1,
         paginasAnalizadas: (j['paginas_analizadas'] as num?)?.toInt() ?? 0,
         estado: EstadoAnalisis.values.byName(j['estado']! as String),
@@ -187,5 +279,11 @@ class DocumentoClinico {
             Hallazgo.deJson((h as Map).cast<String, Object?>()),
         ],
         motor: j['motor'] as String?,
+        huellaArchivo: j['huella'] as String?,
+        versionPipeline: j['pipeline'] as String?,
+        inventario: j['inventario'] is Map
+            ? InventarioDocumento.deJson(
+                (j['inventario']! as Map).cast<String, Object?>())
+            : null,
       );
 }

@@ -2,12 +2,20 @@
 
 ## Bot 4 · DAT-01 política de copias locales — 21 de diciembre de 2026
 
-- Rama: `grok/backup-policy-local-isolation` (PR #35). Base inicial `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`; integrada después `main` `e826c66a1ab74a5bcb2d41221163027320dc8581` (Bot 1 / PR #34).
+- Rama: `grok/backup-policy-local-isolation` (PR #35). Base inicial `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`; integrada después `main` `e826c66a1ab74a5bcb2d41221163027320dc8581` (Bot 1 / PR #34) y `a809a8d4455b6f2ac24a550df976dc03a5a39643` (Bot 3 / PR #37).
 - DAT-01: modo local en `cuentas/local/`; `llave_auto.json` se conserva como respaldo del Keystore y queda excluido de Auto Backup y de la transferencia directa, junto con datos personales y originales, en `backup_rules.xml` y en las dos secciones de `data_extraction_rules.xml`.
 - `allowBackup="true"` se mantiene para que Android aplique esas reglas; la guía `docs/COPIAS_DE_SEGURIDAD.md` ya no afirma que Auto Backup esté desactivado.
 - Drive `appDataFolder` no está implementado (Bot 5). La carpeta `cuentas/google/<uid>/` queda reservada.
-- Verificación: `flutter analyze --no-fatal-infos` sin errores; `flutter test` 312/312 tras integrar `main`; CI del PR #35 en verde sobre `334c79e`.
+- Verificación: `flutter analyze --no-fatal-infos` sin errores; `flutter test` **334/334** tras integrar Bot 3 (`a809a8d`).
 - No se publica APK desde esta rama.
+
+## Bot 3 · pipeline documental y dieta — 21 de diciembre de 2026
+
+- Rama: `grok/document-pipeline-diet-context`, HEAD de la rama (el SHA exacto queda en el PR). Integrado `main` `e826c66a1ab74a5bcb2d41221163027320dc8581` (Bot 1, PR #34).
+- Alcance: IA-01 (ingesta de todos los formatos del selector, inventario, checkpoints por huella+pipeline, sin truncado silencioso, duplicados, inyección, atribución) e IA-04/IA-05 (contexto versionado, espera si hay informes a medias, validación determinista, dieta «Desactualizada», cambios IA tipados y coherencia gráfico/tabla).
+- No se tocó la portada cerrada, la barra inferior, el escáner, la descarga/ciclo de Gemma ni la política de copias.
+- Verificación local: `flutter analyze --no-fatal-infos` (solo infos previas) y `flutter test` **317/317**.
+- Pendiente físico: PDF reales digital/escaneado/mixto, HEIC en dispositivo, documentos >100 páginas en el móvil y Gemma E4B real. No declarar esas pruebas como aprobadas.
 
 ## Bot 1 · CI, lockfile, escáner y Firebase — 21 de diciembre de 2026
 
