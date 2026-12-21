@@ -7,8 +7,8 @@
 /// * Declaraciones nutricionales del Reglamento (CE) n.º 1924/2006: fuente
 ///   y alto contenido de fibra y de proteínas, bajo contenido de sal,
 ///   azúcares y grasa saturada.
-/// * Aditivos, grupo NOVA y Nutri-Score solo cuando la fuente los aporta
-///   (productos escaneados); nunca se inventan.
+/// * Aditivos, grupo NOVA y Nutri-Score solo cuando la fuente los aporta;
+///   nunca se inventan.
 ///
 /// Es orientativa: no diagnostica ni sustituye el consejo profesional.
 library;
@@ -245,8 +245,7 @@ ValoracionSalud valorar(DatosValoracion d) {
   }
   final aditivos = d.aditivos;
   if (aditivos == null) {
-    notas.add('Sin datos de aditivos en esta fuente. Escanea el código de '
-        'barras del producto envasado para verlos.');
+    notas.add('Sin datos de aditivos en esta fuente.');
   } else if (aditivos.isEmpty) {
     motivos.add(const Motivo('Sin aditivos declarados', positivo: true));
   } else {

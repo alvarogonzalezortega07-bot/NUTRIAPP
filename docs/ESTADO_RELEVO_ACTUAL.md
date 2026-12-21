@@ -2,11 +2,23 @@
 
 ## Trabajo en curso — Bot 2 Gemma (21 de diciembre de 2026)
 
-- Rama: `grok/gemma-auto-download-lifecycle` desde `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`. SHA de trabajo: `0ecc789883d1c0bfb851a201ac304ede508bdcce`.
-- Verificación local: `flutter analyze --no-fatal-infos` sin errores; `flutter test` 306/306. E4B real, E2E Android y teléfono físico siguen pendientes.
+- Rama: `grok/gemma-auto-download-lifecycle` (PR #36). Base original: `e5c6697`. Tras integrar `main` `e826c66` (Bot 1: CI grok/, lockfile, runtime 1.24.0).
+- Verificación local tras el merge: `flutter analyze --no-fatal-infos` sin errores; `flutter test` 306/306.
 - Alcance: descarga automática de Gemma 4 E4B al entrar, ciclo de vida del agente único, cola de documentos, 0 inferencias al navegar y presupuestos de rendimiento.
 - No se publica APK desde esta rama. E4B real en teléfono sigue pendiente de validación física.
 - Portada cerrada, barra inferior, escáner y política de copias de Bot 4 no se tocan.
+
+## Bot 1 · CI, lockfile, escáner y Firebase — 21 de diciembre de 2026
+
+- Rama: `grok/ci-branches-lock-audit` (PR hacia `main`). Base: `e5c6697de9ee7234485bbd822940d610e43a98aa`. Commit de trabajo: `b4cceaf3b7e626a587804063c84669a616e6d6dc`.
+- CI: `ci-pr.yml`, `validate-branches.yml` y `e2e.yml` aceptan `grok/**` junto a `chatgpt/**` y `claude/**`. `main` sigue siendo la única rama que publica.
+- Dependencias: `pubspec.lock` versionado; `flutter_edge_ai_litertlm` fijado a **1.24.0** y `flutter_edge_ai` a **2.9.1** (runtime de la APK 0.1.361). No se adopta 1.25.0.
+- APP-01: sin pantallas, rutas, permiso de cámara ni dependencias del escáner. Retirado el texto de usuario que pedía escanear el código de barras.
+- Firebase: `firebase.yml` ya no despliega Firestore, Storage ni Functions aunque exista `FIREBASE_SERVICE_ACCOUNT`. Las copias de usuario deben ir al Drive (`appDataFolder`) de cada cuenta.
+- **Blaze: no hace falta** para Authentication con Google ni para configurar el acceso. Blaze solo sería necesario si se reactivara el servidor de copias en el proyecto, que no debe desplegarse.
+- Informe: `docs/AUDITORIA_BOT1_CI_LOCK_ESCANER_FIREBASE.md`.
+- Verificado en esta rama: `flutter analyze --no-fatal-infos` correcto; `flutter test` 295/295; emuladores Firebase 11/11. El SHA final se anota en el PR.
+- Pendiente ajeno a este PR: validación física de Gemma E4B, cliente Google/Drive, política de Auto Backup (Bot 4).
 
 ## Revisión semanal automática — 14 de diciembre de 2026 (Claude)
 
