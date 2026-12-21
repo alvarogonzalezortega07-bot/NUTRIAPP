@@ -126,8 +126,6 @@ ServicioDietas servicioDietasPrueba(RepositorioPerfil perfiles, RepositorioPlane
     ServicioDietas(
         perfiles: perfiles, planes: planes, cargarBase: () async => basePrueba);
 
-/// Fuente de productos sin red: devuelve fichas de Open Food Facts fijas.
-
 /// Canal de copias en memoria: guarda lo exportado y entrega lo importado.
 class CanalCopiasFalso implements CanalCopias {
   final List<(String, Uint8List)> exportados = [];
