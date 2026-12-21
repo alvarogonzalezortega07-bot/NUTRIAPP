@@ -47,7 +47,7 @@ void main() {
     expect(t, contains('Alto contenido de proteínas (31 % de la energía)'));
     expect(t, contains('Bajo en sal'));
     expect(t, contains('Alimento habitual de la dieta mediterránea'));
-    expect(v.notas.first, contains('Escanea el código de barras'));
+    expect(v.notas.first, contains('Sin datos de aditivos en esta fuente.'));
   });
 
   test('aceite de oliva: grasa insaturada, no penaliza; aviso de energía', () {
@@ -88,7 +88,7 @@ void main() {
     expect(p.resumen, 'Recomendable: fuente de fibra (2,6 g/100 g).');
   });
 
-  test('producto escaneado: aditivos, NOVA 4 y Nutri-Score', () {
+  test('producto envasado: aditivos, NOVA 4 y Nutri-Score', () {
     final v = valorar(const DatosValoracion(
       kcal: 480, grasaG: 24, saturadaG: 12, azucaresG: 30, sodioMg: 200,
       aditivos: ['E322', 'E476'], grupoNova: 4, nutriScore: 'e'));

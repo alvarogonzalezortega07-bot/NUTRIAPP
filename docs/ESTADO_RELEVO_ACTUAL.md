@@ -2,12 +2,24 @@
 
 ## Bot 4 · DAT-01 política de copias locales — 21 de diciembre de 2026
 
-- Rama: `grok/backup-policy-local-isolation` (base `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`).
+- Rama: `grok/backup-policy-local-isolation` (PR #35). Base inicial `main` `e5c6697de9ee7234485bbd822940d610e43a98aa`; integrada después `main` `e826c66a1ab74a5bcb2d41221163027320dc8581` (Bot 1 / PR #34).
 - DAT-01: modo local en `cuentas/local/`; `llave_auto.json` se conserva como respaldo del Keystore y queda excluido de Auto Backup y de la transferencia directa, junto con datos personales y originales, en `backup_rules.xml` y en las dos secciones de `data_extraction_rules.xml`.
 - `allowBackup="true"` se mantiene para que Android aplique esas reglas; la guía `docs/COPIAS_DE_SEGURIDAD.md` ya no afirma que Auto Backup esté desactivado.
 - Drive `appDataFolder` no está implementado (Bot 5). La carpeta `cuentas/google/<uid>/` queda reservada.
-- Verificación local: `flutter analyze --no-fatal-infos` sin errores (4 infos previas); `flutter test` 312/312. CI del PR pendiente de la ejecución en GitHub.
+- Verificación: `flutter analyze --no-fatal-infos` sin errores; `flutter test` 312/312 tras integrar `main`; CI del PR #35 en verde sobre `334c79e`.
 - No se publica APK desde esta rama.
+
+## Bot 1 · CI, lockfile, escáner y Firebase — 21 de diciembre de 2026
+
+- Rama: `grok/ci-branches-lock-audit` (PR hacia `main`). Base: `e5c6697de9ee7234485bbd822940d610e43a98aa`. Commit de trabajo: `b4cceaf3b7e626a587804063c84669a616e6d6dc`.
+- CI: `ci-pr.yml`, `validate-branches.yml` y `e2e.yml` aceptan `grok/**` junto a `chatgpt/**` y `claude/**`. `main` sigue siendo la única rama que publica.
+- Dependencias: `pubspec.lock` versionado; `flutter_edge_ai_litertlm` fijado a **1.24.0** y `flutter_edge_ai` a **2.9.1** (runtime de la APK 0.1.361). No se adopta 1.25.0.
+- APP-01: sin pantallas, rutas, permiso de cámara ni dependencias del escáner. Retirado el texto de usuario que pedía escanear el código de barras.
+- Firebase: `firebase.yml` ya no despliega Firestore, Storage ni Functions aunque exista `FIREBASE_SERVICE_ACCOUNT`. Las copias de usuario deben ir al Drive (`appDataFolder`) de cada cuenta.
+- **Blaze: no hace falta** para Authentication con Google ni para configurar el acceso. Blaze solo sería necesario si se reactivara el servidor de copias en el proyecto, que no debe desplegarse.
+- Informe: `docs/AUDITORIA_BOT1_CI_LOCK_ESCANER_FIREBASE.md`.
+- Verificado en esta rama: `flutter analyze --no-fatal-infos` correcto; `flutter test` 295/295; emuladores Firebase 11/11. El SHA final se anota en el PR.
+- Pendiente ajeno a este PR: validación física de Gemma E4B, cliente Google/Drive, política de Auto Backup (Bot 4).
 
 ## Revisión semanal automática — 14 de diciembre de 2026 (Claude)
 

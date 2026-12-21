@@ -22,8 +22,10 @@ dependencies:
   file_selector: ^1.0.3
   # IA local: Gemma 4 E4B/E2B con LiteRT-LM (el modelo se descarga en el
   # dispositivo; nunca se versiona ni va en la APK).
-  flutter_edge_ai: ^2.7.0
-  flutter_edge_ai_litertlm: ^1.21.1
+  # Runtime fijado a la versión ya publicada en 0.1.361. El lockfile
+  # versionado impide que CI resuelva 1.24.1/1.25.0 sin validación.
+  flutter_edge_ai: 2.9.1
+  flutter_edge_ai_litertlm: 1.24.0
   # Lectura rápida del texto de cada folio en el móvil (sin internet).
   google_mlkit_text_recognition: ^0.17.1
   # Lectura de documentos Word/ODT (ya la usa el paquete pdf).
