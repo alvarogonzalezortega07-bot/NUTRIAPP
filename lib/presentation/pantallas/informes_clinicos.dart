@@ -118,10 +118,12 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
       padding: const EdgeInsets.all(16),
       children: [
         Aparicion(
-            orden: orden++,
-            child: _BotonAdjuntar(
-                alPulsar: _guardando ? null : _adjuntar,
-                guardando: _guardando)),
+          orden: orden++,
+          child: _BotonAdjuntar(
+            alPulsar: _guardando ? null : _adjuntar,
+            guardando: _guardando,
+          ),
+        ),
         if (!p.vacio) ...[
           const SizedBox(height: 10),
           _Documentos(
@@ -134,15 +136,18 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
                 builder: (context) => AlertDialog(
                   title: const Text('¿Eliminar este documento?'),
                   content: Text(
-                      'Se borrará «${d.nombre}» y todo lo extraído de él.'),
+                    'Se borrará «${d.nombre}» y todo lo extraído de él.',
+                  ),
                   actions: [
                     TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: const Text('Cancelar')),
+                      onPressed: () => Navigator.pop(context, false),
+                      child: const Text('Cancelar'),
+                    ),
                     FilledButton(
-                        key: const Key('confirmar_borrar_documento'),
-                        onPressed: () => Navigator.pop(context, true),
-                        child: const Text('Eliminar')),
+                      key: const Key('confirmar_borrar_documento'),
+                      onPressed: () => Navigator.pop(context, true),
+                      child: const Text('Eliminar'),
+                    ),
                   ],
                 ),
               );
@@ -156,12 +161,15 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
             progreso == null &&
             preparando == null) ...[
           const SizedBox(height: 8),
-          if (ia?.estado == EstadoIa.noInstalada || ia?.estado == EstadoIa.descargando)
+          if (ia?.estado == EstadoIa.noInstalada ||
+              ia?.estado == EstadoIa.descargando)
             Text(
               'Gemma se está descargando sola (${(ia?.tamanoGb ?? 3.66).toStringAsFixed(2)} GB). '
               'Los documentos quedan en cola y se analizarán cuando esté lista.',
               style: const TextStyle(
-                  fontSize: 11.5, color: ColoresApp.textoSecundario),
+                fontSize: 11.5,
+                color: ColoresApp.textoSecundario,
+              ),
             ),
           FilledButton.icon(
             key: const Key('reanudar_analisis_pendiente'),
@@ -172,26 +180,30 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
         ],
         for (final a in avisos) ...[
           const SizedBox(height: 6),
-          Text(a,
-              key: const Key('aviso_informes'),
-              style: const TextStyle(fontSize: 11.5, color: Color(0xFFB45F00))),
+          Text(
+            a,
+            key: const Key('aviso_informes'),
+            style: const TextStyle(fontSize: 11.5, color: Color(0xFFB45F00)),
+          ),
         ],
         const SizedBox(height: 16),
         if (p.resultados.isEmpty && p.ajustes.isEmpty && p.diagnosticos.isEmpty)
           ResumenClinicoVacio(
-              mensaje: p.vacio
-                  ? 'Adjunta analíticas o informes: aquí verás tu resumen.'
-                  : pendientes > 0
-                      ? 'Tu resumen aparecerá aquí al terminar el análisis.'
-                      : 'Sin datos con repercusión nutricional.')
+            mensaje: p.vacio
+                ? 'Adjunta analíticas o informes: aquí verás tu resumen.'
+                : pendientes > 0
+                    ? 'Tu resumen aparecerá aquí al terminar el análisis.'
+                    : 'Sin datos con repercusión nutricional.',
+          )
         else
           ResumenClinicoVisual(
             perfil: p,
             narrativa: _narrativa,
             alDescartar: (r) => _s.descartarDato(
-                documentoId: r.documentoId!,
-                pagina: r.pagina,
-                analitoClave: r.analito.clave),
+              documentoId: r.documentoId!,
+              pagina: r.pagina,
+              analitoClave: r.analito.clave,
+            ),
           ),
         ..._descartados(p.documentos),
         ..._pendientesRevision(p.documentos),
@@ -204,39 +216,51 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
     for (final d in docs) {
       for (final h in d.hallazgos) {
         if (!h.pendienteRevision || h.confirmado || h.descartado) continue;
-        filas.add(ListTile(
-          key: Key('revision_${d.id}_${h.pagina}_${h.texto.hashCode}'),
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          leading: const IconoTono(Icons.rate_review_rounded, tam: 22),
-          title: Text(h.texto),
-          subtitle: Text('«${d.nombre}» · folio ${h.pagina}'
-              '${h.motivoRevision == null ? '' : ' · ${h.motivoRevision}'}'),
-          trailing: TextButton(
-            key: Key('confirmar_${d.id}_${h.pagina}'),
-            onPressed: () => _s.confirmarDato(
-                documentoId: d.id, pagina: h.pagina, texto: h.texto),
-            child: const Text('Confirmar'),
+        filas.add(
+          ListTile(
+            key: Key('revision_${d.id}_${h.pagina}_${h.texto.hashCode}'),
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const IconoTono(Icons.rate_review_rounded, tam: 22),
+            title: Text(h.texto),
+            subtitle: Text(
+              '«${d.nombre}» · folio ${h.pagina}'
+              '${h.motivoRevision == null ? '' : ' · ${h.motivoRevision}'}',
+            ),
+            trailing: TextButton(
+              key: Key('confirmar_${d.id}_${h.pagina}'),
+              onPressed: () => _s.confirmarDato(
+                documentoId: d.id,
+                pagina: h.pagina,
+                texto: h.texto,
+              ),
+              child: const Text('Confirmar'),
+            ),
           ),
-        ));
+        );
       }
       final inv = d.inventario;
       if (inv != null) {
-        filas.add(Text(
-          'Inventario «${d.nombre}»: ${inv.leidas}/${inv.total} unidades'
-          '${inv.todasContabilizadas ? '' : ' · FALTAN UNIDADES'}',
-          key: Key('inventario_${d.id}'),
-          style:
-              const TextStyle(fontSize: 11, color: ColoresApp.textoSecundario),
-        ));
+        filas.add(
+          Text(
+            'Inventario «${d.nombre}»: ${inv.leidas}/${inv.total} unidades'
+            '${inv.todasContabilizadas ? '' : ' · FALTAN UNIDADES'}',
+            key: Key('inventario_${d.id}'),
+            style: const TextStyle(
+              fontSize: 11,
+              color: ColoresApp.textoSecundario,
+            ),
+          ),
+        );
       }
     }
     if (filas.isEmpty) return const [];
     return [
       const SizedBox(height: 12),
-      const Text('REVISIÓN PENDIENTE',
-          style:
-              TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF092A43))),
+      const Text(
+        'REVISIÓN PENDIENTE',
+        style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF092A43)),
+      ),
       ...filas,
     ];
   }
@@ -249,33 +273,42 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
         if (!h.descartado || h.tipo != TipoHallazgo.resultado) continue;
         final a = identificarAnalito(h.analito ?? h.texto);
         if (a == null) continue;
-        filas.add(ListTile(
-          key: Key('descartado_${a.clave}_${h.pagina}'),
-          dense: true,
-          contentPadding: EdgeInsets.zero,
-          leading: const IconoTono(Icons.flag_rounded, tam: 22),
-          title:
-              Text('${a.nombre}: ${h.valor ?? '—'} ${h.unidad ?? ''}'.trim()),
-          subtitle:
-              Text('Folio ${h.pagina} de «${d.nombre}» · descartado por ti'),
-          trailing: TextButton(
-            key: Key('restaurar_${a.clave}_${h.pagina}'),
-            onPressed: () => _s.descartarDato(
+        filas.add(
+          ListTile(
+            key: Key('descartado_${a.clave}_${h.pagina}'),
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            leading: const IconoTono(Icons.flag_rounded, tam: 22),
+            title: Text(
+              '${a.nombre}: ${h.valor ?? '—'} ${h.unidad ?? ''}'.trim(),
+            ),
+            subtitle: Text(
+              'Folio ${h.pagina} de «${d.nombre}» · descartado por ti',
+            ),
+            trailing: TextButton(
+              key: Key('restaurar_${a.clave}_${h.pagina}'),
+              onPressed: () => _s.descartarDato(
                 documentoId: d.id,
                 pagina: h.pagina,
                 analitoClave: a.clave,
-                descartar: false),
-            child: const Text('Restaurar'),
+                descartar: false,
+              ),
+              child: const Text('Restaurar'),
+            ),
           ),
-        ));
+        );
       }
     }
     if (filas.isEmpty) return const [];
     return [
       const SizedBox(height: 12),
-      Text('DATOS DESCARTADOS (${filas.length})',
-          style: const TextStyle(
-              fontWeight: FontWeight.w900, color: Color(0xFF092A43))),
+      Text(
+        'DATOS DESCARTADOS (${filas.length})',
+        style: const TextStyle(
+          fontWeight: FontWeight.w900,
+          color: Color(0xFF092A43),
+        ),
+      ),
       ...filas,
     ];
   }
@@ -298,9 +331,10 @@ class _BotonAdjuntar extends StatelessWidget {
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-                color: c.colorOscuro.withValues(alpha: 0.4),
-                blurRadius: 18,
-                offset: const Offset(0, 8)),
+              color: c.colorOscuro.withValues(alpha: 0.4),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
           ],
         ),
         child: InkWell(
@@ -308,39 +342,54 @@ class _BotonAdjuntar extends StatelessWidget {
           onTap: alPulsar,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(children: [
-              if (guardando)
-                const SizedBox(
+            child: Row(
+              children: [
+                if (guardando)
+                  const SizedBox(
                     width: 30,
                     height: 30,
                     child: CircularProgressIndicator(
-                        color: Colors.white, strokeWidth: 3))
-              else
-                const Icon(Icons.upload_file_rounded,
-                    color: Colors.white, size: 30),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
+                      color: Colors.white,
+                      strokeWidth: 3,
+                    ),
+                  )
+                else
+                  const Icon(
+                    Icons.upload_file_rounded,
+                    color: Colors.white,
+                    size: 30,
+                  ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                          guardando
-                              ? 'GUARDANDO Y CIFRANDO…'
-                              : 'ADJUNTAR DOCUMENTOS',
-                          style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 15,
-                              letterSpacing: 0.5)),
+                        guardando
+                            ? 'GUARDANDO Y CIFRANDO…'
+                            : 'ADJUNTAR DOCUMENTOS',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
                       const SizedBox(height: 2),
-                      const Text('PDF, fotos, Word o texto',
-                          style:
-                              TextStyle(color: Colors.white, fontSize: 11.5)),
-                    ]),
-              ),
-              const Icon(Icons.add_circle_rounded,
-                  color: Colors.white, size: 24),
-            ]),
+                      const Text(
+                        'PDF, fotos, Word o texto',
+                        style: TextStyle(color: Colors.white, fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.add_circle_rounded,
+                  color: Colors.white,
+                  size: 24,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -358,16 +407,21 @@ class _LineaEstado extends StatelessWidget {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(texto,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  fontSize: 11.5, color: ColoresApp.textoSecundario)),
+          Text(
+            texto,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: ColoresApp.textoSecundario,
+            ),
+          ),
           const SizedBox(height: 4),
           LinearProgressIndicator(
-              value: valor,
-              minHeight: 3,
-              borderRadius: BorderRadius.circular(3)),
+            value: valor,
+            minHeight: 3,
+            borderRadius: BorderRadius.circular(3),
+          ),
         ],
       );
 }
@@ -400,9 +454,11 @@ class _Documentos extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final esperando = documentos
-        .where((d) =>
-            d.estado == EstadoAnalisis.sinIa ||
-            d.estado == EstadoAnalisis.pendiente)
+        .where(
+          (d) =>
+              d.estado == EstadoAnalisis.sinIa ||
+              d.estado == EstadoAnalisis.pendiente,
+        )
         .map((d) => d.id)
         .toList();
     return Column(
@@ -418,28 +474,39 @@ class _Documentos extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
                 child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(children: [
-                        Icon(_icono(d.tipo),
-                            size: 20, color: const Color(0xFF2F46D6)),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          _icono(d.tipo),
+                          size: 20,
+                          color: const Color(0xFF2F46D6),
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(d.nombre,
-                                    key: Key('documento_${d.id}'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 13.5)),
-                                Text('${d.tipo.etiqueta} · ${d.paginas} folios',
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        color: ColoresApp.textoSecundario)),
-                              ]),
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                d.nombre,
+                                key: Key('documento_${d.id}'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                              Text(
+                                '${d.tipo.etiqueta} · ${d.paginas} folios',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: ColoresApp.textoSecundario,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         if (d.estado == EstadoAnalisis.error)
                           IconButton(
@@ -451,72 +518,92 @@ class _Documentos extends StatelessWidget {
                         IconButton(
                           key: Key('borrar_${d.id}'),
                           tooltip: 'Eliminar',
-                          icon: const Icon(Icons.delete_outline_rounded,
-                              size: 20),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 20,
+                          ),
                           onPressed: () => alBorrar(d),
                         ),
-                      ]),
-                      // Aviso SOLO mientras se analiza (o espera a la IA).
-                      if (progreso != null &&
-                          progreso!.documento == d.nombre &&
-                          d.estado != EstadoAnalisis.analizado)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
-                          child: _LineaEstado(
-                              key: const Key('progreso_analisis'),
-                              texto:
-                                  'Gemma está analizando · folio ${progreso!.pagina}/${progreso!.total}',
-                              valor: progreso!.total == 0
-                                  ? null
-                                  : progreso!.pagina / progreso!.total),
-                        )
-                      else if (preparando != null &&
-                          esperando.isNotEmpty &&
-                          esperando.first == d.id)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
-                          child: _LineaEstado(
-                              key: const Key('tarjeta_preparando_ia'),
-                              texto:
-                                  'Preparando Gemma 4 · $preparando % (solo la primera vez)',
-                              valor: preparando! / 100),
-                        )
-                      else if (d.estado == EstadoAnalisis.analizado)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
-                          child: Row(key: Key('analizado_${d.id}'), children: [
+                      ],
+                    ),
+                    // Aviso SOLO mientras se analiza (o espera a la IA).
+                    if (progreso != null &&
+                        progreso!.documento == d.nombre &&
+                        d.estado != EstadoAnalisis.analizado)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
+                        child: _LineaEstado(
+                          key: const Key('progreso_analisis'),
+                          texto:
+                              'Gemma está analizando · folio ${progreso!.pagina}/${progreso!.total}',
+                          valor: progreso!.total == 0
+                              ? null
+                              : progreso!.pagina / progreso!.total,
+                        ),
+                      )
+                    else if (preparando != null &&
+                        esperando.isNotEmpty &&
+                        esperando.first == d.id)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
+                        child: _LineaEstado(
+                          key: const Key('tarjeta_preparando_ia'),
+                          texto:
+                              'Preparando Gemma 4 · $preparando % (solo la primera vez)',
+                          valor: preparando! / 100,
+                        ),
+                      )
+                    else if (d.estado == EstadoAnalisis.analizado)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
+                        child: Row(
+                          key: Key('analizado_${d.id}'),
+                          children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 2),
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
-                                  color: const Color(0xFFE6F6EC),
-                                  borderRadius: BorderRadius.circular(10)),
-                              child: const Text('Analizado ✅',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFF14663C))),
+                                color: const Color(0xFFE6F6EC),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: const Text(
+                                'Analizado ✅',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF14663C),
+                                ),
+                              ),
                             ),
                             const SizedBox(width: 6),
                             Flexible(
                               child: Text(
-                                  '${d.hallazgos.length} ${d.hallazgos.length == 1 ? 'dato extraído' : 'datos extraídos'}',
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      fontSize: 11,
-                                      color: ColoresApp.textoSecundario)),
+                                '${d.hallazgos.length} ${d.hallazgos.length == 1 ? 'dato extraído' : 'datos extraídos'}',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: ColoresApp.textoSecundario,
+                                ),
+                              ),
                             ),
-                          ]),
-                        )
-                      else if (d.estado == EstadoAnalisis.error)
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(30, 0, 8, 4),
-                          child: Text(
-                              'Análisis detenido: pulsa REANUDAR para continuar',
-                              style: TextStyle(
-                                  fontSize: 11, color: Color(0xFFB45F00))),
+                          ],
                         ),
-                    ]),
+                      )
+                    else if (d.estado == EstadoAnalisis.error)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(30, 0, 8, 4),
+                        child: Text(
+                          'Análisis detenido: pulsa REANUDAR para continuar',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: Color(0xFFB45F00),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

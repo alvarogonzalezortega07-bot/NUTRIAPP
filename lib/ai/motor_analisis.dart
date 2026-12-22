@@ -50,17 +50,19 @@ class AnalisisPausadoPorRecursos implements Exception {
 }
 
 class InfoIa {
-  const InfoIa(this.estado,
-      {this.modelo = 'Gemma 4',
-      this.progreso,
-      this.detalle,
-      this.tamanoGb,
-      this.medicion,
-      this.bytes,
-      this.bytesTotales,
-      this.restante,
-      this.datosMoviles = false,
-      this.inferencias = 0});
+  const InfoIa(
+    this.estado, {
+    this.modelo = 'Gemma 4',
+    this.progreso,
+    this.detalle,
+    this.tamanoGb,
+    this.medicion,
+    this.bytes,
+    this.bytesTotales,
+    this.restante,
+    this.datosMoviles = false,
+    this.inferencias = 0,
+  });
 
   final EstadoIa estado;
   final String modelo;
@@ -82,6 +84,9 @@ class InfoIa {
       estado == EstadoIa.cargando ||
       estado == EstadoIa.disponible;
 
+  /// Inferencia de uso: solo tras la comprobación de humo («Lista»).
+  bool get listaParaInferir => estado == EstadoIa.lista;
+
   /// Texto honesto del estado para la interfaz.
   String get rotulo => switch (estado) {
         EstadoIa.noDisponible => 'No disponible en esta plataforma',
@@ -102,11 +107,12 @@ class InfoIa {
 
 /// Mediciones reales de la IA local en este dispositivo.
 class MedicionIa {
-  const MedicionIa(
-      {required this.cargaMs,
-      required this.pruebaMs,
-      required this.motor,
-      required this.medida});
+  const MedicionIa({
+    required this.cargaMs,
+    required this.pruebaMs,
+    required this.motor,
+    required this.medida,
+  });
 
   /// Tiempo de carga del modelo en memoria.
   final int cargaMs;
@@ -154,8 +160,10 @@ class MotorAnalisisNoDisponible implements MotorAnalisis {
   const MotorAnalisisNoDisponible();
 
   @override
-  Future<InfoIa> info() async => const InfoIa(EstadoIa.noDisponible,
-      detalle: 'La IA local funciona en la app instalada (Android).');
+  Future<InfoIa> info() async => const InfoIa(
+        EstadoIa.noDisponible,
+        detalle: 'La IA local funciona en la app instalada (Android).',
+      );
 
   @override
   Stream<int> instalar() => const Stream.empty();

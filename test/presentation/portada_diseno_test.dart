@@ -26,7 +26,10 @@ void main() {
     testWidgets('portada ${e.key}', (t) async {
       final s = e.value;
       await tamanoPrueba(t, s);
-      t.view.padding = FakeViewPadding(top: 24, bottom: s.height > s.width ? 16 : 0);
+      t.view.padding = FakeViewPadding(
+        top: 24,
+        bottom: s.height > s.width ? 16 : 0,
+      );
       addTearDown(t.view.resetPadding);
       await t.pumpWidget(appPrueba());
       await t.pumpAndSettle();
@@ -43,21 +46,42 @@ void main() {
         Carpeta.evolucion,
       ]) {
         final k = find.byKey(Key('portada_${c.name}'));
-        expect(k.hitTestable(), findsOneWidget, reason: '${c.name} visible y pulsable sin desplazar');
+        expect(
+          k.hitTestable(),
+          findsOneWidget,
+          reason: '${c.name} visible y pulsable sin desplazar',
+        );
         final r = t.getRect(k);
         expect(r.left, greaterThanOrEqualTo(0));
         expect(r.right, lessThanOrEqualTo(s.width));
-        expect(r.top, greaterThanOrEqualTo(24), reason: '${c.name} bajo la barra de estado');
-        expect(r.bottom, lessThanOrEqualTo(barra.top + 1), reason: '${c.name} tapada por la barra inferior');
+        expect(
+          r.top,
+          greaterThanOrEqualTo(24),
+          reason: '${c.name} bajo la barra de estado',
+        );
+        expect(
+          r.bottom,
+          lessThanOrEqualTo(barra.top + 1),
+          reason: '${c.name} tapada por la barra inferior',
+        );
         expect(r.width, greaterThanOrEqualTo(48));
         expect(r.height, greaterThanOrEqualTo(48));
         for (final o in cajas) {
           final x = r.intersect(o);
-          expect(x.width <= 0.5 || x.height <= 0.5, isTrue, reason: '${c.name} solapada');
+          expect(
+            x.width <= 0.5 || x.height <= 0.5,
+            isTrue,
+            reason: '${c.name} solapada',
+          );
         }
         cajas.add(r);
       }
-      for (final k in ['boton_inicio', 'boton_avisos', 'boton_ajustes', 'boton_buscar_alimentos']) {
+      for (final k in [
+        'boton_inicio',
+        'boton_avisos',
+        'boton_ajustes',
+        'boton_buscar_alimentos',
+      ]) {
         expect(find.byKey(Key(k)).hitTestable(), findsOneWidget, reason: k);
         final r = t.getRect(find.byKey(Key(k)));
         expect(r.width, greaterThanOrEqualTo(44), reason: k);
@@ -73,10 +97,19 @@ void main() {
       h.dispose();
 
       // Cada carpeta abre su apartado y se vuelve a la portada.
-      for (final c in [Carpeta.perfil, Carpeta.dietaActual, Carpeta.evolucion, Carpeta.compra]) {
+      for (final c in [
+        Carpeta.perfil,
+        Carpeta.dietaActual,
+        Carpeta.evolucion,
+        Carpeta.compra,
+      ]) {
         await t.tap(find.byKey(Key('portada_${c.name}')));
         await t.pumpAndSettle();
-        expect(find.byKey(Key('cabecera_${c.name}')), findsOneWidget, reason: 'abre ${c.name}');
+        expect(
+          find.byKey(Key('cabecera_${c.name}')),
+          findsOneWidget,
+          reason: 'abre ${c.name}',
+        );
         await t.tap(find.byKey(const Key('barra_inicio')));
         await t.pumpAndSettle();
         expect(find.byKey(const Key('portada_dietaActual')), findsOneWidget);

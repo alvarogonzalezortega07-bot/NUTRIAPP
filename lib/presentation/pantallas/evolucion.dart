@@ -18,8 +18,11 @@ String _f(DateTime f) =>
 
 /// Carpeta EVOLUCIÓN Y PROGRESO (módulo 13, seguimiento básico).
 class PantallaEvolucion extends StatefulWidget {
-  const PantallaEvolucion(
-      {super.key, required this.servicio, required this.reloj});
+  const PantallaEvolucion({
+    super.key,
+    required this.servicio,
+    required this.reloj,
+  });
 
   final ServicioEvolucion servicio;
   final DateTime Function() reloj;
@@ -70,12 +73,14 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
         content: Text('${_f(m.fecha)} · ${_n(m.pesoKg)} kg'),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
-              key: const Key('confirmar_borrar_medicion'),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Eliminar')),
+            key: const Key('confirmar_borrar_medicion'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Eliminar'),
+          ),
         ],
       ),
     );
@@ -103,15 +108,18 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
           key: const Key('boton_anadir_medicion'),
           onPressed: _anadir,
           icon: const Icon(Icons.add_rounded, size: 24),
-          label: const Text('AÑADIR MEDICIÓN',
-              style:
-                  TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.8)),
+          label: const Text(
+            'AÑADIR MEDICIÓN',
+            style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.8),
+          ),
           style: FilledButton.styleFrom(
-              backgroundColor: c.colorOscuro,
-              foregroundColor: Colors.white,
-              minimumSize: const Size.fromHeight(50),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16))),
+            backgroundColor: c.colorOscuro,
+            foregroundColor: Colors.white,
+            minimumSize: const Size.fromHeight(50),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
         ),
         const SizedBox(height: 14),
         if (m.isEmpty)
@@ -119,27 +127,34 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
             orden: 1,
             child: Padding(
               padding: EdgeInsets.all(24),
-              child: Column(children: [
-                Text('📈', style: TextStyle(fontSize: 52)),
-                SizedBox(height: 8),
-                Text(
-                  'Añade tu primera medición para ver tu progreso.',
-                  key: Key('evolucion_vacia'),
-                  textAlign: TextAlign.center,
-                ),
-              ]),
+              child: Column(
+                children: [
+                  Text('📈', style: TextStyle(fontSize: 52)),
+                  SizedBox(height: 8),
+                  Text(
+                    'Añade tu primera medición para ver tu progreso.',
+                    key: Key('evolucion_vacia'),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
             ),
           )
         else ...[
           Aparicion(orden: 1, child: _Grafica(mediciones: m)),
           const SizedBox(height: 12),
           if (r != null)
-            Aparicion(orden: 2, child: _Indicadores(r: r, sexo: _sexo)),
+            Aparicion(
+              orden: 2,
+              child: _Indicadores(r: r, sexo: _sexo),
+            ),
           if (r != null)
-            Builder(builder: (context) {
-              final (clave, instruccion) = comentarioEvolucion(r);
-              return ComentarioIa(clave: clave, instruccion: instruccion);
-            }),
+            Builder(
+              builder: (context) {
+                final (clave, instruccion) = comentarioEvolucion(r);
+                return ComentarioIa(clave: clave, instruccion: instruccion);
+              },
+            ),
           const SizedBox(height: 12),
           Aparicion(
             orden: 3,
@@ -165,7 +180,12 @@ class _Cifras extends StatelessWidget {
     const c = Carpeta.evolucion;
     final baja = r.cambioKg <= 0;
     Widget tarjeta(
-            String titulo, String valor, String? flecha, Color color, Key? k) =>
+      String titulo,
+      String valor,
+      String? flecha,
+      Color color,
+      Key? k,
+    ) =>
         Expanded(
           child: Container(
             key: k,
@@ -175,57 +195,81 @@ class _Cifras extends StatelessWidget {
               borderRadius: BorderRadius.circular(18),
               boxShadow: [
                 BoxShadow(
-                    color: color.withValues(alpha: 0.18),
-                    blurRadius: 12,
-                    offset: const Offset(0, 5))
+                  color: color.withValues(alpha: 0.18),
+                  blurRadius: 12,
+                  offset: const Offset(0, 5),
+                ),
               ],
               border: Border.all(color: color.withValues(alpha: 0.35)),
             ),
-            child: Column(children: [
-              Text(titulo,
+            child: Column(
+              children: [
+                Text(
+                  titulo,
                   style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: ColoresApp.textoSecundario)),
-              const SizedBox(height: 4),
-              FittedBox(
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  if (flecha != null)
-                    Text(flecha,
-                        style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                    color: ColoresApp.textoSecundario,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                FittedBox(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (flecha != null)
+                        Text(
+                          flecha,
+                          style: TextStyle(
                             fontSize: 18,
                             color: color,
-                            fontWeight: FontWeight.w900)),
-                  Text(valor,
-                      style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      Text(
+                        valor,
+                        style: TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w900,
-                          color: color)),
-                ]),
-              ),
-            ]),
+                          color: color,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
         );
-    return Row(children: [
-      tarjeta('PESO ACTUAL', '${_n(r.actual.pesoKg)} kg', null, c.colorOscuro,
-          const Key('cifra_peso')),
-      const SizedBox(width: 8),
-      tarjeta(
+    return Row(
+      children: [
+        tarjeta(
+          'PESO ACTUAL',
+          '${_n(r.actual.pesoKg)} kg',
+          null,
+          c.colorOscuro,
+          const Key('cifra_peso'),
+        ),
+        const SizedBox(width: 8),
+        tarjeta(
           'DESDE EL INICIO',
           '${r.cambioKg > 0 ? '+' : ''}${_n(r.cambioKg)} kg',
           baja ? '▼' : '▲',
           baja ? const Color(0xFF14A05A) : const Color(0xFFF08C00),
-          const Key('cifra_cambio')),
-      const SizedBox(width: 8),
-      tarjeta(
+          const Key('cifra_cambio'),
+        ),
+        const SizedBox(width: 8),
+        tarjeta(
           'RITMO / SEMANA',
           r.ritmoKgSemana == null
               ? '—'
               : '${r.ritmoKgSemana! > 0 ? '+' : ''}${_n(r.ritmoKgSemana!, 2)}',
           r.ritmoKgSemana == null ? null : (r.ritmoKgSemana! <= 0 ? '↘' : '↗'),
           const Color(0xFF2F46D6),
-          const Key('cifra_ritmo')),
-    ]);
+          const Key('cifra_ritmo'),
+        ),
+      ],
+    );
   }
 }
 
@@ -251,7 +295,9 @@ class _Indicadores extends StatelessWidget {
       key: const Key('indicadores_evolucion'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-          color: Colors.white, borderRadius: BorderRadius.circular(22)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -266,7 +312,7 @@ class _Indicadores extends StatelessWidget {
                 (18.5, _azul),
                 (25, _verde),
                 (30, _ambar),
-                (40, _rojo)
+                (40, _rojo),
               ],
             ),
           if (r.historialImc.length >= 2) _SerieImc(r.historialImc),
@@ -294,11 +340,16 @@ class _Indicadores extends StatelessWidget {
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                  color: const Color(0xFFFFF3E0),
-                  borderRadius: BorderRadius.circular(14)),
-              child: Text('⚠️ $a',
-                  style: const TextStyle(
-                      color: Color(0xFFB45F00), fontSize: 12.5)),
+                color: const Color(0xFFFFF3E0),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Text(
+                '⚠️ $a',
+                style: const TextStyle(
+                  color: Color(0xFFB45F00),
+                  fontSize: 12.5,
+                ),
+              ),
             ),
           const SizedBox(height: 6),
           const Text(
@@ -344,74 +395,98 @@ class _Medidor extends StatelessWidget {
     }
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Text(titulo, style: const TextStyle(fontWeight: FontWeight.w800)),
-          const Spacer(),
-          Flexible(
-            child: Text(etiqueta,
-                textAlign: TextAlign.end,
-                style:
-                    TextStyle(fontWeight: FontWeight.w900, color: colorValor)),
-          ),
-        ]),
-        const SizedBox(height: 6),
-        LayoutBuilder(builder: (context, c) {
-          final w = c.maxWidth;
-          var desde = min;
-          return SizedBox(
-            height: 24,
-            child: Stack(clipBehavior: Clip.none, children: [
-              Positioned(
-                left: 0,
-                right: 0,
-                top: 8,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: Row(children: [
-                    for (final z in zonas)
-                      () {
-                        final ancho =
-                            ((z.$1.clamp(min, max) - desde) / (max - min))
-                                .clamp(0.0, 1.0);
-                        desde = z.$1.clamp(min, max);
-                        return Expanded(
-                          flex: math.max(1, (ancho * 1000).round()),
-                          child: Container(
-                              height: 8, color: z.$2.withValues(alpha: 0.85)),
-                        );
-                      }(),
-                  ]),
-                ),
-              ),
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: pos),
-                duration: const Duration(milliseconds: 900),
-                curve: Curves.easeOutBack,
-                builder: (context, v, _) => Positioned(
-                  left: (w - 20) * v.clamp(0.0, 1.0),
-                  top: 0,
-                  child: Container(
-                    width: 20,
-                    height: 24,
-                    alignment: Alignment.topCenter,
-                    child: Icon(Icons.arrow_drop_down_rounded,
-                        color: colorValor, size: 26),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(titulo, style: const TextStyle(fontWeight: FontWeight.w800)),
+              const Spacer(),
+              Flexible(
+                child: Text(
+                  etiqueta,
+                  textAlign: TextAlign.end,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: colorValor,
                   ),
                 ),
               ),
-            ]),
-          );
-        }),
-      ]),
+            ],
+          ),
+          const SizedBox(height: 6),
+          LayoutBuilder(
+            builder: (context, c) {
+              final w = c.maxWidth;
+              var desde = min;
+              return SizedBox(
+                height: 24,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      top: 8,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Row(
+                          children: [
+                            for (final z in zonas)
+                              () {
+                                final ancho = ((z.$1.clamp(min, max) - desde) /
+                                        (max - min))
+                                    .clamp(0.0, 1.0);
+                                desde = z.$1.clamp(min, max);
+                                return Expanded(
+                                  flex: math.max(1, (ancho * 1000).round()),
+                                  child: Container(
+                                    height: 8,
+                                    color: z.$2.withValues(alpha: 0.85),
+                                  ),
+                                );
+                              }(),
+                          ],
+                        ),
+                      ),
+                    ),
+                    TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: pos),
+                      duration: const Duration(milliseconds: 900),
+                      curve: Curves.easeOutBack,
+                      builder: (context, v, _) => Positioned(
+                        left: (w - 20) * v.clamp(0.0, 1.0),
+                        top: 0,
+                        child: Container(
+                          width: 20,
+                          height: 24,
+                          alignment: Alignment.topCenter,
+                          child: Icon(
+                            Icons.arrow_drop_down_rounded,
+                            color: colorValor,
+                            size: 26,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
 
 /// Línea de tiempo de mediciones con la diferencia respecto a la anterior.
 class _LineaTiempo extends StatelessWidget {
-  const _LineaTiempo(
-      {required this.mediciones, required this.alBorrar, required this.color});
+  const _LineaTiempo({
+    required this.mediciones,
+    required this.alBorrar,
+    required this.color,
+  });
 
   final List<Medicion> mediciones;
   final Future<void> Function(Medicion) alBorrar;
@@ -423,45 +498,64 @@ class _LineaTiempo extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 4, 6),
       decoration: BoxDecoration(
-          color: Colors.white, borderRadius: BorderRadius.circular(22)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Padding(
-          padding: EdgeInsets.only(left: 4, bottom: 6),
-          child: Text('🗓️ HISTORIAL',
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(left: 4, bottom: 6),
+            child: Text(
+              '🗓️ HISTORIAL',
               style: TextStyle(
-                  fontSize: 11.5,
-                  letterSpacing: 1.2,
-                  fontWeight: FontWeight.w800)),
-        ),
-        for (var i = 0; i < orden.length; i++)
-          () {
-            final x = orden[i];
-            final previa = i + 1 < orden.length ? orden[i + 1] : null;
-            final d = previa == null ? null : x.pesoKg - previa.pesoKg;
-            final cd = d == null
-                ? ColoresApp.textoSecundario
-                : (d <= 0 ? const Color(0xFF14A05A) : const Color(0xFFF08C00));
-            return Row(key: Key('medicion_${x.id}'), children: [
-              Column(children: [
-                Container(
-                    width: 12,
-                    height: 12,
-                    decoration:
-                        BoxDecoration(color: color, shape: BoxShape.circle)),
-                if (i + 1 < orden.length)
-                  Container(
-                      width: 2,
-                      height: 34,
-                      color: color.withValues(alpha: 0.3)),
-              ]),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                fontSize: 11.5,
+                letterSpacing: 1.2,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          for (var i = 0; i < orden.length; i++)
+            () {
+              final x = orden[i];
+              final previa = i + 1 < orden.length ? orden[i + 1] : null;
+              final d = previa == null ? null : x.pesoKg - previa.pesoKg;
+              final cd = d == null
+                  ? ColoresApp.textoSecundario
+                  : (d <= 0
+                      ? const Color(0xFF14A05A)
+                      : const Color(0xFFF08C00));
+              return Row(
+                key: Key('medicion_${x.id}'),
+                children: [
+                  Column(
                     children: [
-                      Text('${_n(x.pesoKg)} kg',
-                          style: const TextStyle(fontWeight: FontWeight.w900)),
-                      Text(
+                      Container(
+                        width: 12,
+                        height: 12,
+                        decoration: BoxDecoration(
+                          color: color,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      if (i + 1 < orden.length)
+                        Container(
+                          width: 2,
+                          height: 34,
+                          color: color.withValues(alpha: 0.3),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${_n(x.pesoKg)} kg',
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                        Text(
                           [
                             _f(x.fecha),
                             if (x.cinturaCm != null)
@@ -470,30 +564,42 @@ class _LineaTiempo extends StatelessWidget {
                               'grasa ${_n(x.grasaPct!)} %',
                           ].join(' · '),
                           style: const TextStyle(
-                              fontSize: 11, color: ColoresApp.textoSecundario)),
-                    ]),
-              ),
-              if (d != null)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                      color: cd.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12)),
-                  child: Text('${d <= 0 ? '▼' : '▲'} ${_n(d.abs())}',
-                      style: TextStyle(
+                            fontSize: 11,
+                            color: ColoresApp.textoSecundario,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (d != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cd.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '${d <= 0 ? '▼' : '▲'} ${_n(d.abs())}',
+                        style: TextStyle(
                           color: cd,
                           fontWeight: FontWeight.w800,
-                          fontSize: 12)),
-                ),
-              IconButton(
-                tooltip: 'Eliminar',
-                icon: const Icon(Icons.delete_outline_rounded, size: 20),
-                onPressed: () => alBorrar(x),
-              ),
-            ]);
-          }(),
-      ]),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  IconButton(
+                    tooltip: 'Eliminar',
+                    icon: const Icon(Icons.delete_outline_rounded, size: 20),
+                    onPressed: () => alBorrar(x),
+                  ),
+                ],
+              );
+            }(),
+        ],
+      ),
     );
   }
 }
@@ -516,12 +622,15 @@ class _Grafica extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('PESO (kg)',
-                style: TextStyle(
-                    fontSize: 11.5,
-                    letterSpacing: 1.3,
-                    fontWeight: FontWeight.w800,
-                    color: ColoresApp.textoSecundario)),
+            const Text(
+              'PESO (kg)',
+              style: TextStyle(
+                fontSize: 11.5,
+                letterSpacing: 1.3,
+                fontWeight: FontWeight.w800,
+                color: ColoresApp.textoSecundario,
+              ),
+            ),
             const SizedBox(height: 8),
             SizedBox(
               height: 170,
@@ -530,7 +639,9 @@ class _Grafica extends StatelessWidget {
                 duration: const Duration(milliseconds: 700),
                 curve: Curves.easeOutCubic,
                 builder: (context, t, _) => CustomPaint(
-                    painter: _PintorPeso(m, t), size: Size.infinite),
+                  painter: _PintorPeso(m, t),
+                  size: Size.infinite,
+                ),
               ),
             ),
           ],
@@ -561,11 +672,12 @@ class _PintorPeso extends CustomPainter {
     final t0 = m.first.fecha,
         dt = m.last.fecha.difference(t0).inMinutes.toDouble();
     Offset punto(Medicion x) => Offset(
-        izq +
-            (dt == 0
-                ? ancho / 2
-                : x.fecha.difference(t0).inMinutes / dt * ancho),
-        6 + (1 - (x.pesoKg - lo) / (hi - lo)) * alto);
+          izq +
+              (dt == 0
+                  ? ancho / 2
+                  : x.fecha.difference(t0).inMinutes / dt * ancho),
+          6 + (1 - (x.pesoKg - lo) / (hi - lo)) * alto,
+        );
     final texto = TextPainter(textDirection: TextDirection.ltr);
     final rejilla = Paint()
       ..color = const Color(0x14000000)
@@ -575,9 +687,12 @@ class _PintorPeso extends CustomPainter {
       canvas.drawLine(Offset(izq, y), Offset(size.width, y), rejilla);
       texto
         ..text = TextSpan(
-            text: _n(hi - (hi - lo) * i / 3),
-            style: const TextStyle(
-                fontSize: 10, color: ColoresApp.textoSecundario))
+          text: _n(hi - (hi - lo) * i / 3),
+          style: const TextStyle(
+            fontSize: 10,
+            color: ColoresApp.textoSecundario,
+          ),
+        )
         ..layout();
       texto.paint(canvas, Offset(0, y - 7));
     }
@@ -593,24 +708,26 @@ class _PintorPeso extends CustomPainter {
       ..lineTo(pts.first.dx, base)
       ..close();
     canvas.drawPath(
-        relleno,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              c.colorClaro.withValues(alpha: 0.45),
-              c.colorClaro.withValues(alpha: 0.0)
-            ],
-          ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)));
+      relleno,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            c.colorClaro.withValues(alpha: 0.45),
+            c.colorClaro.withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
+    );
     canvas.drawPath(
-        camino,
-        Paint()
-          ..color = c.colorOscuro
-          ..strokeWidth = 3
-          ..style = PaintingStyle.stroke
-          ..strokeCap = StrokeCap.round
-          ..strokeJoin = StrokeJoin.round);
+      camino,
+      Paint()
+        ..color = c.colorOscuro
+        ..strokeWidth = 3
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
     for (final p in pts) {
       final q = Offset(p.dx, base + (p.dy - base) * progreso);
       canvas.drawCircle(q, 5, Paint()..color = Colors.white);
@@ -618,9 +735,9 @@ class _PintorPeso extends CustomPainter {
     }
     texto
       ..text = TextSpan(
-          text: '${_f(m.first.fecha)}  –  ${_f(m.last.fecha)}',
-          style:
-              const TextStyle(fontSize: 10, color: ColoresApp.textoSecundario))
+        text: '${_f(m.first.fecha)}  –  ${_f(m.last.fecha)}',
+        style: const TextStyle(fontSize: 10, color: ColoresApp.textoSecundario),
+      )
       ..layout();
     texto.paint(canvas, Offset(izq, size.height - 14));
   }
@@ -665,25 +782,27 @@ class _HojaMedicionState extends State<_HojaMedicion> {
   Future<void> _guardar() async {
     final peso = _v(_peso);
     final e = Medicion.validar(
-        peso: peso,
-        cintura: _v(_cintura),
-        cadera: _v(_cadera),
-        grasa: _v(_grasa),
-        musculo: _v(_musculo),
-        visceral: _v(_visceral)?.round());
+      peso: peso,
+      cintura: _v(_cintura),
+      cadera: _v(_cadera),
+      grasa: _v(_grasa),
+      musculo: _v(_musculo),
+      visceral: _v(_visceral)?.round(),
+    );
     if (e.isNotEmpty) {
       setState(() => _errores = e);
       return;
     }
     await widget.servicio.anadir(
       Medicion(
-          fecha: widget.fecha,
-          pesoKg: peso!,
-          cinturaCm: _v(_cintura),
-          caderaCm: _v(_cadera),
-          grasaPct: _v(_grasa),
-          masaMuscularKg: _v(_musculo),
-          grasaVisceral: _v(_visceral)?.round()),
+        fecha: widget.fecha,
+        pesoKg: peso!,
+        cinturaCm: _v(_cintura),
+        caderaCm: _v(_cadera),
+        grasaPct: _v(_grasa),
+        masaMuscularKg: _v(_musculo),
+        grasaVisceral: _v(_visceral)?.round(),
+      ),
       actualizarPerfil: _perfil,
     );
     if (mounted) Navigator.pop(context, true);
@@ -704,45 +823,66 @@ class _HojaMedicionState extends State<_HojaMedicion> {
   Widget build(BuildContext context) {
     return Padding(
       padding: EdgeInsets.fromLTRB(
-          16, 0, 16, 16 + MediaQuery.viewInsetsOf(context).bottom),
+        16,
+        0,
+        16,
+        16 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Nueva medición · ${_f(widget.fecha)}',
-                style:
-                    const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+            Text(
+              'Nueva medición · ${_f(widget.fecha)}',
+              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+            ),
             const SizedBox(height: 12),
             _campo(_peso, 'campo_peso_medicion', 'Peso *', 'kg'),
             _campo(_cintura, 'campo_cintura', 'Cintura (opcional)', 'cm'),
             _campo(_cadera, 'campo_cadera', 'Cadera (opcional)', 'cm'),
-            _campo(_grasa, 'campo_grasa', 'Grasa corporal (opcional, báscula)',
-                '%'),
-            _campo(_musculo, 'campo_musculo',
-                'Masa muscular (opcional, báscula)', 'kg'),
-            _campo(_visceral, 'campo_visceral',
-                'Grasa visceral (opcional, nivel 1–59)', ''),
+            _campo(
+              _grasa,
+              'campo_grasa',
+              'Grasa corporal (opcional, báscula)',
+              '%',
+            ),
+            _campo(
+              _musculo,
+              'campo_musculo',
+              'Masa muscular (opcional, báscula)',
+              'kg',
+            ),
+            _campo(
+              _visceral,
+              'campo_visceral',
+              'Grasa visceral (opcional, nivel 1–59)',
+              '',
+            ),
             SwitchListTile(
               key: const Key('actualizar_perfil'),
               contentPadding: EdgeInsets.zero,
               value: _perfil,
               onChanged: (v) => setState(() => _perfil = v),
               title: const Text('Actualizar el peso del perfil'),
-              subtitle:
-                  const Text('Se usará en los cálculos y en la próxima dieta.'),
+              subtitle: const Text(
+                'Se usará en los cálculos y en la próxima dieta.',
+              ),
             ),
             for (var i = 0; i < _errores.length; i++)
-              Text(_errores[i],
-                  key: Key('error_medicion_$i'),
-                  style: const TextStyle(color: Color(0xFFC62828))),
+              Text(
+                _errores[i],
+                key: Key('error_medicion_$i'),
+                style: const TextStyle(color: Color(0xFFC62828)),
+              ),
             const SizedBox(height: 8),
             FilledButton(
               key: const Key('guardar_medicion'),
               onPressed: _guardar,
               style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(52),
-                  backgroundColor: Carpeta.evolucion.colorOscuro),
+                minimumSize: const Size.fromHeight(52),
+                backgroundColor: Carpeta.evolucion.colorOscuro,
+              ),
               child: const Text('GUARDAR MEDICIÓN'),
             ),
           ],
@@ -765,18 +905,25 @@ class _SerieImc extends StatelessWidget {
     return Padding(
       key: const Key('serie_imc'),
       padding: const EdgeInsets.only(bottom: 10),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Text(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
             'Evolución del IMC (${puntos.length} mediciones): '
             '${_n(p)} → ${_n(u)} (${d >= 0 ? '+' : ''}${_n(d)})',
             style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF092A43))),
-        const SizedBox(height: 4),
-        SizedBox(
-            height: 44, child: CustomPaint(painter: _PintorSerieImc(puntos))),
-      ]),
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF092A43),
+            ),
+          ),
+          const SizedBox(height: 4),
+          SizedBox(
+            height: 44,
+            child: CustomPaint(painter: _PintorSerieImc(puntos)),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -796,26 +943,33 @@ class _PintorSerieImc extends CustomPainter {
     final t0 = puntos.first.$1.millisecondsSinceEpoch.toDouble();
     final dt = math.max(1.0, puntos.last.$1.millisecondsSinceEpoch - t0);
     Offset pto((DateTime, double) x) => Offset(
-        (x.$1.millisecondsSinceEpoch - t0) / dt * (s.width - 8) + 4,
-        s.height - 4 - (x.$2 - lo) / (hi - lo) * (s.height - 8));
+          (x.$1.millisecondsSinceEpoch - t0) / dt * (s.width - 8) + 4,
+          s.height - 4 - (x.$2 - lo) / (hi - lo) * (s.height - 8),
+        );
     // Franja normopeso (18,5–24,9) como referencia.
     final yA = s.height - 4 - (25 - lo) / (hi - lo) * (s.height - 8);
     final yB = s.height - 4 - (18.5 - lo) / (hi - lo) * (s.height - 8);
     canvas.drawRect(
-        Rect.fromLTRB(
-            0, yA.clamp(0.0, s.height), s.width, yB.clamp(0.0, s.height)),
-        Paint()..color = const Color(0x2214A05A));
+      Rect.fromLTRB(
+        0,
+        yA.clamp(0.0, s.height),
+        s.width,
+        yB.clamp(0.0, s.height),
+      ),
+      Paint()..color = const Color(0x2214A05A),
+    );
     final camino = Path()..moveTo(pto(puntos.first).dx, pto(puntos.first).dy);
     for (final x in puntos.skip(1)) {
       camino.lineTo(pto(x).dx, pto(x).dy);
     }
     canvas.drawPath(
-        camino,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4
-          ..strokeCap = StrokeCap.round
-          ..color = const Color(0xFF07867F));
+      camino,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round
+        ..color = const Color(0xFF07867F),
+    );
     for (final x in puntos) {
       canvas.drawCircle(pto(x), 3, Paint()..color = const Color(0xFF2EE6D0));
     }

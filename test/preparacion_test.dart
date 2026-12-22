@@ -10,8 +10,11 @@ class _SistemaFalso implements ServicioSistema {
   bool bateria = false;
   final pedidos = <String>[];
   @override
-  Future<EstadoSistema> estado() async =>
-      EstadoSistema(permisoInstalar: instalar, bateriaLibre: bateria, esXiaomi: true);
+  Future<EstadoSistema> estado() async => EstadoSistema(
+        permisoInstalar: instalar,
+        bateriaLibre: bateria,
+        esXiaomi: true,
+      );
   @override
   Future<void> pedirInstalar() async {
     pedidos.add('instalar');
@@ -29,15 +32,21 @@ class _SistemaFalso implements ServicioSistema {
 }
 
 void main() {
-  testWidgets('PREPARACIÓN: solo solicita permiso de instalación al faltar', (tester) async {
+  testWidgets('PREPARACIÓN: solo solicita permiso de instalación al faltar', (
+    tester,
+  ) async {
     await tamanoPrueba(tester, const Size(390, 1600));
     final sistema = _SistemaFalso();
     final ajustes = ServicioAjustes(RepositorioAjustesMemoria());
     await tester.pumpWidget(appPrueba(sistema: sistema, ajustes: ajustes));
     await tester.pumpAndSettle();
     expect(find.text('ACTUALIZACIONES AUTOMÁTICAS'), findsOneWidget);
-    await tester.tap(find.descendant(
-        of: find.byKey(const Key('prep_instalar')), matching: find.text('ACTIVAR')));
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('prep_instalar')),
+        matching: find.text('ACTIVAR'),
+      ),
+    );
     await tester.pumpAndSettle();
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pumpAndSettle();
@@ -52,14 +61,16 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('PREPARACIÓN: no exige quitar límites de batería ni inicio automático', (tester) async {
-    await tamanoPrueba(tester, const Size(390, 1600));
-    final sistema = _SistemaFalso()
-      ..instalar = true;
-    final ajustes = ServicioAjustes(RepositorioAjustesMemoria());
-    await tester.pumpWidget(appPrueba(sistema: sistema, ajustes: ajustes));
-    await tester.pumpAndSettle();
-    expect(find.text('ACTUALIZACIONES AUTOMÁTICAS'), findsNothing);
-    expect(sistema.pedidos, isEmpty);
-  });
+  testWidgets(
+    'PREPARACIÓN: no exige quitar límites de batería ni inicio automático',
+    (tester) async {
+      await tamanoPrueba(tester, const Size(390, 1600));
+      final sistema = _SistemaFalso()..instalar = true;
+      final ajustes = ServicioAjustes(RepositorioAjustesMemoria());
+      await tester.pumpWidget(appPrueba(sistema: sistema, ajustes: ajustes));
+      await tester.pumpAndSettle();
+      expect(find.text('ACTUALIZACIONES AUTOMÁTICAS'), findsNothing);
+      expect(sistema.pedidos, isEmpty);
+    },
+  );
 }

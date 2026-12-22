@@ -16,7 +16,8 @@ class ContextoAlmacen {
 
   SesionCuenta sesion;
 
-  Future<Directory> raiz() async => raizFija ?? await getApplicationSupportDirectory();
+  Future<Directory> raiz() async =>
+      raizFija ?? await getApplicationSupportDirectory();
 
   Future<Directory> directorioActivo() async {
     final base = await raiz();

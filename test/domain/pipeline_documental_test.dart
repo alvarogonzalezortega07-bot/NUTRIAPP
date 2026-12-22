@@ -6,8 +6,9 @@ import 'package:nutriapp/domain/clinico/revision_hallazgos.dart';
 void main() {
   test('fragmentar no trunca: la concatenación reconstruye el original', () {
     final texto = List.generate(
-            200, (i) => 'Línea $i con glucosa 101 mg/dL y más texto clínico.')
-        .join('\n');
+      200,
+      (i) => 'Línea $i con glucosa 101 mg/dL y más texto clínico.',
+    ).join('\n');
     expect(texto.length, greaterThan(maxCaracteresFragmento));
     final partes = fragmentarSinTruncar(texto);
     expect(partes.length, greaterThan(1));
@@ -41,32 +42,34 @@ void main() {
   test('conflictos y valores críticos piden revisión con atribución', () {
     final h = revisarHallazgos([
       const Hallazgo(
-          tipo: TipoHallazgo.resultado,
-          texto: 'Glucosa',
-          analito: 'glucosa',
-          valor: 95,
-          unidad: 'mg/dL',
-          pagina: 2),
+        tipo: TipoHallazgo.resultado,
+        texto: 'Glucosa',
+        analito: 'glucosa',
+        valor: 95,
+        unidad: 'mg/dL',
+        pagina: 2,
+      ),
       const Hallazgo(
-          tipo: TipoHallazgo.resultado,
-          texto: 'Glucosa',
-          analito: 'glucosa',
-          valor: 180,
-          unidad: 'mg/dL',
-          pagina: 8),
+        tipo: TipoHallazgo.resultado,
+        texto: 'Glucosa',
+        analito: 'glucosa',
+        valor: 180,
+        unidad: 'mg/dL',
+        pagina: 8,
+      ),
       const Hallazgo(
-          tipo: TipoHallazgo.resultado,
-          texto: 'Ferritina',
-          analito: 'ferritina',
-          valor: 11,
-          unidad: 'ng/mL',
-          pagina: 3),
+        tipo: TipoHallazgo.resultado,
+        texto: 'Ferritina',
+        analito: 'ferritina',
+        valor: 11,
+        unidad: 'ng/mL',
+        pagina: 3,
+      ),
     ], documento: 'sintetico.txt');
     expect(
-        h
-            .where((x) => x.analito == 'glucosa')
-            .every((x) => x.pendienteRevision),
-        isTrue);
+      h.where((x) => x.analito == 'glucosa').every((x) => x.pendienteRevision),
+      isTrue,
+    );
     final fer = h.firstWhere((x) => x.analito == 'ferritina');
     expect(fer.pendienteRevision, isTrue);
     expect(fer.documento, 'sintetico.txt');

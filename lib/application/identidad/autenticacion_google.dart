@@ -39,8 +39,9 @@ class AutenticacionGoogleNoDisponible implements AutenticacionGoogle {
   Future<UsuarioGoogle?> sesionActual() async => null;
 
   @override
-  Future<UsuarioGoogle> entrar() async =>
-      throw StateError('El acceso con Google no está configurado en esta instalación.');
+  Future<UsuarioGoogle> entrar() async => throw StateError(
+        'El acceso con Google no está configurado en esta instalación.',
+      );
 
   @override
   Future<UsuarioGoogle?> entrarSilencioso() async => null;
@@ -50,7 +51,9 @@ class AutenticacionGoogleNoDisponible implements AutenticacionGoogle {
 
   @override
   Future<String> tokenDrive({bool interactivo = true}) async =>
-      throw StateError('El acceso con Google no está configurado en esta instalación.');
+      throw StateError(
+        'El acceso con Google no está configurado en esta instalación.',
+      );
 
   @override
   Future<bool> tieneAlcanceDrive() async => false;
@@ -82,10 +85,16 @@ class AutenticacionGoogleFalsa implements AutenticacionGoogle {
   @override
   Future<UsuarioGoogle> entrar() async {
     if (!configurada) {
-      throw StateError('El acceso con Google no está configurado en esta instalación.');
+      throw StateError(
+        'El acceso con Google no está configurado en esta instalación.',
+      );
     }
     entradas++;
-    return usuario ??= const UsuarioGoogle(uid: 'uid_prueba', correo: 'persona@ejemplo.test', nombre: 'Persona');
+    return usuario ??= const UsuarioGoogle(
+      uid: 'uid_prueba',
+      correo: 'persona@ejemplo.test',
+      nombre: 'Persona',
+    );
   }
 
   @override

@@ -62,19 +62,19 @@ class _IaCorpus implements MotorAnalisis {
     final intolerancias = <String>[];
     final diagnosticos = <String>[];
     final resultados = <Map<String, Object?>>[];
-    final bloques =
-        RegExp(r'=== FOLIO (\d+) ===\s*([\s\S]*?)(?==== FOLIO \d+|$)')
-            .allMatches(instruccion);
+    final bloques = RegExp(
+      r'=== FOLIO (\d+) ===\s*([\s\S]*?)(?==== FOLIO \d+|$)',
+    ).allMatches(instruccion);
     final trozos = bloques.isEmpty
         ? [
             (
-              int.tryParse(RegExp(r'FOLIO (\d+)')
-                          .firstMatch(instruccion)
-                          ?.group(1) ??
-                      '') ??
+              int.tryParse(
+                    RegExp(r'FOLIO (\d+)').firstMatch(instruccion)?.group(1) ??
+                        '',
+                  ) ??
                   1,
-              instruccion
-            )
+              instruccion,
+            ),
           ]
         : [for (final m in bloques) (int.parse(m.group(1)!), m.group(2)!)];
     for (final (folio, bruto) in trozos) {
@@ -166,61 +166,70 @@ ServicioClinico _svc(_IaCorpus ia) => ServicioClinico(
 void main() {
   for (final n in [5, 25, 50, 101]) {
     test(
-        'corpus sintético de $n páginas: 100 % unidades y restricciones críticas',
-        () async {
-      final ia = _IaCorpus();
-      final s = _svc(ia);
-      final nombre = 'corpus_$n.txt';
-      final bytes = Uint8List.fromList(utf8.encode(corpus(paginas: n)));
-      expect(await s.adjuntar([ArchivoAdjunto(nombre, bytes)]), isEmpty);
-      await s.esperar();
-      final d = (await s.documentos()).single;
-      expect(d.completo, isTrue, reason: d.estado.name);
-      expect(d.paginas, n);
-      expect(d.paginasAnalizadas, n);
-      expect(d.inventario, isNotNull);
-      expect(d.inventario!.todasContabilizadas, isTrue);
-      expect(d.inventario!.total, n);
-      expect(d.inventario!.unidades.map((u) => u.indice).toSet(),
-          {for (var i = 1; i <= n; i++) i});
+      'corpus sintético de $n páginas: 100 % unidades y restricciones críticas',
+      () async {
+        final ia = _IaCorpus();
+        final s = _svc(ia);
+        final nombre = 'corpus_$n.txt';
+        final bytes = Uint8List.fromList(utf8.encode(corpus(paginas: n)));
+        expect(await s.adjuntar([ArchivoAdjunto(nombre, bytes)]), isEmpty);
+        await s.esperar();
+        final d = (await s.documentos()).single;
+        expect(d.completo, isTrue, reason: d.estado.name);
+        expect(d.paginas, n);
+        expect(d.paginasAnalizadas, n);
+        expect(d.inventario, isNotNull);
+        expect(d.inventario!.todasContabilizadas, isTrue);
+        expect(d.inventario!.total, n);
+        expect(d.inventario!.unidades.map((u) => u.indice).toSet(), {
+          for (var i = 1; i <= n; i++) i,
+        });
 
-      // Atribución exacta de restricciones críticas.
-      Hallazgo hallar(bool Function(Hallazgo) p) => d.hallazgos.firstWhere(p);
-      if (n >= 3) {
-        final g = hallar((h) => h.analito == 'glucosa');
-        expect(g.pagina, 3);
-        expect(g.documento, nombre);
-        expect(g.valor, 142);
-      }
-      if (n >= 5) {
-        final a = hallar((h) => h.alergeno == Alergeno.cacahuete);
-        expect(a.pagina, 5);
-        expect(a.documento, nombre);
-      }
-      // Negación: el gluten no debe quedar como alergia afirmada usable.
-      expect(
-          d.hallazgos.where((h) => h.alergeno == Alergeno.gluten && !h.negado),
-          isEmpty);
-
-      for (final h in d.hallazgos.where((h) => h.pendienteRevision)) {
-        await s.confirmarDato(
-            documentoId: d.id, pagina: h.pagina, texto: h.texto);
-      }
-      final perfil = evaluarClinica(await s.documentos(), paraDieta: true);
-      if (n >= 5) expect(perfil.alergenos, contains(Alergeno.cacahuete));
-      if (n >= 8) {
+        // Atribución exacta de restricciones críticas.
+        Hallazgo hallar(bool Function(Hallazgo) p) => d.hallazgos.firstWhere(p);
+        if (n >= 3) {
+          final g = hallar((h) => h.analito == 'glucosa');
+          expect(g.pagina, 3);
+          expect(g.documento, nombre);
+          expect(g.valor, 142);
+        }
+        if (n >= 5) {
+          final a = hallar((h) => h.alergeno == Alergeno.cacahuete);
+          expect(a.pagina, 5);
+          expect(a.documento, nombre);
+        }
+        // Negación: el gluten no debe quedar como alergia afirmada usable.
         expect(
-            d.hallazgos.any((h) =>
-                h.alergeno == Alergeno.leche ||
-                h.texto.toLowerCase().contains('lactosa')),
+          d.hallazgos.where((h) => h.alergeno == Alergeno.gluten && !h.negado),
+          isEmpty,
+        );
+
+        for (final h in d.hallazgos.where((h) => h.pendienteRevision)) {
+          await s.confirmarDato(
+            documentoId: d.id,
+            pagina: h.pagina,
+            texto: h.texto,
+          );
+        }
+        final perfil = evaluarClinica(await s.documentos(), paraDieta: true);
+        if (n >= 5) expect(perfil.alergenos, contains(Alergeno.cacahuete));
+        if (n >= 8) {
+          expect(
+            d.hallazgos.any(
+              (h) =>
+                  h.alergeno == Alergeno.leche ||
+                  h.texto.toLowerCase().contains('lactosa'),
+            ),
             isTrue,
             reason: d.hallazgos
                 .map((h) => '${h.pagina}:${h.texto}:${h.alergeno}')
-                .join(' | '));
-        expect(perfil.alergenos, contains(Alergeno.leche));
-      }
-      expect(perfil.alergenos.contains(Alergeno.gluten), isFalse);
-    });
+                .join(' | '),
+          );
+          expect(perfil.alergenos, contains(Alergeno.leche));
+        }
+        expect(perfil.alergenos.contains(Alergeno.gluten), isFalse);
+      },
+    );
   }
 
   test('adjuntar dos veces el mismo archivo reutiliza el análisis', () async {
@@ -240,23 +249,28 @@ void main() {
     final repo = RepositorioClinicoMemoria();
     final ia = _IaCorpus();
     final s = ServicioClinico(
-        repositorio: repo,
-        conversor: _ConversorTexto(),
-        ia: ia,
-        reloj: noviembre2026);
+      repositorio: repo,
+      conversor: _ConversorTexto(),
+      ia: ia,
+      reloj: noviembre2026,
+    );
     final bytes = Uint8List.fromList(utf8.encode(corpus(paginas: 5)));
     await s.adjuntar([ArchivoAdjunto('largo.txt', bytes)]);
     await s.esperar();
     final hecho = (await repo.listar()).single;
-    await repo.guardar(hecho.copiar(
+    await repo.guardar(
+      hecho.copiar(
         estado: EstadoAnalisis.pendiente,
         paginasAnalizadas: 2,
-        hallazgos: hecho.hallazgos.take(1).toList()));
+        hallazgos: hecho.hallazgos.take(1).toList(),
+      ),
+    );
     final otra = ServicioClinico(
-        repositorio: repo,
-        conversor: _ConversorTexto(),
-        ia: ia,
-        reloj: noviembre2026);
+      repositorio: repo,
+      conversor: _ConversorTexto(),
+      ia: ia,
+      reloj: noviembre2026,
+    );
     await otra.reanudarPendientes();
     await otra.esperar();
     final d = (await otra.documentos()).single;

@@ -51,7 +51,7 @@ class Alternativa {
       raciones.fold(Nutrientes.cero, (a, r) => a + r.nutrientes);
 
   Map<String, Object?> aJson() => {
-        'raciones': [for (final r in raciones) r.aJson()]
+        'raciones': [for (final r in raciones) r.aJson()],
       };
 
   static Alternativa deJson(Map<String, Object?> j) => Alternativa(
@@ -80,7 +80,7 @@ class ComidaPlan {
         tipo: TipoComida.values.byName(j['tipo']! as String),
         kcalObjetivo: (j['kcal_objetivo']! as num).toInt(),
         alternativas: [
-          for (final a in _lista(j['alternativas'])) Alternativa.deJson(a)
+          for (final a in _lista(j['alternativas'])) Alternativa.deJson(a),
         ],
       );
 }
@@ -236,18 +236,22 @@ class PlanMensual {
                       for (var a = 0; a < comidas[c].alternativas.length; a++)
                         a != alternativa
                             ? comidas[c].alternativas[a]
-                            : Alternativa(raciones: [
-                                for (var r = 0;
-                                    r <
-                                        comidas[c]
+                            : Alternativa(
+                                raciones: [
+                                  for (var r = 0;
+                                      r <
+                                          comidas[c]
+                                              .alternativas[a]
+                                              .raciones
+                                              .length;
+                                      r++)
+                                    r == indice
+                                        ? racion
+                                        : comidas[c]
                                             .alternativas[a]
-                                            .raciones
-                                            .length;
-                                    r++)
-                                  r == indice
-                                      ? racion
-                                      : comidas[c].alternativas[a].raciones[r],
-                              ]),
+                                            .raciones[r],
+                                ],
+                              ),
                     ],
                   ),
         ],
@@ -284,27 +288,27 @@ class PlanMensual {
         },
         cambios: [
           for (final c in (j['cambios'] as List<Object?>?) ?? const [])
-            c! as String
+            c! as String,
         ],
         personalizacion: [
           for (final c in (j['personalizacion'] as List<Object?>?) ?? const [])
-            c! as String
+            c! as String,
         ],
         huellaContexto: j['huella_contexto'] as String?,
         contextoUsado: [
           for (final c in (j['contexto_usado'] as List<Object?>?) ?? const [])
-            c! as String
+            c! as String,
         ],
         modoAlternativoLocal: j['modo_local'] == true,
         pendientesConfirmacion: [
           for (final c
               in (j['pendientes_confirmacion'] as List<Object?>?) ?? const [])
-            c! as String
+            c! as String,
         ],
         documentosUsados: [
           for (final c
               in (j['documentos_usados'] as List<Object?>?) ?? const [])
-            c! as String
+            c! as String,
         ],
       );
 }
@@ -312,5 +316,6 @@ class PlanMensual {
 Map<String, Object?> _mapa(Object? o) =>
     (o! as Map<Object?, Object?>).cast<String, Object?>();
 
-List<Map<String, Object?>> _lista(Object? o) =>
-    [for (final e in o! as List<Object?>) _mapa(e)];
+List<Map<String, Object?>> _lista(Object? o) => [
+      for (final e in o! as List<Object?>) _mapa(e),
+    ];

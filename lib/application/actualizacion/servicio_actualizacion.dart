@@ -21,10 +21,16 @@ class VersionDisponible {
     final url = j['apk'] as String?;
     final t = (j['tamano'] as num?)?.toInt();
     final h = j['sha256'] as String?;
-    if (b == null || url == null || t == null || h == null || h.length != 64) return null;
+    if (b == null || url == null || t == null || h == null || h.length != 64)
+      return null;
     if (!url.startsWith('https://')) return null; // solo descargas seguras
     return VersionDisponible(
-        version: j['version'] as String? ?? '0.1.$b', build: b, url: url, tamano: t, sha256: h);
+      version: j['version'] as String? ?? '0.1.$b',
+      build: b,
+      url: url,
+      tamano: t,
+      sha256: h,
+    );
   }
 }
 
@@ -51,7 +57,10 @@ abstract interface class InstaladorApk {
   Future<bool> silenciosa();
 
   /// Descarga (reanudable) y verifica la huella SHA-256. Devuelve la ruta.
-  Future<String> descargar(VersionDisponible v, void Function(int porcentaje) progreso);
+  Future<String> descargar(
+    VersionDisponible v,
+    void Function(int porcentaje) progreso,
+  );
 
   Future<void> instalar(String ruta);
 
@@ -95,7 +104,8 @@ class ServicioActualizacion {
   Stream<void> get cambios => _cambios.stream;
 
   FaseActualizacion _fase = FaseActualizacion.alDia;
-  FaseActualizacion get fase => buildInstalado <= 0 ? FaseActualizacion.desactivada : _fase;
+  FaseActualizacion get fase =>
+      buildInstalado <= 0 ? FaseActualizacion.desactivada : _fase;
 
   VersionDisponible? _disponible;
   VersionDisponible? get disponible => _disponible;
@@ -131,13 +141,16 @@ class ServicioActualizacion {
       }
       return;
     }
-    if (_fase == FaseActualizacion.lista || _fase == FaseActualizacion.requiereToque) return;
+    if (_fase == FaseActualizacion.lista ||
+        _fase == FaseActualizacion.requiereToque) return;
     _comprobando = true;
     try {
       final v = await fuente.ultima();
       ultimaComprobacion = DateTime.now();
       ultimaPublicada = v?.build;
-      ultimoError = v == null ? 'No se pudo consultar la última versión publicada.' : null;
+      ultimoError = v == null
+          ? 'No se pudo consultar la última versión publicada.'
+          : null;
       if (v == null || v.build <= buildInstalado) {
         _poner(FaseActualizacion.alDia);
         return;
@@ -149,7 +162,8 @@ class ServicioActualizacion {
         _cambios.add(null);
       });
       _progreso = null;
-      final automatica = await instalador.permisoConcedido() && await instalador.silenciosa();
+      final automatica =
+          await instalador.permisoConcedido() && await instalador.silenciosa();
       if (automatica) {
         _poner(FaseActualizacion.lista); // se instala sola al salir de la app
         if (_fuera) await alPasarASegundoPlano();

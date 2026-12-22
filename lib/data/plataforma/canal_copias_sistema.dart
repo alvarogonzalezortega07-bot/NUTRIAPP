@@ -12,11 +12,13 @@ class CanalCopiasSistema implements CanalCopias {
 
   @override
   Future<void> exportar(Uint8List bytes, String nombreArchivo) async {
-    await SharePlus.instance.share(ShareParams(
-      files: [XFile.fromData(bytes, mimeType: 'application/octet-stream')],
-      fileNameOverrides: [nombreArchivo],
-      subject: 'Copia de seguridad de NUTRIAPP',
-    ));
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile.fromData(bytes, mimeType: 'application/octet-stream')],
+        fileNameOverrides: [nombreArchivo],
+        subject: 'Copia de seguridad de NUTRIAPP',
+      ),
+    );
   }
 
   @override

@@ -33,8 +33,12 @@ class ServicioAjustes {
   int preparacionMostrada = 0;
 
   /// Preferencias visuales y generales (pantalla Ajustes del diseño).
-  final visual = ValueNotifier<PreferenciasVisuales>(const PreferenciasVisuales());
-  final general = ValueNotifier<PreferenciasGenerales>(const PreferenciasGenerales());
+  final visual = ValueNotifier<PreferenciasVisuales>(
+    const PreferenciasVisuales(),
+  );
+  final general = ValueNotifier<PreferenciasGenerales>(
+    const PreferenciasGenerales(),
+  );
 
   Future<void> cambiarVisual(PreferenciasVisuales v) async {
     visual.value = v;
@@ -72,9 +76,11 @@ class ServicioAjustes {
       inicioAutomaticoHecho.value = d['inicio_automatico'] == true;
       preparacionMostrada = (d['preparacion_mostrada'] as num?)?.toInt() ?? 0;
       final v = d['visual'];
-      if (v is Map) visual.value = PreferenciasVisuales.deJson(v.cast<String, Object?>());
+      if (v is Map)
+        visual.value = PreferenciasVisuales.deJson(v.cast<String, Object?>());
       final g = d['general'];
-      if (g is Map) general.value = PreferenciasGenerales.deJson(g.cast<String, Object?>());
+      if (g is Map)
+        general.value = PreferenciasGenerales.deJson(g.cast<String, Object?>());
     } on Object {
       // Sin ajustes guardados: valores por defecto.
     }
@@ -115,8 +121,13 @@ class PreferenciasVisuales {
   final bool resplandor;
   final bool altoContraste;
 
-  PreferenciasVisuales copiar(
-          {ModoVisual? modo, double? intensidad, bool? animaciones, bool? resplandor, bool? altoContraste}) =>
+  PreferenciasVisuales copiar({
+    ModoVisual? modo,
+    double? intensidad,
+    bool? animaciones,
+    bool? resplandor,
+    bool? altoContraste,
+  }) =>
       PreferenciasVisuales(
         modo: modo ?? this.modo,
         intensidad: intensidad ?? this.intensidad,
@@ -133,9 +144,13 @@ class PreferenciasVisuales {
         'alto_contraste': altoContraste,
       };
 
-  static PreferenciasVisuales deJson(Map<String, Object?> j) => PreferenciasVisuales(
-        modo: ModoVisual.values.where((m) => m.name == j['modo']).firstOrNull ?? ModoVisual.futurista,
-        intensidad: ((j['intensidad'] as num?)?.toDouble() ?? 0.75).clamp(0, 1).toDouble(),
+  static PreferenciasVisuales deJson(Map<String, Object?> j) =>
+      PreferenciasVisuales(
+        modo: ModoVisual.values.where((m) => m.name == j['modo']).firstOrNull ??
+            ModoVisual.futurista,
+        intensidad: ((j['intensidad'] as num?)?.toDouble() ?? 0.75)
+            .clamp(0, 1)
+            .toDouble(),
         animaciones: j['animaciones'] != false,
         resplandor: j['resplandor'] != false,
         altoContraste: j['alto_contraste'] == true,
@@ -182,7 +197,12 @@ class PreferenciasGenerales {
   final String horaProgreso;
   final int diaProgreso;
 
-  static const regiones = ['España (Península)', 'España (Canarias)', 'España (Baleares)', 'España (Ceuta y Melilla)'];
+  static const regiones = [
+    'España (Península)',
+    'España (Canarias)',
+    'España (Baleares)',
+    'España (Ceuta y Melilla)',
+  ];
   static const idiomas = {'es': 'Español'};
 
   static const horasPorDefecto = {
@@ -200,7 +220,8 @@ class PreferenciasGenerales {
     return (h.clamp(0, 23), m.clamp(0, 59));
   }
 
-  String horaComida(String tipo) => horasComidas[tipo] ?? horasPorDefecto[tipo] ?? '09:00';
+  String horaComida(String tipo) =>
+      horasComidas[tipo] ?? horasPorDefecto[tipo] ?? '09:00';
 
   PreferenciasGenerales copiar({
     String? nombre,
@@ -252,13 +273,16 @@ class PreferenciasGenerales {
     final h = j['horas_comidas'];
     if (h is Map) {
       for (final e in h.entries) {
-        if (e.value is String && horasPorDefecto.containsKey(e.key)) horas[e.key as String] = e.value as String;
+        if (e.value is String && horasPorDefecto.containsKey(e.key))
+          horas[e.key as String] = e.value as String;
       }
     }
     return PreferenciasGenerales(
       nombre: (j['nombre'] as String?) ?? '',
       correo: (j['correo'] as String?) ?? '',
-      region: regiones.contains(j['region']) ? j['region']! as String : regiones.first,
+      region: regiones.contains(j['region'])
+          ? j['region']! as String
+          : regiones.first,
       idioma: idiomas.containsKey(j['idioma']) ? j['idioma']! as String : 'es',
       avisoComidas: reales && j['aviso_comidas'] == true,
       avisoProgreso: reales && j['aviso_progreso'] == true,

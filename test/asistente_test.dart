@@ -15,7 +15,10 @@ void main() {
   });
 
   test('sin IA lista no muestra nada (ni errores)', () async {
-    final s = ServicioAsistente(ia: const MotorAnalisisNoDisponible(), cache: CacheAsistenteMemoria());
+    final s = ServicioAsistente(
+      ia: const MotorAnalisisNoDisponible(),
+      cache: CacheAsistenteMemoria(),
+    );
     expect(await s.comentar('x', 'y'), isNull);
   });
 
@@ -34,9 +37,11 @@ class _Redactor implements MotorAnalisis {
   @override
   Stream<int> instalar() => base.instalar();
   @override
-  Future<String> leerImagen(imagen, instruccion) => base.leerImagen(imagen, instruccion);
+  Future<String> leerImagen(imagen, instruccion) =>
+      base.leerImagen(imagen, instruccion);
   @override
-  Future<String> redactar(String instruccion) async => 'Comentario ${++llamadas}';
+  Future<String> redactar(String instruccion) async =>
+      'Comentario ${++llamadas}';
   @override
   Future<void> precalentar() async {}
   @override

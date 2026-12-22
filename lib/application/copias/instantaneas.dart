@@ -60,7 +60,10 @@ class Instantanea {
         id: j['id']! as String,
         creada: DateTime.parse(j['creada']! as String),
         sha256: j['sha256']! as String,
-        documentos: [for (final d in (j['documentos'] as List<Object?>? ?? const [])) d! as String],
+        documentos: [
+          for (final d in (j['documentos'] as List<Object?>? ?? const []))
+            d! as String,
+        ],
         bytes: (j['bytes'] as num? ?? 0).toInt(),
         motivo: (j['motivo'] as String?) ?? 'manual',
         verificada: j['verificada'] == true,
@@ -90,10 +93,14 @@ class AlmacenInstantaneasMemoria implements AlmacenInstantaneas {
   @override
   Future<List<Instantanea>> indice() async => List.of(_indice);
   @override
-  Future<void> guardarIndice(List<Instantanea> lista) async => _indice = List.of(lista);
+  Future<void> guardarIndice(List<Instantanea> lista) async =>
+      _indice = List.of(lista);
   @override
   Future<void> crear(String id, Uint8List contenido) async {
-    if (archivos.containsKey(id)) throw StateError('La instantánea $id ya existe y no se puede sobrescribir.');
+    if (archivos.containsKey(id))
+      throw StateError(
+        'La instantánea $id ya existe y no se puede sobrescribir.',
+      );
     archivos[id] = Uint8List.fromList(contenido);
   }
 
@@ -112,7 +119,10 @@ abstract interface class RegistroCambios {
 class RegistroCambiosNulo implements RegistroCambios {
   const RegistroCambiosNulo();
   @override
-  Future<List<Map<String, Object?>>> registroCambios({int maximo = 100}) async => const [];
+  Future<List<Map<String, Object?>>> registroCambios({
+    int maximo = 100,
+  }) async =>
+      const [];
 }
 
 /// Resultado del último intento de copia (para mostrarlo en Ajustes).
@@ -131,7 +141,9 @@ class EstadoInstantaneas {
   static EstadoInstantaneas deJson(Map<String, Object?>? j) => j == null
       ? const EstadoInstantaneas()
       : EstadoInstantaneas(
-          ultimoIntento: j['ultimo_intento'] == null ? null : DateTime.parse(j['ultimo_intento']! as String),
+          ultimoIntento: j['ultimo_intento'] == null
+              ? null
+              : DateTime.parse(j['ultimo_intento']! as String),
           ok: j['ok'] != false,
           error: j['error'] as String?,
         );
@@ -141,7 +153,12 @@ class EstadoInstantaneas {
 /// verificadas y con retención (30 días completos + una por mes durante
 /// 12 meses). «Realizar copia ahora» crea una al momento.
 class ServicioInstantaneas {
-  ServicioInstantaneas({required this.datos, required this.destino, this.reloj = DateTime.now, this.ejecutor});
+  ServicioInstantaneas({
+    required this.datos,
+    required this.destino,
+    this.reloj = DateTime.now,
+    this.ejecutor,
+  });
 
   final AlmacenDocumentos datos;
   final AlmacenInstantaneas destino;
@@ -167,11 +184,11 @@ class ServicioInstantaneas {
   static const _estado = 'estado_instantaneas';
   static const _prefijoAdjunto = '__nutriapp_adjunto_original__:';
 
-
   /// Documentos internos que no forman parte de los datos del usuario.
   static const internos = {'meta_copias', _estado};
 
-  Future<EstadoInstantaneas> estado() async => EstadoInstantaneas.deJson(await datos.leer(_estado));
+  Future<EstadoInstantaneas> estado() async =>
+      EstadoInstantaneas.deJson(await datos.leer(_estado));
 
   Future<List<Instantanea>> lista() async =>
       (await destino.indice())..sort((a, b) => b.creada.compareTo(a.creada));
@@ -213,12 +230,17 @@ class ServicioInstantaneas {
         final proveedor = almacenaAdjuntos as AlmacenAdjuntosCopia;
         for (final n in await proveedor.nombresAdjuntosCopia()) {
           final bytes = await proveedor.leerAdjuntoCopia(n);
-          if (bytes == null) throw StateError('No se pudo leer el adjunto "$n"; instantánea cancelada.');
+          if (bytes == null)
+            throw StateError(
+              'No se pudo leer el adjunto "$n"; instantánea cancelada.',
+            );
           docs[_prefijoAdjunto + n] = {'base64': base64Encode(bytes)};
         }
       }
       final creada = ahora.toIso8601String();
-      final (comprimido, huella) = await _ejecutar(() => _empaquetar(docs, creada));
+      final (comprimido, huella) = await _ejecutar(
+        () => _empaquetar(docs, creada),
+      );
       var id = _id(ahora);
       final existentes = {for (final i in await destino.indice()) i.id};
       var n = 1;
@@ -231,20 +253,35 @@ class ServicioInstantaneas {
         id: id,
         creada: ahora,
         sha256: huella,
-        documentos: docs.keys.where((n) => !n.startsWith(_prefijoAdjunto)).toList()..sort(),
+        documentos:
+            docs.keys.where((n) => !n.startsWith(_prefijoAdjunto)).toList()
+              ..sort(),
         bytes: comprimido.length,
         motivo: motivo,
         verificada: verificada,
       );
       await destino.guardarIndice([...await destino.indice(), inst]);
       await _retencion();
-      await datos.guardar(_estado,
-          EstadoInstantaneas(ultimoIntento: ahora, ok: verificada, error: verificada ? null : 'La verificación ha fallado.')
-              .aJson());
-      if (!verificada) throw StateError('La copia se creó pero no superó la verificación.');
+      await datos.guardar(
+        _estado,
+        EstadoInstantaneas(
+          ultimoIntento: ahora,
+          ok: verificada,
+          error: verificada ? null : 'La verificación ha fallado.',
+        ).aJson(),
+      );
+      if (!verificada)
+        throw StateError('La copia se creó pero no superó la verificación.');
       return inst;
     } on Object catch (e) {
-      await datos.guardar(_estado, EstadoInstantaneas(ultimoIntento: ahora, ok: false, error: '$e').aJson());
+      await datos.guardar(
+        _estado,
+        EstadoInstantaneas(
+          ultimoIntento: ahora,
+          ok: false,
+          error: '$e',
+        ).aJson(),
+      );
       rethrow;
     }
   }
@@ -253,14 +290,21 @@ class ServicioInstantaneas {
   Future<Instantanea?> diariaSiToca() async {
     final hoy = reloj();
     final u = await ultima();
-    if (u != null && u.creada.year == hoy.year && u.creada.month == hoy.month && u.creada.day == hoy.day) {
+    if (u != null &&
+        u.creada.year == hoy.year &&
+        u.creada.month == hoy.month &&
+        u.creada.day == hoy.day) {
       return null;
     }
-    if ((await datos.nombres()).where((n) => !internos.contains(n)).isEmpty) return null;
+    if ((await datos.nombres()).where((n) => !internos.contains(n)).isEmpty)
+      return null;
     return crear(motivo: 'diaria');
   }
 
-  Future<Map<String, Map<String, Object?>>?> _abrir(String id, String huella) async {
+  Future<Map<String, Map<String, Object?>>?> _abrir(
+    String id,
+    String huella,
+  ) async {
     final b = await destino.leer(id);
     if (b == null) return null;
     final claro = b;
@@ -270,7 +314,8 @@ class ServicioInstantaneas {
     if (d is! Map) return null;
     return {
       for (final e in d.entries)
-        if (e.value is Map) e.key as String: (e.value as Map).cast<String, Object?>(),
+        if (e.value is Map)
+          e.key as String: (e.value as Map).cast<String, Object?>(),
     };
   }
 
@@ -300,19 +345,28 @@ class ServicioInstantaneas {
   /// restaurados.
   Future<int> restaurar(String id) async {
     final docs = await contenido(id);
-    if (docs == null) throw StateError('La instantánea no existe o está dañada.');
+    if (docs == null)
+      throw StateError('La instantánea no existe o está dañada.');
     await crear(motivo: 'antes_restaurar');
     final almacenaAdjuntos = datos;
     final adjuntos = <MapEntry<String, Uint8List>>[];
-    final documentos = <MapEntry<String, Map<String, Object?>> >[];
+    final documentos = <MapEntry<String, Map<String, Object?>>>[];
     for (final e in docs.entries) {
       if (e.key.startsWith(_prefijoAdjunto)) {
         if (almacenaAdjuntos is! AlmacenAdjuntosCopia) {
-          throw StateError('Este almacén no permite restaurar adjuntos de la instantánea.');
+          throw StateError(
+            'Este almacén no permite restaurar adjuntos de la instantánea.',
+          );
         }
         final encoded = e.value['base64'];
-        if (encoded is! String) throw StateError('Un adjunto de la instantánea no es válido.');
-        adjuntos.add(MapEntry(e.key.substring(_prefijoAdjunto.length), Uint8List.fromList(base64Decode(encoded))));
+        if (encoded is! String)
+          throw StateError('Un adjunto de la instantánea no es válido.');
+        adjuntos.add(
+          MapEntry(
+            e.key.substring(_prefijoAdjunto.length),
+            Uint8List.fromList(base64Decode(encoded)),
+          ),
+        );
       } else {
         documentos.add(e);
       }
@@ -326,8 +380,10 @@ class ServicioInstantaneas {
     } else {
       if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
         for (final e in adjuntos) {
-          await (almacenaAdjuntos as AlmacenAdjuntosCopia)
-              .guardarAdjuntoCopia(e.key, e.value);
+          await (almacenaAdjuntos as AlmacenAdjuntosCopia).guardarAdjuntoCopia(
+            e.key,
+            e.value,
+          );
         }
       }
       for (final e in documentos) {
@@ -351,7 +407,8 @@ class ServicioInstantaneas {
         continue;
       }
       final mes = '${i.creada.year}-${i.creada.month}';
-      final mesesAtras = (ahora.year - i.creada.year) * 12 + ahora.month - i.creada.month;
+      final mesesAtras =
+          (ahora.year - i.creada.year) * 12 + ahora.month - i.creada.month;
       if (mesesAtras <= mesesMensuales && meses.add(mes)) conservar.add(i.id);
     }
     final retirar = todas.where((i) => !conservar.contains(i.id)).toList();
@@ -359,24 +416,34 @@ class ServicioInstantaneas {
     for (final i in retirar) {
       await destino.retirar(i.id);
     }
-    await destino.guardarIndice(todas.where((i) => conservar.contains(i.id)).toList());
+    await destino.guardarIndice(
+      todas.where((i) => conservar.contains(i.id)).toList(),
+    );
   }
 }
 
 /// SHA-256 en hexadecimal, síncrono (apto para otro isolate).
-String _hexSha256(List<int> b) =>
-    const DartSha256().hashSync(b).bytes.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+String _hexSha256(List<int> b) => const DartSha256()
+    .hashSync(b)
+    .bytes
+    .map((x) => x.toRadixString(16).padLeft(2, '0'))
+    .join();
 
 /// Serializa los documentos de forma canónica y calcula su huella. Solo
 /// datos puros: se puede ejecutar en otro isolate.
 (Uint8List, String) _empaquetar(Map<String, Object?> docs, String creada) {
-  final claro = Uint8List.fromList(utf8.encode(jsonEncode(ServicioInstantaneas._canonico({
-    'app': 'NUTRIAPP',
-    'formato': 1,
-    'creada': creada,
-    'propietario': Instantanea.propietarioLocal,
-    'documentos': docs,
-  }))));
+  final claro = Uint8List.fromList(
+    utf8.encode(
+      jsonEncode(
+        ServicioInstantaneas._canonico({
+          'app': 'NUTRIAPP',
+          'formato': 1,
+          'creada': creada,
+          'propietario': Instantanea.propietarioLocal,
+          'documentos': docs,
+        }),
+      ),
+    ),
+  );
   return (claro, _hexSha256(claro));
 }
-

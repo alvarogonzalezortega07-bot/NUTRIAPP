@@ -12,8 +12,16 @@ import 'apoyo.dart';
 Future<void> _pautas(WidgetTester t, String donde) async {
   await t.pumpAndSettle();
   final h = t.ensureSemantics();
-  await expectLater(t, meetsGuideline(androidTapTargetGuideline), reason: donde);
-  await expectLater(t, meetsGuideline(labeledTapTargetGuideline), reason: donde);
+  await expectLater(
+    t,
+    meetsGuideline(androidTapTargetGuideline),
+    reason: donde,
+  );
+  await expectLater(
+    t,
+    meetsGuideline(labeledTapTargetGuideline),
+    reason: donde,
+  );
   h.dispose();
 }
 
@@ -21,7 +29,11 @@ Future<void> _irA(WidgetTester t, Carpeta c) async {
   await t.tap(find.byKey(const Key('boton_inicio')));
   await t.pumpAndSettle();
   final k = find.byKey(Key('portada_${c.name}'));
-  await t.dragUntilVisible(k, find.byType(ListView).first, const Offset(0, -250));
+  await t.dragUntilVisible(
+    k,
+    find.byType(ListView).first,
+    const Offset(0, -250),
+  );
   await t.ensureVisible(k);
   await t.pumpAndSettle();
   await t.tap(k);
@@ -45,10 +57,7 @@ void main() {
       final perfiles = RepositorioPerfilMemoria(perfilCompletoPrueba);
       final planes = RepositorioPlanesMemoria();
       await servicioDietasPrueba(perfiles, planes).generar(noviembre2026());
-      await t.pumpWidget(appPrueba(
-          perfil: perfiles,
-          planes: planes,
-          ));
+      await t.pumpWidget(appPrueba(perfil: perfiles, planes: planes));
       await _pautas(t, 'portada');
       expect(find.byKey(const Key('estado_dieta_vigente')), findsOneWidget);
 
@@ -69,12 +78,21 @@ void main() {
         await _pautas(t, c.name);
         await t.tap(find.byKey(const Key('boton_atras')));
         await t.pumpAndSettle();
-        expect(find.byKey(const Key('titulo_mes_portada')), findsOneWidget,
-            reason: 'Atrás desde ${c.name}');
+        expect(
+          find.byKey(const Key('titulo_mes_portada')),
+          findsOneWidget,
+          reason: 'Atrás desde ${c.name}',
+        );
       }
 
       // Barra inferior: cada acceso y el menú Más.
-      for (final k in ['barra_perfil', 'barra_informes', 'barra_suplementacion', 'barra_misDietas', 'barra_evolucion']) {
+      for (final k in [
+        'barra_perfil',
+        'barra_informes',
+        'barra_suplementacion',
+        'barra_misDietas',
+        'barra_evolucion',
+      ]) {
         await t.tap(find.byKey(Key(k)));
         await t.pumpAndSettle();
         expect(find.byKey(const Key('boton_atras')), findsOneWidget, reason: k);
@@ -97,8 +115,11 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(chip);
         await t.pump();
-        expect(t.widget<ChoiceChip>(chips.at(i)).selected, isTrue,
-            reason: 'opción $i');
+        expect(
+          t.widget<ChoiceChip>(chips.at(i)).selected,
+          isTrue,
+          reason: 'opción $i',
+        );
       }
       await t.pumpAndSettle();
       final sustituir = find.byKey(const Key('sustituir_desayuno_0'));
@@ -110,10 +131,11 @@ void main() {
       await _pautas(t, 'hoja de sustitución');
       // Se cierra deslizando el asa hacia abajo, sin crear versión nueva.
       await t.flingFrom(
-          t.getTopLeft(find.byKey(const Key('hoja_sustitucion'))) +
-              const Offset(150, -22),
-          const Offset(0, 600),
-          1500);
+        t.getTopLeft(find.byKey(const Key('hoja_sustitucion'))) +
+            const Offset(150, -22),
+        const Offset(0, 600),
+        1500,
+      );
       await t.pumpAndSettle();
       if (find.byKey(const Key('hoja_sustitucion')).evaluate().isNotEmpty) {
         // Alternativa del usuario: pulsar fuera de la hoja.
@@ -125,7 +147,14 @@ void main() {
 
       // PERFIL: las cuatro pestañas y el desplegable de sexo.
       await _irA(t, Carpeta.perfil);
-      for (final p in ['CUESTIONARIO IA', 'DOCUMENTOS', 'OBJETIVOS', 'PREFERENCIAS', 'OBSERVACIONES', 'DATOS GENERALES']) {
+      for (final p in [
+        'CUESTIONARIO IA',
+        'DOCUMENTOS',
+        'OBJETIVOS',
+        'PREFERENCIAS',
+        'OBSERVACIONES',
+        'DATOS GENERALES',
+      ]) {
         await t.ensureVisible(find.text(p));
         await t.pumpAndSettle();
         await t.tap(find.text(p));
@@ -149,12 +178,17 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const Key('boton_buscar_alimentos')));
       await t.pumpAndSettle();
-      await t.enterText(find.byKey(const Key('campo_buscar_alimento')), 'lentejas');
+      await t.enterText(
+        find.byKey(const Key('campo_buscar_alimento')),
+        'lentejas',
+      );
       await t.pumpAndSettle();
       await t.tap(find.text('Lentejas cocidas'));
       await t.pumpAndSettle();
-      expect(find.text('Recomendable: alto contenido de fibra (7,9 g/100 g).'),
-          findsOneWidget);
+      expect(
+        find.text('Recomendable: alto contenido de fibra (7,9 g/100 g).'),
+        findsOneWidget,
+      );
       await _pautas(t, 'ficha de alimento');
       expect(t.takeException(), isNull);
     });

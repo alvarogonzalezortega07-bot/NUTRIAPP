@@ -28,7 +28,10 @@ class _Instalador implements InstaladorApk {
   @override
   Future<bool> silenciosa() async => propia;
   @override
-  Future<String> descargar(VersionDisponible v, void Function(int) progreso) async {
+  Future<String> descargar(
+    VersionDisponible v,
+    void Function(int) progreso,
+  ) async {
     descargas++;
     progreso(50);
     progreso(100);
@@ -42,7 +45,12 @@ class _Instalador implements InstaladorApk {
 }
 
 VersionDisponible _v(int b) => VersionDisponible(
-    version: '0.1.$b', build: b, url: 'https://x/app.apk', tamano: 100, sha256: 'a' * 64);
+      version: '0.1.$b',
+      build: b,
+      url: 'https://x/app.apk',
+      tamano: 100,
+      sha256: 'a' * 64,
+    );
 
 void main() {
   test('versión a partir de NUTRIAPP_VERSION', () {
@@ -51,7 +59,13 @@ void main() {
   });
 
   test('manifiesto: solo descargas https con huella SHA-256 completa', () {
-    final ok = {'version': '0.1.70', 'build': 70, 'apk': 'https://g/a.apk', 'tamano': 9, 'sha256': 'b' * 64};
+    final ok = {
+      'version': '0.1.70',
+      'build': 70,
+      'apk': 'https://g/a.apk',
+      'tamano': 9,
+      'sha256': 'b' * 64,
+    };
     expect(VersionDisponible.deJson(ok)!.build, 70);
     expect(VersionDisponible.deJson({...ok, 'apk': 'http://g/a.apk'}), isNull);
     expect(VersionDisponible.deJson({...ok, 'sha256': 'corta'}), isNull);
@@ -59,27 +73,44 @@ void main() {
 
   test('misma versión o anterior: no descarga nada', () async {
     final i = _Instalador();
-    final s = ServicioActualizacion(buildInstalado: 61, fuente: _Fuente(_v(61)), instalador: i);
+    final s = ServicioActualizacion(
+      buildInstalado: 61,
+      fuente: _Fuente(_v(61)),
+      instalador: i,
+    );
     await s.comprobar();
     expect(s.fase, FaseActualizacion.alDia);
     expect(i.descargas, 0);
   });
 
-  test('versión nueva: descarga y se instala sola al salir de la app', () async {
-    final i = _Instalador();
-    final s = ServicioActualizacion(buildInstalado: 61, fuente: _Fuente(_v(62)), instalador: i);
-    await s.comprobar();
-    expect(s.fase, FaseActualizacion.lista);
-    expect(i.instaladas, isEmpty); // nunca interrumpe mientras se usa
-    await s.alPasarASegundoPlano();
-    expect(i.instaladas, ['/tmp/nutriapp-62.apk']);
-  });
+  test(
+    'versión nueva: descarga y se instala sola al salir de la app',
+    () async {
+      final i = _Instalador();
+      final s = ServicioActualizacion(
+        buildInstalado: 61,
+        fuente: _Fuente(_v(62)),
+        instalador: i,
+      );
+      await s.comprobar();
+      expect(s.fase, FaseActualizacion.lista);
+      expect(i.instaladas, isEmpty); // nunca interrumpe mientras se usa
+      await s.alPasarASegundoPlano();
+      expect(i.instaladas, ['/tmp/nutriapp-62.apk']);
+    },
+  );
 
-  test('primera vez (instalada desde el navegador): sin avisos propios, Android confirma', () async {
+  test(
+      'primera vez (instalada desde el navegador): sin avisos propios, Android confirma',
+      () async {
     final i = _Instalador()
       ..permiso = false
       ..propia = false;
-    final s = ServicioActualizacion(buildInstalado: 61, fuente: _Fuente(_v(62)), instalador: i);
+    final s = ServicioActualizacion(
+      buildInstalado: 61,
+      fuente: _Fuente(_v(62)),
+      instalador: i,
+    );
     await s.comprobar();
     expect(s.fase, FaseActualizacion.requiereToque);
     // Se lanza la instalación directamente: el diálogo es el del sistema.
@@ -92,24 +123,42 @@ void main() {
 
   test('desarrollo y web: desactivada', () async {
     final i = _Instalador();
-    final s = ServicioActualizacion(buildInstalado: 0, fuente: _Fuente(_v(99)), instalador: i);
+    final s = ServicioActualizacion(
+      buildInstalado: 0,
+      fuente: _Fuente(_v(99)),
+      instalador: i,
+    );
     await s.comprobar();
     expect(s.fase, FaseActualizacion.desactivada);
     expect(i.descargas, 0);
   });
 
-  test('si la descarga acaba con la app cerrada, se instala en el acto', () async {
-    final i = _Instalador();
-    final s = ServicioActualizacion(buildInstalado: 64, fuente: _Fuente(_v(65)), instalador: i);
-    await s.alPasarASegundoPlano(); // el usuario sale antes de que haya versión
-    await s.comprobar();
-    expect(i.instaladas, ['/tmp/nutriapp-65.apk']);
-  });
+  test(
+    'si la descarga acaba con la app cerrada, se instala en el acto',
+    () async {
+      final i = _Instalador();
+      final s = ServicioActualizacion(
+        buildInstalado: 64,
+        fuente: _Fuente(_v(65)),
+        instalador: i,
+      );
+      await s
+          .alPasarASegundoPlano(); // el usuario sale antes de que haya versión
+      await s.comprobar();
+      expect(i.instaladas, ['/tmp/nutriapp-65.apk']);
+    },
+  );
 
-  test('Android: la actualización la gestiona el sistema (también con la app cerrada)', () async {
+  test(
+      'Android: la actualización la gestiona el sistema (también con la app cerrada)',
+      () async {
     final i = _Instalador(nativo: true);
     final f = _Fuente(_v(80));
-    final s = ServicioActualizacion(buildInstalado: 70, fuente: f, instalador: i);
+    final s = ServicioActualizacion(
+      buildInstalado: 70,
+      fuente: f,
+      instalador: i,
+    );
     await s.comprobar();
     await s.comprobar();
     await s.alPasarASegundoPlano();

@@ -65,53 +65,73 @@ class PlanificadorAvisosMemoria implements PlanificadorAvisos {
 /// * comidas: uno diario por cada comida del plan, a la hora elegida;
 /// * seguimiento y progreso: semanal, para registrar el peso en Evolución;
 /// * nuevas dietas: el día 1 de cada mes, cuando toca el plan del mes nuevo.
-List<AvisoProgramado> calcularAvisos(PreferenciasGenerales p, PlanMensual? plan) {
+List<AvisoProgramado> calcularAvisos(
+  PreferenciasGenerales p,
+  PlanMensual? plan,
+) {
   final avisos = <AvisoProgramado>[];
   if (p.avisoComidas) {
-    final tipos = plan == null ? TipoComida.values : [for (final c in plan.comidas) c.tipo];
+    final tipos = plan == null
+        ? TipoComida.values
+        : [for (final c in plan.comidas) c.tipo];
     for (final t in tipos) {
-      final (h, m) = PreferenciasGenerales.horaDe(p.horasComidas[t.name] ?? PreferenciasGenerales.horasPorDefecto[t.name]!);
+      final (h, m) = PreferenciasGenerales.horaDe(
+        p.horasComidas[t.name] ??
+            PreferenciasGenerales.horasPorDefecto[t.name]!,
+      );
       final comida = plan?.comidas.where((c) => c.tipo == t).firstOrNull;
-      avisos.add(AvisoProgramado(
-        id: 100 + t.index,
-        titulo: '${t.etiqueta} · NUTRIAPP',
-        texto: comida == null
-            ? 'Es la hora de tu ${t.etiqueta.toLowerCase()}. Consulta tu dieta actual.'
-            : 'Es la hora de tu ${t.etiqueta.toLowerCase()} (${comida.kcalObjetivo} kcal en tu plan). Toca para ver las opciones.',
-        hora: h,
-        minuto: m,
-      ));
+      avisos.add(
+        AvisoProgramado(
+          id: 100 + t.index,
+          titulo: '${t.etiqueta} · NUTRIAPP',
+          texto: comida == null
+              ? 'Es la hora de tu ${t.etiqueta.toLowerCase()}. Consulta tu dieta actual.'
+              : 'Es la hora de tu ${t.etiqueta.toLowerCase()} (${comida.kcalObjetivo} kcal en tu plan). Toca para ver las opciones.',
+          hora: h,
+          minuto: m,
+        ),
+      );
     }
   }
   if (p.avisoProgreso) {
     final (h, m) = PreferenciasGenerales.horaDe(p.horaProgreso);
-    avisos.add(AvisoProgramado(
-      id: 200,
-      titulo: 'Seguimiento y progreso',
-      texto: 'Registra tu peso de la semana en Evolución y progreso para ajustar tu plan.',
-      hora: h,
-      minuto: m,
-      repeticion: 'semanal',
-      dia: p.diaProgreso,
-    ));
+    avisos.add(
+      AvisoProgramado(
+        id: 200,
+        titulo: 'Seguimiento y progreso',
+        texto:
+            'Registra tu peso de la semana en Evolución y progreso para ajustar tu plan.',
+        hora: h,
+        minuto: m,
+        repeticion: 'semanal',
+        dia: p.diaProgreso,
+      ),
+    );
   }
   if (p.avisoDietas) {
-    avisos.add(const AvisoProgramado(
-      id: 300,
-      titulo: 'Nuevo mes, nuevo plan',
-      texto: 'Ya puedes generar tu dieta personalizada de este mes en NUTRIAPP.',
-      hora: 9,
-      minuto: 0,
-      repeticion: 'mensual',
-      dia: 1,
-    ));
+    avisos.add(
+      const AvisoProgramado(
+        id: 300,
+        titulo: 'Nuevo mes, nuevo plan',
+        texto:
+            'Ya puedes generar tu dieta personalizada de este mes en NUTRIAPP.',
+        hora: 9,
+        minuto: 0,
+        repeticion: 'mensual',
+        dia: 1,
+      ),
+    );
   }
   return avisos;
 }
 
 /// Mantiene programados los avisos reales según Ajustes y el plan vigente.
 class ServicioAvisos {
-  ServicioAvisos({required this.planificador, required this.ajustes, required this.planVigente});
+  ServicioAvisos({
+    required this.planificador,
+    required this.ajustes,
+    required this.planVigente,
+  });
 
   final PlanificadorAvisos planificador;
   final ServicioAjustes ajustes;
@@ -139,5 +159,6 @@ class ServicioAvisos {
     return planificador.programar(lista);
   }
 
-  static String codificar(List<AvisoProgramado> l) => jsonEncode([for (final a in l) a.aJson()]);
+  static String codificar(List<AvisoProgramado> l) =>
+      jsonEncode([for (final a in l) a.aJson()]);
 }

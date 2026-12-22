@@ -14,7 +14,9 @@ class RepositorioPlanesCifrado implements RepositorioPlanes {
     if (datos == null) return const [];
     return [
       for (final p in datos['planes']! as List<Object?>)
-        PlanMensual.deJson((p! as Map<Object?, Object?>).cast<String, Object?>()),
+        PlanMensual.deJson(
+          (p! as Map<Object?, Object?>).cast<String, Object?>(),
+        ),
     ];
   }
 
@@ -25,7 +27,9 @@ class RepositorioPlanesCifrado implements RepositorioPlanes {
       throw StateError('Ya existe el plan ${plan.id}; no se sobrescribe.');
     }
     await _almacen.guardar(_nombre, {
-      'planes': [for (final p in [...actuales, plan]) p.aJson()],
+      'planes': [
+        for (final p in [...actuales, plan]) p.aJson(),
+      ],
     });
   }
 }

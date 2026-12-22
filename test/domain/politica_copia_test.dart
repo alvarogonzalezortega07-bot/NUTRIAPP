@@ -2,7 +2,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/domain/identidad/politica_copia.dart';
 
 void main() {
-  test('modo local: datos, originales y claves quedan fuera de la copia del sistema', () {
+  test(
+      'modo local: datos, originales y claves quedan fuera de la copia del sistema',
+      () {
     const p = PoliticaCopia.local;
     expect(p.directorioDatos, 'cuentas/local');
     expect(p.incluyeDatosEnCopiaSistema, isFalse);
@@ -32,7 +34,10 @@ void main() {
     expect(g.directorioDatos, 'cuentas/google/uid_abc-1');
     expect(g.incluyeDatosEnCopiaSistema, isFalse);
     expect(g.sincronizacionNubeApp, isTrue);
-    expect(g.excluyeDeCopiaSistema('cuentas/google/uid_abc-1/perfil.cifrado'), isTrue);
+    expect(
+      g.excluyeDeCopiaSistema('cuentas/google/uid_abc-1/perfil.cifrado'),
+      isTrue,
+    );
     expect(g.excluyeDeCopiaSistema('cuentas/local/perfil.cifrado'), isTrue);
     expect(PoliticaCopia.local.directorioDatos, isNot(g.directorioDatos));
   });
@@ -40,8 +45,13 @@ void main() {
   test('UID de Google inseguro se rechaza', () {
     expect(() => RutasCopia.uidGoogleSeguro('../otro'), throwsArgumentError);
     expect(() => RutasCopia.uidGoogleSeguro('a/b'), throwsArgumentError);
-    expect(() => const PoliticaCopia(MetodoAcceso.google, uidGoogle: '').directorioDatos,
-        throwsArgumentError);
+    expect(
+      () => const PoliticaCopia(
+        MetodoAcceso.google,
+        uidGoogle: '',
+      ).directorioDatos,
+      throwsArgumentError,
+    );
   });
 
   test('el texto de recuperación local nombra la copia .nutriapp', () {

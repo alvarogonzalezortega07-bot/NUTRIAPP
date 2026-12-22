@@ -35,14 +35,20 @@ void main() {
     await dietas.generar(noviembre2026());
     final r = await s.evaluar(noviembre2026());
     expect(r.evaluaciones.length, fichasSuplementos.length);
-    expect(r.evaluaciones.every((e) => EstadoSuplemento.values.contains(e.estado)), isTrue);
-    expect(r.evaluaciones.firstWhere((e) => e.ficha.id == 'proteina').estado,
-        EstadoSuplemento.noIndicado);
+    expect(
+      r.evaluaciones.every((e) => EstadoSuplemento.values.contains(e.estado)),
+      isTrue,
+    );
+    expect(
+      r.evaluaciones.firstWhere((e) => e.ficha.id == 'proteina').estado,
+      EstadoSuplemento.noIndicado,
+    );
   });
 
   test('sin pescado en el plan se señala valorar omega 3', () async {
     final perfiles = RepositorioPerfilMemoria(
-        perfilCompletoPrueba.copiar(alergias: {Alergeno.pescado}));
+      perfilCompletoPrueba.copiar(alergias: {Alergeno.pescado}),
+    );
     final dietas = servicioDietasPrueba(perfiles, RepositorioPlanesMemoria());
     await dietas.generar(noviembre2026());
     final r = await ServicioSuplementacion(dietas).evaluar(noviembre2026());
@@ -51,32 +57,54 @@ void main() {
     expect(o.motivo, contains('no incluye pescado'));
   });
 
-  test('creatina: valorar solo con objetivo de fuerza y ≥ 3 sesiones', () async {
-    Future<EstadoSuplemento> estado(PerfilNutricional p) async {
-      final dietas = servicioDietasPrueba(RepositorioPerfilMemoria(p), RepositorioPlanesMemoria());
-      await dietas.generar(noviembre2026());
-      return (await ServicioSuplementacion(dietas).evaluar(noviembre2026()))
-          .evaluaciones
-          .firstWhere((e) => e.ficha.id == 'creatina')
-          .estado;
-    }
+  test(
+    'creatina: valorar solo con objetivo de fuerza y ≥ 3 sesiones',
+    () async {
+      Future<EstadoSuplemento> estado(PerfilNutricional p) async {
+        final dietas = servicioDietasPrueba(
+          RepositorioPerfilMemoria(p),
+          RepositorioPlanesMemoria(),
+        );
+        await dietas.generar(noviembre2026());
+        return (await ServicioSuplementacion(dietas).evaluar(noviembre2026()))
+            .evaluaciones
+            .firstWhere((e) => e.ficha.id == 'creatina')
+            .estado;
+      }
 
-    expect(await estado(perfilCompletoPrueba.copiar(sesionesSemana: 4)),
-        EstadoSuplemento.valorar);
-    expect(await estado(perfilCompletoPrueba.copiar(sesionesSemana: 1)),
-        EstadoSuplemento.noIndicado);
-  });
+      expect(
+        await estado(perfilCompletoPrueba.copiar(sesionesSemana: 4)),
+        EstadoSuplemento.valorar,
+      );
+      expect(
+        await estado(perfilCompletoPrueba.copiar(sesionesSemana: 1)),
+        EstadoSuplemento.noIndicado,
+      );
+    },
+  );
 
-  test('las analíticas validadas prevalecen sobre la estimación de la dieta', () async {
-    final dietas = servicioDietasPrueba(
-        RepositorioPerfilMemoria(perfilCompletoPrueba), RepositorioPlanesMemoria());
-    final plan = (await dietas.generar(noviembre2026())).valor!;
-    final cob = await dietas.coberturaMicros(plan);
-    Hallazgo r(String a, double v, String u, {double? min, double? max}) => Hallazgo(
-        tipo: TipoHallazgo.resultado, texto: a, analito: a, valor: v, unidad: u,
-        refMin: min, refMax: max, pagina: 3);
-    final pc = evaluarClinica([
-      DocumentoClinico(
+  test(
+    'las analíticas validadas prevalecen sobre la estimación de la dieta',
+    () async {
+      final dietas = servicioDietasPrueba(
+        RepositorioPerfilMemoria(perfilCompletoPrueba),
+        RepositorioPlanesMemoria(),
+      );
+      final plan = (await dietas.generar(noviembre2026())).valor!;
+      final cob = await dietas.coberturaMicros(plan);
+      Hallazgo r(String a, double v, String u, {double? min, double? max}) =>
+          Hallazgo(
+            tipo: TipoHallazgo.resultado,
+            texto: a,
+            analito: a,
+            valor: v,
+            unidad: u,
+            refMin: min,
+            refMax: max,
+            pagina: 3,
+          );
+      final pc = evaluarClinica([
+        DocumentoClinico(
           id: 'a',
           nombre: 'Analítica',
           subido: DateTime(2026, 11, 1),
@@ -88,17 +116,33 @@ void main() {
             r('Ferritina', 120, 'ng/mL', min: 30, max: 400),
             r('Vitamina B12', 150, 'pg/mL', min: 200, max: 900),
             r('Triglicéridos', 180, 'mg/dL'),
-          ]),
-    ]);
-    final ev = {
-      for (final e in evaluarSuplementos(perfilCompletoPrueba, plan, cob, await dietas.baseAlimentos(),
-          clinico: pc))
-        e.ficha.id: e
-    };
-    expect(ev['vitamina_d']!.estado, EstadoSuplemento.valorar); // 14 < 20 ng/mL
-    expect(ev['vitamina_d']!.motivo, contains('folio 3'));
-    expect(ev['hierro']!.estado, EstadoSuplemento.noIndicado); // ferritina en rango
-    expect(ev['vitamina_b12']!.estado, EstadoSuplemento.valorar); // < rango del laboratorio
-    expect(ev['omega3']!.estado, EstadoSuplemento.valorar); // TG 180 ≥ 150
-  });
+          ],
+        ),
+      ]);
+      final ev = {
+        for (final e in evaluarSuplementos(
+          perfilCompletoPrueba,
+          plan,
+          cob,
+          await dietas.baseAlimentos(),
+          clinico: pc,
+        ))
+          e.ficha.id: e,
+      };
+      expect(
+        ev['vitamina_d']!.estado,
+        EstadoSuplemento.valorar,
+      ); // 14 < 20 ng/mL
+      expect(ev['vitamina_d']!.motivo, contains('folio 3'));
+      expect(
+        ev['hierro']!.estado,
+        EstadoSuplemento.noIndicado,
+      ); // ferritina en rango
+      expect(
+        ev['vitamina_b12']!.estado,
+        EstadoSuplemento.valorar,
+      ); // < rango del laboratorio
+      expect(ev['omega3']!.estado, EstadoSuplemento.valorar); // TG 180 ≥ 150
+    },
+  );
 }

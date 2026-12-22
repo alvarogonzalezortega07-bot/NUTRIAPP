@@ -42,15 +42,23 @@ class PintorConexiones extends CustomPainter {
     // a los lados de DIETA ACTUAL y, desde la fila inferior, bajadas hasta el
     // chip de la plataforma IA.
     final debajo = carpetas.entries
-        .where((e) => e.key != Carpeta.dietaActual && e.value.top >= dieta.bottom - 1)
+        .where(
+          (e) =>
+              e.key != Carpeta.dietaActual && e.value.top >= dieta.bottom - 1,
+        )
         .toList();
     if (debajo.isNotEmpty) {
       final encima = carpetas.entries
-          .where((e) => e.key != Carpeta.dietaActual && e.value.bottom <= dieta.top + 1)
+          .where(
+            (e) =>
+                e.key != Carpeta.dietaActual && e.value.bottom <= dieta.top + 1,
+          )
           .toList();
       final yA = dieta.top - g / 2, yB = dieta.bottom + g / 2;
-      double minX(List<MapEntry<Carpeta, Rect>> l) => l.map((e) => e.value.center.dx).fold(xL, math.min);
-      double maxX(List<MapEntry<Carpeta, Rect>> l) => l.map((e) => e.value.center.dx).fold(xR, math.max);
+      double minX(List<MapEntry<Carpeta, Rect>> l) =>
+          l.map((e) => e.value.center.dx).fold(xL, math.min);
+      double maxX(List<MapEntry<Carpeta, Rect>> l) =>
+          l.map((e) => e.value.center.dx).fold(xR, math.max);
       // Verticales a ambos lados de DIETA ACTUAL.
       tramo(Offset(xL, yA), Offset(xL, yB));
       tramo(Offset(xR, yA), Offset(xR, yB));
@@ -58,15 +66,31 @@ class PintorConexiones extends CustomPainter {
       if (encima.isNotEmpty) {
         tramo(Offset(minX(encima), yA), Offset(maxX(encima), yA));
         for (final e in encima) {
-          tramo(Offset(e.value.center.dx, e.value.bottom), Offset(e.value.center.dx, yA), neonDe(e.key));
+          tramo(
+            Offset(e.value.center.dx, e.value.bottom),
+            Offset(e.value.center.dx, yA),
+            neonDe(e.key),
+          );
         }
       }
-      tramo(Offset(dieta.center.dx, yA), Offset(dieta.center.dx, dieta.top), neonDe(Carpeta.dietaActual));
+      tramo(
+        Offset(dieta.center.dx, yA),
+        Offset(dieta.center.dx, dieta.top),
+        neonDe(Carpeta.dietaActual),
+      );
       // Bus inferior y subidas de la fila inferior y de DIETA ACTUAL.
       tramo(Offset(minX(debajo), yB), Offset(maxX(debajo), yB));
-      tramo(Offset(dieta.center.dx, dieta.bottom), Offset(dieta.center.dx, yB), neonDe(Carpeta.dietaActual));
+      tramo(
+        Offset(dieta.center.dx, dieta.bottom),
+        Offset(dieta.center.dx, yB),
+        neonDe(Carpeta.dietaActual),
+      );
       for (final e in debajo) {
-        tramo(Offset(e.value.center.dx, yB), Offset(e.value.center.dx, e.value.top), neonDe(e.key));
+        tramo(
+          Offset(e.value.center.dx, yB),
+          Offset(e.value.center.dx, e.value.top),
+          neonDe(e.key),
+        );
         // Bajada hasta la altura del chip y entrada lateral en él.
         final x = e.value.center.dx;
         if (c.dy > e.value.bottom) {
@@ -77,7 +101,9 @@ class PintorConexiones extends CustomPainter {
       }
       // Laterales de la fila central: al bus y al borde de la pantalla.
       for (final e in carpetas.entries) {
-        if (e.key == Carpeta.dietaActual || encima.any((x) => x.key == e.key) || debajo.any((x) => x.key == e.key)) {
+        if (e.key == Carpeta.dietaActual ||
+            encima.any((x) => x.key == e.key) ||
+            debajo.any((x) => x.key == e.key)) {
           continue;
         }
         final r = e.value, y = r.center.dy;
@@ -99,25 +125,44 @@ class PintorConexiones extends CustomPainter {
       }
       return out;
     }
-    final izquierda = carpetas.entries.where((e) => e.key != Carpeta.dietaActual && e.value.right <= dieta.left + 1).toList();
-    final derecha = carpetas.entries.where((e) => e.key != Carpeta.dietaActual && e.value.left >= dieta.right - 1).toList();
+    final izquierda = carpetas.entries
+        .where(
+          (e) =>
+              e.key != Carpeta.dietaActual && e.value.right <= dieta.left + 1,
+        )
+        .toList();
+    final derecha = carpetas.entries
+        .where(
+          (e) =>
+              e.key != Carpeta.dietaActual && e.value.left >= dieta.right - 1,
+        )
+        .toList();
     final arriba = carpetas.entries
-        .where((e) => e.key != Carpeta.dietaActual && e.value.bottom <= dieta.top + 1)
+        .where(
+          (e) =>
+              e.key != Carpeta.dietaActual && e.value.bottom <= dieta.top + 1,
+        )
         .toList();
     final yFila = dieta.top - g / 2;
     void seg(Offset a, Offset b, [Color col = _cian]) => out.add((a, b, col));
     Color neon(Carpeta k) => ColoresCarpeta.de(k).neon;
 
     // Buses verticales a ambos lados de DIETA ACTUAL, hasta la altura del chip.
-    double inicio(List<MapEntry<Carpeta, Rect>> col) =>
-        arriba.isNotEmpty ? yFila : col.map((e) => e.value.top + e.value.height / 2).fold(c.dy, math.min);
-    if (izquierda.isNotEmpty) seg(Offset(xL, inicio(izquierda)), Offset(xL, c.dy));
+    double inicio(List<MapEntry<Carpeta, Rect>> col) => arriba.isNotEmpty
+        ? yFila
+        : col.map((e) => e.value.top + e.value.height / 2).fold(c.dy, math.min);
+    if (izquierda.isNotEmpty)
+      seg(Offset(xL, inicio(izquierda)), Offset(xL, c.dy));
     if (derecha.isNotEmpty) seg(Offset(xR, inicio(derecha)), Offset(xR, c.dy));
     // Del bus al chip «IA».
     seg(Offset(xL, c.dy), Offset(c.dx - rc * 1.05, c.dy));
     seg(Offset(xR, c.dy), Offset(c.dx + rc * 1.05, c.dy));
     // DIETA ACTUAL baja directamente al chip.
-    seg(Offset(dieta.center.dx, dieta.bottom), Offset(dieta.center.dx, c.dy - rc * 1.05), neon(Carpeta.dietaActual));
+    seg(
+      Offset(dieta.center.dx, dieta.bottom),
+      Offset(dieta.center.dx, c.dy - rc * 1.05),
+      neon(Carpeta.dietaActual),
+    );
 
     // Carpetas laterales: del borde interior al bus y del exterior al borde
     // de la pantalla (enlace con el circuito del fondo).
@@ -133,13 +178,33 @@ class PintorConexiones extends CustomPainter {
     }
     // Fila superior: bus horizontal en el hueco y una bajada por carpeta.
     if (arriba.isNotEmpty) {
-      seg(Offset(math.min(xL, arriba.map((e) => e.value.center.dx).reduce(math.min)), yFila),
-          Offset(math.max(xR, arriba.map((e) => e.value.center.dx).reduce(math.max)), yFila));
+      seg(
+        Offset(
+          math.min(xL, arriba.map((e) => e.value.center.dx).reduce(math.min)),
+          yFila,
+        ),
+        Offset(
+          math.max(xR, arriba.map((e) => e.value.center.dx).reduce(math.max)),
+          yFila,
+        ),
+      );
       for (final e in arriba) {
-        seg(Offset(e.value.center.dx, e.value.bottom), Offset(e.value.center.dx, yFila), neon(e.key));
-        seg(Offset(e.value.center.dx, yFila), Offset(e.value.center.dx, yFila), neon(e.key));
+        seg(
+          Offset(e.value.center.dx, e.value.bottom),
+          Offset(e.value.center.dx, yFila),
+          neon(e.key),
+        );
+        seg(
+          Offset(e.value.center.dx, yFila),
+          Offset(e.value.center.dx, yFila),
+          neon(e.key),
+        );
       }
-      seg(Offset(dieta.center.dx, yFila), Offset(dieta.center.dx, dieta.top), neon(Carpeta.dietaActual));
+      seg(
+        Offset(dieta.center.dx, yFila),
+        Offset(dieta.center.dx, dieta.top),
+        neon(Carpeta.dietaActual),
+      );
       // Enlace entre PERFIL e INFORMES por su hueco central.
       if (arriba.length == 2) {
         final a = arriba[0].value, b = arriba[1].value;
@@ -178,11 +243,13 @@ class PintorConexiones extends CustomPainter {
       // (color → blanco → magenta).
       halo.color = col.withValues(alpha: 0.40 * k);
       canvas.drawLine(a, b, halo);
-      nucleo.shader = LinearGradient(colors: [
-        Color.lerp(col, Colors.white, 0.3)!.withValues(alpha: 0.95 * k),
-        Colors.white.withValues(alpha: 0.95 * k),
-        Color.lerp(col, magenta, 0.45)!.withValues(alpha: 0.9 * k),
-      ]).createShader(Rect.fromPoints(a, b).inflate(1));
+      nucleo.shader = LinearGradient(
+        colors: [
+          Color.lerp(col, Colors.white, 0.3)!.withValues(alpha: 0.95 * k),
+          Colors.white.withValues(alpha: 0.95 * k),
+          Color.lerp(col, magenta, 0.45)!.withValues(alpha: 0.9 * k),
+        ],
+      ).createShader(Rect.fromPoints(a, b).inflate(1));
       canvas.drawLine(a, b, nucleo);
       // Pulsos de datos: destellos cortos repartidos por el tramo.
       final largo = (b - a).distance;
@@ -197,7 +264,8 @@ class PintorConexiones extends CustomPainter {
       nodos.putIfAbsent(a, () => col);
       nodos.putIfAbsent(b, () => col);
     }
-    final brillo = Paint()..maskFilter = MaskFilter.blur(BlurStyle.normal, grosor * 2);
+    final brillo = Paint()
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, grosor * 2);
     final punto = Paint();
     final anillo = Paint()
       ..style = PaintingStyle.stroke
@@ -207,7 +275,12 @@ class PintorConexiones extends CustomPainter {
       if (e.key.dx <= 0.5 || e.key.dx >= s.width - 0.5) continue;
       brillo.color = e.value.withValues(alpha: 0.85 * k);
       canvas.drawCircle(e.key, grosor * 2.8, brillo);
-      anillo.color = Color.lerp(e.value, Colors.white, 0.4)!.withValues(alpha: 0.9 * k);
+      anillo.color = Color.lerp(
+        e.value,
+        Colors.white,
+        0.4,
+      )!
+          .withValues(alpha: 0.9 * k);
       canvas.drawCircle(e.key, grosor * 2.6, anillo);
       punto.color = Colors.white.withValues(alpha: 0.95 * k);
       canvas.drawCircle(e.key, grosor * 1.1, punto);
@@ -216,8 +289,12 @@ class PintorConexiones extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant PintorConexiones o) =>
-      o.holograma != holograma || o.separacion != separacion || o.intensidad != intensidad || !_igual(o.carpetas);
+      o.holograma != holograma ||
+      o.separacion != separacion ||
+      o.intensidad != intensidad ||
+      !_igual(o.carpetas);
 
   bool _igual(Map<Carpeta, Rect> otro) =>
-      otro.length == carpetas.length && carpetas.entries.every((e) => otro[e.key] == e.value);
+      otro.length == carpetas.length &&
+      carpetas.entries.every((e) => otro[e.key] == e.value);
 }

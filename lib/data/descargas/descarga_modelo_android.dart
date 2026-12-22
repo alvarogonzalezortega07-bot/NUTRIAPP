@@ -71,10 +71,11 @@ class DescargaModeloAndroid implements Descarga {
         bool verificando,
         bool pausada,
         int bytes,
-        int tamano
+        int tamano,
       })?> estadoActual(int tamanoEsperado) async {
     try {
-      final e = await canal.invokeMapMethod<Object?, Object?>('estado') ?? const {};
+      final e =
+          await canal.invokeMapMethod<Object?, Object?>('estado') ?? const {};
       if (e['listo'] == true) return null;
       ultimoError = e['error'] as String?;
       codigo = e['codigo'] as String?;
@@ -94,7 +95,7 @@ class DescargaModeloAndroid implements Descarga {
                 verificando: verificando,
                 pausada: pausada,
                 bytes: bytes,
-                tamano: total
+                tamano: total,
               );
       }
       final pct = total > 0 ? (bytes * 100 ~/ total).clamp(0, 99) : 0;
@@ -105,7 +106,7 @@ class DescargaModeloAndroid implements Descarga {
         verificando: verificando,
         pausada: pausada,
         bytes: bytes,
-        tamano: total
+        tamano: total,
       );
     } on Object {
       return null;
@@ -176,10 +177,14 @@ class DescargaModeloAndroid implements Descarga {
         continue;
       }
       if (e['codigo'] == 'sin_espacio' || e['codigo'] == 'sin_conexion') {
-        throw StateError(ultimoError ?? 'La descarga se reanudará sola cuando haya red y espacio.');
+        throw StateError(
+          ultimoError ??
+              'La descarga se reanudará sola cuando haya red y espacio.',
+        );
       }
       if (e['terminal'] == true || e['falloFinal'] == true) {
-        final mensaje = ultimoError ?? 'La descarga se detuvo. Se reintentará sola.';
+        final mensaje =
+            ultimoError ?? 'La descarga se detuvo. Se reintentará sola.';
         throw StateError(mensaje);
       }
       final b = (e['bytes'] as num?)?.toInt() ?? 0;

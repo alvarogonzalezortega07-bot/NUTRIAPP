@@ -15,7 +15,9 @@ class AlmacenInstantaneasCifrado implements AlmacenInstantaneas {
 
   @override
   Future<List<Instantanea>> indice() async {
-    final b = await almacen.leerBinarioDe(await almacen.archivoEn(_carpeta, 'indice.bin'));
+    final b = await almacen.leerBinarioDe(
+      await almacen.archivoEn(_carpeta, 'indice.bin'),
+    );
     if (b == null) return [];
     return [
       for (final j in (jsonDecode(utf8.decode(b)) as List<Object?>))
@@ -24,19 +26,27 @@ class AlmacenInstantaneasCifrado implements AlmacenInstantaneas {
   }
 
   @override
-  Future<void> guardarIndice(List<Instantanea> lista) async => almacen.escribirBinarioEn(
-      await almacen.archivoEn(_carpeta, 'indice.bin'),
-      Uint8List.fromList(utf8.encode(jsonEncode([for (final i in lista) i.aJson()]))));
+  Future<void> guardarIndice(List<Instantanea> lista) async =>
+      almacen.escribirBinarioEn(
+        await almacen.archivoEn(_carpeta, 'indice.bin'),
+        Uint8List.fromList(
+          utf8.encode(jsonEncode([for (final i in lista) i.aJson()])),
+        ),
+      );
 
   @override
   Future<void> crear(String id, Uint8List contenido) async {
     final f = await almacen.archivoEn(_carpeta, '$id.bin');
-    if (await f.exists()) throw StateError('La instantánea $id ya existe y no se puede sobrescribir.');
+    if (await f.exists())
+      throw StateError(
+        'La instantánea $id ya existe y no se puede sobrescribir.',
+      );
     await almacen.escribirBinarioEn(f, contenido);
   }
 
   @override
-  Future<Uint8List?> leer(String id) async => almacen.leerBinarioDe(await almacen.archivoEn(_carpeta, '$id.bin'));
+  Future<Uint8List?> leer(String id) async =>
+      almacen.leerBinarioDe(await almacen.archivoEn(_carpeta, '$id.bin'));
 
   @override
   Future<void> retirar(String id) async {

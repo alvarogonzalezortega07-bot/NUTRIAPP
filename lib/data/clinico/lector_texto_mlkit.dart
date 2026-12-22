@@ -17,7 +17,9 @@ class LectorTextoMlKit implements LectorTexto {
 
   @override
   Future<String> leer(Uint8List imagen) async {
-    final r = _reconocedor ??= TextRecognizer(script: TextRecognitionScript.latin);
+    final r = _reconocedor ??= TextRecognizer(
+      script: TextRecognitionScript.latin,
+    );
     final dir = await getTemporaryDirectory();
     final f = File('${dir.path}${Platform.pathSeparator}ocr_${_n++}.png');
     await f.writeAsBytes(imagen, flush: true);

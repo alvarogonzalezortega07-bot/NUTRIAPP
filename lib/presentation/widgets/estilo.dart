@@ -18,11 +18,17 @@ const Color azulNoche = Color(0xFF071A3A);
 /// reconstruye al cambiarlas.
 PreferenciasVisuales estiloActual = const PreferenciasVisuales();
 
-double get _brillo => estiloActual.resplandor ? 0.35 + 0.65 * estiloActual.intensidad : 0.0;
+double get _brillo =>
+    estiloActual.resplandor ? 0.35 + 0.65 * estiloActual.intensidad : 0.0;
 
 /// Marca: hojas, «NUTRIAPP», línea de pulso con «IA» y lema opcional.
 class LogoNutriapp extends StatelessWidget {
-  const LogoNutriapp({super.key, this.escala = 1, this.lema = false, this.sobreOscuro = true});
+  const LogoNutriapp({
+    super.key,
+    this.escala = 1,
+    this.lema = false,
+    this.sobreOscuro = true,
+  });
 
   final double escala;
   final bool lema;
@@ -47,34 +53,48 @@ class LogoNutriapp extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('NUTRI',
-                      style: TextStyle(
-                        fontSize: 26 * e,
-                        height: 1,
-                        fontWeight: FontWeight.w900,
-                        fontStyle: FontStyle.italic,
-                        color: colorNutri,
-                        letterSpacing: 0.5,
-                        shadows: [
-                          Shadow(color: neonCian.withValues(alpha: sobreOscuro ? 0.7 : 0.25), blurRadius: 10),
-                        ],
-                      )),
+                  Text(
+                    'NUTRI',
+                    style: TextStyle(
+                      fontSize: 26 * e,
+                      height: 1,
+                      fontWeight: FontWeight.w900,
+                      fontStyle: FontStyle.italic,
+                      color: colorNutri,
+                      letterSpacing: 0.5,
+                      shadows: [
+                        Shadow(
+                          color: neonCian.withValues(
+                            alpha: sobreOscuro ? 0.7 : 0.25,
+                          ),
+                          blurRadius: 10,
+                        ),
+                      ],
+                    ),
+                  ),
                   ShaderMask(
                     shaderCallback: (r) => const LinearGradient(
                       colors: [Color(0xFFC8FF4A), Color(0xFF2FD04A)],
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                     ).createShader(r),
-                    child: Text('APP',
-                        style: TextStyle(
-                          fontSize: 26 * e,
-                          height: 1,
-                          fontWeight: FontWeight.w900,
-                          fontStyle: FontStyle.italic,
-                          color: Colors.white,
-                          letterSpacing: 0.5,
-                          shadows: [Shadow(color: neonVerde.withValues(alpha: 0.6), blurRadius: 10)],
-                        )),
+                    child: Text(
+                      'APP',
+                      style: TextStyle(
+                        fontSize: 26 * e,
+                        height: 1,
+                        fontWeight: FontWeight.w900,
+                        fontStyle: FontStyle.italic,
+                        color: Colors.white,
+                        letterSpacing: 0.5,
+                        shadows: [
+                          Shadow(
+                            color: neonVerde.withValues(alpha: 0.6),
+                            blurRadius: 10,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -83,34 +103,54 @@ class LogoNutriapp extends StatelessWidget {
             Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                CustomPaint(size: Size(44 * e, 12 * e), painter: const _Pulso()),
+                CustomPaint(
+                  size: Size(44 * e, 12 * e),
+                  painter: const _Pulso(),
+                ),
                 Container(
                   margin: EdgeInsets.symmetric(horizontal: 4 * e),
-                  padding: EdgeInsets.symmetric(horizontal: 6 * e, vertical: 1 * e),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 6 * e,
+                    vertical: 1 * e,
+                  ),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(5 * e),
                     border: Border.all(color: neonCian, width: 1.2),
-                    color: azulNoche.withValues(alpha: sobreOscuro ? 0.5 : 0.85),
+                    color: azulNoche.withValues(
+                      alpha: sobreOscuro ? 0.5 : 0.85,
+                    ),
                   ),
-                  child: Text('IA',
-                      style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 10 * e,
-                          letterSpacing: 0.6)),
+                  child: Text(
+                    'IA',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 10 * e,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
                 ),
                 Transform.flip(
-                    flipX: true,
-                    child: CustomPaint(size: Size(44 * e, 12 * e), painter: const _Pulso())),
+                  flipX: true,
+                  child: CustomPaint(
+                    size: Size(44 * e, 12 * e),
+                    painter: const _Pulso(),
+                  ),
+                ),
               ],
             ),
             if (lema) ...[
               SizedBox(height: 4 * e),
-              Text('Nutrición Inteligente y Personalizada',
-                  style: TextStyle(
-                      color: sobreOscuro ? Colors.white.withValues(alpha: 0.9) : const Color(0xFF28536A),
-                      fontSize: 11 * e,
-                      fontWeight: FontWeight.w600)),
+              Text(
+                'Nutrición Inteligente y Personalizada',
+                style: TextStyle(
+                  color: sobreOscuro
+                      ? Colors.white.withValues(alpha: 0.9)
+                      : const Color(0xFF28536A),
+                  fontSize: 11 * e,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ],
         ),
@@ -133,13 +173,14 @@ class _Hojas extends CustomPainter {
         ..quadraticBezierTo(l * 0.45, -l * 0.5, 0, -l)
         ..quadraticBezierTo(-l * 0.45, -l * 0.5, 0, 0);
       canvas.drawPath(
-          p,
-          Paint()
-            ..shader = const LinearGradient(
-                    colors: [Color(0xFFD4FF5A), Color(0xFF27B83A)],
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter)
-                .createShader(Rect.fromLTWH(-l, -l, 2 * l, l)));
+        p,
+        Paint()
+          ..shader = const LinearGradient(
+            colors: [Color(0xFFD4FF5A), Color(0xFF27B83A)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ).createShader(Rect.fromLTWH(-l, -l, 2 * l, l)),
+      );
       canvas.restore();
     }
 
@@ -168,14 +209,16 @@ class _Pulso extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
       ..color = neonVerde;
-    canvas.drawPath(p, paint..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5));
+    canvas.drawPath(
+      p,
+      paint..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+    );
     canvas.drawPath(p, paint..maskFilter = null);
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
-
 
 /// Pulsador cuadrado de cristal con borde de neón (Inicio, avisos, ajustes…).
 class BotonNeon extends StatelessWidget {
@@ -230,10 +273,19 @@ class BotonNeon extends StatelessWidget {
                           : [Colors.white, const Color(0xFFE6F1FB)],
                     ),
                     border: Border.all(color: color, width: 1.6),
-                    boxShadow: [BoxShadow(color: color.withValues(alpha: 0.6 * _brillo), blurRadius: 10)],
+                    boxShadow: [
+                      BoxShadow(
+                        color: color.withValues(alpha: 0.6 * _brillo),
+                        blurRadius: 10,
+                      ),
+                    ],
                   ),
-                  child: Icon(icono, color: sobreOscuro ? Colors.white : const Color(0xFF092A43), size: tam * 0.52,
-                      shadows: [Shadow(color: color, blurRadius: 8)]),
+                  child: Icon(
+                    icono,
+                    color: sobreOscuro ? Colors.white : const Color(0xFF092A43),
+                    size: tam * 0.52,
+                    shadows: [Shadow(color: color, blurRadius: 8)],
+                  ),
                 ),
                 if (punto)
                   Positioned(
@@ -246,7 +298,9 @@ class BotonNeon extends StatelessWidget {
                         shape: BoxShape.circle,
                         color: const Color(0xFFFF2D3D),
                         border: Border.all(color: Colors.white, width: 1.5),
-                        boxShadow: const [BoxShadow(color: Color(0xAAFF2D3D), blurRadius: 6)],
+                        boxShadow: const [
+                          BoxShadow(color: Color(0xAAFF2D3D), blurRadius: 6),
+                        ],
                       ),
                     ),
                   ),
@@ -289,9 +343,19 @@ class CarpetaNeon extends StatelessWidget {
         onTap: alPulsar,
         behavior: HitTestBehavior.opaque,
         child: CustomPaint(
-          painter: _PintorCarpeta(carpeta.colorClaro, carpeta.colorOscuro, destacada, _brillo),
+          painter: _PintorCarpeta(
+            carpeta.colorClaro,
+            carpeta.colorOscuro,
+            destacada,
+            _brillo,
+          ),
           child: Padding(
-            padding: EdgeInsets.fromLTRB(8, destacada ? 24 : 20, 8, destacada ? 10 : 8),
+            padding: EdgeInsets.fromLTRB(
+              8,
+              destacada ? 24 : 20,
+              8,
+              destacada ? 10 : 8,
+            ),
             child: Column(
               children: [
                 Expanded(
@@ -320,9 +384,14 @@ class CarpetaNeon extends StatelessWidget {
                         fontSize: destacada ? 22 : 13.5,
                         height: 1.05,
                         fontWeight: FontWeight.w900,
-                        fontStyle: destacada ? FontStyle.italic : FontStyle.normal,
+                        fontStyle:
+                            destacada ? FontStyle.italic : FontStyle.normal,
                         shadows: const [
-                          Shadow(color: Color(0xAA000000), blurRadius: 4, offset: Offset(0, 1.5)),
+                          Shadow(
+                            color: Color(0xAA000000),
+                            blurRadius: 4,
+                            offset: Offset(0, 1.5),
+                          ),
                         ],
                       ),
                     ),
@@ -357,7 +426,12 @@ class _PintorCarpeta extends CustomPainter {
       ..lineTo(s.width * 0.08, r * 0.6)
       ..quadraticBezierTo(s.width * 0.08, 0, s.width * 0.08 + r * 0.6, 0)
       ..lineTo(s.width * 0.08 + anchoPest - pest, 0)
-      ..quadraticBezierTo(s.width * 0.08 + anchoPest - pest * 0.3, 0, s.width * 0.08 + anchoPest, pest)
+      ..quadraticBezierTo(
+        s.width * 0.08 + anchoPest - pest * 0.3,
+        0,
+        s.width * 0.08 + anchoPest,
+        pest,
+      )
       ..lineTo(s.width - r, pest)
       ..quadraticBezierTo(s.width, pest, s.width, pest + r)
       ..lineTo(s.width, s.height - r)
@@ -373,61 +447,75 @@ class _PintorCarpeta extends CustomPainter {
     final r = Offset.zero & s;
     // Sombra proyectada bajo la carpeta: parece flotar sobre el fondo.
     canvas.drawOval(
-        Rect.fromCenter(center: Offset(s.width / 2, s.height + 7), width: s.width * 0.86, height: 14),
-        Paint()
-          ..color = const Color(0x99000814)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
+      Rect.fromCenter(
+        center: Offset(s.width / 2, s.height + 7),
+        width: s.width * 0.86,
+        height: 14,
+      ),
+      Paint()
+        ..color = const Color(0x99000814)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+    );
     canvas.drawPath(
-        forma.shift(const Offset(0, 8)),
-        Paint()
-          ..color = const Color(0x8C000814)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10));
+      forma.shift(const Offset(0, 8)),
+      Paint()
+        ..color = const Color(0x8C000814)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+    );
     // Resplandor exterior (según Ajustes → intensidad de efectos).
     if (brillo > 0) {
       canvas.drawPath(
-          forma,
-          Paint()
-            ..color = claro.withValues(alpha: (destacada ? 0.85 : 0.65) * brillo)
-            ..maskFilter = MaskFilter.blur(BlurStyle.outer, destacada ? 14 : 9));
+        forma,
+        Paint()
+          ..color = claro.withValues(alpha: (destacada ? 0.85 : 0.65) * brillo)
+          ..maskFilter = MaskFilter.blur(BlurStyle.outer, destacada ? 14 : 9),
+      );
     }
     // Cristal del color de la carpeta.
     canvas.drawPath(
-        forma,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color.lerp(claro, Colors.white, 0.22)!,
-              claro,
-              oscuro,
-            ],
-            stops: const [0, 0.4, 1],
-          ).createShader(r));
+      forma,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color.lerp(claro, Colors.white, 0.22)!, claro, oscuro],
+          stops: const [0, 0.4, 1],
+        ).createShader(r),
+    );
     // Brillo superior (efecto cristal).
     canvas.save();
     canvas.clipPath(forma);
     canvas.drawRect(
-        Rect.fromLTWH(0, 0, s.width, s.height * 0.45),
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.white.withValues(alpha: 0.35), Colors.white.withValues(alpha: 0)],
-          ).createShader(Rect.fromLTWH(0, 0, s.width, s.height * 0.45)));
+      Rect.fromLTWH(0, 0, s.width, s.height * 0.45),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: 0.35),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, s.width, s.height * 0.45)),
+    );
     canvas.restore();
     // Borde de neón.
     final borde = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = destacada ? 2.8 : 2.2
       ..color = Color.lerp(claro, Colors.white, 0.55)!;
-    canvas.drawPath(forma, borde..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3));
+    canvas.drawPath(
+      forma,
+      borde..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+    );
     canvas.drawPath(forma, borde..maskFilter = null);
   }
 
   @override
   bool shouldRepaint(covariant _PintorCarpeta o) =>
-      o.claro != claro || o.oscuro != oscuro || o.destacada != destacada || o.brillo != brillo;
+      o.claro != claro ||
+      o.oscuro != oscuro ||
+      o.destacada != destacada ||
+      o.brillo != brillo;
 }
 
 /// Holograma «IA» sobre su pedestal: abre el analizador de alimentos.
@@ -446,50 +534,70 @@ class PedestalIa extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: CustomPaint(
           painter: const _PintorPedestal(),
-          child: Stack(children: [
-            const Align(
-              alignment: Alignment.bottomCenter,
-              child: ExcludeSemantics(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text('ANALIZAR ALIMENTOS',
+          child: Stack(
+            children: [
+              const Align(
+                alignment: Alignment.bottomCenter,
+                child: ExcludeSemantics(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'ANALIZAR ALIMENTOS',
                       style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 10,
-                          letterSpacing: 1,
-                          fontWeight: FontWeight.w900,
-                          shadows: [Shadow(color: neonCian, blurRadius: 6)])),
+                        color: Colors.white,
+                        fontSize: 10,
+                        letterSpacing: 1,
+                        fontWeight: FontWeight.w900,
+                        shadows: [Shadow(color: neonCian, blurRadius: 6)],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            Align(
-            alignment: const Alignment(0, -0.35),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                color: const Color(0xCC0A2A5E),
-                border: Border.all(color: neonCian, width: 1.6),
-                boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.7), blurRadius: 14)],
-              ),
-              child: const ExcludeSemantics(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.memory_rounded, color: Colors.white, size: 18),
-                    SizedBox(width: 4),
-                    Text('IA',
-                        style: TextStyle(
+              Align(
+                alignment: const Alignment(0, -0.35),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    color: const Color(0xCC0A2A5E),
+                    border: Border.all(color: neonCian, width: 1.6),
+                    boxShadow: [
+                      BoxShadow(
+                        color: neonCian.withValues(alpha: 0.7),
+                        blurRadius: 14,
+                      ),
+                    ],
+                  ),
+                  child: const ExcludeSemantics(
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.memory_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          'IA',
+                          style: TextStyle(
                             color: Colors.white,
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
-                            shadows: [Shadow(color: neonCian, blurRadius: 8)])),
-                  ],
+                            shadows: [Shadow(color: neonCian, blurRadius: 8)],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-            ),
+            ],
           ),
-          ]),
         ),
       ),
     );
@@ -505,48 +613,66 @@ class _PintorPedestal extends CustomPainter {
     final base = s.height * 0.78;
     // Haz de luz vertical.
     canvas.drawRect(
-        Rect.fromLTRB(cx - s.width * 0.18, 0, cx + s.width * 0.18, base),
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            colors: [neonCian.withValues(alpha: 0.28), neonCian.withValues(alpha: 0)],
-          ).createShader(Rect.fromLTRB(0, 0, s.width, base)));
+      Rect.fromLTRB(cx - s.width * 0.18, 0, cx + s.width * 0.18, base),
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [
+            neonCian.withValues(alpha: 0.28),
+            neonCian.withValues(alpha: 0),
+          ],
+        ).createShader(Rect.fromLTRB(0, 0, s.width, base)),
+    );
     // Disco del pedestal.
-    final disco = Rect.fromCenter(center: Offset(cx, base), width: s.width * 0.82, height: s.height * 0.22);
+    final disco = Rect.fromCenter(
+      center: Offset(cx, base),
+      width: s.width * 0.82,
+      height: s.height * 0.22,
+    );
     canvas.drawOval(
-        disco.shift(const Offset(0, 6)),
-        Paint()
-          ..shader = const LinearGradient(colors: [Color(0xFF5A6E8C), Color(0xFFDCE8F5), Color(0xFF5A6E8C)])
-              .createShader(disco));
+      disco.shift(const Offset(0, 6)),
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFF5A6E8C), Color(0xFFDCE8F5), Color(0xFF5A6E8C)],
+        ).createShader(disco),
+    );
     canvas.drawOval(disco, Paint()..color = const Color(0xFF0B2350));
     final anillo = Paint()
       ..style = PaintingStyle.stroke
       ..color = neonCian
       ..strokeWidth = 2;
-    canvas.drawOval(disco, anillo..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    canvas.drawOval(
+      disco,
+      anillo..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
+    );
     canvas.drawOval(disco, anillo..maskFilter = null);
     canvas.drawOval(
-        disco.deflate(disco.height * 0.18),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..color = neonCian.withValues(alpha: 0.6)
-          ..strokeWidth = 1.2);
+      disco.deflate(disco.height * 0.18),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = neonCian.withValues(alpha: 0.6)
+        ..strokeWidth = 1.2,
+    );
     // Anillo flotante.
-    final flotante = Rect.fromCenter(center: Offset(cx, s.height * 0.32), width: s.width * 0.9, height: s.height * 0.16);
+    final flotante = Rect.fromCenter(
+      center: Offset(cx, s.height * 0.32),
+      width: s.width * 0.9,
+      height: s.height * 0.16,
+    );
     canvas.drawOval(
-        flotante,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..color = neonCian.withValues(alpha: 0.55)
-          ..strokeWidth = 1.4
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2));
+      flotante,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = neonCian.withValues(alpha: 0.55)
+        ..strokeWidth = 1.4
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2),
+    );
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
-
 
 /// Panel de cristal claro de los interiores, con título en su color.
 class PanelConfort extends StatelessWidget {
@@ -586,17 +712,25 @@ class PanelConfort extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
-                      child: Text(titulo.toUpperCase(),
-                          style: const TextStyle(
-                              fontFamily: 'Montserrat',
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14.5,
-                              letterSpacing: 0.2,
-                              color: Color(0xFF092A43))),
+                      child: Text(
+                        titulo.toUpperCase(),
+                        style: const TextStyle(
+                          fontFamily: 'Montserrat',
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                          letterSpacing: 0.2,
+                          color: Color(0xFF092A43),
+                        ),
+                      ),
                     ),
                     if (subtitulo != null)
-                      Text(subtitulo!,
-                          style: const TextStyle(fontSize: 11.5, color: Color(0xFF28536A))),
+                      Text(
+                        subtitulo!,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          color: Color(0xFF28536A),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -629,17 +763,29 @@ BoxDecoration decoracionPanel({double radio = 20}) {
               const Color(0xFF9AD8EC).withValues(alpha: 0.93),
             ],
     ),
-    border: Border.all(color: noche ? const Color(0x5529E8FF) : const Color(0xFFE9FCFF), width: 1.6),
+    border: Border.all(
+      color: noche ? const Color(0x5529E8FF) : const Color(0xFFE9FCFF),
+      width: 1.6,
+    ),
     boxShadow: [
-      BoxShadow(color: const Color(0xFF17DFFF).withValues(alpha: 0.55 * (estiloActual.resplandor ? 1 : 0.4)), blurRadius: 16),
-      const BoxShadow(color: Color(0x66021422), blurRadius: 10, offset: Offset(0, 5)),
+      BoxShadow(
+        color: const Color(0xFF17DFFF)
+            .withValues(alpha: 0.55 * (estiloActual.resplandor ? 1 : 0.4)),
+        blurRadius: 16,
+      ),
+      const BoxShadow(
+        color: Color(0x66021422),
+        blurRadius: 10,
+        offset: Offset(0, 5),
+      ),
     ],
   );
 }
 
 /// Cristal claro de fichas, filas y botones dentro de los paneles (las
 /// «píldoras» del diseño).
-BoxDecoration decoracionCristal(Color color, {double radio = 20}) => BoxDecoration(
+BoxDecoration decoracionCristal(Color color, {double radio = 20}) =>
+    BoxDecoration(
       borderRadius: BorderRadius.circular(radio),
       gradient: LinearGradient(
         begin: Alignment.topCenter,
@@ -649,12 +795,20 @@ BoxDecoration decoracionCristal(Color color, {double radio = 20}) => BoxDecorati
             : const [Color(0xFFF4FCFF), Color(0xFFD5EEF8)],
       ),
       border: Border.all(color: const Color(0xFF8CC8DA), width: 1),
-      boxShadow: const [BoxShadow(color: Color(0x140B2A5B), blurRadius: 4, offset: Offset(0, 2))],
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x140B2A5B),
+          blurRadius: 4,
+          offset: Offset(0, 2),
+        ),
+      ],
     );
 
 /// Píldora de valor (campo blanco con borde) como en el diseño.
 BoxDecoration decoracionValor() => BoxDecoration(
-      color: estiloActual.modo == ModoVisual.nocturno ? const Color(0xFF0E2042) : const Color(0xFFEFFBFF),
+      color: estiloActual.modo == ModoVisual.nocturno
+          ? const Color(0xFF0E2042)
+          : const Color(0xFFEFFBFF),
       borderRadius: BorderRadius.circular(10),
       border: Border.all(color: const Color(0xFF8CC8DA)),
     );
@@ -694,16 +848,24 @@ class FichaDato extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(children: [
-            IconoTono(icono, tam: 19),
-            const SizedBox(width: 5),
-            Expanded(
-              child: Text(etiqueta,
+          Row(
+            children: [
+              IconoTono(icono, tam: 19),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  etiqueta,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF2B3F5C))),
-            ),
-          ]),
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF2B3F5C),
+                  ),
+                ),
+              ),
+            ],
+          ),
           const SizedBox(height: 5),
           Container(
             width: double.infinity,
@@ -712,28 +874,54 @@ class FichaDato extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(valor,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: Color(0xFF092A43))),
+              child: Text(
+                valor,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF092A43),
+                ),
+              ),
             ),
           ),
           if (valor == sinDatos && alCompletar != null)
             TextButton.icon(
               onPressed: alCompletar,
               style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  minimumSize: const Size(48, 48),
-                  tapTargetSize: MaterialTapTargetSize.padded),
-              icon: Icon(Icons.add_circle_outline_rounded, size: 16, color: color),
-              label: Text('Añadir', style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12)),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                minimumSize: const Size(48, 48),
+                tapTargetSize: MaterialTapTargetSize.padded,
+              ),
+              icon: Icon(
+                Icons.add_circle_outline_rounded,
+                size: 16,
+                color: color,
+              ),
+              label: Text(
+                'Añadir',
+                style: TextStyle(
+                  color: color,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 12,
+                ),
+              ),
             ),
           if (estado != null) ...[
             const SizedBox(height: 4),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
               decoration: BoxDecoration(
-                  color: colorEstado ?? color, borderRadius: BorderRadius.circular(20)),
-              child: Text(estado!,
-                  style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
+                color: colorEstado ?? color,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                estado!,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
             ),
           ],
         ],
@@ -782,7 +970,9 @@ class _MenuApartadoState extends State<MenuApartado> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _mostrarActiva(animar: false));
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _mostrarActiva(animar: false),
+    );
   }
 
   @override
@@ -794,8 +984,12 @@ class _MenuApartadoState extends State<MenuApartado> {
   void _mostrarActiva({bool animar = true}) {
     final c = _claves[widget.seleccion]?.currentContext;
     if (c == null || !mounted) return;
-    Scrollable.ensureVisible(c,
-        alignment: 0.3, duration: animar ? const Duration(milliseconds: 300) : Duration.zero, curve: Curves.easeOutCubic);
+    Scrollable.ensureVisible(
+      c,
+      alignment: 0.3,
+      duration: animar ? const Duration(milliseconds: 300) : Duration.zero,
+      curve: Curves.easeOutCubic,
+    );
   }
 
   @override
@@ -812,20 +1006,22 @@ class _MenuApartadoState extends State<MenuApartado> {
           controller: _scroll,
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.fromLTRB(12, 11, 28, 11),
-          child: Row(children: [
-            for (var i = 0; i < widget.opciones.length; i++) ...[
-              if (i > 0) const SizedBox(width: 10),
-              KeyedSubtree(
-                key: _claves.putIfAbsent(i, () => GlobalKey()),
-                child: _Pestana(
-                  icono: widget.opciones[i].$1,
-                  texto: widget.opciones[i].$2,
-                  activa: i == widget.seleccion,
-                  alPulsar: () => widget.alElegir(i),
+          child: Row(
+            children: [
+              for (var i = 0; i < widget.opciones.length; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                KeyedSubtree(
+                  key: _claves.putIfAbsent(i, () => GlobalKey()),
+                  child: _Pestana(
+                    icono: widget.opciones[i].$1,
+                    texto: widget.opciones[i].$2,
+                    activa: i == widget.seleccion,
+                    alPulsar: () => widget.alElegir(i),
+                  ),
                 ),
-              ),
+              ],
             ],
-          ]),
+          ),
         ),
       ),
     );
@@ -833,7 +1029,12 @@ class _MenuApartadoState extends State<MenuApartado> {
 }
 
 class _Pestana extends StatelessWidget {
-  const _Pestana({required this.icono, required this.texto, required this.activa, required this.alPulsar});
+  const _Pestana({
+    required this.icono,
+    required this.texto,
+    required this.activa,
+    required this.alPulsar,
+  });
 
   final IconData icono;
   final String texto;
@@ -856,19 +1057,40 @@ class _Pestana extends StatelessWidget {
               ? BoxDecoration(
                   borderRadius: radio,
                   gradient: const LinearGradient(
-                      begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF2370E0), Color(0xFF0A2C70)]),
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFF2370E0), Color(0xFF0A2C70)],
+                  ),
                   border: Border.all(color: neonCian, width: 2),
                   boxShadow: [
-                    BoxShadow(color: neonCian.withValues(alpha: 0.6), blurRadius: 14),
-                    const BoxShadow(color: Color(0xFF8CF3FF), spreadRadius: 1.2),
+                    BoxShadow(
+                      color: neonCian.withValues(alpha: 0.6),
+                      blurRadius: 14,
+                    ),
+                    const BoxShadow(
+                      color: Color(0xFF8CF3FF),
+                      spreadRadius: 1.2,
+                    ),
                   ],
                 )
               : BoxDecoration(
                   borderRadius: radio,
                   gradient: const LinearGradient(
-                      begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFF4FCFF), Color(0xFFCDEFFA)]),
-                  border: Border.all(color: const Color(0xFF7FD6EE), width: 1.3),
-                  boxShadow: const [BoxShadow(color: Color(0x33031522), blurRadius: 6, offset: Offset(0, 2))],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFFF4FCFF), Color(0xFFCDEFFA)],
+                  ),
+                  border: Border.all(
+                    color: const Color(0xFF7FD6EE),
+                    width: 1.3,
+                  ),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x33031522),
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
                 ),
           child: InkWell(
             borderRadius: radio,
@@ -877,22 +1099,28 @@ class _Pestana extends StatelessWidget {
             highlightColor: neonCian.withValues(alpha: 0.18),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 0, 20, 0),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                IconoColor(icono, tam: 38),
-                const SizedBox(width: 12),
-                MediaQuery.withClampedTextScaling(
-                  maxScaleFactor: 1.3,
-                  child: Text(texto,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconoColor(icono, tam: 38),
+                  const SizedBox(width: 12),
+                  MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.3,
+                    child: Text(
+                      texto,
                       maxLines: 1,
                       softWrap: false,
                       style: TextStyle(
-                          fontFamily: 'Montserrat',
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.2,
-                          color: activa ? Colors.white : const Color(0xFF092A43))),
-                ),
-              ]),
+                        fontFamily: 'Montserrat',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.2,
+                        color: activa ? Colors.white : const Color(0xFF092A43),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -909,15 +1137,19 @@ class RejillaFichas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, r) {
-      final columnas = r.maxWidth >= 560 ? 4 : 2;
-      final ancho = (r.maxWidth - (columnas - 1) * 8) / columnas;
-      return Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [for (final c in children) SizedBox(width: ancho, child: c)],
-      );
-    });
+    return LayoutBuilder(
+      builder: (context, r) {
+        final columnas = r.maxWidth >= 560 ? 4 : 2;
+        final ancho = (r.maxWidth - (columnas - 1) * 8) / columnas;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final c in children) SizedBox(width: ancho, child: c),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -948,58 +1180,88 @@ class DisposicionApartado extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, r) {
-      if (r.maxWidth < 760) {
-        return Column(children: [
-          MenuApartado(key: claveMenu, color: color, opciones: opciones, seleccion: seleccion, alElegir: alElegir),
-          Expanded(child: contenido),
-        ]);
-      }
-      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
-          width: r.maxWidth >= 1100 ? 270 : 240,
-          child: SingleChildScrollView(
-            key: claveMenu,
-            padding: const EdgeInsets.fromLTRB(14, 12, 6, 16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              // En móviles en horizontal (poco alto) se pliega la tarjeta
-              // ilustrada para dejar sitio al menú y al contenido.
-              if (imagen != null && MediaQuery.sizeOf(context).height >= 520) TarjetaHolograma(imagen: imagen!),
-              for (var i = 0; i < opciones.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Semantics(
-                    button: true,
-                    selected: i == seleccion,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () => alElegir(i),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        constraints: const BoxConstraints(minHeight: 52),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                        decoration: i == seleccion ? decoracionSeleccion(16) : decoracionCristal(color, radio: 16),
-                        child: Row(children: [
-                          IconoColor(opciones[i].$1, tam: 36),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(opciones[i].$2,
-                                style: TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 13.5,
-                                    color: i == seleccion ? Colors.white : const Color(0xFF092A43))),
+    return LayoutBuilder(
+      builder: (context, r) {
+        if (r.maxWidth < 760) {
+          return Column(
+            children: [
+              MenuApartado(
+                key: claveMenu,
+                color: color,
+                opciones: opciones,
+                seleccion: seleccion,
+                alElegir: alElegir,
+              ),
+              Expanded(child: contenido),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: r.maxWidth >= 1100 ? 270 : 240,
+              child: SingleChildScrollView(
+                key: claveMenu,
+                padding: const EdgeInsets.fromLTRB(14, 12, 6, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // En móviles en horizontal (poco alto) se pliega la tarjeta
+                    // ilustrada para dejar sitio al menú y al contenido.
+                    if (imagen != null &&
+                        MediaQuery.sizeOf(context).height >= 520)
+                      TarjetaHolograma(imagen: imagen!),
+                    for (var i = 0; i < opciones.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Semantics(
+                          button: true,
+                          selected: i == seleccion,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: () => alElegir(i),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              constraints: const BoxConstraints(minHeight: 52),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: i == seleccion
+                                  ? decoracionSeleccion(16)
+                                  : decoracionCristal(color, radio: 16),
+                              child: Row(
+                                children: [
+                                  IconoColor(opciones[i].$1, tam: 36),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Text(
+                                      opciones[i].$2,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 13.5,
+                                        color: i == seleccion
+                                            ? Colors.white
+                                            : const Color(0xFF092A43),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ]),
+                        ),
                       ),
-                    ),
-                  ),
+                  ],
                 ),
-            ]),
-          ),
-        ),
-        Expanded(child: contenido),
-      ]);
-    });
+              ),
+            ),
+            Expanded(child: contenido),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -1007,9 +1269,14 @@ class DisposicionApartado extends StatelessWidget {
 BoxDecoration decoracionSeleccion(double radio) => BoxDecoration(
       borderRadius: BorderRadius.circular(radio),
       gradient: const LinearGradient(
-          begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1E64D0), Color(0xFF0A2C70)]),
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: [Color(0xFF1E64D0), Color(0xFF0A2C70)],
+      ),
       border: Border.all(color: neonCian, width: 1.8),
-      boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.55), blurRadius: 12)],
+      boxShadow: [
+        BoxShadow(color: neonCian.withValues(alpha: 0.55), blurRadius: 12),
+      ],
     );
 
 /// Tarjeta oscura con la ilustración holográfica del apartado sobre una
@@ -1031,28 +1298,50 @@ class TarjetaHolograma extends StatelessWidget {
           radius: 0.9,
           colors: [Color(0xFF1C5FB8), Color(0xFF0A2558), Color(0xFF061736)],
         ),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 1.5),
-        boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.5), blurRadius: 14)],
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.85),
+          width: 1.5,
+        ),
+        boxShadow: [
+          BoxShadow(color: neonCian.withValues(alpha: 0.5), blurRadius: 14),
+        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(20),
-        child: Stack(alignment: Alignment.center, children: [
-          // Plataforma de luz.
-          Positioned(
-            bottom: alto * 0.07,
-            left: 22,
-            right: 22,
-            height: alto * 0.16,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: const BorderRadius.all(Radius.elliptical(200, 40)),
-                gradient: RadialGradient(colors: [neonCian.withValues(alpha: 0.85), neonCian.withValues(alpha: 0)]),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            // Plataforma de luz.
+            Positioned(
+              bottom: alto * 0.07,
+              left: 22,
+              right: 22,
+              height: alto * 0.16,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: const BorderRadius.all(
+                    Radius.elliptical(200, 40),
+                  ),
+                  gradient: RadialGradient(
+                    colors: [
+                      neonCian.withValues(alpha: 0.85),
+                      neonCian.withValues(alpha: 0),
+                    ],
+                  ),
+                ),
               ),
             ),
-          ),
-          // Imagen IA de la carpeta a toda la tarjeta.
-          Positioned.fill(child: Image.asset(imagen, cacheWidth: 900, fit: BoxFit.cover, excludeFromSemantics: true)),
-        ]),
+            // Imagen IA de la carpeta a toda la tarjeta.
+            Positioned.fill(
+              child: Image.asset(
+                imagen,
+                cacheWidth: 900,
+                fit: BoxFit.cover,
+                excludeFromSemantics: true,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1069,49 +1358,77 @@ class MarcoApartado extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, r) {
-      final panel = PanelInterior(carpeta: carpeta, child: child);
-      // Móvil, o móvil en horizontal (poco alto): solo el panel de contenido.
-      if (r.maxWidth < 760 || MediaQuery.sizeOf(context).height < 520) return panel;
-      final c = carpeta;
-      return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
-          width: r.maxWidth >= 1100 ? 270 : 240,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(14, 12, 6, 16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              TarjetaHolograma(imagen: 'assets/portada/esc_${c.name}.jpg'),
-              Container(
-                padding: const EdgeInsets.all(14),
-                decoration: decoracionPanel(radio: 18),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: decoracionSeleccion(14),
-                    child: Row(children: [
-                      Icon(c.icono, color: Colors.white, size: 22),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(c.etiquetaCorta.toUpperCase(),
+    return LayoutBuilder(
+      builder: (context, r) {
+        final panel = PanelInterior(carpeta: carpeta, child: child);
+        // Móvil, o móvil en horizontal (poco alto): solo el panel de contenido.
+        if (r.maxWidth < 760 || MediaQuery.sizeOf(context).height < 520)
+          return panel;
+        final c = carpeta;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: r.maxWidth >= 1100 ? 270 : 240,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(14, 12, 6, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TarjetaHolograma(
+                      imagen: 'assets/portada/esc_${c.name}.jpg',
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: decoracionPanel(radio: 18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            constraints: const BoxConstraints(minHeight: 48),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: decoracionSeleccion(14),
+                            child: Row(
+                              children: [
+                                Icon(c.icono, color: Colors.white, size: 22),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    c.etiquetaCorta.toUpperCase(),
+                                    style: const TextStyle(
+                                      fontFamily: 'Montserrat',
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            c.descripcion,
                             style: const TextStyle(
-                                fontFamily: 'Montserrat',
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                                color: Colors.white)),
+                              fontSize: 13,
+                              color: Color(0xFF28536A),
+                            ),
+                          ),
+                        ],
                       ),
-                    ]),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(c.descripcion, style: const TextStyle(fontSize: 13, color: Color(0xFF28536A))),
-                ]),
+                    ),
+                  ],
+                ),
               ),
-            ]),
-          ),
-        ),
-        Expanded(child: panel),
-      ]);
-    });
+            ),
+            Expanded(child: panel),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -1149,40 +1466,59 @@ class PanelInterior extends StatelessWidget {
       decoration: decoracionPanel(radio: 22),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(21),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
-            child: Row(children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(10),
-                  gradient: const LinearGradient(
-                      begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF2A78E4), Color(0xFF0A2F73)]),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: 1.2),
-                  boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.45), blurRadius: 8)],
-                ),
-                child: Icon(carpeta.icono, color: Colors.white, size: 18),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(tituloDe(carpeta).toUpperCase(),
-                      style: const TextStyle(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+              child: Row(
+                children: [
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [Color(0xFF2A78E4), Color(0xFF0A2F73)],
+                      ),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        width: 1.2,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: neonCian.withValues(alpha: 0.45),
+                          blurRadius: 8,
+                        ),
+                      ],
+                    ),
+                    child: Icon(carpeta.icono, color: Colors.white, size: 18),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        tituloDe(carpeta).toUpperCase(),
+                        style: const TextStyle(
                           fontFamily: 'Montserrat',
                           fontWeight: FontWeight.w800,
                           fontSize: 14.5,
                           letterSpacing: 0.2,
-                          color: Color(0xFF092A43))),
-                ),
+                          color: Color(0xFF092A43),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-            ]),
-          ),
-          Container(height: 1.2, color: const Color(0xFF7FD4EA)),
-          Expanded(child: child),
-        ]),
+            ),
+            Container(height: 1.2, color: const Color(0xFF7FD4EA)),
+            Expanded(child: child),
+          ],
+        ),
       ),
     );
   }
@@ -1192,7 +1528,13 @@ class PanelInterior extends StatelessWidget {
 /// izquierda y el control (campo, desplegable o interruptor) a la derecha.
 /// En pantallas estrechas el control pasa debajo de la etiqueta.
 class FilaAjuste extends StatelessWidget {
-  const FilaAjuste({super.key, required this.icono, required this.etiqueta, required this.control, this.nota});
+  const FilaAjuste({
+    super.key,
+    required this.icono,
+    required this.etiqueta,
+    required this.control,
+    this.nota,
+  });
 
   final IconData icono;
   final String etiqueta;
@@ -1201,40 +1543,68 @@ class FilaAjuste extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final titulo = Row(mainAxisSize: MainAxisSize.min, children: [
-      IconoTono(icono, tam: 24),
-      const SizedBox(width: 10),
-      Flexible(
-        child: Text(etiqueta,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: Color(0xFF092A43))),
-      ),
-    ]);
+    final titulo = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconoTono(icono, tam: 24),
+        const SizedBox(width: 10),
+        Flexible(
+          child: Text(
+            etiqueta,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 14,
+              color: Color(0xFF092A43),
+            ),
+          ),
+        ),
+      ],
+    );
     return Container(
       margin: const EdgeInsets.only(bottom: 7),
       padding: const EdgeInsets.fromLTRB(12, 6, 8, 6),
       constraints: const BoxConstraints(minHeight: 52),
       decoration: decoracionCristal(neonCian, radio: 14),
-      child: LayoutBuilder(builder: (context, r) {
-        final ancha = r.maxWidth >= 430;
-        final cuerpo = ancha
-            ? Row(children: [
-                Expanded(flex: 4, child: titulo),
-                const SizedBox(width: 8),
-                Expanded(flex: 6, child: control),
-              ])
-            : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                Padding(padding: const EdgeInsets.only(top: 4, bottom: 6), child: titulo),
-                control,
-              ]);
-        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          cuerpo,
-          if (nota != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(nota!, style: const TextStyle(fontSize: 11, color: Color(0xFF28536A))),
-            ),
-        ]);
-      }),
+      child: LayoutBuilder(
+        builder: (context, r) {
+          final ancha = r.maxWidth >= 430;
+          final cuerpo = ancha
+              ? Row(
+                  children: [
+                    Expanded(flex: 4, child: titulo),
+                    const SizedBox(width: 8),
+                    Expanded(flex: 6, child: control),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4, bottom: 6),
+                      child: titulo,
+                    ),
+                    control,
+                  ],
+                );
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              cuerpo,
+              if (nota != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(
+                    nota!,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF28536A),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -1246,4 +1616,3 @@ Widget pildora(Widget hijo) => Container(
       decoration: decoracionCristal(neonCian, radio: 14),
       child: hijo,
     );
-

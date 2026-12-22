@@ -1,6 +1,7 @@
 // Apoyo común de pruebas (pruebas de widgets y capturas visuales).
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -41,8 +42,11 @@ DateTime noviembre2026() => DateTime(2026, 11, 26);
 
 /// IA local simulada: responde a cada folio con el JSON indicado.
 class MotorIaFalso implements MotorAnalisis {
-  MotorIaFalso({this.lista = true, List<String>? respuestas, this.narrativa = 'Resumen de prueba 🌟'})
-      : respuestas = respuestas ?? [];
+  MotorIaFalso({
+    this.lista = true,
+    List<String>? respuestas,
+    this.narrativa = 'Resumen de prueba 🌟',
+  }) : respuestas = respuestas ?? [];
 
   bool lista;
   final List<String> respuestas;
@@ -51,8 +55,11 @@ class MotorIaFalso implements MotorAnalisis {
   final List<String> textos = [];
 
   @override
-  Future<InfoIa> info() async =>
-      InfoIa(lista ? EstadoIa.lista : EstadoIa.noInstalada, modelo: 'Gemma 4 E4B', tamanoGb: 3.66);
+  Future<InfoIa> info() async => InfoIa(
+        lista ? EstadoIa.lista : EstadoIa.noInstalada,
+        modelo: 'Gemma 4 E4B',
+        tamanoGb: 3.66,
+      );
 
   @override
   Stream<int> instalar() async* {
@@ -94,10 +101,15 @@ class MotorIaFalso implements MotorAnalisis {
 class ConversorFalso implements ConversorDocumentos {
   @override
   Future<DocumentoAbierto> abrir(String nombre, Uint8List bytes) async {
-    if (nombre.endsWith('.exe')) throw const FormatoNoCompatible('Formato no compatible.');
-    final n = int.tryParse(RegExp(r'_(\d+)\.').firstMatch(nombre)?.group(1) ?? '1') ?? 1;
-    return DocumentoEnMemoria(
-        [for (var i = 0; i < n; i++) PaginaDocumento.imagen(Uint8List.fromList([i]))]);
+    if (nombre.endsWith('.exe'))
+      throw const FormatoNoCompatible('Formato no compatible.');
+    final n =
+        int.tryParse(RegExp(r'_(\d+)\.').firstMatch(nombre)?.group(1) ?? '1') ??
+            1;
+    return DocumentoEnMemoria([
+      for (var i = 0; i < n; i++)
+        PaginaDocumento.imagen(Uint8List.fromList([i])),
+    ]);
   }
 }
 
@@ -111,21 +123,28 @@ class SelectorFalso implements SelectorDocumentos {
   }
 }
 
-ServicioClinico clinicoPrueba({MotorAnalisis? ia, SelectorDocumentos? selector, RepositorioClinico? repo}) =>
+ServicioClinico clinicoPrueba({
+  MotorAnalisis? ia,
+  SelectorDocumentos? selector,
+  RepositorioClinico? repo,
+}) =>
     ServicioClinico(
-        repositorio: repo ?? RepositorioClinicoMemoria(),
-        conversor: ConversorFalso(),
-        ia: ia ?? MotorIaFalso(),
-        selector: selector ?? SelectorFalso(),
-        reloj: noviembre2026);
+      repositorio: repo ?? RepositorioClinicoMemoria(),
+      conversor: ConversorFalso(),
+      ia: ia ?? MotorIaFalso(),
+      selector: selector ?? SelectorFalso(),
+      reloj: noviembre2026,
+    );
 
-final BaseAlimentos basePrueba = BaseAlimentos.deJson(jsonDecode(
-        File('assets/alimentos/alimentos_usda.json').readAsStringSync())
-    as Map<String, Object?>);
+final BaseAlimentos basePrueba = BaseAlimentos.deJson(
+  jsonDecode(File('assets/alimentos/alimentos_usda.json').readAsStringSync())
+      as Map<String, Object?>,
+);
 
-final BaseCompleta baseCompletaPrueba = BaseCompleta.deJson(jsonDecode(
-        File('assets/alimentos/base_completa.json').readAsStringSync())
-    as Map<String, Object?>);
+final BaseCompleta baseCompletaPrueba = BaseCompleta.deJson(
+  jsonDecode(File('assets/alimentos/base_completa.json').readAsStringSync())
+      as Map<String, Object?>,
+);
 
 class ExportadorFalso implements ExportadorPdf {
   final List<(String, List<int>)> vistos = [];
@@ -140,9 +159,15 @@ class ExportadorFalso implements ExportadorPdf {
       compartidos.add((nombre, bytes));
 }
 
-ServicioDietas servicioDietasPrueba(RepositorioPerfil perfiles, RepositorioPlanes planes) =>
+ServicioDietas servicioDietasPrueba(
+  RepositorioPerfil perfiles,
+  RepositorioPlanes planes,
+) =>
     ServicioDietas(
-        perfiles: perfiles, planes: planes, cargarBase: () async => basePrueba);
+      perfiles: perfiles,
+      planes: planes,
+      cargarBase: () async => basePrueba,
+    );
 
 /// Canal de copias en memoria: guarda lo exportado y entrega lo importado.
 class CanalCopiasFalso implements CanalCopias {
@@ -160,26 +185,35 @@ class CanalCopiasFalso implements CanalCopias {
 /// Iteraciones reducidas solo en pruebas (el formato las registra).
 ServicioCopias copiasPrueba(AlmacenDocumentos almacen, CanalCopias canal) =>
     ServicioCopias(
-        almacen: almacen,
-        cifrador: const CifradorCopiasArgon2(memoriaKiB: 64, pasadas: 1, enAislado: false),
-        canal: canal,
-        reloj: noviembre2026);
+      almacen: almacen,
+      cifrador: const CifradorCopiasArgon2(
+        memoriaKiB: 64,
+        pasadas: 1,
+        enAislado: false,
+      ),
+      canal: canal,
+      reloj: noviembre2026,
+    );
 
-NutriApp appPrueba(
-    {RepositorioPerfil? perfil,
-    RepositorioPlanes? planes,
-    ExportadorPdf? exportador,
-    ServicioCopias? copias,
-    GestorClave? gestorClave,
-    ServicioClinico? clinico,
-    ServicioAjustes? ajustes,
-    ServicioSistema? sistema,
-    AgenteIa? agente,
-    ValueListenable<EstadoRed>? red,
-    ServicioCuenta? cuenta,
-    ServicioCopiaDrive? copiaDrive}) {
+NutriApp appPrueba({
+  RepositorioPerfil? perfil,
+  RepositorioPlanes? planes,
+  ExportadorPdf? exportador,
+  ServicioCopias? copias,
+  GestorClave? gestorClave,
+  ServicioClinico? clinico,
+  ServicioAjustes? ajustes,
+  ServicioSistema? sistema,
+  AgenteIa? agente,
+  ValueListenable<EstadoRed>? red,
+  ServicioCuenta? cuenta,
+  ServicioCopiaDrive? copiaDrive,
+}) {
   final perfiles = perfil ?? RepositorioPerfilMemoria();
-  final dietas = servicioDietasPrueba(perfiles, planes ?? RepositorioPlanesMemoria());
+  final dietas = servicioDietasPrueba(
+    perfiles,
+    planes ?? RepositorioPlanesMemoria(),
+  );
   final c = clinico ?? clinicoPrueba();
   dietas.clinico = c.perfil;
   // Igual que producción: la dieta ve todos los documentos, no solo el perfil.
@@ -190,27 +224,38 @@ NutriApp appPrueba(
       perfiles: perfiles,
       dietas: dietas,
       compra: ServicioCompra(
-          dietas: dietas, marcas: RepositorioMarcasCompraMemoria()),
+        dietas: dietas,
+        marcas: RepositorioMarcasCompraMemoria(),
+      ),
       informes: ServicioInformes(
-          renderizar: generarPdfPlan,
-          renderizarInforme: generarPdfInforme,
-          exportador: exportador ?? ExportadorFalso()),
+        renderizar: generarPdfPlan,
+        renderizarInforme: generarPdfInforme,
+        exportador: exportador ?? ExportadorFalso(),
+      ),
       copias: copias ??
           copiasPrueba(AlmacenDocumentosMemoria(), CanalCopiasFalso()),
       gestorClave: gestorClave ?? GestorClaveMemoria(),
       evolucion: ServicioEvolucion(
-          mediciones: RepositorioMedicionesMemoria(), perfiles: perfiles),
+        mediciones: RepositorioMedicionesMemoria(),
+        perfiles: perfiles,
+      ),
       hidratacion: ServicioHidratacion(
-          repositorio: RepositorioHidratacionMemoria(),
-          perfiles: perfiles,
-          reloj: noviembre2026),
+        repositorio: RepositorioHidratacionMemoria(),
+        perfiles: perfiles,
+        reloj: noviembre2026,
+      ),
       clinico: c,
       asistente: ServicioAsistente(
-          ia: const MotorAnalisisNoDisponible(), cache: CacheAsistenteMemoria()),
+        ia: const MotorAnalisisNoDisponible(),
+        cache: CacheAsistenteMemoria(),
+      ),
       actualizacion: ServicioActualizacion(
-          buildInstalado: 0,
-          fuente: const FuenteActualizacionesWeb('https://ejemplo.invalido/version.json'),
-          instalador: const InstaladorApkNulo()),
+        buildInstalado: 0,
+        fuente: const FuenteActualizacionesWeb(
+          'https://ejemplo.invalido/version.json',
+        ),
+        instalador: const InstaladorApkNulo(),
+      ),
       cargarBaseCompleta: () async => baseCompletaPrueba,
       ajustes: ajustes,
       sistema: sistema,
@@ -223,16 +268,16 @@ NutriApp appPrueba(
 }
 
 const perfilCompletoPrueba = PerfilNutricional(
-    edad: 35,
-    sexo: Sexo.hombre,
-    alturaCm: 180,
-    pesoKg: 80,
-    objetivo: Objetivo.recomposicion,
-    numeroComidas: 5);
+  edad: 35,
+  sexo: Sexo.hombre,
+  alturaCm: 180,
+  pesoKg: 80,
+  objetivo: Objetivo.recomposicion,
+  numeroComidas: 5,
+);
 
 Future<void> tamanoPrueba(WidgetTester tester, Size logico) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = logico;
   addTearDown(tester.view.reset);
 }
-

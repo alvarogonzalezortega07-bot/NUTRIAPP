@@ -32,7 +32,10 @@ double _topeRobot(DistribucionPortada d, Rect dieta) {
   final inf = d.carpetas[Carpeta.informes];
   final w = dieta.shortestSide * 0.30;
   final izq = dieta.right - w * 0.72, der = izq + w;
-  if (inf == null || inf.left > der || inf.right < izq || inf.bottom > dieta.top + 1) return double.negativeInfinity;
+  if (inf == null ||
+      inf.left > der ||
+      inf.right < izq ||
+      inf.bottom > dieta.top + 1) return double.negativeInfinity;
   return inf.bottom + 2;
 }
 
@@ -45,7 +48,9 @@ List<(String, String, double)> hudPerfil(PerfilNutricional? p) {
   if (r == null) return const [];
   final peso = r.pesoKg, imc = r.valor;
   String n(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
-  final res = <(String, String, double)>[('IMC', n(imc), ((imc - 15) / 20).clamp(0.0, 1.0))];
+  final res = <(String, String, double)>[
+    ('IMC', n(imc), ((imc - 15) / 20).clamp(0.0, 1.0)),
+  ];
   final mlg = p?.masaLibreGrasaKg;
   if (mlg != null && mlg > 0 && mlg < peso) {
     final pct = mlg / peso * 100;
@@ -125,9 +130,7 @@ const accionesPortada = <Carpeta, List<(IconData, String)>>{
     (Icons.menu_book_rounded, 'Ver mis dietas'),
     (Icons.picture_as_pdf_rounded, 'PDF del plan'),
   ],
-  Carpeta.compra: [
-    (Icons.checklist_rounded, 'Marcar la lista de la compra'),
-  ],
+  Carpeta.compra: [(Icons.checklist_rounded, 'Marcar la lista de la compra')],
   Carpeta.evolucion: [
     (Icons.show_chart_rounded, 'Ver evolución'),
     (Icons.add_chart_rounded, 'Registrar peso o medidas'),
@@ -167,120 +170,172 @@ class PantallaInicio extends StatelessWidget {
     final pad = MediaQuery.paddingOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: LayoutBuilder(builder: (context, r) {
-        final d = DistribucionPortada.calcular(
-          Size(r.maxWidth, r.maxHeight),
-          arriba: pad.top,
-          abajo: pad.bottom,
-          izquierdaSegura: pad.left,
-          derechaSegura: pad.right,
-        );
-        final w = r.maxWidth;
-        final rot = rotulosPortada(d);
-        return ValueListenableBuilder<bool>(
-          valueListenable: vistaInteractivaPortada,
-          builder: (context, interactiva, _) => Stack(children: [
-          ListView(
-            padding: EdgeInsets.zero,
-            physics: d.alto > r.maxHeight + 1 ? const ClampingScrollPhysics() : const NeverScrollableScrollPhysics(),
-            children: [
-              SizedBox(
-                width: w,
-                height: d.alto,
-                child: Stack(clipBehavior: Clip.none, children: [
-                  // El fondo (red neuronal vectorial) es la capa global única
-                  // del contenedor raíz (FondoEcosistema en app.dart).
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: RepaintBoundary(
-                        child: CustomPaint(
-                          painter: PintorConexiones(
-                            carpetas: d.carpetas,
-                            holograma: d.holograma,
-                            separacion: d.separacion,
-                            intensidad: estiloActual.resplandor ? estiloActual.intensidad : 0.3,
+      child: LayoutBuilder(
+        builder: (context, r) {
+          final d = DistribucionPortada.calcular(
+            Size(r.maxWidth, r.maxHeight),
+            arriba: pad.top,
+            abajo: pad.bottom,
+            izquierdaSegura: pad.left,
+            derechaSegura: pad.right,
+          );
+          final w = r.maxWidth;
+          final rot = rotulosPortada(d);
+          return ValueListenableBuilder<bool>(
+            valueListenable: vistaInteractivaPortada,
+            builder: (context, interactiva, _) => Stack(
+              children: [
+                ListView(
+                  padding: EdgeInsets.zero,
+                  physics: d.alto > r.maxHeight + 1
+                      ? const ClampingScrollPhysics()
+                      : const NeverScrollableScrollPhysics(),
+                  children: [
+                    SizedBox(
+                      width: w,
+                      height: d.alto,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          // El fondo (red neuronal vectorial) es la capa global única
+                          // del contenedor raíz (FondoEcosistema en app.dart).
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: RepaintBoundary(
+                                child: CustomPaint(
+                                  painter: PintorConexiones(
+                                    carpetas: d.carpetas,
+                                    holograma: d.holograma,
+                                    separacion: d.separacion,
+                                    intensidad: estiloActual.resplandor
+                                        ? estiloActual.intensidad
+                                        : 0.3,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                          ..._cabecera(d, w),
+                          Positioned.fromRect(
+                            rect: d.holograma,
+                            child: HologramaIa(alPulsar: alBuscarAlimentos),
+                          ),
+                          for (final e in d.carpetas.entries)
+                            Positioned.fromRect(
+                              rect: e.value,
+                              child: e.key == Carpeta.perfil &&
+                                      datosPerfil != null
+                                  ? FutureBuilder<PerfilNutricional?>(
+                                      future: datosPerfil,
+                                      builder: (context, f) =>
+                                          CarpetaHolografica(
+                                        carpeta: e.key,
+                                        texto: rot.textos[e.key]!,
+                                        tamRotulo: rot.tam[e.key]!,
+                                        // Pestaña a la izquierda o a la derecha según el diseño
+                                        // de referencia (derecha en la columna derecha).
+                                        pestanaIzquierda: !const {
+                                          Carpeta.informes,
+                                          Carpeta.misDietas,
+                                          Carpeta.evolucion,
+                                        }.contains(e.key),
+                                        unidad: unidadPortada(d),
+                                        resumen: interactiva
+                                            ? resumenesPortada[e.key]
+                                            : null,
+                                        // Portada limpia: abre el apartado. Vista interactiva:
+                                        // primero su vista rápida. Pulsación larga: vista rápida.
+                                        alPulsar: interactiva
+                                            ? () => _vistaRapida(
+                                                  context,
+                                                  e.key,
+                                                )
+                                            : () => alAbrir(e.key),
+                                        alMantener: () =>
+                                            _vistaRapida(context, e.key),
+                                        hud: hudPerfil(f.data),
+                                      ),
+                                    )
+                                  : CarpetaHolografica(
+                                      carpeta: e.key,
+                                      texto: rot.textos[e.key]!,
+                                      tamRotulo: rot.tam[e.key]!,
+                                      // Pestaña a la izquierda o a la derecha según el diseño
+                                      // de referencia (derecha en la columna derecha).
+                                      pestanaIzquierda: !const {
+                                        Carpeta.informes,
+                                        Carpeta.misDietas,
+                                        Carpeta.evolucion,
+                                      }.contains(e.key),
+                                      unidad: unidadPortada(d),
+                                      resumen: interactiva
+                                          ? resumenesPortada[e.key]
+                                          : null,
+                                      // Portada limpia: abre el apartado. Vista interactiva:
+                                      // primero su vista rápida. Pulsación larga: vista rápida.
+                                      alPulsar: interactiva
+                                          ? () => _vistaRapida(context, e.key)
+                                          : () => alAbrir(e.key),
+                                      alMantener: () =>
+                                          _vistaRapida(context, e.key),
+                                    ),
+                            ),
+                          // Robot asistente IA asomando por la esquina superior derecha de
+                          // DIETA ACTUAL, como en el diseño de la carpeta; no bloquea toques.
+                          if (d.carpetas[Carpeta.dietaActual] case final r?)
+                            Positioned(
+                              // Tamaño según el lado menor: igual de discreto en
+                              // vertical que en la carpeta ancha de la tableta.
+                              // Robot COMPLETO (cabeza, brazos, cuerpo y antena; el de
+                              // INFORMES, 417 × 436) saludando desde la esquina.
+                              left: r.right - r.shortestSide * 0.30 * 0.72,
+                              // Nunca sube sobre la carpeta de INFORMES (su título).
+                              top: math.max(
+                                r.top - r.shortestSide * 0.30 * 0.42,
+                                _topeRobot(d, r),
+                              ),
+                              width: r.shortestSide * 0.30,
+                              height: r.shortestSide * 0.30 * 436 / 417,
+                              child: IgnorePointer(
+                                child: Image.asset(
+                                  recursoRobotIa,
+                                  fit: BoxFit.contain,
+                                  filterQuality: FilterQuality.high,
+                                  excludeFromSemantics: true,
+                                  errorBuilder: (context, error, pila) =>
+                                      const SizedBox(),
+                                ),
+                              ),
+                            ),
+                          Positioned.fromRect(
+                            rect: Rect.fromLTRB(
+                              d.estado.left,
+                              d.estado.top,
+                              d.estado.right - d.estado.height - 6,
+                              d.estado.bottom,
+                            ),
+                            child: _EstadoPlan(
+                              plan: planDelMes,
+                              titulo: tituloDietaDelMes(fecha),
+                            ),
+                          ),
+                          Positioned(
+                            left: d.estado.right - d.estado.height,
+                            top: d.estado.top - 4,
+                            width: d.estado.height + 8,
+                            height: d.estado.height + 8,
+                            child: _SelectorVista(interactiva: interactiva),
+                          ),
+                        ],
                       ),
                     ),
-                  ),
-                  ..._cabecera(d, w),
-                  Positioned.fromRect(rect: d.holograma, child: HologramaIa(alPulsar: alBuscarAlimentos)),
-                  for (final e in d.carpetas.entries)
-                    Positioned.fromRect(
-                      rect: e.value,
-                      child: e.key == Carpeta.perfil && datosPerfil != null
-                          ? FutureBuilder<PerfilNutricional?>(
-                              future: datosPerfil,
-                              builder: (context, f) => CarpetaHolografica(
-                        carpeta: e.key,
-                        texto: rot.textos[e.key]!,
-                        tamRotulo: rot.tam[e.key]!,
-                        // Pestaña a la izquierda o a la derecha según el diseño
-                        // de referencia (derecha en la columna derecha).
-                        pestanaIzquierda: !const {Carpeta.informes, Carpeta.misDietas, Carpeta.evolucion}.contains(e.key),
-                        unidad: unidadPortada(d),
-                        resumen: interactiva ? resumenesPortada[e.key] : null,
-                        // Portada limpia: abre el apartado. Vista interactiva:
-                        // primero su vista rápida. Pulsación larga: vista rápida.
-                        alPulsar: interactiva ? () => _vistaRapida(context, e.key) : () => alAbrir(e.key),
-                        alMantener: () => _vistaRapida(context, e.key),
-                        hud: hudPerfil(f.data),
-                      ),
-                            )
-                          : CarpetaHolografica(
-                        carpeta: e.key,
-                        texto: rot.textos[e.key]!,
-                        tamRotulo: rot.tam[e.key]!,
-                        // Pestaña a la izquierda o a la derecha según el diseño
-                        // de referencia (derecha en la columna derecha).
-                        pestanaIzquierda: !const {Carpeta.informes, Carpeta.misDietas, Carpeta.evolucion}.contains(e.key),
-                        unidad: unidadPortada(d),
-                        resumen: interactiva ? resumenesPortada[e.key] : null,
-                        // Portada limpia: abre el apartado. Vista interactiva:
-                        // primero su vista rápida. Pulsación larga: vista rápida.
-                        alPulsar: interactiva ? () => _vistaRapida(context, e.key) : () => alAbrir(e.key),
-                        alMantener: () => _vistaRapida(context, e.key),
-                      ),
-                    ),
-                  // Robot asistente IA asomando por la esquina superior derecha de
-                  // DIETA ACTUAL, como en el diseño de la carpeta; no bloquea toques.
-                  if (d.carpetas[Carpeta.dietaActual] case final r?)
-                    Positioned(
-                      // Tamaño según el lado menor: igual de discreto en
-                      // vertical que en la carpeta ancha de la tableta.
-                      // Robot COMPLETO (cabeza, brazos, cuerpo y antena; el de
-                      // INFORMES, 417 × 436) saludando desde la esquina.
-                      left: r.right - r.shortestSide * 0.30 * 0.72,
-                      // Nunca sube sobre la carpeta de INFORMES (su título).
-                      top: math.max(r.top - r.shortestSide * 0.30 * 0.42, _topeRobot(d, r)),
-                      width: r.shortestSide * 0.30,
-                      height: r.shortestSide * 0.30 * 436 / 417,
-                      child: IgnorePointer(
-                        child: Image.asset(recursoRobotIa,
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.high,
-                            excludeFromSemantics: true,
-                            errorBuilder: (context, error, pila) => const SizedBox()),
-                      ),
-                    ),
-                  Positioned.fromRect(
-                    rect: Rect.fromLTRB(d.estado.left, d.estado.top, d.estado.right - d.estado.height - 6, d.estado.bottom),
-                    child: _EstadoPlan(plan: planDelMes, titulo: tituloDietaDelMes(fecha)),
-                  ),
-                  Positioned(
-                    left: d.estado.right - d.estado.height,
-                    top: d.estado.top - 4,
-                    width: d.estado.height + 8,
-                    height: d.estado.height + 8,
-                    child: _SelectorVista(interactiva: interactiva),
-                  ),
-                ]),
-              ),
-            ],
-          ),
-        ]));
-      }),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -305,79 +360,131 @@ class PantallaInicio extends StatelessWidget {
             ),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(color: col.neon, width: 1.6),
-            boxShadow: [BoxShadow(color: col.neon.withValues(alpha: 0.45), blurRadius: 22)],
+            boxShadow: [
+              BoxShadow(
+                color: col.neon.withValues(alpha: 0.45),
+                blurRadius: 22,
+              ),
+            ],
           ),
           padding: const EdgeInsets.all(16),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Row(children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: Image.asset(CarpetaHolografica.imagenDe(c),
-                    width: 84, height: 64, cacheWidth: 256, fit: BoxFit.cover, excludeFromSemantics: true),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.asset(
+                      CarpetaHolografica.imagenDe(c),
+                      width: 84,
+                      height: 64,
+                      cacheWidth: 256,
+                      fit: BoxFit.cover,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          c.titulo,
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                            color: Colors.white,
+                            shadows: [Shadow(color: col.neon, blurRadius: 8)],
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          resumenesPortada[c] ?? c.descripcion,
+                          style: const TextStyle(
+                            fontFamily: 'Montserrat',
+                            fontSize: 13,
+                            color: Color(0xFFCFE9FF),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(c.titulo,
-                      style: TextStyle(
-                          fontFamily: 'Montserrat',
-                          fontWeight: FontWeight.w900,
-                          fontSize: 16,
-                          color: Colors.white,
-                          shadows: [Shadow(color: col.neon, blurRadius: 8)])),
-                  const SizedBox(height: 4),
-                  Text(resumenesPortada[c] ?? c.descripcion,
-                      style: const TextStyle(fontFamily: 'Montserrat', fontSize: 13, color: Color(0xFFCFE9FF))),
-                ]),
-              ),
-            ]),
-            const SizedBox(height: 14),
-            Text('ACCIONES RÁPIDAS',
+              const SizedBox(height: 14),
+              Text(
+                'ACCIONES RÁPIDAS',
                 style: TextStyle(
-                    fontFamily: 'Montserrat', fontWeight: FontWeight.w800, fontSize: 11, letterSpacing: 1, color: col.neon)),
-            const SizedBox(height: 8),
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final (icono, texto) in accionesPortada[c] ?? const <(IconData, String)>[])
-                ActionChip(
-                  avatar: Icon(icono, size: 18, color: Colors.white),
-                  label: Text(texto),
-                  labelStyle: const TextStyle(fontFamily: 'Montserrat', fontWeight: FontWeight.w700, color: Colors.white),
-                  backgroundColor: col.abajo.withValues(alpha: 0.85),
-                  side: BorderSide(color: col.neon.withValues(alpha: 0.9)),
-                  shape: const StadiumBorder(),
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    alAbrir(c);
-                  },
-                ),
-            ]),
-            const SizedBox(height: 16),
-            Row(children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  key: const Key('vista_rapida_volver'),
-                  onPressed: () => Navigator.of(ctx).pop(),
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  label: const Text('Volver a la portada'),
-                  style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white, side: const BorderSide(color: Color(0x99FFFFFF))),
+                  fontFamily: 'Montserrat',
+                  fontWeight: FontWeight.w800,
+                  fontSize: 11,
+                  letterSpacing: 1,
+                  color: col.neon,
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: FilledButton.icon(
-                  key: const Key('vista_rapida_abrir'),
-                  onPressed: () {
-                    Navigator.of(ctx).pop();
-                    alAbrir(c);
-                  },
-                  icon: const Icon(Icons.open_in_new_rounded),
-                  label: const Text('Abrir apartado'),
-                  style: FilledButton.styleFrom(backgroundColor: col.abajo, foregroundColor: Colors.white),
-                ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final (icono, texto)
+                      in accionesPortada[c] ?? const <(IconData, String)>[])
+                    ActionChip(
+                      avatar: Icon(icono, size: 18, color: Colors.white),
+                      label: Text(texto),
+                      labelStyle: const TextStyle(
+                        fontFamily: 'Montserrat',
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                      backgroundColor: col.abajo.withValues(alpha: 0.85),
+                      side: BorderSide(color: col.neon.withValues(alpha: 0.9)),
+                      shape: const StadiumBorder(),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        alAbrir(c);
+                      },
+                    ),
+                ],
               ),
-            ]),
-          ]),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      key: const Key('vista_rapida_volver'),
+                      onPressed: () => Navigator.of(ctx).pop(),
+                      icon: const Icon(Icons.arrow_back_rounded),
+                      label: const Text('Volver a la portada'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Color(0x99FFFFFF)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton.icon(
+                      key: const Key('vista_rapida_abrir'),
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        alAbrir(c);
+                      },
+                      icon: const Icon(Icons.open_in_new_rounded),
+                      label: const Text('Abrir apartado'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: col.abajo,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -393,14 +500,23 @@ class PantallaInicio extends StatelessWidget {
       // Marca del diseño matriz (hojas, NUTRIAPP, pulso con «IA» y lema),
       // recortada de la referencia.
       Positioned.fromRect(
-        rect: Rect.fromLTRB(d.logo.left, d.logo.top, d.logo.right, math.max(d.logo.bottom, d.lema.bottom)),
+        rect: Rect.fromLTRB(
+          d.logo.left,
+          d.logo.top,
+          d.logo.right,
+          math.max(d.logo.bottom, d.lema.bottom),
+        ),
         child: Semantics(
           container: true,
           header: true,
           label: 'NUTRIAPP IA',
           excludeSemantics: true,
-          child: Image.asset('assets/portada/m_logo.png',
-              fit: BoxFit.contain, filterQuality: FilterQuality.medium, excludeFromSemantics: true),
+          child: Image.asset(
+            'assets/portada/m_logo.png',
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            excludeFromSemantics: true,
+          ),
         ),
       ),
       Positioned(
@@ -450,13 +566,16 @@ class PantallaInicio extends StatelessWidget {
         Positioned(
           right: der + m,
           top: y + b + 3,
-          child: Text(version,
-              key: const Key('version_portada'),
-              style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.75),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  shadows: const [Shadow(color: Colors.black54, blurRadius: 3)])),
+          child: Text(
+            version,
+            key: const Key('version_portada'),
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.75),
+              fontSize: 10,
+              fontWeight: FontWeight.w700,
+              shadows: const [Shadow(color: Colors.black54, blurRadius: 3)],
+            ),
+          ),
         ),
     ];
   }
@@ -469,7 +588,9 @@ double unidadPortada(DistribucionPortada d) =>
 
 /// Rótulos de la portada con el estilo del diseño de referencia (Montserrat
 /// Bold blanca con sombra suave) y su misma proporción de tamaño.
-({Map<Carpeta, String> textos, Map<Carpeta, double> tam}) rotulosPortada(DistribucionPortada d) {
+({Map<Carpeta, String> textos, Map<Carpeta, double> tam}) rotulosPortada(
+  DistribucionPortada d,
+) {
   // En carpetas apaisadas el título va en dos líneas equilibradas como
   // mucho (así INFORMES CLÍNICOS PERSONALES no obliga a encoger a todas).
   String dosLineas(String t) {
@@ -477,7 +598,8 @@ double unidadPortada(DistribucionPortada d) =>
     if (palabras.length < 2) return palabras.join(' ');
     var mejor = '', dif = 1 << 30;
     for (var i = 1; i < palabras.length; i++) {
-      final a = palabras.sublist(0, i).join(' '), b = palabras.sublist(i).join(' ');
+      final a = palabras.sublist(0, i).join(' '),
+          b = palabras.sublist(i).join(' ');
       final dd = (a.length - b.length).abs();
       if (dd < dif) {
         dif = dd;
@@ -491,7 +613,8 @@ double unidadPortada(DistribucionPortada d) =>
     for (final e in d.carpetas.entries)
       e.key: d.modo == ModoPortada.horizontal && e.key != Carpeta.dietaActual
           ? e.key.tituloPortada.replaceAll('\n', ' ')
-          : (e.value.width / e.value.height >= 1.4 && '\n'.allMatches(e.key.tituloPortada).length >= 2
+          : (e.value.width / e.value.height >= 1.4 &&
+                  '\n'.allMatches(e.key.tituloPortada).length >= 2
               ? dosLineas(e.key.tituloPortada)
               : e.key.tituloPortada),
   };
@@ -502,7 +625,11 @@ double unidadPortada(DistribucionPortada d) =>
     for (final e in d.carpetas.entries)
       e.key: math
           .min(
-            CarpetaHolografica.tamanoQueCabe(textos[e.key]!, e.value.size, carpeta: e.key),
+            CarpetaHolografica.tamanoQueCabe(
+              textos[e.key]!,
+              e.value.size,
+              carpeta: e.key,
+            ),
             e.value.height * 0.10,
           )
           .clamp(9.0, 46.0)
@@ -536,82 +663,109 @@ class _BotonCabecera extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(builder: (context, r) {
-      final s = r.maxWidth;
-      final radio = BorderRadius.circular(s * 0.24);
-      return Semantics(
-        button: true,
-        label: etiqueta,
-        onTap: alPulsar,
-        excludeSemantics: true,
-        child: Stack(clipBehavior: Clip.none, children: [
-          if (imagen != null)
-            // Pulsadores de la referencia del usuario (casa, campana y
-            // engranaje en cristal de color, cuadrados con su resplandor):
-            // ocupan el pulsador con un ligero margen para el brillo.
-            Positioned(
-              left: -s * 0.06,
-              top: -s * 0.06,
-              width: s * 1.12,
-              height: s * 1.12,
-              child: Image.asset(imagen!,
-                  fit: BoxFit.contain,
-                  cacheWidth: (s * 1.12 * MediaQuery.devicePixelRatioOf(context)).round().clamp(48, 320),
-                  filterQuality: FilterQuality.medium,
-                  excludeFromSemantics: true),
-            )
-          else
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: radio,
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xCC17457E), Color(0xE6061A3A)],
+    return LayoutBuilder(
+      builder: (context, r) {
+        final s = r.maxWidth;
+        final radio = BorderRadius.circular(s * 0.24);
+        return Semantics(
+          button: true,
+          label: etiqueta,
+          onTap: alPulsar,
+          excludeSemantics: true,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (imagen != null)
+                // Pulsadores de la referencia del usuario (casa, campana y
+                // engranaje en cristal de color, cuadrados con su resplandor):
+                // ocupan el pulsador con un ligero margen para el brillo.
+                Positioned(
+                  left: -s * 0.06,
+                  top: -s * 0.06,
+                  width: s * 1.12,
+                  height: s * 1.12,
+                  child: Image.asset(
+                    imagen!,
+                    fit: BoxFit.contain,
+                    cacheWidth:
+                        (s * 1.12 * MediaQuery.devicePixelRatioOf(context))
+                            .round()
+                            .clamp(48, 320),
+                    filterQuality: FilterQuality.medium,
+                    excludeFromSemantics: true,
+                  ),
+                )
+              else
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: radio,
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xCC17457E), Color(0xE6061A3A)],
+                      ),
+                      border: Border.all(
+                        color: Color.lerp(neon, Colors.white, 0.25)!,
+                        width: math.max(1.4, s * 0.035),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: neon.withValues(alpha: 0.65),
+                          blurRadius: s * 0.28,
+                        ),
+                        BoxShadow(
+                          color: neon.withValues(alpha: 0.25),
+                          blurRadius: s * 0.05,
+                          spreadRadius: s * 0.02,
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: Icon(
+                        icono,
+                        size: s * 0.56,
+                        color: Colors.white,
+                        shadows: [Shadow(color: neon, blurRadius: s * 0.18)],
+                      ),
+                    ),
+                  ),
                 ),
-                border: Border.all(color: Color.lerp(neon, Colors.white, 0.25)!, width: math.max(1.4, s * 0.035)),
-                boxShadow: [
-                  BoxShadow(color: neon.withValues(alpha: 0.65), blurRadius: s * 0.28),
-                  BoxShadow(color: neon.withValues(alpha: 0.25), blurRadius: s * 0.05, spreadRadius: s * 0.02),
-                ],
-              ),
-              child: Center(
-                child: Icon(icono, size: s * 0.56, color: Colors.white, shadows: [Shadow(color: neon, blurRadius: s * 0.18)]),
-              ),
-            ),
-          ),
-          if (punto)
-            Positioned(
-              right: s * 0.14,
-              top: s * 0.12,
-              child: Container(
-                width: s * 0.2,
-                height: s * 0.2,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: const Color(0xFFFF2D3A),
-                  border: Border.all(color: Colors.white, width: 1),
-                  boxShadow: const [BoxShadow(color: Color(0xAAFF2D3A), blurRadius: 6)],
+              if (punto)
+                Positioned(
+                  right: s * 0.14,
+                  top: s * 0.12,
+                  child: Container(
+                    width: s * 0.2,
+                    height: s * 0.2,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFFFF2D3A),
+                      border: Border.all(color: Colors.white, width: 1),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0xAAFF2D3A), blurRadius: 6),
+                      ],
+                    ),
+                  ),
+                ),
+              Positioned.fill(
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    key: clave,
+                    onTap: alPulsar,
+                    borderRadius: radio,
+                    splashColor: neon.withValues(alpha: 0.3),
+                  ),
                 ),
               ),
-            ),
-          Positioned.fill(
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(key: clave, onTap: alPulsar, borderRadius: radio, splashColor: neon.withValues(alpha: 0.3)),
-            ),
+            ],
           ),
-        ]),
-      );
-    });
+        );
+      },
+    );
   }
 }
-
-
-
-
-
 
 /// Selector discreto de la portada: alterna entre la portada limpia y la
 /// vista interactiva (resúmenes sobre las carpetas y vista rápida al pulsar).
@@ -623,7 +777,9 @@ class _SelectorVista extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Tooltip(
-      message: interactiva ? 'Volver a la portada limpia' : 'Vista interactiva con resúmenes',
+      message: interactiva
+          ? 'Volver a la portada limpia'
+          : 'Vista interactiva con resúmenes',
       child: Semantics(
         button: true,
         toggled: interactiva,
@@ -640,18 +796,31 @@ class _SelectorVista extends StatelessWidget {
               margin: const EdgeInsets.all(4),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: interactiva ? const Color(0xFF0B6B4F) : const Color(0xCC06213F),
-                border: Border.all(color: interactiva ? const Color(0xFF52FFB0) : neonCian, width: 1.4),
+                color: interactiva
+                    ? const Color(0xFF0B6B4F)
+                    : const Color(0xCC06213F),
+                border: Border.all(
+                  color: interactiva ? const Color(0xFF52FFB0) : neonCian,
+                  width: 1.4,
+                ),
                 boxShadow: [
                   BoxShadow(
-                      color: (interactiva ? const Color(0xFF52FFB0) : neonCian).withValues(alpha: 0.45), blurRadius: 8),
+                    color: (interactiva ? const Color(0xFF52FFB0) : neonCian)
+                        .withValues(alpha: 0.45),
+                    blurRadius: 8,
+                  ),
                 ],
               ),
               child: Center(
                 child: FittedBox(
                   child: Padding(
                     padding: const EdgeInsets.all(3),
-                    child: Icon(interactiva ? Icons.touch_app_rounded : Icons.auto_awesome_rounded, color: Colors.white),
+                    child: Icon(
+                      interactiva
+                          ? Icons.touch_app_rounded
+                          : Icons.auto_awesome_rounded,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ),
@@ -675,36 +844,64 @@ class _EstadoPlan extends StatelessWidget {
       future: plan,
       builder: (context, snap) {
         final p = snap.data;
-        final estado = p == null ? 'Pendiente de generar' : '${p.kcalObjetivo} kcal · ${p.comidas.length} comidas';
+        final estado = p == null
+            ? 'Pendiente de generar'
+            : '${p.kcalObjetivo} kcal · ${p.comidas.length} comidas';
         return Center(
           child: Container(
-            key: Key(p == null ? 'estado_dieta_pendiente' : 'estado_dieta_vigente'),
+            key: Key(
+              p == null ? 'estado_dieta_pendiente' : 'estado_dieta_vigente',
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(
               color: const Color(0xCC06213F),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: neonCian.withValues(alpha: 0.8)),
-              boxShadow: [BoxShadow(color: neonCian.withValues(alpha: 0.35), blurRadius: 8)],
+              boxShadow: [
+                BoxShadow(
+                  color: neonCian.withValues(alpha: 0.35),
+                  blurRadius: 8,
+                ),
+              ],
             ),
             child: FittedBox(
               fit: BoxFit.scaleDown,
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(titulo,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    titulo,
                     key: const Key('titulo_mes_portada'),
                     style: const TextStyle(
-                        fontFamily: 'Montserrat',
-                        color: Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.6)),
-                const SizedBox(width: 8),
-                Icon(p == null ? Icons.schedule_rounded : Icons.event_available_rounded,
-                    color: p == null ? const Color(0xFFFFC94D) : const Color(0xFF7CFF4F), size: 15),
-                const SizedBox(width: 4),
-                Text(estado,
+                      fontFamily: 'Montserrat',
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(
+                    p == null
+                        ? Icons.schedule_rounded
+                        : Icons.event_available_rounded,
+                    color: p == null
+                        ? const Color(0xFFFFC94D)
+                        : const Color(0xFF7CFF4F),
+                    size: 15,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    estado,
                     style: const TextStyle(
-                        fontFamily: 'Montserrat', color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-              ]),
+                      fontFamily: 'Montserrat',
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         );

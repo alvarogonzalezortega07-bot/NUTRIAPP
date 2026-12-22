@@ -19,18 +19,24 @@ class ServicioInformes {
   final Future<Uint8List> Function(ContenidoInforme) renderizarInforme;
   final ExportadorPdf exportador;
 
-  Future<Uint8List> pdfDePlan(PlanMensual plan) => renderizar(ContenidoPlan(plan));
+  Future<Uint8List> pdfDePlan(PlanMensual plan) =>
+      renderizar(ContenidoPlan(plan));
 
   Future<void> verPlan(PlanMensual plan) async =>
       exportador.ver(await pdfDePlan(plan), ContenidoPlan(plan).nombreArchivo);
 
   Future<void> compartirPlan(PlanMensual plan) async => exportador.compartir(
-      await pdfDePlan(plan), ContenidoPlan(plan).nombreArchivo);
+        await pdfDePlan(plan),
+        ContenidoPlan(plan).nombreArchivo,
+      );
 
   /// Informe nutricional completo: se descarga/comparte bajo control del
   /// usuario (nunca se envía automáticamente).
   Future<void> compartirInformeCompleto(
-      PerfilNutricional perfil, PlanMensual? plan, DateTime fecha) async {
+    PerfilNutricional perfil,
+    PlanMensual? plan,
+    DateTime fecha,
+  ) async {
     final c = ContenidoInforme(perfil, fecha: fecha, plan: plan);
     await exportador.compartir(await renderizarInforme(c), c.nombreArchivo);
   }

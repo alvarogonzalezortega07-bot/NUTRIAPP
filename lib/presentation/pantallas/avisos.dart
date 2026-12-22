@@ -47,16 +47,36 @@ class _HojaAvisos extends StatelessWidget {
   final VoidCallback alAjustes;
 
   (IconData, Color, String) _actualizacion() => switch (actualizacion.fase) {
-        FaseActualizacion.desactivada => (Icons.system_update_rounded, Colors.blueGrey, 'Actualizaciones automáticas no disponibles en esta vista.'),
-        FaseActualizacion.alDia => (Icons.verified_rounded, const Color(0xFF1E9E1A), 'La app está al día.'),
-        FaseActualizacion.descargando => (Icons.downloading_rounded, const Color(0xFF1252C4),
-            'Descargando la versión nueva${actualizacion.progreso != null ? ' (${actualizacion.progreso} %)' : ''}.'),
-        FaseActualizacion.lista => (Icons.new_releases_rounded, const Color(0xFFE2580B),
-            'Versión nueva lista: se instala sola al salir de la app.'),
-        FaseActualizacion.requiereToque => (Icons.lock_open_rounded, const Color(0xFFD62B3B),
-            'Falta conceder el permiso de actualizaciones (Ajustes).'),
-        FaseActualizacion.error => (Icons.error_outline_rounded, const Color(0xFFD62B3B),
-            'No se pudo comprobar si hay versión nueva. Se reintentará sola.'),
+        FaseActualizacion.desactivada => (
+            Icons.system_update_rounded,
+            Colors.blueGrey,
+            'Actualizaciones automáticas no disponibles en esta vista.',
+          ),
+        FaseActualizacion.alDia => (
+            Icons.verified_rounded,
+            const Color(0xFF1E9E1A),
+            'La app está al día.',
+          ),
+        FaseActualizacion.descargando => (
+            Icons.downloading_rounded,
+            const Color(0xFF1252C4),
+            'Descargando la versión nueva${actualizacion.progreso != null ? ' (${actualizacion.progreso} %)' : ''}.',
+          ),
+        FaseActualizacion.lista => (
+            Icons.new_releases_rounded,
+            const Color(0xFFE2580B),
+            'Versión nueva lista: se instala sola al salir de la app.',
+          ),
+        FaseActualizacion.requiereToque => (
+            Icons.lock_open_rounded,
+            const Color(0xFFD62B3B),
+            'Falta conceder el permiso de actualizaciones (Ajustes).',
+          ),
+        FaseActualizacion.error => (
+            Icons.error_outline_rounded,
+            const Color(0xFFD62B3B),
+            'No se pudo comprobar si hay versión nueva. Se reintentará sola.',
+          ),
       };
 
   @override
@@ -77,38 +97,100 @@ class _HojaAvisos extends StatelessWidget {
               child: Container(
                 width: 40,
                 height: 4,
-                decoration: BoxDecoration(color: const Color(0x330B2A5B), borderRadius: BorderRadius.circular(2)),
+                decoration: BoxDecoration(
+                  color: const Color(0x330B2A5B),
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
             const SizedBox(height: 10),
-            const Row(children: [
-              Icon(Icons.notifications_rounded, color: Color(0xFFE2580B)),
-              SizedBox(width: 8),
-              Text('AVISOS', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: Color(0xFF092A43))),
-            ]),
+            const Row(
+              children: [
+                Icon(Icons.notifications_rounded, color: Color(0xFFE2580B)),
+                SizedBox(width: 8),
+                Text(
+                  'AVISOS',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 17,
+                    color: Color(0xFF092A43),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
-            _Aviso(icono: iA, color: cA, texto: tA, alPulsar: actualizacion.fase == FaseActualizacion.requiereToque ? () {
-              Navigator.pop(context);
-              alAjustes();
-            } : null),
+            _Aviso(
+              icono: iA,
+              color: cA,
+              texto: tA,
+              alPulsar: actualizacion.fase == FaseActualizacion.requiereToque
+                  ? () {
+                      Navigator.pop(context);
+                      alAjustes();
+                    }
+                  : null,
+            ),
             FutureBuilder<InfoIa>(
               future: clinico.infoIa(),
               builder: (context, s) {
                 final i = s.data;
                 if (i == null) return const SizedBox.shrink();
                 final (ic, co, tx) = switch (i.estado) {
-                  EstadoIa.lista => (Icons.memory_rounded, const Color(0xFF1E9E1A), '${i.modelo} lista en el dispositivo.'),
-                  EstadoIa.disponible => (Icons.memory_rounded, const Color(0xFF1252C4), '${i.modelo} verificada; falta la inferencia de comprobación.'),
-                  EstadoIa.descargando => (Icons.memory_rounded, const Color(0xFF1252C4),
-                      'Descargando ${i.modelo}${i.progreso != null ? ' (${i.progreso} %)' : ''}.'),
-                  EstadoIa.noInstalada => (Icons.memory_rounded, const Color(0xFFE2580B), '${i.modelo} se descargará sola al entrar.'),
-                  EstadoIa.verificando => (Icons.memory_rounded, const Color(0xFF1252C4), 'Verificando ${i.modelo} (SHA-256).'),
-                  EstadoIa.cargando => (Icons.memory_rounded, const Color(0xFF1252C4), 'Cargando ${i.modelo} en memoria.'),
-                  EstadoIa.sinConexion => (Icons.memory_rounded, const Color(0xFFE2580B), 'Sin conexión: ${i.modelo} se reanudará sola.'),
-                  EstadoIa.sinEspacio => (Icons.memory_rounded, const Color(0xFFD62B3B), i.detalle ?? 'Espacio insuficiente para ${i.modelo}.'),
-                  EstadoIa.error => (Icons.memory_rounded, const Color(0xFFD62B3B), 'La IA local tuvo un error: ${i.detalle ?? 'se reintentará'}.'),
-                  EstadoIa.enPausa => (Icons.memory_rounded, const Color(0xFFE2580B), '${i.modelo}: descarga en pausa.'),
-                  EstadoIa.noDisponible => (Icons.memory_rounded, Colors.blueGrey, 'La IA local no está disponible en esta vista.'),
+                  EstadoIa.lista => (
+                      Icons.memory_rounded,
+                      const Color(0xFF1E9E1A),
+                      '${i.modelo} lista en el dispositivo.',
+                    ),
+                  EstadoIa.disponible => (
+                      Icons.memory_rounded,
+                      const Color(0xFF1252C4),
+                      '${i.modelo} verificada; falta la inferencia de comprobación.',
+                    ),
+                  EstadoIa.descargando => (
+                      Icons.memory_rounded,
+                      const Color(0xFF1252C4),
+                      'Descargando ${i.modelo}${i.progreso != null ? ' (${i.progreso} %)' : ''}.',
+                    ),
+                  EstadoIa.noInstalada => (
+                      Icons.memory_rounded,
+                      const Color(0xFFE2580B),
+                      '${i.modelo} se descargará sola al entrar.',
+                    ),
+                  EstadoIa.verificando => (
+                      Icons.memory_rounded,
+                      const Color(0xFF1252C4),
+                      'Verificando ${i.modelo} (SHA-256).',
+                    ),
+                  EstadoIa.cargando => (
+                      Icons.memory_rounded,
+                      const Color(0xFF1252C4),
+                      'Cargando ${i.modelo} en memoria.',
+                    ),
+                  EstadoIa.sinConexion => (
+                      Icons.memory_rounded,
+                      const Color(0xFFE2580B),
+                      'Sin conexión: ${i.modelo} se reanudará sola.',
+                    ),
+                  EstadoIa.sinEspacio => (
+                      Icons.memory_rounded,
+                      const Color(0xFFD62B3B),
+                      i.detalle ?? 'Espacio insuficiente para ${i.modelo}.',
+                    ),
+                  EstadoIa.error => (
+                      Icons.memory_rounded,
+                      const Color(0xFFD62B3B),
+                      'La IA local tuvo un error: ${i.detalle ?? 'se reintentará'}.',
+                    ),
+                  EstadoIa.enPausa => (
+                      Icons.memory_rounded,
+                      const Color(0xFFE2580B),
+                      '${i.modelo}: descarga en pausa.',
+                    ),
+                  EstadoIa.noDisponible => (
+                      Icons.memory_rounded,
+                      Colors.blueGrey,
+                      'La IA local no está disponible en esta vista.',
+                    ),
                 };
                 return _Aviso(icono: ic, color: co, texto: tx);
               },
@@ -116,11 +198,14 @@ class _HojaAvisos extends StatelessWidget {
             FutureBuilder<PlanMensual?>(
               future: planDelMes,
               builder: (context, s) {
-                if (s.connectionState != ConnectionState.done) return const SizedBox.shrink();
+                if (s.connectionState != ConnectionState.done)
+                  return const SizedBox.shrink();
                 final p = s.data;
                 return _Aviso(
                   icono: Icons.restaurant_menu_rounded,
-                  color: p == null ? const Color(0xFFE2580B) : const Color(0xFF1E9E1A),
+                  color: p == null
+                      ? const Color(0xFFE2580B)
+                      : const Color(0xFF1E9E1A),
                   texto: p == null
                       ? 'La dieta de este mes está pendiente de generar.'
                       : 'Dieta del mes vigente: ${p.kcalObjetivo} kcal/día.',
@@ -139,7 +224,12 @@ class _HojaAvisos extends StatelessWidget {
 }
 
 class _Aviso extends StatelessWidget {
-  const _Aviso({required this.icono, required this.color, required this.texto, this.alPulsar});
+  const _Aviso({
+    required this.icono,
+    required this.color,
+    required this.texto,
+    this.alPulsar,
+  });
 
   final IconData icono;
   final Color color;
@@ -155,10 +245,19 @@ class _Aviso extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: ListTile(
           onTap: alPulsar,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          leading: CircleAvatar(backgroundColor: color.withValues(alpha: 0.15), child: Icon(icono, color: color)),
-          title: Text(texto, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-          trailing: alPulsar == null ? null : const Icon(Icons.chevron_right_rounded),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+          leading: CircleAvatar(
+            backgroundColor: color.withValues(alpha: 0.15),
+            child: Icon(icono, color: color),
+          ),
+          title: Text(
+            texto,
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+          ),
+          trailing:
+              alPulsar == null ? null : const Icon(Icons.chevron_right_rounded),
         ),
       ),
     );

@@ -19,7 +19,10 @@ void main() {
   late AlmacenDocumentosMemoria almacen;
   late ClienteDriveAppDataMemoria drive;
   late AutenticacionGoogleFalsa auth;
-  var sesion = const SesionCuenta.google(uid: 'uid_abc-1', correo: 'a@ejemplo.test');
+  var sesion = const SesionCuenta.google(
+    uid: 'uid_abc-1',
+    correo: 'a@ejemplo.test',
+  );
   var hayRed = true;
 
   ServicioCopiaDrive servicio() => ServicioCopiaDrive(
@@ -44,46 +47,62 @@ void main() {
     hayRed = true;
   });
 
-  test('sube cifrado, no deja texto clínico en Drive y restaura en otro almacén', () async {
-    await almacen.guardar('perfil', {'peso': 80, 'nota': 'secreto-clinico'});
-    final s = servicio();
-    final e = await s.hacerCopiaAhora();
-    expect(e.fase, FaseCopiaDrive.lista);
-    expect(drive.archivos, isNotEmpty);
-    for (final a in drive.archivos.values) {
-      expect(utf8.decode(a.bytes, allowMalformed: true), isNot(contains('secreto-clinico')));
-    }
+  test(
+    'sube cifrado, no deja texto clínico en Drive y restaura en otro almacén',
+    () async {
+      await almacen.guardar('perfil', {'peso': 80, 'nota': 'secreto-clinico'});
+      final s = servicio();
+      final e = await s.hacerCopiaAhora();
+      expect(e.fase, FaseCopiaDrive.lista);
+      expect(drive.archivos, isNotEmpty);
+      for (final a in drive.archivos.values) {
+        expect(
+          utf8.decode(a.bytes, allowMalformed: true),
+          isNot(contains('secreto-clinico')),
+        );
+      }
 
-    // Otro dispositivo: almacén vacío, misma cuenta, mismo Drive.
-    final otro = AlmacenDocumentosMemoria();
-    final s2 = ServicioCopiaDrive(
-      almacen: otro,
-      copias: ServicioCopias(almacen: otro, cifrador: _CifradorNoUsado(), canal: _CanalNulo()),
-      auth: auth,
-      drive: drive,
-      sesion: () => sesion,
-      hayRed: () => true,
-    );
-    final r = await s2.restaurarDesdeDrive();
-    expect(r.fase, FaseCopiaDrive.lista);
-    expect(await otro.leer('perfil'), {'peso': 80, 'nota': 'secreto-clinico'});
-  });
+      // Otro dispositivo: almacén vacío, misma cuenta, mismo Drive.
+      final otro = AlmacenDocumentosMemoria();
+      final s2 = ServicioCopiaDrive(
+        almacen: otro,
+        copias: ServicioCopias(
+          almacen: otro,
+          cifrador: _CifradorNoUsado(),
+          canal: _CanalNulo(),
+        ),
+        auth: auth,
+        drive: drive,
+        sesion: () => sesion,
+        hayRed: () => true,
+      );
+      final r = await s2.restaurarDesdeDrive();
+      expect(r.fase, FaseCopiaDrive.lista);
+      expect(await otro.leer('perfil'), {
+        'peso': 80,
+        'nota': 'secreto-clinico',
+      });
+    },
+  );
 
-  test('sin red encola y al volver la conexión reintenta sin perder datos locales', () async {
-    await almacen.guardar('perfil', {'peso': 77});
-    hayRed = false;
-    final s = servicio();
-    final e = await s.hacerCopiaAhora();
-    expect(e.fase, FaseCopiaDrive.pendiente);
-    expect(e.pendiente, isTrue);
-    expect(await almacen.leer('perfil'), {'peso': 77});
-    expect(drive.subidas, 0);
+  test(
+    'sin red encola y al volver la conexión reintenta sin perder datos locales',
+    () async {
+      await almacen.guardar('perfil', {'peso': 77});
+      hayRed = false;
+      final s = servicio();
+      final e = await s.hacerCopiaAhora();
+      expect(e.fase, FaseCopiaDrive.pendiente);
+      expect(e.pendiente, isTrue);
+      expect(await almacen.leer('perfil'), {'peso': 77});
+      expect(drive.subidas, 0);
 
-    hayRed = true;
-    await s.alVolverLaRed();
-    expect(s.estado.value.fase, FaseCopiaDrive.lista);
-    expect(drive.subidas, greaterThan(0));
-  });
+      hayRed = true;
+      await s.alVolverLaRed();
+      expect(s.estado.value.fase, FaseCopiaDrive.lista);
+      expect(drive.subidas, greaterThan(0));
+    },
+  );
 
   test('fallo temporal de Drive encola y el reintento sube', () async {
     await almacen.guardar('perfil', {'peso': 66});
@@ -99,16 +118,26 @@ void main() {
     await almacen.guardar('perfil', {'peso': 80});
     final s = servicio();
     await s.hacerCopiaAhora();
-    final copia = drive.archivos.entries.firstWhere((e) => e.value.nombre == 'nutriapp.copia');
+    final copia = drive.archivos.entries.firstWhere(
+      (e) => e.value.nombre == 'nutriapp.copia',
+    );
     final roto = Uint8List.fromList(copia.value.bytes);
     roto[roto.length - 5] ^= 0xff;
-    drive.archivos[copia.key] = (nombre: copia.value.nombre, bytes: roto, modificado: copia.value.modificado);
+    drive.archivos[copia.key] = (
+      nombre: copia.value.nombre,
+      bytes: roto,
+      modificado: copia.value.modificado,
+    );
 
     final otro = AlmacenDocumentosMemoria();
     await otro.guardar('perfil', {'peso': 1});
     final s2 = ServicioCopiaDrive(
       almacen: otro,
-      copias: ServicioCopias(almacen: otro, cifrador: _CifradorNoUsado(), canal: _CanalNulo()),
+      copias: ServicioCopias(
+        almacen: otro,
+        cifrador: _CifradorNoUsado(),
+        canal: _CanalNulo(),
+      ),
       auth: auth,
       drive: drive,
       sesion: () => sesion,
@@ -125,6 +154,27 @@ void main() {
     expect(await almacen.leer('perfil'), {'peso': 50});
   });
 
+  test(
+    'la cola de Drive se detiene tras 5 reintentos y pide acción manual',
+    () async {
+      await almacen.guardar('perfil', {'peso': 70});
+      hayRed = false;
+      final s = servicio();
+      await s.hacerCopiaAhora();
+      expect(s.estado.value.pendiente, isTrue);
+      hayRed = true;
+      drive.fallarSiguiente = true;
+      for (var i = 0; i < ServicioCopiaDrive.maxReintentosCola; i++) {
+        drive.fallarSiguiente = true;
+        await s.alVolverLaRed();
+      }
+      await s.alVolverLaRed();
+      expect(s.estado.value.fase, FaseCopiaDrive.error);
+      expect(s.estado.value.mensaje, contains('5 intentos'));
+      expect(await almacen.leer('perfil'), {'peso': 70});
+    },
+  );
+
   test('en modo local no copia a Drive', () async {
     sesion = const SesionCuenta.local();
     final e = await servicio().hacerCopiaAhora();
@@ -135,7 +185,9 @@ void main() {
 
 class _CifradorNoUsado implements CifradorCopias {
   @override
-  Future<Uint8List> cifrar(List<int> claro, String contrasena) async => Uint8List.fromList(claro);
+  Future<Uint8List> cifrar(List<int> claro, String contrasena) async =>
+      Uint8List.fromList(claro);
   @override
-  Future<Uint8List> descifrar(List<int> archivo, String contrasena) async => Uint8List.fromList(archivo);
+  Future<Uint8List> descifrar(List<int> archivo, String contrasena) async =>
+      Uint8List.fromList(archivo);
 }

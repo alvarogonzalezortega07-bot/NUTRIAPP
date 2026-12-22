@@ -11,7 +11,8 @@ const mesesTexto = [
   'AGOSTO', 'SEPTIEMBRE', 'OCTUBRE', 'NOVIEMBRE', 'DICIEMBRE',
 ];
 
-String tituloPlan(PlanMensual p) => 'DIETA - ${mesesTexto[p.mes - 1]} ${p.anio}';
+String tituloPlan(PlanMensual p) =>
+    'DIETA - ${mesesTexto[p.mes - 1]} ${p.anio}';
 
 String _g(double v) => v.toStringAsFixed(0);
 
@@ -53,22 +54,31 @@ class _VistaPlanState extends State<VistaPlan> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(tituloPlan(p),
-                            key: const Key('titulo_plan'),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w900, fontSize: 16)),
-                        Text('Versión ${p.version} · modo autónomo',
-                            style: const TextStyle(
-                                fontSize: 12,
-                                color: ColoresApp.textoSecundario)),
+                        Text(
+                          tituloPlan(p),
+                          key: const Key('titulo_plan'),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                          ),
+                        ),
+                        Text(
+                          'Versión ${p.version} · modo autónomo',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: ColoresApp.textoSecundario,
+                          ),
+                        ),
                         if (p.alergenosExcluidos.isNotEmpty)
                           Text(
-                              'Sin: ${p.alergenosExcluidos.map((a) => a.etiqueta).join(', ')}',
-                              key: const Key('plan_sin_alergenos'),
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: Carpeta.evolucion.colorOscuro)),
+                            'Sin: ${p.alergenosExcluidos.map((a) => a.etiqueta).join(', ')}',
+                            key: const Key('plan_sin_alergenos'),
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: Carpeta.evolucion.colorOscuro,
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -76,25 +86,44 @@ class _VistaPlanState extends State<VistaPlan> {
               ),
               if (p.alergenosExcluidos.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                Text(ContenidoPlan.avisoEtiquetas,
-                    key: const Key('aviso_etiquetas'),
-                    style: TextStyle(
-                        fontSize: 11.5, color: Carpeta.evolucion.colorOscuro)),
+                Text(
+                  ContenidoPlan.avisoEtiquetas,
+                  key: const Key('aviso_etiquetas'),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: Carpeta.evolucion.colorOscuro,
+                  ),
+                ),
               ],
               const SizedBox(height: 12),
-              Text('${p.kcalObjetivo} kcal/día',
-                  key: const Key('kcal_plan'),
-                  style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w900,
-                      color: Carpeta.dietaActual.colorOscuro)),
+              Text(
+                '${p.kcalObjetivo} kcal/día',
+                key: const Key('kcal_plan'),
+                style: TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w900,
+                  color: Carpeta.dietaActual.colorOscuro,
+                ),
+              ),
               const SizedBox(height: 8),
-              _BarraMacro('Proteínas', p.pctProteina, proteina,
-                  Carpeta.perfil.colorOscuro),
-              _BarraMacro('Grasas', p.pctGrasa, grasa,
-                  Carpeta.dietaActual.colorOscuro),
-              _BarraMacro('Carbohidratos', p.pctCarbohidratos, hidratos,
-                  Carpeta.informes.colorOscuro),
+              _BarraMacro(
+                'Proteínas',
+                p.pctProteina,
+                proteina,
+                Carpeta.perfil.colorOscuro,
+              ),
+              _BarraMacro(
+                'Grasas',
+                p.pctGrasa,
+                grasa,
+                Carpeta.dietaActual.colorOscuro,
+              ),
+              _BarraMacro(
+                'Carbohidratos',
+                p.pctCarbohidratos,
+                hidratos,
+                Carpeta.informes.colorOscuro,
+              ),
             ],
           ),
         ),
@@ -105,8 +134,10 @@ class _VistaPlanState extends State<VistaPlan> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Avisos del motor de validación',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
+                const Text(
+                  'Avisos del motor de validación',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
                 for (final a in p.avisos) Text('• $a'),
               ],
             ),
@@ -120,8 +151,10 @@ class _VistaPlanState extends State<VistaPlan> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Sustituciones de esta versión',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
+                const Text(
+                  'Sustituciones de esta versión',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
                 for (final a in p.cambios)
                   Text('• $a', style: const TextStyle(fontSize: 12.5)),
               ],
@@ -129,10 +162,7 @@ class _VistaPlanState extends State<VistaPlan> {
           ),
         ],
         const SizedBox(height: 10),
-        for (final c in p.comidas) ...[
-          _comida(c),
-          const SizedBox(height: 10),
-        ],
+        for (final c in p.comidas) ...[_comida(c), const SizedBox(height: 10)],
         const Text(
           'Cómo usar las opciones: cada día se come una opción de cada comida, '
           'rotando (día 1: opción 1, día 2: opción 2…). La lista de la compra '
@@ -143,8 +173,10 @@ class _VistaPlanState extends State<VistaPlan> {
         Text(
           'Datos nutricionales: ${p.fuenteDatos}. Valores orientativos; '
           'no sustituyen la valoración de un profesional.',
-          style:
-              const TextStyle(fontSize: 11, color: ColoresApp.textoSecundario),
+          style: const TextStyle(
+            fontSize: 11,
+            color: ColoresApp.textoSecundario,
+          ),
         ),
       ],
     );
@@ -161,14 +193,21 @@ class _VistaPlanState extends State<VistaPlan> {
           Row(
             children: [
               Expanded(
-                child: Text(c.tipo.etiqueta,
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w900, fontSize: 16)),
-              ),
-              Text('${_g(t.kcal)} / ${c.kcalObjetivo} kcal',
+                child: Text(
+                  c.tipo.etiqueta,
                   style: const TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: ColoresApp.textoSecundario)),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                  ),
+                ),
+              ),
+              Text(
+                '${_g(t.kcal)} / ${c.kcalObjetivo} kcal',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: ColoresApp.textoSecundario,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 8),
@@ -191,14 +230,18 @@ class _VistaPlanState extends State<VistaPlan> {
               child: Row(
                 children: [
                   Expanded(child: Text(alt.raciones[ri].nombre)),
-                  Text('${_g(alt.raciones[ri].gramos)} g',
-                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(
+                    '${_g(alt.raciones[ri].gramos)} g',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
                   if (widget.onSustituir case final cb?)
                     IconButton(
                       key: Key('sustituir_${c.tipo.name}_$ri'),
                       tooltip: 'Sustituir',
-                      icon: Icon(Icons.swap_horiz_rounded,
-                          color: Carpeta.dietaActual.colorOscuro),
+                      icon: Icon(
+                        Icons.swap_horiz_rounded,
+                        color: Carpeta.dietaActual.colorOscuro,
+                      ),
                       onPressed: () =>
                           cb(widget.plan.comidas.indexOf(c), sel, ri),
                     ),
@@ -211,7 +254,9 @@ class _VistaPlanState extends State<VistaPlan> {
             'HC ${_g(t.carbohidratosG)} g'
             '${t.fibraG == null ? '' : ' · Fibra ${_g(t.fibraG!)} g'}',
             style: const TextStyle(
-                fontSize: 12.5, color: ColoresApp.textoSecundario),
+              fontSize: 12.5,
+              color: ColoresApp.textoSecundario,
+            ),
           ),
         ],
       ),
@@ -234,11 +279,15 @@ class _BarraMacro extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            Expanded(child: Text('$etiqueta · $pct %')),
-            Text('${_g(gramos)} g',
-                style: const TextStyle(fontWeight: FontWeight.w800)),
-          ]),
+          Row(
+            children: [
+              Expanded(child: Text('$etiqueta · $pct %')),
+              Text(
+                '${_g(gramos)} g',
+                style: const TextStyle(fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
           const SizedBox(height: 4),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
@@ -294,7 +343,8 @@ class _BotonesPdfState extends State<BotonesPdf> {
       await accion();
     } on Exception catch (e) {
       mensajero.showSnackBar(
-          SnackBar(content: Text('No se pudo preparar el PDF: $e')));
+        SnackBar(content: Text('No se pudo preparar el PDF: $e')),
+      );
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -313,8 +363,9 @@ class _BotonesPdfState extends State<BotonesPdf> {
             icon: const Icon(Icons.picture_as_pdf_rounded),
             label: const Text('Ver PDF'),
             style: FilledButton.styleFrom(
-                backgroundColor: ColoresApp.dietaFondo1,
-                minimumSize: const Size.fromHeight(48)),
+              backgroundColor: ColoresApp.dietaFondo1,
+              minimumSize: const Size.fromHeight(48),
+            ),
           ),
         ),
         const SizedBox(width: 10),
@@ -323,12 +374,14 @@ class _BotonesPdfState extends State<BotonesPdf> {
             key: const Key('boton_compartir_pdf'),
             onPressed: _ocupado
                 ? null
-                : () =>
-                    _ejecutar(() => widget.informes.compartirPlan(widget.plan)),
+                : () => _ejecutar(
+                      () => widget.informes.compartirPlan(widget.plan),
+                    ),
             icon: const Icon(Icons.download_rounded),
             label: const Text('Descargar'),
             style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(48)),
+              minimumSize: const Size.fromHeight(48),
+            ),
           ),
         ),
       ],

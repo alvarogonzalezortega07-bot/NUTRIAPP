@@ -23,6 +23,9 @@ class ServicioCuenta {
 
   SesionCuenta get sesion => contexto.sesion;
 
+  /// Había una sesión Google persistida y Firebase no pudo restaurarla.
+  bool googleNoRestaurado = false;
+
   Future<bool> googleDisponible() => auth.disponible();
 
   /// Arranque: restaura la sesión persistida. Si Google no está disponible,
@@ -34,16 +37,22 @@ class ServicioCuenta {
       return sesion;
     }
     if (!await auth.disponible()) {
+      googleNoRestaurado = true;
       await _activar(const SesionCuenta.local(), persistir: false);
       return sesion;
     }
+    googleNoRestaurado = false;
     final usuario = await auth.sesionActual() ?? await auth.entrarSilencioso();
     if (usuario == null || usuario.uid != guardada.uid) {
       await _activar(const SesionCuenta.local(), persistir: true);
       return sesion;
     }
     await _activar(
-      SesionCuenta.google(uid: usuario.uid, correo: usuario.correo, nombre: usuario.nombre),
+      SesionCuenta.google(
+        uid: usuario.uid,
+        correo: usuario.correo,
+        nombre: usuario.nombre,
+      ),
       persistir: true,
     );
     return sesion;
@@ -53,7 +62,11 @@ class ServicioCuenta {
   Future<SesionCuenta> continuarConGoogle() async {
     final usuario = await auth.entrar();
     await _activar(
-      SesionCuenta.google(uid: usuario.uid, correo: usuario.correo, nombre: usuario.nombre),
+      SesionCuenta.google(
+        uid: usuario.uid,
+        correo: usuario.correo,
+        nombre: usuario.nombre,
+      ),
       persistir: true,
     );
     return sesion;
@@ -69,7 +82,10 @@ class ServicioCuenta {
     return sesion;
   }
 
-  Future<void> _activar(SesionCuenta siguiente, {required bool persistir}) async {
+  Future<void> _activar(
+    SesionCuenta siguiente, {
+    required bool persistir,
+  }) async {
     contexto.sesion = siguiente;
     almacen?.invalidarSesion();
     if (persistir) await sesiones.guardar(siguiente);

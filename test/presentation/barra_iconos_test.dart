@@ -14,32 +14,58 @@ void main() {
     ('tableta horizontal', const Size(1280, 800)),
     ('móvil estrecho', const Size(320, 640)),
   ]) {
-    testWidgets('barra inferior ($nombre): icono colorido propio, etiqueta, destino y área táctil', (t) async {
-      await tamanoPrueba(t, tam);
-      final pulsadas = <Carpeta>[];
-      await t.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: const SizedBox.expand(),
-          bottomNavigationBar: BarraInferior(activa: Carpeta.perfil, alSeleccionar: pulsadas.add),
-        ),
-      ));
-      final accesos = [...Carpeta.barraIzquierda, ...Carpeta.barraDerecha];
-      expect(accesos.length, 6);
-      for (final c in accesos) {
-        expect(find.byKey(Key('icono_barra_${c.name}')), findsOneWidget);
-        final icono = t.widget<IconoBarraColor>(
-            find.descendant(of: find.byKey(Key('barra_${c.name}')), matching: find.byType(IconoBarraColor)));
-        expect(icono.carpeta, c, reason: 'cada acceso dibuja el icono de su carpeta');
-        final caja = t.getSize(find.byKey(Key('barra_${c.name}')));
-        expect(caja.height, greaterThanOrEqualTo(44), reason: 'área táctil suficiente');
-        await t.tap(find.byKey(Key('barra_${c.name}')));
+    testWidgets(
+      'barra inferior ($nombre): icono colorido propio, etiqueta, destino y área táctil',
+      (t) async {
+        await tamanoPrueba(t, tam);
+        final pulsadas = <Carpeta>[];
+        await t.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: const SizedBox.expand(),
+              bottomNavigationBar: BarraInferior(
+                activa: Carpeta.perfil,
+                alSeleccionar: pulsadas.add,
+              ),
+            ),
+          ),
+        );
+        final accesos = [...Carpeta.barraIzquierda, ...Carpeta.barraDerecha];
+        expect(accesos.length, 6);
+        for (final c in accesos) {
+          expect(find.byKey(Key('icono_barra_${c.name}')), findsOneWidget);
+          final icono = t.widget<IconoBarraColor>(
+            find.descendant(
+              of: find.byKey(Key('barra_${c.name}')),
+              matching: find.byType(IconoBarraColor),
+            ),
+          );
+          expect(
+            icono.carpeta,
+            c,
+            reason: 'cada acceso dibuja el icono de su carpeta',
+          );
+          final caja = t.getSize(find.byKey(Key('barra_${c.name}')));
+          expect(
+            caja.height,
+            greaterThanOrEqualTo(44),
+            reason: 'área táctil suficiente',
+          );
+          await t.tap(find.byKey(Key('barra_${c.name}')));
+          await t.pump();
+        }
+        expect(find.byKey(const Key('icono_barra_inicio')), findsOneWidget);
+        await t.tap(find.byKey(const Key('barra_inicio')));
         await t.pump();
-      }
-      expect(find.byKey(const Key('icono_barra_inicio')), findsOneWidget);
-      await t.tap(find.byKey(const Key('barra_inicio')));
-      await t.pump();
-      expect(pulsadas, [...accesos, Carpeta.inicio], reason: 'cada acceso abre su carpeta, sin dobles toques');
-      expect(t.takeException(), isNull);
-    });
+        expect(
+            pulsadas,
+            [
+              ...accesos,
+              Carpeta.inicio,
+            ],
+            reason: 'cada acceso abre su carpeta, sin dobles toques');
+        expect(t.takeException(), isNull);
+      },
+    );
   }
 }

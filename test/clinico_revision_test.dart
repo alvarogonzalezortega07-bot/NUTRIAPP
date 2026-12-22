@@ -13,15 +13,16 @@ DocumentoClinico _doc(bool descartado) => DocumentoClinico(
       estado: EstadoAnalisis.analizado,
       hallazgos: [
         Hallazgo(
-            tipo: TipoHallazgo.resultado,
-            texto: 'Glucosa',
-            analito: 'Glucosa',
-            valor: 130,
-            unidad: 'mg/dL',
-            refMin: 70,
-            refMax: 100,
-            pagina: 2,
-            descartado: descartado),
+          tipo: TipoHallazgo.resultado,
+          texto: 'Glucosa',
+          analito: 'Glucosa',
+          valor: 130,
+          unidad: 'mg/dL',
+          refMin: 70,
+          refMax: 100,
+          pagina: 2,
+          descartado: descartado,
+        ),
       ],
     );
 

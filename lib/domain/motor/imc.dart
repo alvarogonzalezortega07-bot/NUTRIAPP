@@ -73,13 +73,18 @@ EvaluacionImc evaluarImc({
   DateTime? fecha,
   String origen = 'perfil',
 }) {
-  final peso = (pesoKg != null && pesoKg.isFinite && pesoKg > 0) ? pesoKg : null;
-  final altura = (alturaCm != null && alturaCm.isFinite && alturaCm > 0) ? alturaCm : null;
-  if (peso == null && altura == null) return const EvaluacionImc.falta('Completa peso y altura');
+  final peso =
+      (pesoKg != null && pesoKg.isFinite && pesoKg > 0) ? pesoKg : null;
+  final altura =
+      (alturaCm != null && alturaCm.isFinite && alturaCm > 0) ? alturaCm : null;
+  if (peso == null && altura == null)
+    return const EvaluacionImc.falta('Completa peso y altura');
   if (peso == null) return const EvaluacionImc.falta('Completa el peso');
   if (altura == null) return const EvaluacionImc.falta('Completa la altura');
   if (altura >= 0.9 && altura <= 2.5) {
-    return const EvaluacionImc.falta('La altura va en centímetros (p. ej. 175)');
+    return const EvaluacionImc.falta(
+      'La altura va en centímetros (p. ej. 175)',
+    );
   }
   if (altura < alturaMinCm || altura > alturaMaxCm) {
     return const EvaluacionImc.falta('Altura fuera de rango (100–250 cm)');
@@ -88,8 +93,15 @@ EvaluacionImc evaluarImc({
     return const EvaluacionImc.falta('Peso fuera de rango (20–400 kg)');
   }
   final m = altura / 100;
-  return EvaluacionImc.ok(ResultadoImc(
-      valor: peso / (m * m), pesoKg: peso, alturaCm: altura, fecha: fecha, origen: origen));
+  return EvaluacionImc.ok(
+    ResultadoImc(
+      valor: peso / (m * m),
+      pesoKg: peso,
+      alturaCm: altura,
+      fecha: fecha,
+      origen: origen,
+    ),
+  );
 }
 
 /// Categorías de la OMS para adultos: < 18,5 bajo peso; 18,5–24,9 normal;

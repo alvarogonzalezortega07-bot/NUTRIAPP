@@ -51,13 +51,16 @@ class ServicioCompra {
     final plan = await dietas.planDelMes(fecha);
     if (plan == null) return null;
     final periodos = PeriodoCompra.delMes(plan.anio, plan.mes);
-    final periodo = periodos.firstWhere((p) => p.clave == clavePeriodoMes,
-        orElse: () => periodos.first);
+    final periodo = periodos.firstWhere(
+      (p) => p.clave == clavePeriodoMes,
+      orElse: () => periodos.first,
+    );
     final base = await dietas.baseAlimentos();
     final articulos =
         CalculadoraCompra(base).calcular(plan, periodo.desde, periodo.hasta);
-    final guardadas =
-        await marcas.cargar(clavePeriodo(plan.anio, plan.mes, periodo.clave));
+    final guardadas = await marcas.cargar(
+      clavePeriodo(plan.anio, plan.mes, periodo.clave),
+    );
     final vigentes = {for (final a in articulos) a.alimentoId};
     return ListaCompra(
       plan: plan,
@@ -68,11 +71,15 @@ class ServicioCompra {
   }
 
   Future<void> marcar(
-      ListaCompra lista, String alimentoId, bool adquirido) async {
+    ListaCompra lista,
+    String alimentoId,
+    bool adquirido,
+  ) async {
     final nuevas = Set.of(lista.adquiridos);
     adquirido ? nuevas.add(alimentoId) : nuevas.remove(alimentoId);
     await marcas.guardar(
-        clavePeriodo(lista.plan.anio, lista.plan.mes, lista.periodo.clave),
-        nuevas);
+      clavePeriodo(lista.plan.anio, lista.plan.mes, lista.periodo.clave),
+      nuevas,
+    );
   }
 }

@@ -23,45 +23,60 @@ class FondoEcosistema extends StatelessWidget {
   Widget build(BuildContext context) {
     return IgnorePointer(
       child: ExcludeSemantics(
-        child: Stack(fit: StackFit.expand, children: [
-          // El fondo del diseño de referencia (invernadero bio-tecnológico),
-          // sin carpetas, reconstruido por IA y ampliado ×4. Si faltara, el
-          // fondo vectorial equivalente.
-          Image.asset(
-            recursoFondoInvernadero,
-            fit: BoxFit.cover,
-            alignment: Alignment.topCenter,
-            filterQuality: FilterQuality.medium,
-            excludeFromSemantics: true,
-            errorBuilder: (context, error, pila) =>
-                FondoIA(intensidad: estiloActual.resplandor ? estiloActual.intensidad : 0.3),
-          ),
-          // Tono nocturno azul del diseño de referencia (el centro reconstruido
-          // por la IA queda algo más claro): velo suave en la portada.
-          if (!interior)
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x14031226), Color(0x5C031226), Color(0x47031226), Color(0x1A031226)],
-                  stops: [0, 0.4, 0.75, 1],
-                ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // El fondo del diseño de referencia (invernadero bio-tecnológico),
+            // sin carpetas, reconstruido por IA y ampliado ×4. Si faltara, el
+            // fondo vectorial equivalente.
+            Image.asset(
+              recursoFondoInvernadero,
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+              filterQuality: FilterQuality.medium,
+              excludeFromSemantics: true,
+              errorBuilder: (context, error, pila) => FondoIA(
+                intensidad:
+                    estiloActual.resplandor ? estiloActual.intensidad : 0.3,
               ),
             ),
-          if (interior)
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x8C031522), Color(0x66041C30), Color(0x80031522)],
-                  stops: [0, 0.45, 1],
+            // Tono nocturno azul del diseño de referencia (el centro reconstruido
+            // por la IA queda algo más claro): velo suave en la portada.
+            if (!interior)
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x14031226),
+                      Color(0x5C031226),
+                      Color(0x47031226),
+                      Color(0x1A031226),
+                    ],
+                    stops: [0, 0.4, 0.75, 1],
+                  ),
                 ),
               ),
-            ),
-          if (estiloActual.modo == ModoVisual.nocturno) const ColoredBox(color: Color(0x99020812)),
-        ]),
+            if (interior)
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Color(0x8C031522),
+                      Color(0x66041C30),
+                      Color(0x80031522),
+                    ],
+                    stops: [0, 0.45, 1],
+                  ),
+                ),
+              ),
+            if (estiloActual.modo == ModoVisual.nocturno)
+              const ColoredBox(color: Color(0x99020812)),
+          ],
+        ),
       ),
     );
   }

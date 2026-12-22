@@ -49,16 +49,20 @@ class _ArranqueState extends State<Arranque> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('¿Empezar sin estos datos?'),
-        content: const Text('Los datos no se borran: se apartan en una carpeta '
-            'interna por si recuperas la contraseña más adelante.'),
+        content: const Text(
+          'Los datos no se borran: se apartan en una carpeta '
+          'interna por si recuperas la contraseña más adelante.',
+        ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar')),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
           FilledButton(
-              key: const Key('confirmar_empezar_cero'),
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Empezar')),
+            key: const Key('confirmar_empezar_cero'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Empezar'),
+          ),
         ],
       ),
     );
@@ -74,9 +78,12 @@ class _ArranqueState extends State<Arranque> {
       builder: (context, s) {
         final e = s.data;
         if (e == null) {
-          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
         }
-        if (e == EstadoClave.lista || e == EstadoClave.sinDatos) return widget.app;
+        if (e == EstadoClave.lista || e == EstadoClave.sinDatos)
+          return widget.app;
         final c = Carpeta.perfil;
         final requiere = e == EstadoClave.requiereContrasena;
         return Scaffold(
@@ -86,13 +93,21 @@ class _ArranqueState extends State<Arranque> {
               padding: const EdgeInsets.all(24),
               children: [
                 const SizedBox(height: 24),
-                Icon(requiere ? Icons.cloud_done_rounded : Icons.lock_rounded,
-                    size: 72, color: c.colorOscuro),
+                Icon(
+                  requiere ? Icons.cloud_done_rounded : Icons.lock_rounded,
+                  size: 72,
+                  color: c.colorOscuro,
+                ),
                 const SizedBox(height: 16),
-                Text(requiere ? 'Recupera tus datos' : 'Datos protegidos',
-                    key: const Key('titulo_recuperar'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+                Text(
+                  requiere ? 'Recupera tus datos' : 'Datos protegidos',
+                  key: const Key('titulo_recuperar'),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
                 const SizedBox(height: 10),
                 Text(
                   requiere
@@ -110,7 +125,9 @@ class _ArranqueState extends State<Arranque> {
                     controller: _pw,
                     obscureText: true,
                     decoration: InputDecoration(
-                        labelText: 'Contraseña de copias', errorText: _error),
+                      labelText: 'Contraseña de copias',
+                      errorText: _error,
+                    ),
                     onSubmitted: (_) => _recuperar(),
                   ),
                   const SizedBox(height: 12),
@@ -118,14 +135,18 @@ class _ArranqueState extends State<Arranque> {
                     key: const Key('boton_recuperar'),
                     onPressed: _ocupado ? null : _recuperar,
                     style: FilledButton.styleFrom(
-                        minimumSize: const Size.fromHeight(52),
-                        backgroundColor: c.colorOscuro),
+                      minimumSize: const Size.fromHeight(52),
+                      backgroundColor: c.colorOscuro,
+                    ),
                     child: _ocupado
                         ? const SizedBox(
                             width: 22,
                             height: 22,
                             child: CircularProgressIndicator(
-                                strokeWidth: 2.5, color: Colors.white))
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          )
                         : const Text('RECUPERAR MIS DATOS'),
                   ),
                 ],

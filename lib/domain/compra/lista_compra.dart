@@ -106,8 +106,14 @@ class PeriodoCompra {
     for (var s = 0; s * 7 < dias; s++) {
       final desde = s * 7 + 1;
       final hasta = (desde + 6) > dias ? dias : desde + 6;
-      periodos.add(PeriodoCompra('S${s + 1}', 'Semana ${s + 1} (días $desde–$hasta)',
-          desde, hasta));
+      periodos.add(
+        PeriodoCompra(
+          'S${s + 1}',
+          'Semana ${s + 1} (días $desde–$hasta)',
+          desde,
+          hasta,
+        ),
+      );
     }
     periodos.add(PeriodoCompra('MES', 'Mes completo (días 1–$dias)', 1, dias));
     return periodos;

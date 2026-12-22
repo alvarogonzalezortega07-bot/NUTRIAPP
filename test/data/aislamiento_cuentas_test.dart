@@ -15,49 +15,58 @@ void main() {
   setUp(() => raiz = Directory.systemTemp.createTempSync('nutriapp_cuentas'));
   tearDown(() => raiz.deleteSync(recursive: true));
 
-  test('local y Google no se filtran al entrar, cambiar de cuenta ni salir', () async {
-    final contexto = ContextoAlmacen(raizFija: raiz);
-    final almacen = AlmacenCifrado(
-      clave: AlmacenClavePorCuentaMemoria(contexto),
-      directorio: contexto.directorioActivo,
-      respaldoAutomatico: true,
-    );
-    final auth = AutenticacionGoogleFalsa(
-      usuario: const UsuarioGoogle(uid: 'uid_aaa', correo: 'a@ejemplo.test'),
-    );
-    final cuenta = ServicioCuenta(
-      auth: auth,
-      sesiones: AlmacenSesionMemoria(),
-      contexto: contexto,
-      almacen: almacen,
-    );
+  test(
+    'local y Google no se filtran al entrar, cambiar de cuenta ni salir',
+    () async {
+      final contexto = ContextoAlmacen(raizFija: raiz);
+      final almacen = AlmacenCifrado(
+        clave: AlmacenClavePorCuentaMemoria(contexto),
+        directorio: contexto.directorioActivo,
+        respaldoAutomatico: true,
+      );
+      final auth = AutenticacionGoogleFalsa(
+        usuario: const UsuarioGoogle(uid: 'uid_aaa', correo: 'a@ejemplo.test'),
+      );
+      final cuenta = ServicioCuenta(
+        auth: auth,
+        sesiones: AlmacenSesionMemoria(),
+        contexto: contexto,
+        almacen: almacen,
+      );
 
-    await cuenta.iniciar();
-    await almacen.guardar('perfil', {'quien': 'local', 'peso': 70});
-    expect(await almacen.leer('perfil'), {'quien': 'local', 'peso': 70});
+      await cuenta.iniciar();
+      await almacen.guardar('perfil', {'quien': 'local', 'peso': 70});
+      expect(await almacen.leer('perfil'), {'quien': 'local', 'peso': 70});
 
-    await cuenta.continuarConGoogle();
-    expect(await almacen.leer('perfil'), isNull);
-    await almacen.guardar('perfil', {'quien': 'google-a', 'peso': 81});
+      await cuenta.continuarConGoogle();
+      expect(await almacen.leer('perfil'), isNull);
+      await almacen.guardar('perfil', {'quien': 'google-a', 'peso': 81});
 
-    await cuenta.continuarSinCuenta();
-    expect(await almacen.leer('perfil'), {'quien': 'local', 'peso': 70});
+      await cuenta.continuarSinCuenta();
+      expect(await almacen.leer('perfil'), {'quien': 'local', 'peso': 70});
 
-    auth.usuario = const UsuarioGoogle(uid: 'uid_bbb', correo: 'b@ejemplo.test');
-    await cuenta.continuarConGoogle();
-    expect(await almacen.leer('perfil'), isNull);
-    await almacen.guardar('perfil', {'quien': 'google-b'});
+      auth.usuario = const UsuarioGoogle(
+        uid: 'uid_bbb',
+        correo: 'b@ejemplo.test',
+      );
+      await cuenta.continuarConGoogle();
+      expect(await almacen.leer('perfil'), isNull);
+      await almacen.guardar('perfil', {'quien': 'google-b'});
 
-    await cuenta.continuarSinCuenta();
-    auth.usuario = const UsuarioGoogle(uid: 'uid_aaa', correo: 'a@ejemplo.test');
-    await cuenta.continuarConGoogle();
-    expect(await almacen.leer('perfil'), {'quien': 'google-a', 'peso': 81});
+      await cuenta.continuarSinCuenta();
+      auth.usuario = const UsuarioGoogle(
+        uid: 'uid_aaa',
+        correo: 'a@ejemplo.test',
+      );
+      await cuenta.continuarConGoogle();
+      expect(await almacen.leer('perfil'), {'quien': 'google-a', 'peso': 81});
 
-    final local = RutasAlmacen.directorioLocal(raiz);
-    final ga = RutasAlmacen.directorioGoogle(raiz, 'uid_aaa');
-    final gb = RutasAlmacen.directorioGoogle(raiz, 'uid_bbb');
-    expect(File('${local.path}/perfil.cifrado').existsSync(), isTrue);
-    expect(File('${ga.path}/perfil.cifrado').existsSync(), isTrue);
-    expect(File('${gb.path}/perfil.cifrado').existsSync(), isTrue);
-  });
+      final local = RutasAlmacen.directorioLocal(raiz);
+      final ga = RutasAlmacen.directorioGoogle(raiz, 'uid_aaa');
+      final gb = RutasAlmacen.directorioGoogle(raiz, 'uid_bbb');
+      expect(File('${local.path}/perfil.cifrado').existsSync(), isTrue);
+      expect(File('${ga.path}/perfil.cifrado').existsSync(), isTrue);
+      expect(File('${gb.path}/perfil.cifrado').existsSync(), isTrue);
+    },
+  );
 }

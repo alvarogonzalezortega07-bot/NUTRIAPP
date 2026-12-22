@@ -42,7 +42,10 @@ class TarjetaValoracion extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, t, child) => Opacity(
         opacity: t,
-        child: Transform.translate(offset: Offset(0, 16 * (1 - t)), child: child),
+        child: Transform.translate(
+          offset: Offset(0, 16 * (1 - t)),
+          child: child,
+        ),
       ),
       child: Container(
         key: const Key('tarjeta_valoracion'),
@@ -53,35 +56,46 @@ class TarjetaValoracion extends StatelessWidget {
           border: Border.all(color: color.withValues(alpha: 0.45), width: 1.6),
           boxShadow: [
             BoxShadow(
-                color: color.withValues(alpha: 0.18),
-                blurRadius: 18,
-                offset: const Offset(0, 8)),
+              color: color.withValues(alpha: 0.18),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
           ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
                     color: color.withValues(alpha: 0.12),
-                    shape: BoxShape.circle),
-                child: Icon(v.veredicto.icono, color: color, size: 28),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(v.resumen,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(v.veredicto.icono, color: color, size: 28),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    v.resumen,
                     key: const Key('resumen_valoracion'),
                     style: TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 15.5, color: color)),
-              ),
-            ]),
+                      fontWeight: FontWeight.w800,
+                      fontSize: 15.5,
+                      color: color,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 12),
-            Row(children: [
-              for (final e in v.semaforo.entries)
-                Expanded(child: _Luz(_nombres[e.key]!, e.value)),
-            ]),
+            Row(
+              children: [
+                for (final e in v.semaforo.entries)
+                  Expanded(child: _Luz(_nombres[e.key]!, e.value)),
+              ],
+            ),
             const SizedBox(height: 10),
             for (final m in v.motivos.take(6))
               Padding(
@@ -90,13 +104,14 @@ class TarjetaValoracion extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
-                        m.positivo
-                            ? Icons.add_circle_rounded
-                            : Icons.remove_circle_rounded,
-                        size: 18,
-                        color: m.positivo
-                            ? const Color(0xFF178A4C)
-                            : const Color(0xFFC62828)),
+                      m.positivo
+                          ? Icons.add_circle_rounded
+                          : Icons.remove_circle_rounded,
+                      size: 18,
+                      color: m.positivo
+                          ? const Color(0xFF178A4C)
+                          : const Color(0xFFC62828),
+                    ),
                     const SizedBox(width: 8),
                     Expanded(child: Text(m.texto)),
                   ],
@@ -105,13 +120,22 @@ class TarjetaValoracion extends StatelessWidget {
             for (final n in v.notas)
               Padding(
                 padding: const EdgeInsets.only(top: 4),
-                child: Text('ⓘ $n',
-                    style: const TextStyle(
-                        fontSize: 12, color: ColoresApp.textoSecundario)),
+                child: Text(
+                  'ⓘ $n',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: ColoresApp.textoSecundario,
+                  ),
+                ),
               ),
             const SizedBox(height: 6),
-            const Text(ValoracionSalud.fuentes,
-                style: TextStyle(fontSize: 10.5, color: ColoresApp.textoSecundario)),
+            const Text(
+              ValoracionSalud.fuentes,
+              style: TextStyle(
+                fontSize: 10.5,
+                color: ColoresApp.textoSecundario,
+              ),
+            ),
           ],
         ),
       ),
@@ -140,13 +164,22 @@ class _Luz extends StatelessWidget {
         color: color.withValues(alpha: 0.14),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(children: [
-        Text(nombre,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
-        Text(texto,
+      child: Column(
+        children: [
+          Text(
+            nombre,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
+          ),
+          Text(
+            texto,
             style: TextStyle(
-                fontSize: 12.5, fontWeight: FontWeight.w900, color: color)),
-      ]),
+              fontSize: 12.5,
+              fontWeight: FontWeight.w900,
+              color: color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

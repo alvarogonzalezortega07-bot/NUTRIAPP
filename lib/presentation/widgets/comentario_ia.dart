@@ -4,7 +4,11 @@ import '../../application/asistente/servicio_asistente.dart';
 
 /// Da acceso al asistente Gemma en cualquier pantalla.
 class AmbitoAsistente extends InheritedWidget {
-  const AmbitoAsistente({super.key, required this.servicio, required super.child});
+  const AmbitoAsistente({
+    super.key,
+    required this.servicio,
+    required super.child,
+  });
 
   final ServicioAsistente servicio;
 
@@ -18,7 +22,11 @@ class AmbitoAsistente extends InheritedWidget {
 /// Comentario breve y opcional de Gemma sobre datos ya calculados por el motor.
 /// Construir o mostrar la pantalla no activa la IA: el usuario debe solicitarlo.
 class ComentarioIa extends StatefulWidget {
-  const ComentarioIa({super.key, required this.clave, required this.instruccion});
+  const ComentarioIa({
+    super.key,
+    required this.clave,
+    required this.instruccion,
+  });
 
   final String clave;
   final String instruccion;
@@ -80,61 +88,82 @@ class _ComentarioIaState extends State<ComentarioIa> {
         if (s.connectionState != ConnectionState.done) {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 6),
-            child: Text('✨ Gemma está redactando…',
-                style: TextStyle(fontSize: 11, color: Color(0xFF6B2FD1))),
+            child: Text(
+              '✨ Gemma está redactando…',
+              style: TextStyle(fontSize: 11, color: Color(0xFF6B2FD1)),
+            ),
           );
         }
         final t = s.data;
         if (t == null) {
           return Padding(
             padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Flexible(
-                child: Text('Gemma no está disponible ahora.'),
-              ),
-              TextButton(
-                onPressed: _reintentar,
-                child: const Text('Reintentar'),
-              ),
-            ]),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Flexible(child: Text('Gemma no está disponible ahora.')),
+                TextButton(
+                  onPressed: _reintentar,
+                  child: const Text('Reintentar'),
+                ),
+              ],
+            ),
           );
         }
         return Padding(
           key: Key('comentario_ia_${widget.clave}'),
           padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: LinearGradient(colors: [Color(0xFF8E5CFF), Color(0xFF4FA3FF)]),
-              ),
-              child: const Text('✨', style: TextStyle(fontSize: 16)),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
                 decoration: const BoxDecoration(
-                  gradient: LinearGradient(colors: [Color(0xFFF3EEFF), Color(0xFFEAF3FF)]),
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(20),
-                    topRight: Radius.circular(20),
-                    bottomRight: Radius.circular(20),
-                    bottomLeft: Radius.circular(4),
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF8E5CFF), Color(0xFF4FA3FF)],
                   ),
                 ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t, style: const TextStyle(fontSize: 13, height: 1.35)),
-                  const SizedBox(height: 4),
-                  const Text('Gemma 4 · orientativo, sobre datos validados por el motor',
-                      style: TextStyle(fontSize: 10, color: Color(0xFF7A6BA8))),
-                ]),
+                child: const Text('✨', style: TextStyle(fontSize: 16)),
               ),
-            ),
-          ]),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFFF3EEFF), Color(0xFFEAF3FF)],
+                    ),
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(20),
+                      topRight: Radius.circular(20),
+                      bottomRight: Radius.circular(20),
+                      bottomLeft: Radius.circular(4),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        t,
+                        style: const TextStyle(fontSize: 13, height: 1.35),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Gemma 4 · orientativo, sobre datos validados por el motor',
+                        style: TextStyle(
+                          fontSize: 10,
+                          color: Color(0xFF7A6BA8),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );

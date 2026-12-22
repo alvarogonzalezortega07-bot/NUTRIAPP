@@ -55,12 +55,16 @@ class SustitucionInteligente {
 
   /// Alternativas equivalentes a [original] en una comida de tipo [tipo],
   /// de más a menos equivalente.
-  List<PropuestaSustitucion> proponer(Racion original, TipoComida tipo,
-      {int maximo = 8}) {
+  List<PropuestaSustitucion> proponer(
+    Racion original,
+    TipoComida tipo, {
+    int maximo = 8,
+  }) {
     final actual = base.porId(original.alimentoId);
     final delMomento = GeneradorDietas.rolesDe(tipo);
-    var roles = (actual?.roles ?? const <RolCulinario>{})
-        .intersection(delMomento);
+    var roles = (actual?.roles ?? const <RolCulinario>{}).intersection(
+      delMomento,
+    );
     if (roles.isEmpty) roles = actual?.roles ?? const {};
     if (roles.isEmpty) return const [];
     final verdura = roles.contains(RolCulinario.verdura);
@@ -80,14 +84,16 @@ class SustitucionInteligente {
       if (g > max) g = max;
       if (g <= 0) continue;
       final n = a.paraGramos(g);
-      propuestas.add(PropuestaSustitucion(
-        alimento: a,
-        gramos: g,
-        nutrientes: n,
-        diferenciaKcal: n.kcal - o.kcal,
-        diferenciaProteinaG: n.proteinaG - o.proteinaG,
-        puntuacion: _distancia(o, n) + (3 - a.frecuencia) * 0.05,
-      ));
+      propuestas.add(
+        PropuestaSustitucion(
+          alimento: a,
+          gramos: g,
+          nutrientes: n,
+          diferenciaKcal: n.kcal - o.kcal,
+          diferenciaProteinaG: n.proteinaG - o.proteinaG,
+          puntuacion: _distancia(o, n) + (3 - a.frecuencia) * 0.05,
+        ),
+      );
     }
     propuestas.sort((x, y) {
       final c = x.puntuacion.compareTo(y.puntuacion);

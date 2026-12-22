@@ -6,17 +6,20 @@ import 'package:nutriapp/data/identidad/credencial_local.dart';
 const _kdf = CredencialLocal(memoriaKiB: 64, pasadas: 1, enAislado: false);
 
 void main() {
-  test('Argon2id deriva la credencial local y nunca guarda la contraseña', () async {
-    final registro = await _kdf.crear('ana', 'contraseña-segura');
-    expect(registro.kdf, 'Argon2id');
-    expect(registro.sal.length, 16);
-    expect(registro.derivado.length, 32);
-    expect(registro.contieneContrasena, isFalse);
-    final json = jsonEncode(registro.aJson());
-    expect(json.contains('contraseña-segura'), isFalse);
-    expect(await _kdf.verificar(registro, 'contraseña-segura'), isTrue);
-    expect(await _kdf.verificar(registro, 'otra-clave'), isFalse);
-  });
+  test(
+    'Argon2id deriva la credencial local y nunca guarda la contraseña',
+    () async {
+      final registro = await _kdf.crear('ana', 'contraseña-segura');
+      expect(registro.kdf, 'Argon2id');
+      expect(registro.sal.length, 16);
+      expect(registro.derivado.length, 32);
+      expect(registro.contieneContrasena, isFalse);
+      final json = jsonEncode(registro.aJson());
+      expect(json.contains('contraseña-segura'), isFalse);
+      expect(await _kdf.verificar(registro, 'contraseña-segura'), isTrue);
+      expect(await _kdf.verificar(registro, 'otra-clave'), isFalse);
+    },
+  );
 
   test('dos altas con la misma contraseña usan sales distintas', () async {
     final a = await _kdf.crear('ana', 'contraseña-segura');

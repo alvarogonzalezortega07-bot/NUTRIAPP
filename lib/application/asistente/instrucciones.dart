@@ -20,20 +20,21 @@ String _n(double v, [int d = 1]) => v.toStringAsFixed(d).replaceAll('.', ',');
   return (
     'dieta_${huella(datos)}',
     'Explica brevemente a la persona por qué este plan de dieta mediterránea es '
-        'adecuado para ella y da un consejo práctico para seguirlo. $reglasComentario\n\n$datos'
+        'adecuado para ella y da un consejo práctico para seguirlo. $reglasComentario\n\n$datos',
   );
 }
 
 /// SUPLEMENTACIÓN: resumen de la evaluación del mes.
 (String, String) comentarioSuplementos(List<Evaluacion> ev) {
   final datos = [
-    for (final e in ev) '- ${e.ficha.nombre}: ${e.estado.etiqueta}. ${e.motivo}',
+    for (final e in ev)
+      '- ${e.ficha.nombre}: ${e.estado.etiqueta}. ${e.motivo}',
   ].join('\n');
   return (
     'supl_${huella(datos)}',
     'Resume en lenguaje sencillo qué suplementos convendría comentar con un '
         'profesional y cuáles no hacen falta, según esta evaluación. Recuerda que '
-        'NUTRIAPP no prescribe. $reglasComentario\n\n$datos'
+        'NUTRIAPP no prescribe. $reglasComentario\n\n$datos',
   );
 }
 
@@ -44,13 +45,14 @@ String _n(double v, [int d = 1]) => v.toStringAsFixed(d).replaceAll('.', ',');
         '(${r.cambioKg >= 0 ? '+' : ''}${_n(r.cambioKg)} kg, ${_n(r.cambioPct)} %).',
     if (r.ritmoKgSemana != null) 'Ritmo: ${_n(r.ritmoKgSemana!, 2)} kg/semana.',
     if (r.imc != null) 'IMC: ${_n(r.imc!)}.',
-    if (r.cinturaAltura != null) 'Índice cintura/altura: ${_n(r.cinturaAltura!, 2)}.',
+    if (r.cinturaAltura != null)
+      'Índice cintura/altura: ${_n(r.cinturaAltura!, 2)}.',
     ...r.avisos,
   ].join('\n');
   return (
     'evol_${huella(datos)}',
     'Comenta la evolución de la persona y anímala con un consejo realista. '
-        '$reglasComentario\n\n$datos'
+        '$reglasComentario\n\n$datos',
   );
 }
 
@@ -64,6 +66,6 @@ String _n(double v, [int d = 1]) => v.toStringAsFixed(d).replaceAll('.', ',');
   return (
     'alim_${huella(datos)}',
     'Explica a la persona si le conviene este alimento y cómo encajarlo en una '
-        'dieta mediterránea. $reglasComentario\n\n$datos'
+        'dieta mediterránea. $reglasComentario\n\n$datos',
   );
 }

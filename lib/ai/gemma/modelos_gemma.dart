@@ -26,13 +26,17 @@ class EspecModelo {
   final int tamano;
 
   /// Descarga por HTTPS desde el repositorio oficial (sin cuenta ni clave).
-  String get url => 'https://huggingface.co/$repositorio/resolve/$revision/$archivo';
+  String get url =>
+      'https://huggingface.co/$repositorio/resolve/$revision/$archivo';
 
   double get gb => tamano / 1e9;
 
   @override
   bool operator ==(Object other) =>
-      other is EspecModelo && other.sha256 == sha256 && other.tamano == tamano && other.archivo == archivo;
+      other is EspecModelo &&
+      other.sha256 == sha256 &&
+      other.tamano == tamano &&
+      other.archivo == archivo;
 
   @override
   int get hashCode => Object.hash(sha256, tamano, archivo);
@@ -64,7 +68,10 @@ const gemma4E2b = EspecModelo(
 /// el dispositivo se sigue usando y no se vuelve a descargar.
 List<EspecModelo> candidatos(EspecModelo fijado, EspecModelo? catalogo) => [
       fijado,
-      if (catalogo != null && catalogo != fijado && catalogo.archivo == fijado.archivo) catalogo,
+      if (catalogo != null &&
+          catalogo != fijado &&
+          catalogo.archivo == fijado.archivo)
+        catalogo,
     ];
 
 /// Espacio libre que hace falta para descargar lo que queda (con un margen

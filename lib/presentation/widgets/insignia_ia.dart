@@ -44,7 +44,7 @@ class _InsigniaIaState extends State<InsigniaIa> {
     final s = widget.servicio;
     final p = s.progreso;
     final prep = s.preparacionIa;
-    final ok = _ia?.estado == EstadoIa.lista || _ia?.estado == EstadoIa.disponible;
+    final ok = _ia?.listaParaInferir == true;
     final texto = p != null
         ? 'IA ${p.pagina}/${p.total}'
         : prep != null
@@ -64,12 +64,17 @@ class _InsigniaIaState extends State<InsigniaIa> {
           color: Colors.white.withValues(alpha: 0.22),
           borderRadius: BorderRadius.circular(10),
         ),
-        child: Text('$texto · 🔒',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            softWrap: false,
-            style: const TextStyle(
-                color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800)),
+        child: Text(
+          '$texto · 🔒',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          softWrap: false,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
       ),
     );
   }

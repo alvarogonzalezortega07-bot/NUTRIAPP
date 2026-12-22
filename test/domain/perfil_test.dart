@@ -20,15 +20,17 @@ void main() {
     interesAyuno: true,
     instrucciones: [
       InstruccionPersonal(
-          id: '1',
-          texto: 'No me gustan las alcachofas',
-          tipo: TipoInstruccion.gusto,
-          permanente: true),
+        id: '1',
+        texto: 'No me gustan las alcachofas',
+        tipo: TipoInstruccion.gusto,
+        permanente: true,
+      ),
       InstruccionPersonal(
-          id: '2',
-          texto: 'Evita productos que contengan leche',
-          tipo: TipoInstruccion.exclusionVoluntaria,
-          permanente: false),
+        id: '2',
+        texto: 'Evita productos que contengan leche',
+        tipo: TipoInstruccion.exclusionVoluntaria,
+        permanente: false,
+      ),
     ],
     alergias: {Alergeno.frutosDeCascara},
     intolerancias: {Alergeno.leche, Alergeno.gluten},
@@ -37,7 +39,8 @@ void main() {
   test('ida y vuelta JSON conserva todos los campos', () {
     final texto = jsonEncode(completo.aJson());
     final p = PerfilNutricional.deJson(
-        jsonDecode(texto) as Map<String, Object?>);
+      jsonDecode(texto) as Map<String, Object?>,
+    );
     expect(p.aJson(), completo.aJson());
     expect(p.instrucciones[1].tipo, TipoInstruccion.exclusionVoluntaria);
     expect(p.instrucciones[1].permanente, isFalse);
@@ -65,11 +68,15 @@ void main() {
 
   test('alergias e intolerancias: ida y vuelta y unión de exclusiones', () {
     final p = PerfilNutricional.deJson(
-        jsonDecode(jsonEncode(completo.aJson())) as Map<String, Object?>);
+      jsonDecode(jsonEncode(completo.aJson())) as Map<String, Object?>,
+    );
     expect(p.alergias, {Alergeno.frutosDeCascara});
     expect(p.intolerancias, {Alergeno.leche, Alergeno.gluten});
-    expect(p.alergenosExcluidos,
-        {Alergeno.frutosDeCascara, Alergeno.leche, Alergeno.gluten});
+    expect(p.alergenosExcluidos, {
+      Alergeno.frutosDeCascara,
+      Alergeno.leche,
+      Alergeno.gluten,
+    });
   });
 
   test('perfiles guardados antes de V2 se leen sin alergias', () {

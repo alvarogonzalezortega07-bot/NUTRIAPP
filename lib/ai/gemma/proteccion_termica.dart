@@ -39,7 +39,8 @@ class ProteccionTermica {
   Future<EstadoTermico?> _leerLimitado() {
     final ahora = DateTime.now();
     final anterior = _ultimaLectura;
-    if (anterior != null && ahora.difference(anterior) < const Duration(seconds: 10)) {
+    if (anterior != null &&
+        ahora.difference(anterior) < const Duration(seconds: 10)) {
       return Future.value(_ultimoEstado);
     }
     return _lecturaEnCurso ??= _leer().then((estado) {
@@ -55,7 +56,10 @@ class ProteccionTermica {
       if (r == null) return null;
       final estado = (r['estado'] as num?)?.toInt() ?? 0;
       final raw = r['headroom'];
-      return EstadoTermico(estado: estado, headroom: raw is num ? raw.toDouble() : null);
+      return EstadoTermico(
+        estado: estado,
+        headroom: raw is num ? raw.toDouble() : null,
+      );
     } on Object {
       return null;
     }

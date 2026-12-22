@@ -103,11 +103,15 @@ class CabeceraCarpeta extends StatelessWidget {
             ),
             border: Border.all(color: carpeta.colorClaro, width: 1.6),
             boxShadow: [
-              BoxShadow(color: carpeta.colorClaro.withValues(alpha: 0.40), blurRadius: 14),
               BoxShadow(
-                  color: carpeta.colorOscuro.withValues(alpha: 0.20),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8)),
+                color: carpeta.colorClaro.withValues(alpha: 0.40),
+                blurRadius: 14,
+              ),
+              BoxShadow(
+                color: carpeta.colorOscuro.withValues(alpha: 0.20),
+                blurRadius: 18,
+                offset: const Offset(0, 8),
+              ),
             ],
           ),
           child: Stack(
@@ -118,8 +122,12 @@ class CabeceraCarpeta extends StatelessWidget {
                   top: -8.0 + i * 18,
                   child: Transform.rotate(
                     angle: (i.isEven ? -1 : 1) * math.pi / 12,
-                    child: Icon(carpeta.decoracion[i + 2 < carpeta.decoracion.length ? i + 2 : i],
-                        size: 46, color: texto.withValues(alpha: 0.13 * t)),
+                    child: Icon(
+                      carpeta.decoracion[
+                          i + 2 < carpeta.decoracion.length ? i + 2 : i],
+                      size: 46,
+                      color: texto.withValues(alpha: 0.13 * t),
+                    ),
                   ),
                 ),
               Padding(
@@ -130,25 +138,37 @@ class CabeceraCarpeta extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (linea != null)
-                        Row(children: [
-                          Icon(Icons.auto_awesome_rounded, color: texto, size: 20),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(linea,
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.auto_awesome_rounded,
+                              color: texto,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                linea,
                                 style: TextStyle(
-                                    color: texto,
-                                    fontSize: 15,
-                                    height: 1.2,
-                                    fontWeight: FontWeight.w800)),
-                          ),
-                        ]),
+                                  color: texto,
+                                  fontSize: 15,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       if (titulo != null && subtitulo != null) ...[
                         const SizedBox(height: 4),
-                        Text(subtitulo!,
-                            style: TextStyle(
-                                color: texto.withValues(alpha: 0.88),
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600)),
+                        Text(
+                          subtitulo!,
+                          style: TextStyle(
+                            color: texto.withValues(alpha: 0.88),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                       ],
                       if (pie != null) ...[
                         SizedBox(height: linea == null ? 0 : 12),
@@ -190,8 +210,12 @@ class Aparicion extends StatelessWidget {
 
 /// Chip de estado translúcido para usar sobre la cabecera.
 class ChipCabecera extends StatelessWidget {
-  const ChipCabecera(
-      {super.key, required this.icono, required this.texto, required this.carpeta});
+  const ChipCabecera({
+    super.key,
+    required this.icono,
+    required this.texto,
+    required this.carpeta,
+  });
 
   final IconData icono;
   final String texto;
@@ -207,15 +231,23 @@ class ChipCabecera extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Icon(icono, size: 16, color: c),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(texto,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icono, size: 16, color: c),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              texto,
               style: TextStyle(
-                  color: c, fontWeight: FontWeight.w800, fontSize: 12.5)),
-        ),
-      ]),
+                color: c,
+                fontWeight: FontWeight.w800,
+                fontSize: 12.5,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

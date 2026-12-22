@@ -29,9 +29,9 @@ void main() {
         iaLista: () async => true,
         interpretarConIa: (texto) async {
           prompt = texto;
-        // Aunque Gemma clasifique mal una frase negativa, la regla local debe
-        // prevalecer y no volver a introducir el alimento en el plan.
-        return '{"preferir":["sardinas"],"excluir":[]}';
+          // Aunque Gemma clasifique mal una frase negativa, la regla local debe
+          // prevalecer y no volver a introducir el alimento en el plan.
+          return '{"preferir":["sardinas"],"excluir":[]}';
         },
       );
 

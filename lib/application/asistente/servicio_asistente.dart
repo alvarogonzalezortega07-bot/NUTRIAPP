@@ -12,7 +12,8 @@ class CacheAsistenteMemoria implements CacheAsistente {
   @override
   Future<String?> leer(String clave) async => datos[clave];
   @override
-  Future<void> guardar(String clave, String texto) async => datos[clave] = texto;
+  Future<void> guardar(String clave, String texto) async =>
+      datos[clave] = texto;
 }
 
 /// Asistente Gemma común a toda la app: explica en lenguaje cercano lo que
@@ -41,7 +42,7 @@ class ServicioAsistente {
     final c = await cache.leer(clave);
     if (c != null) return c;
     try {
-      if (!(await ia.info()).modeloEnDispositivo) return null;
+      if (!(await ia.info()).listaParaInferir) return null;
       final t = (await ia.redactar(instruccion)).trim();
       if (t.isEmpty || t.startsWith('{')) return null;
       await cache.guardar(clave, t);
@@ -53,7 +54,8 @@ class ServicioAsistente {
 }
 
 /// Reglas comunes a todos los comentarios.
-const reglasComentario = 'Responde en español, en 2 a 4 frases, con tono cercano y '
+const reglasComentario =
+    'Responde en español, en 2 a 4 frases, con tono cercano y '
     'motivador. Usa SOLO los datos que te doy (ya validados por el motor '
     'nutricional): no inventes cifras, no diagnostiques y no des dosis de '
     'medicamentos. Puedes usar 1 o 2 emojis.';

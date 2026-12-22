@@ -125,8 +125,8 @@ Nivel nivelDe(String clave, double? valor, {bool bebida = false}) {
   return Nivel.medio;
 }
 
-String _g(double v) =>
-    (v >= 10 ? v.toStringAsFixed(0) : v.toStringAsFixed(1)).replaceAll('.', ',');
+String _g(double v) => (v >= 10 ? v.toStringAsFixed(0) : v.toStringAsFixed(1))
+    .replaceAll('.', ',');
 
 ValoracionSalud valorar(DatosValoracion d) {
   final b = d.esBebida;
@@ -156,24 +156,34 @@ ValoracionSalud valorar(DatosValoracion d) {
 
   if (semaforo['grasa'] == Nivel.alto) {
     if (grasaSaludable) {
-      motivos.add(Motivo(
+      motivos.add(
+        Motivo(
           'Grasa abundante (${_g(grasa)} g/$u) pero mayoritariamente '
           'insaturada, como la del aceite de oliva o los frutos secos',
-          positivo: true));
+          positivo: true,
+        ),
+      );
     } else {
       rojos++;
-      motivos.add(Motivo('Alto en grasa (${_g(grasa!)} g/$u)', positivo: false));
+      motivos.add(
+        Motivo('Alto en grasa (${_g(grasa!)} g/$u)', positivo: false),
+      );
     }
   }
   if (semaforo['saturada'] == Nivel.alto && !grasaSaludable) {
     rojos++;
-    motivos.add(Motivo('Alto en grasa saturada (${_g(d.saturadaG!)} g/$u)',
-        positivo: false));
+    motivos.add(
+      Motivo(
+        'Alto en grasa saturada (${_g(d.saturadaG!)} g/$u)',
+        positivo: false,
+      ),
+    );
   }
   if (semaforo['azucares'] == Nivel.alto) {
     rojos++;
-    motivos.add(Motivo('Alto en azúcares (${_g(d.azucaresG!)} g/$u)',
-        positivo: false));
+    motivos.add(
+      Motivo('Alto en azúcares (${_g(d.azucaresG!)} g/$u)', positivo: false),
+    );
   }
   if (semaforo['sal'] == Nivel.alto) {
     rojos++;
@@ -183,18 +193,29 @@ ValoracionSalud valorar(DatosValoracion d) {
   // recomienda limitar los azúcares libres). Cuenta como dos indicadores.
   final az = d.azucaresG;
   final energia = d.kcal;
-  if (b && az != null && az > 5 && energia != null && energia > 0 &&
+  if (b &&
+      az != null &&
+      az > 5 &&
+      energia != null &&
+      energia > 0 &&
       az * 4 / energia >= 0.8) {
     rojos += 2;
-    motivos.add(Motivo('Bebida azucarada (${_g(az)} g de azúcares/$u)',
-        positivo: false));
+    motivos.add(
+      Motivo('Bebida azucarada (${_g(az)} g de azúcares/$u)', positivo: false),
+    );
   }
   // Muy energético y salado (aperitivos, snacks).
-  if (!b && energia != null && energia > 400 &&
+  if (!b &&
+      energia != null &&
+      energia > 400 &&
       (semaforo['sal'] == Nivel.medio || semaforo['sal'] == Nivel.alto)) {
     rojos++;
-    motivos.add(Motivo('Muy energético y con sal añadida (${energia.round()} kcal/$u)',
-        positivo: false));
+    motivos.add(
+      Motivo(
+        'Muy energético y con sal añadida (${energia.round()} kcal/$u)',
+        positivo: false,
+      ),
+    );
   }
 
   // Aspectos positivos (Reglamento (CE) 1924/2006).
@@ -203,22 +224,32 @@ ValoracionSalud valorar(DatosValoracion d) {
   if (fibra != null) {
     final por100kcal = (kcal != null && kcal > 0) ? fibra / kcal * 100 : 0.0;
     if (fibra >= 6 || por100kcal >= 3) {
-      motivos.add(Motivo('Alto contenido de fibra (${_g(fibra)} g/$u)',
-          positivo: true));
+      motivos.add(
+        Motivo('Alto contenido de fibra (${_g(fibra)} g/$u)', positivo: true),
+      );
     } else if (fibra >= 3 || por100kcal >= 1.5) {
-      motivos.add(Motivo('Fuente de fibra (${_g(fibra)} g/$u)', positivo: true));
+      motivos.add(
+        Motivo('Fuente de fibra (${_g(fibra)} g/$u)', positivo: true),
+      );
     }
   }
   final prot = d.proteinaG;
   if (prot != null && kcal != null && kcal > 0) {
     final pct = prot * 4 / kcal * 100;
     if (pct >= 20) {
-      motivos.add(Motivo(
+      motivos.add(
+        Motivo(
           'Alto contenido de proteínas (${pct.round()} % de la energía)',
-          positivo: true));
+          positivo: true,
+        ),
+      );
     } else if (pct >= 12) {
-      motivos.add(Motivo('Fuente de proteínas (${pct.round()} % de la energía)',
-          positivo: true));
+      motivos.add(
+        Motivo(
+          'Fuente de proteínas (${pct.round()} % de la energía)',
+          positivo: true,
+        ),
+      );
     }
   }
   if (d.sodioMg != null && d.sodioMg! <= 120) {
@@ -231,8 +262,12 @@ ValoracionSalud valorar(DatosValoracion d) {
     motivos.add(const Motivo('Bajo en grasa saturada', positivo: true));
   }
   if (d.mediterraneoHabitual) {
-    motivos.add(const Motivo('Alimento habitual de la dieta mediterránea',
-        positivo: true));
+    motivos.add(
+      const Motivo(
+        'Alimento habitual de la dieta mediterránea',
+        positivo: true,
+      ),
+    );
   }
 
   // Procesado y aditivos (solo si la fuente lo aporta).
@@ -240,8 +275,12 @@ ValoracionSalud valorar(DatosValoracion d) {
   if (nova == 4) {
     motivos.add(const Motivo('Ultraprocesado (grupo NOVA 4)', positivo: false));
   } else if (nova == 1) {
-    motivos.add(const Motivo('Sin procesar o mínimamente procesado (NOVA 1)',
-        positivo: true));
+    motivos.add(
+      const Motivo(
+        'Sin procesar o mínimamente procesado (NOVA 1)',
+        positivo: true,
+      ),
+    );
   }
   final aditivos = d.aditivos;
   if (aditivos == null) {
@@ -249,22 +288,31 @@ ValoracionSalud valorar(DatosValoracion d) {
   } else if (aditivos.isEmpty) {
     motivos.add(const Motivo('Sin aditivos declarados', positivo: true));
   } else {
-    motivos.add(Motivo(
+    motivos.add(
+      Motivo(
         'Contiene ${aditivos.length} aditivo${aditivos.length == 1 ? '' : 's'}: '
         '${aditivos.take(8).join(', ')}${aditivos.length > 8 ? '…' : ''}',
-        positivo: false));
-    notas.add('Los aditivos autorizados en la UE han sido evaluados por la '
-        'EFSA; se indican para que puedas elegir productos más sencillos.');
+        positivo: false,
+      ),
+    );
+    notas.add(
+      'Los aditivos autorizados en la UE han sido evaluados por la '
+      'EFSA; se indican para que puedas elegir productos más sencillos.',
+    );
   }
   if (d.nutriScore != null) {
-    notas.add('Nutri-Score del fabricante/base: ${d.nutriScore!.toUpperCase()}.');
+    notas.add(
+      'Nutri-Score del fabricante/base: ${d.nutriScore!.toUpperCase()}.',
+    );
   }
   if (kcal != null && kcal > 400 && !b && semaforo['sal'] == Nivel.bajo) {
     notas.add('Muy energético (${kcal.round()} kcal/$u): cuida la ración.');
   }
   if (semaforo.values.contains(Nivel.sinDato)) {
-    notas.add('Algunos valores no figuran en la fuente; la valoración es '
-        'parcial.');
+    notas.add(
+      'Algunos valores no figuran en la fuente; la valoración es '
+      'parcial.',
+    );
   }
 
   final Veredicto veredicto;

@@ -33,22 +33,32 @@ class CalculadoraNutricional {
     final errores = <ErrorValidacion>[];
     if (d.pesoKg < LimitesEntrada.pesoMinKg ||
         d.pesoKg > LimitesEntrada.pesoMaxKg) {
-      errores.add(const ErrorValidacion(
-          'peso', 'Debe estar entre 30 y 300 kg.'));
+      errores.add(
+        const ErrorValidacion('peso', 'Debe estar entre 30 y 300 kg.'),
+      );
     }
     if (d.alturaCm < LimitesEntrada.alturaMinCm ||
         d.alturaCm > LimitesEntrada.alturaMaxCm) {
-      errores.add(const ErrorValidacion(
-          'altura', 'Debe estar entre 120 y 230 cm.'));
+      errores.add(
+        const ErrorValidacion('altura', 'Debe estar entre 120 y 230 cm.'),
+      );
     }
     if (d.edad < LimitesEntrada.edadMin || d.edad > LimitesEntrada.edadMax) {
-      errores.add(const ErrorValidacion('edad',
-          'La aplicación está destinada a adultos de 18 a 100 años.'));
+      errores.add(
+        const ErrorValidacion(
+          'edad',
+          'La aplicación está destinada a adultos de 18 a 100 años.',
+        ),
+      );
     }
     final mlg = d.masaLibreGrasaKg;
     if (mlg != null && (mlg <= 0 || mlg >= d.pesoKg)) {
-      errores.add(const ErrorValidacion('masaLibreGrasa',
-          'Debe ser mayor que 0 y menor que el peso corporal.'));
+      errores.add(
+        const ErrorValidacion(
+          'masaLibreGrasa',
+          'Debe ser mayor que 0 y menor que el peso corporal.',
+        ),
+      );
     }
     return errores;
   }
@@ -89,38 +99,46 @@ class CalculadoraNutricional {
 
     switch (elegido) {
       case MetodoTmb.mifflinStJeor:
-        return Resultado.ok(ResultadoTmb(
-          kcal: tmbMifflinStJeor(d),
-          metodo: elegido,
-          supuestos: const [
-            'Estimación para adultos sin datos de composición corporal.',
-            'Puede desviarse en personas muy musculadas o con obesidad.',
-          ],
-        ));
+        return Resultado.ok(
+          ResultadoTmb(
+            kcal: tmbMifflinStJeor(d),
+            metodo: elegido,
+            supuestos: const [
+              'Estimación para adultos sin datos de composición corporal.',
+              'Puede desviarse en personas muy musculadas o con obesidad.',
+            ],
+          ),
+        );
       case MetodoTmb.harrisBenedictRevisada:
-        return Resultado.ok(ResultadoTmb(
-          kcal: tmbHarrisBenedictRevisada(d),
-          metodo: elegido,
-          supuestos: const [
-            'Ecuación revisada de 1984; tiende a sobrestimar ligeramente.',
-          ],
-        ));
+        return Resultado.ok(
+          ResultadoTmb(
+            kcal: tmbHarrisBenedictRevisada(d),
+            metodo: elegido,
+            supuestos: const [
+              'Ecuación revisada de 1984; tiende a sobrestimar ligeramente.',
+            ],
+          ),
+        );
       case MetodoTmb.cunningham:
         final mlg = d.masaLibreGrasaKg;
         if (mlg == null) {
           return const Resultado.error([
-            ErrorValidacion('masaLibreGrasa',
-                'Cunningham requiere la masa libre de grasa.'),
+            ErrorValidacion(
+              'masaLibreGrasa',
+              'Cunningham requiere la masa libre de grasa.',
+            ),
           ]);
         }
-        return Resultado.ok(ResultadoTmb(
-          kcal: tmbCunningham(mlg),
-          metodo: elegido,
-          supuestos: const [
-            'Indicada para personas activas o deportistas.',
-            'Su precisión depende de la medición de masa libre de grasa.',
-          ],
-        ));
+        return Resultado.ok(
+          ResultadoTmb(
+            kcal: tmbCunningham(mlg),
+            metodo: elegido,
+            supuestos: const [
+              'Indicada para personas activas o deportistas.',
+              'Su precisión depende de la medición de masa libre de grasa.',
+            ],
+          ),
+        );
     }
   }
 
@@ -134,8 +152,10 @@ class CalculadoraNutricional {
     if (ajustePct < LimitesEntrada.ajusteMinPct ||
         ajustePct > LimitesEntrada.ajusteMaxPct) {
       return const Resultado.error([
-        ErrorValidacion('ajuste',
-            'El ajuste debe estar entre -25 % y +20 % para evitar restricciones extremas.'),
+        ErrorValidacion(
+          'ajuste',
+          'El ajuste debe estar entre -25 % y +20 % para evitar restricciones extremas.',
+        ),
       ]);
     }
     return Resultado.ok(getKcal * (1 + ajustePct / 100));
@@ -144,8 +164,9 @@ class CalculadoraNutricional {
   /// Convierte kcal y porcentajes en gramos de cada macronutriente.
   Resultado<MacrosGramos> macros(double kcal, RepartoMacros r) {
     if (kcal <= 0) {
-      return const Resultado.error(
-          [ErrorValidacion('kcal', 'Las calorías deben ser positivas.')]);
+      return const Resultado.error([
+        ErrorValidacion('kcal', 'Las calorías deben ser positivas.'),
+      ]);
     }
     if (r.pctProteina < 0 || r.pctGrasa < 0 || r.pctCarbohidratos < 0) {
       return const Resultado.error([
@@ -155,23 +176,28 @@ class CalculadoraNutricional {
     if (r.suma != 100) {
       return Resultado.error([
         ErrorValidacion(
-            'reparto', 'Los porcentajes deben sumar 100 (ahora ${r.suma}).'),
+          'reparto',
+          'Los porcentajes deben sumar 100 (ahora ${r.suma}).',
+        ),
       ]);
     }
-    return Resultado.ok(MacrosGramos(
-      proteinaG: kcal * r.pctProteina / 100 / kcalPorGramoProteina,
-      grasaG: kcal * r.pctGrasa / 100 / kcalPorGramoGrasa,
-      carbohidratosG:
-          kcal * r.pctCarbohidratos / 100 / kcalPorGramoCarbohidrato,
-    ));
+    return Resultado.ok(
+      MacrosGramos(
+        proteinaG: kcal * r.pctProteina / 100 / kcalPorGramoProteina,
+        grasaG: kcal * r.pctGrasa / 100 / kcalPorGramoGrasa,
+        carbohidratosG:
+            kcal * r.pctCarbohidratos / 100 / kcalPorGramoCarbohidrato,
+      ),
+    );
   }
 
   /// Reparte las kcal diarias entre comidas según pesos relativos.
   /// Redondea a kcal enteras conservando el total exacto (resto mayor).
   Resultado<List<int>> repartoComidas(int kcalDia, List<double> pesos) {
     if (kcalDia <= 0) {
-      return const Resultado.error(
-          [ErrorValidacion('kcal', 'Las calorías deben ser positivas.')]);
+      return const Resultado.error([
+        ErrorValidacion('kcal', 'Las calorías deben ser positivas.'),
+      ]);
     }
     if (pesos.isEmpty || pesos.any((p) => p <= 0)) {
       return const Resultado.error([
@@ -183,8 +209,9 @@ class CalculadoraNutricional {
     final enteros = [for (final e in exactos) e.floor()];
     var resto = kcalDia - enteros.fold<int>(0, (a, b) => a + b);
     final orden = List<int>.generate(pesos.length, (i) => i)
-      ..sort((a, b) => (exactos[b] - enteros[b])
-          .compareTo(exactos[a] - enteros[a]));
+      ..sort(
+        (a, b) => (exactos[b] - enteros[b]).compareTo(exactos[a] - enteros[a]),
+      );
     for (final i in orden) {
       if (resto == 0) break;
       enteros[i]++;

@@ -7,6 +7,7 @@ import 'dart:convert';
 import '../../domain/alimentos/alimento.dart';
 import '../../domain/clinico/analitos.dart';
 import '../../domain/clinico/documento_clinico.dart';
+import '../../domain/clinico/pipeline_documental.dart';
 
 const instruccionPagina = '''
 Eres un asistente que transcribe documentos clínicos en español con total exactitud.
@@ -91,7 +92,10 @@ double? _numero(Object? o) {
 List<String> _textos(Object? o) => [
       if (o is List)
         for (final x in o)
-          if (x is String && x.trim().isNotEmpty && x.trim().toLowerCase() != 'null') x.trim(),
+          if (x is String &&
+              x.trim().isNotEmpty &&
+              x.trim().toLowerCase() != 'null')
+            x.trim(),
     ];
 
 /// Alérgenos del Reglamento (UE) 1169/2011 reconocidos en un texto.
@@ -162,22 +166,39 @@ AnalisisPagina? interpretarPagina(String respuesta, int pagina) {
     final valor = _numero(r['valor']);
     if (nombre.isEmpty || valor == null) return null;
     final pag = _numero(r['pagina'])?.round();
-    hallazgos.add(Hallazgo(
-      tipo: TipoHallazgo.resultado,
-      texto: nombre,
-      analito: identificarAnalito(nombre)?.clave,
-      valor: valor,
-      unidad: r['unidad']?.toString().trim(),
-      refMin: _numero(r['ref_min']),
-      refMax: _numero(r['ref_max']),
-      pagina: pag != null && pag > 0 ? pag : pagina,
-    ));
+    hallazgos.add(
+      Hallazgo(
+        tipo: TipoHallazgo.resultado,
+        texto: nombre,
+        analito: identificarAnalito(nombre)?.clave,
+        valor: valor,
+        unidad: r['unidad']?.toString().trim(),
+        refMin: _numero(r['ref_min']),
+        refMax: _numero(r['ref_max']),
+        pagina: pag != null && pag > 0 ? pag : pagina,
+        certeza: CertezaHallazgo.inferencia,
+      ),
+    );
   }
   for (final d in _textos(j['diagnosticos'])) {
-    hallazgos.add(Hallazgo(tipo: TipoHallazgo.diagnostico, texto: d, pagina: pagina));
+    hallazgos.add(
+      Hallazgo(
+        tipo: TipoHallazgo.diagnostico,
+        texto: d,
+        pagina: pagina,
+        certeza: CertezaHallazgo.inferencia,
+      ),
+    );
   }
   for (final m in _textos(j['medicacion'])) {
-    hallazgos.add(Hallazgo(tipo: TipoHallazgo.medicacion, texto: m, pagina: pagina));
+    hallazgos.add(
+      Hallazgo(
+        tipo: TipoHallazgo.medicacion,
+        texto: m,
+        pagina: pagina,
+        certeza: CertezaHallazgo.inferencia,
+      ),
+    );
   }
   for (final (clave, tipo) in [
     ('alergias', TipoHallazgo.alergia),
@@ -186,15 +207,37 @@ AnalisisPagina? interpretarPagina(String respuesta, int pagina) {
     for (final a in _textos(j[clave])) {
       final al = alergenosEnTexto(a);
       if (al.isEmpty) {
-        hallazgos.add(Hallazgo(tipo: tipo, texto: a, pagina: pagina));
+        hallazgos.add(
+          Hallazgo(
+            tipo: tipo,
+            texto: a,
+            pagina: pagina,
+            certeza: CertezaHallazgo.inferencia,
+          ),
+        );
       }
       for (final x in al) {
-        hallazgos.add(Hallazgo(tipo: tipo, texto: a, pagina: pagina, alergeno: x));
+        hallazgos.add(
+          Hallazgo(
+            tipo: tipo,
+            texto: a,
+            pagina: pagina,
+            alergeno: x,
+            certeza: CertezaHallazgo.inferencia,
+          ),
+        );
       }
     }
   }
   for (final r in _textos(j['recomendaciones'])) {
-    hallazgos.add(Hallazgo(tipo: TipoHallazgo.recomendacion, texto: r, pagina: pagina));
+    hallazgos.add(
+      Hallazgo(
+        tipo: TipoHallazgo.recomendacion,
+        texto: r,
+        pagina: pagina,
+        certeza: CertezaHallazgo.inferencia,
+      ),
+    );
   }
   final f = j['fecha'];
   return AnalisisPagina(
@@ -212,5 +255,7 @@ TipoDocumento tipoDominante(List<TipoDocumento> tipos) {
     if (t != TipoDocumento.otro) c[t] = (c[t] ?? 0) + 1;
   }
   if (c.isEmpty) return TipoDocumento.otro;
-  return (c.entries.toList()..sort((a, b) => b.value.compareTo(a.value))).first.key;
+  return (c.entries.toList()..sort((a, b) => b.value.compareTo(a.value)))
+      .first
+      .key;
 }

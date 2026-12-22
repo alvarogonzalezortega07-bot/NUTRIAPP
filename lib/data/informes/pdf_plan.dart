@@ -29,8 +29,10 @@ Future<Uint8List> generarPdfPlan(ContenidoPlan c) async {
       footer: (ctx) => pw.Container(
         alignment: pw.Alignment.centerRight,
         margin: const pw.EdgeInsets.only(top: 8),
-        child: pw.Text('NUTRIAPP · ${c.titulo} · página ${ctx.pageNumber} de ${ctx.pagesCount}',
-            style: const pw.TextStyle(fontSize: 8, color: _gris)),
+        child: pw.Text(
+          'NUTRIAPP · ${c.titulo} · página ${ctx.pageNumber} de ${ctx.pagesCount}',
+          style: const pw.TextStyle(fontSize: 8, color: _gris),
+        ),
       ),
       build: (ctx) => [
         // Portada
@@ -43,33 +45,49 @@ Future<Uint8List> generarPdfPlan(ContenidoPlan c) async {
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text('NUTRIAPP',
-                  style: const pw.TextStyle(
-                      color: PdfColors.white,
-                      fontSize: 12,
-                      fontWeight: pw.FontWeight.bold,
-                      letterSpacing: 2)),
+              pw.Text(
+                'NUTRIAPP',
+                style: const pw.TextStyle(
+                  color: PdfColors.white,
+                  fontSize: 12,
+                  fontWeight: pw.FontWeight.bold,
+                  letterSpacing: 2,
+                ),
+              ),
               pw.SizedBox(height: 6),
-              pw.Text(c.titulo,
-                  style: const pw.TextStyle(
-                      color: PdfColors.white,
-                      fontSize: 26,
-                      fontWeight: pw.FontWeight.bold)),
+              pw.Text(
+                c.titulo,
+                style: const pw.TextStyle(
+                  color: PdfColors.white,
+                  fontSize: 26,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
               pw.SizedBox(height: 4),
-              pw.Text(c.subtitulo,
-                  style: const pw.TextStyle(color: PdfColors.white, fontSize: 10)),
+              pw.Text(
+                c.subtitulo,
+                style: const pw.TextStyle(color: PdfColors.white, fontSize: 10),
+              ),
             ],
           ),
         ),
         pw.SizedBox(height: 16),
         _titulo('OBJETIVOS DEL PLAN'),
         pw.TableHelper.fromTextArray(
-          data: [for (final o in c.objetivos) [o.$1, o.$2]],
+          data: [
+            for (final o in c.objetivos) [o.$1, o.$2],
+          ],
           border: null,
           cellStyle: const pw.TextStyle(fontSize: 10),
-          cellAlignments: {0: pw.Alignment.centerLeft, 1: pw.Alignment.centerRight},
+          cellAlignments: {
+            0: pw.Alignment.centerLeft,
+            1: pw.Alignment.centerRight,
+          },
           oddRowDecoration: const pw.BoxDecoration(color: _grisClaro),
-          cellPadding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          cellPadding: const pw.EdgeInsets.symmetric(
+            horizontal: 8,
+            vertical: 5,
+          ),
         ),
         pw.SizedBox(height: 10),
         pw.Container(
@@ -104,13 +122,21 @@ Future<Uint8List> generarPdfPlan(ContenidoPlan c) async {
             child: pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               children: [
-                pw.Text(comida.titulo,
-                    style: const pw.TextStyle(
-                        color: PdfColors.white,
-                        fontWeight: pw.FontWeight.bold,
-                        fontSize: 12)),
-                pw.Text(comida.objetivo,
-                    style: const pw.TextStyle(color: PdfColors.white, fontSize: 10)),
+                pw.Text(
+                  comida.titulo,
+                  style: const pw.TextStyle(
+                    color: PdfColors.white,
+                    fontWeight: pw.FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+                pw.Text(
+                  comida.objetivo,
+                  style: const pw.TextStyle(
+                    color: PdfColors.white,
+                    fontSize: 10,
+                  ),
+                ),
               ],
             ),
           ),
@@ -125,18 +151,27 @@ Future<Uint8List> generarPdfPlan(ContenidoPlan c) async {
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Text(op.titulo,
-                      style: const pw.TextStyle(
-                          fontWeight: pw.FontWeight.bold, color: _verde, fontSize: 10.5)),
+                  pw.Text(
+                    op.titulo,
+                    style: const pw.TextStyle(
+                      fontWeight: pw.FontWeight.bold,
+                      color: _verde,
+                      fontSize: 10.5,
+                    ),
+                  ),
                   pw.SizedBox(height: 3),
                   pw.TableHelper.fromTextArray(
                     headers: ['Alimento', 'Estado', 'Cantidad', 'Energía'],
                     data: [
-                      for (final f in op.filas) [f.nombre, f.estado, f.gramos, f.kcal]
+                      for (final f in op.filas)
+                        [f.nombre, f.estado, f.gramos, f.kcal],
                     ],
                     border: null,
                     headerStyle: const pw.TextStyle(
-                        fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: _gris),
+                      fontSize: 8.5,
+                      fontWeight: pw.FontWeight.bold,
+                      color: _gris,
+                    ),
                     cellStyle: const pw.TextStyle(fontSize: 9.5),
                     columnWidths: {
                       0: const pw.FlexColumnWidth(4),
@@ -148,11 +183,16 @@ Future<Uint8List> generarPdfPlan(ContenidoPlan c) async {
                       2: pw.Alignment.centerRight,
                       3: pw.Alignment.centerRight,
                     },
-                    cellPadding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                    cellPadding: const pw.EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
                   ),
                   pw.SizedBox(height: 3),
-                  pw.Text('Total: ${op.totales}',
-                      style: const pw.TextStyle(fontSize: 9, color: _gris)),
+                  pw.Text(
+                    'Total: ${op.totales}',
+                    style: const pw.TextStyle(fontSize: 9, color: _gris),
+                  ),
                 ],
               ),
             ),
@@ -167,10 +207,13 @@ Future<Uint8List> generarPdfPlan(ContenidoPlan c) async {
 
 pw.Widget _titulo(String t) => pw.Padding(
       padding: const pw.EdgeInsets.only(bottom: 6),
-      child: pw.Text(t,
-          style: const pw.TextStyle(
-              fontSize: 10.5,
-              fontWeight: pw.FontWeight.bold,
-              letterSpacing: 1.2,
-              color: _gris)),
+      child: pw.Text(
+        t,
+        style: const pw.TextStyle(
+          fontSize: 10.5,
+          fontWeight: pw.FontWeight.bold,
+          letterSpacing: 1.2,
+          color: _gris,
+        ),
+      ),
     );

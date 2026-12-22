@@ -41,8 +41,9 @@ class ProteccionRecursos {
 
   static Future<EstadoRecursos?> _leerAndroid() async {
     try {
-      final r =
-          await _canal.invokeMapMethod<Object?, Object?>('estadoRecursos');
+      final r = await _canal.invokeMapMethod<Object?, Object?>(
+        'estadoRecursos',
+      );
       if (r == null) return null;
       return EstadoRecursos(
         bateria: (r['bateria'] as num?)?.toInt() ?? 100,

@@ -41,11 +41,13 @@ List<ConflictoHallazgo> detectarConflictos(List<Hallazgo> hallazgos) {
     final min = valores.reduce((a, b) => a < b ? a : b);
     final max = valores.reduce((a, b) => a > b ? a : b);
     if (min > 0 && (max - min) / min > 0.15) {
-      conflictos.add(ConflictoHallazgo(
-        clave: e.key,
-        motivo: 'Valores contradictorios de ${e.key}: $min frente a $max.',
-        paginas: [for (final h in e.value) h.pagina],
-      ));
+      conflictos.add(
+        ConflictoHallazgo(
+          clave: e.key,
+          motivo: 'Valores contradictorios de ${e.key}: $min frente a $max.',
+          paginas: [for (final h in e.value) h.pagina],
+        ),
+      );
     }
   }
   return conflictos;

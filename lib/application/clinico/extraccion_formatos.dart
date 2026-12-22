@@ -105,30 +105,35 @@ String? formatoPorMagia(Uint8List b) {
 ExtraccionFormato extraerTextoPlano(Uint8List bytes) {
   if (bytes.isEmpty) {
     return const ExtraccionFormato(
-        paginas: [],
-        origen: OrigenUnidad.vacio,
-        vacio: true,
-        error: 'El archivo está vacío.');
+      paginas: [],
+      origen: OrigenUnidad.vacio,
+      vacio: true,
+      error: 'El archivo está vacío.',
+    );
   }
   final t = utf8.decode(bytes, allowMalformed: true).trim();
   if (t.isEmpty) {
     return const ExtraccionFormato(
-        paginas: [],
-        origen: OrigenUnidad.vacio,
-        vacio: true,
-        error: 'El archivo no contiene texto.');
+      paginas: [],
+      origen: OrigenUnidad.vacio,
+      vacio: true,
+      error: 'El archivo no contiene texto.',
+    );
   }
   return ExtraccionFormato(
-      paginas: paginarTexto(t), origen: OrigenUnidad.textoDirecto);
+    paginas: paginarTexto(t),
+    origen: OrigenUnidad.textoDirecto,
+  );
 }
 
 ExtraccionFormato extraerRtf(Uint8List bytes) {
   if (bytes.isEmpty) {
     return const ExtraccionFormato(
-        paginas: [],
-        origen: OrigenUnidad.vacio,
-        vacio: true,
-        error: 'El archivo RTF está vacío.');
+      paginas: [],
+      origen: OrigenUnidad.vacio,
+      vacio: true,
+      error: 'El archivo RTF está vacío.',
+    );
   }
   final raw = latin1.decode(bytes, allowInvalid: true);
   if (!raw.trimLeft().startsWith(r'{\rtf')) {
@@ -137,13 +142,16 @@ ExtraccionFormato extraerRtf(Uint8List bytes) {
   final t = rtfATexto(raw).trim();
   if (t.isEmpty) {
     return const ExtraccionFormato(
-        paginas: [],
-        origen: OrigenUnidad.vacio,
-        vacio: true,
-        error: 'El RTF no contiene texto legible.');
+      paginas: [],
+      origen: OrigenUnidad.vacio,
+      vacio: true,
+      error: 'El RTF no contiene texto legible.',
+    );
   }
   return ExtraccionFormato(
-      paginas: paginarTexto(t), origen: OrigenUnidad.textoDirecto);
+    paginas: paginarTexto(t),
+    origen: OrigenUnidad.textoDirecto,
+  );
 }
 
 /// Convierte RTF a texto: ignora destinos binarios y grupos de control.
@@ -232,48 +240,60 @@ ExtraccionFormato extraerDocx(Uint8List bytes) =>
 ExtraccionFormato extraerOdt(Uint8List bytes) =>
     _extraerZipXml(bytes, 'content.xml', esDocx: false);
 
-ExtraccionFormato _extraerZipXml(Uint8List bytes, String ruta,
-    {required bool esDocx}) {
+ExtraccionFormato _extraerZipXml(
+  Uint8List bytes,
+  String ruta, {
+  required bool esDocx,
+}) {
   if (bytes.isEmpty) {
     return const ExtraccionFormato(
-        paginas: [],
-        origen: OrigenUnidad.vacio,
-        vacio: true,
-        error: 'El documento está vacío.');
+      paginas: [],
+      origen: OrigenUnidad.vacio,
+      vacio: true,
+      error: 'El documento está vacío.',
+    );
   }
   try {
     final zip = ZipDecoder().decodeBytes(bytes);
     if (zip.findFile('EncryptedPackage') != null) {
       return const ExtraccionFormato(
-          paginas: [],
-          origen: OrigenUnidad.error,
-          protegido: true,
-          error: 'El documento está protegido con contraseña.');
+        paginas: [],
+        origen: OrigenUnidad.error,
+        protegido: true,
+        error: 'El documento está protegido con contraseña.',
+      );
     }
     final f = zip.findFile(ruta);
     if (f == null) {
       return ExtraccionFormato(
-          paginas: [],
-          origen: OrigenUnidad.error,
-          error: 'El documento está vacío o dañado (falta $ruta).');
+        paginas: [],
+        origen: OrigenUnidad.error,
+        error: 'El documento está vacío o dañado (falta $ruta).',
+      );
     }
-    final xml =
-        utf8.decode(List<int>.from(f.content as List), allowMalformed: true);
+    final xml = utf8.decode(
+      List<int>.from(f.content as List),
+      allowMalformed: true,
+    );
     final texto = xmlOfficeATexto(xml, esDocx: esDocx).trim();
     if (texto.isEmpty) {
       return const ExtraccionFormato(
-          paginas: [],
-          origen: OrigenUnidad.vacio,
-          vacio: true,
-          error: 'El documento no contiene texto.');
+        paginas: [],
+        origen: OrigenUnidad.vacio,
+        vacio: true,
+        error: 'El documento no contiene texto.',
+      );
     }
     return ExtraccionFormato(
-        paginas: paginarTexto(texto), origen: OrigenUnidad.textoDirecto);
+      paginas: paginarTexto(texto),
+      origen: OrigenUnidad.textoDirecto,
+    );
   } on Object {
     return const ExtraccionFormato(
-        paginas: [],
-        origen: OrigenUnidad.error,
-        error: 'No se pudo abrir el documento (¿está dañado?).');
+      paginas: [],
+      origen: OrigenUnidad.error,
+      error: 'No se pudo abrir el documento (¿está dañado?).',
+    );
   }
 }
 
@@ -337,37 +357,47 @@ class ExtraccionPdf {
 ExtraccionPdf extraerPdfDigital(Uint8List bytes) {
   if (bytes.isEmpty) {
     return const ExtraccionPdf(
-        paginasTexto: [], total: 0, error: 'El PDF está vacío.');
+      paginasTexto: [],
+      total: 0,
+      error: 'El PDF está vacío.',
+    );
   }
   final cabeza = latin1.decode(
-      bytes.sublist(0, bytes.length < 8 ? bytes.length : 8),
-      allowInvalid: true);
+    bytes.sublist(0, bytes.length < 8 ? bytes.length : 8),
+    allowInvalid: true,
+  );
   if (!cabeza.startsWith('%PDF')) {
     return const ExtraccionPdf(
-        paginasTexto: [], total: 0, error: 'El archivo no es un PDF válido.');
+      paginasTexto: [],
+      total: 0,
+      error: 'El archivo no es un PDF válido.',
+    );
   }
   final raw = latin1.decode(bytes, allowInvalid: true);
   if (RegExp(r'/Encrypt\b').hasMatch(raw)) {
     return const ExtraccionPdf(
-        paginasTexto: [],
-        total: 0,
-        protegido: true,
-        error: 'El PDF está protegido con contraseña.');
+      paginasTexto: [],
+      total: 0,
+      protegido: true,
+      error: 'El PDF está protegido con contraseña.',
+    );
   }
   try {
     final paginas = _paginasPdf(raw, bytes);
     if (paginas.isEmpty) {
       return const ExtraccionPdf(
-          paginasTexto: [],
-          total: 0,
-          error: 'El PDF no tiene páginas legibles.');
+        paginasTexto: [],
+        total: 0,
+        error: 'El PDF no tiene páginas legibles.',
+      );
     }
     return ExtraccionPdf(paginasTexto: paginas, total: paginas.length);
   } on Object {
     return const ExtraccionPdf(
-        paginasTexto: [],
-        total: 0,
-        error: 'No se pudo leer el PDF (¿está dañado?).');
+      paginasTexto: [],
+      total: 0,
+      error: 'No se pudo leer el PDF (¿está dañado?).',
+    );
   }
 }
 
@@ -432,8 +462,10 @@ String _textoDeContenidoPdf(String contenido) {
     out.writeln(_desescaparPdf(m.group(0)!));
   }
   // [(a)(b)] TJ
-  for (final m
-      in RegExp(r'\[(.*?)\]\s*TJ', dotAll: true).allMatches(contenido)) {
+  for (final m in RegExp(
+    r'\[(.*?)\]\s*TJ',
+    dotAll: true,
+  ).allMatches(contenido)) {
     final inner = m.group(1)!;
     final partes = RegExp(r'\((?:\\.|[^\\)])*\)').allMatches(inner);
     out.writeln(partes.map((p) => _desescaparPdf(p.group(0)!)).join());
@@ -505,10 +537,11 @@ int gradosDeOrientacion(int orientacion) => switch (orientacion) {
 ExtraccionFormato extraerPorNombre(String nombre, Uint8List bytes) {
   if (bytes.isEmpty) {
     return const ExtraccionFormato(
-        paginas: [],
-        origen: OrigenUnidad.vacio,
-        vacio: true,
-        error: 'El archivo está vacío.');
+      paginas: [],
+      origen: OrigenUnidad.vacio,
+      vacio: true,
+      error: 'El archivo está vacío.',
+    );
   }
   final ext = extensionDe(nombre);
   final magia = formatoPorMagia(bytes);
@@ -526,14 +559,18 @@ ExtraccionFormato extraerPorNombre(String nombre, Uint8List bytes) {
       final pdf = extraerPdfDigital(bytes);
       if (pdf.protegido) {
         return ExtraccionFormato(
-            paginas: [],
-            origen: OrigenUnidad.error,
-            protegido: true,
-            error: pdf.error);
+          paginas: [],
+          origen: OrigenUnidad.error,
+          protegido: true,
+          error: pdf.error,
+        );
       }
       if (pdf.error != null && pdf.total == 0) {
         return ExtraccionFormato(
-            paginas: [], origen: OrigenUnidad.error, error: pdf.error);
+          paginas: [],
+          origen: OrigenUnidad.error,
+          error: pdf.error,
+        );
       }
       return ExtraccionFormato(
         paginas: pdf.paginasTexto,
@@ -558,8 +595,9 @@ ExtraccionFormato extraerPorNombre(String nombre, Uint8List bytes) {
       );
     default:
       return ExtraccionFormato(
-          paginas: [],
-          origen: OrigenUnidad.error,
-          error: 'El formato .$ext no es compatible.');
+        paginas: [],
+        origen: OrigenUnidad.error,
+        error: 'El formato .$ext no es compatible.',
+      );
   }
 }

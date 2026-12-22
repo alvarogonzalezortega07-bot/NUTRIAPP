@@ -23,7 +23,10 @@ class FondoIA extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
-        child: CustomPaint(painter: PintorFondoIA(intensidad), child: const SizedBox.expand()),
+        child: CustomPaint(
+          painter: PintorFondoIA(intensidad),
+          child: const SizedBox.expand(),
+        ),
       );
 }
 
@@ -47,14 +50,21 @@ class PintorFondoIA extends CustomPainter {
 
     // 1. Cielo: azul petróleo arriba, turquesa en el centro, esmeralda abajo.
     canvas.drawRect(
-        r,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF021226), Color(0xFF04304A), Color(0xFF07424F), Color(0xFF063A35), Color(0xFF02201C)],
-            stops: [0, 0.32, 0.55, 0.8, 1],
-          ).createShader(r));
+      r,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color(0xFF021226),
+            Color(0xFF04304A),
+            Color(0xFF07424F),
+            Color(0xFF063A35),
+            Color(0xFF02201C),
+          ],
+          stops: [0, 0.32, 0.55, 0.8, 1],
+        ).createShader(r),
+    );
 
     // 2. Luz ambiental: halos turquesa (centro alto) y esmeralda (pie).
     void halo(Offset c, double rx, double ry, Color col, double a) {
@@ -62,11 +72,16 @@ class PintorFondoIA extends CustomPainter {
       canvas.translate(c.dx, c.dy);
       canvas.scale(1, ry / rx);
       canvas.drawCircle(
-          Offset.zero,
-          rx,
-          Paint()
-            ..shader = RadialGradient(colors: [col.withValues(alpha: a * k), col.withValues(alpha: 0)])
-                .createShader(Rect.fromCircle(center: Offset.zero, radius: rx)));
+        Offset.zero,
+        rx,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              col.withValues(alpha: a * k),
+              col.withValues(alpha: 0),
+            ],
+          ).createShader(Rect.fromCircle(center: Offset.zero, radius: rx)),
+      );
       canvas.restore();
     }
 
@@ -77,9 +92,14 @@ class PintorFondoIA extends CustomPainter {
     // 3. Estrellas tenues en lo alto (el cielo visto a través del cristal).
     final estrella = Paint();
     for (var i = 0; i < 110; i++) {
-      estrella.color = Colors.white.withValues(alpha: (0.08 + rnd.nextDouble() * 0.4) * k);
+      estrella.color = Colors.white.withValues(
+        alpha: (0.08 + rnd.nextDouble() * 0.4) * k,
+      );
       canvas.drawCircle(
-          Offset(rnd.nextDouble() * w, rnd.nextDouble() * h * 0.45), 0.4 + rnd.nextDouble() * 0.8, estrella);
+        Offset(rnd.nextDouble() * w, rnd.nextDouble() * h * 0.45),
+        0.4 + rnd.nextDouble() * 0.8,
+        estrella,
+      );
     }
 
     // 4. Cúpulas geodésicas de cristal (una grande al fondo y dos laterales).
@@ -90,17 +110,18 @@ class PintorFondoIA extends CustomPainter {
         ..arcTo(rect, math.pi, math.pi, false)
         ..close();
       canvas.drawPath(
-          arco,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                _cian.withValues(alpha: 0.10 * alpha * k),
-                _turquesa.withValues(alpha: 0.05 * alpha * k),
-                _esmeralda.withValues(alpha: 0.10 * alpha * k),
-              ],
-            ).createShader(rect));
+        arco,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              _cian.withValues(alpha: 0.10 * alpha * k),
+              _turquesa.withValues(alpha: 0.05 * alpha * k),
+              _esmeralda.withValues(alpha: 0.10 * alpha * k),
+            ],
+          ).createShader(rect),
+      );
       // Entramado: meridianos y paralelos de la cúpula.
       final linea = Paint()
         ..style = PaintingStyle.stroke
@@ -108,8 +129,17 @@ class PintorFondoIA extends CustomPainter {
         ..color = _turquesa.withValues(alpha: 0.30 * alpha * k);
       for (var i = 1; i < 8; i++) {
         final f = math.cos(i * math.pi / 8);
-        canvas.drawArc(Rect.fromCenter(center: base, width: radio * 2 * f.abs(), height: radio * 2), math.pi,
-            math.pi, false, linea);
+        canvas.drawArc(
+          Rect.fromCenter(
+            center: base,
+            width: radio * 2 * f.abs(),
+            height: radio * 2,
+          ),
+          math.pi,
+          math.pi,
+          false,
+          linea,
+        );
       }
       for (var j = 1; j < 6; j++) {
         final y = base.dy - radio * math.sin(j * math.pi / 12);
@@ -118,26 +148,28 @@ class PintorFondoIA extends CustomPainter {
       }
       // Contorno brillante de la cúpula.
       canvas.drawArc(
-          rect,
-          math.pi,
-          math.pi,
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.2
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3)
-            ..color = _cian.withValues(alpha: 0.65 * alpha * k));
+        rect,
+        math.pi,
+        math.pi,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.2
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3)
+          ..color = _cian.withValues(alpha: 0.65 * alpha * k),
+      );
       // Reflejo curvo en el cristal.
       canvas.drawArc(
-          rect.deflate(radio * 0.12),
-          math.pi * 1.12,
-          math.pi * 0.28,
-          false,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = radio * 0.03
-            ..strokeCap = StrokeCap.round
-            ..color = Colors.white.withValues(alpha: 0.18 * alpha * k));
+        rect.deflate(radio * 0.12),
+        math.pi * 1.12,
+        math.pi * 0.28,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = radio * 0.03
+          ..strokeCap = StrokeCap.round
+          ..color = Colors.white.withValues(alpha: 0.18 * alpha * k),
+      );
     }
 
     final suelo = h * 0.90;
@@ -162,24 +194,32 @@ class PintorFondoIA extends CustomPainter {
       final fin = Offset(x0 + sg * largo, y0 + sube);
       pista.color = _turquesa.withValues(alpha: 0.32 * k);
       canvas.drawPath(
-          Path()
-            ..moveTo(x0, y0)
-            ..lineTo(x0 + sg * codo, y0)
-            ..lineTo(x0 + sg * (codo + sube.abs()), y0 + sube)
-            ..lineTo(fin.dx, fin.dy),
-          pista);
+        Path()
+          ..moveTo(x0, y0)
+          ..lineTo(x0 + sg * codo, y0)
+          ..lineTo(x0 + sg * (codo + sube.abs()), y0 + sube)
+          ..lineTo(fin.dx, fin.dy),
+        pista,
+      );
       pastilla.color = _turquesa.withValues(alpha: 0.9 * k);
       canvas.drawCircle(fin, 2.4, pastilla);
       canvas.drawCircle(
-          fin,
-          6,
-          Paint()
-            ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3)
-            ..color = _turquesa.withValues(alpha: 0.5 * k));
+        fin,
+        6,
+        Paint()
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3)
+          ..color = _turquesa.withValues(alpha: 0.5 * k),
+      );
     }
 
     // 6. Plantas bioluminiscentes.
-    void hoja(Offset base, double largo, double angulo, double ancho, Color col) {
+    void hoja(
+      Offset base,
+      double largo,
+      double angulo,
+      double ancho,
+      Color col,
+    ) {
       canvas.save();
       canvas.translate(base.dx, base.dy);
       canvas.rotate(angulo);
@@ -189,21 +229,23 @@ class PintorFondoIA extends CustomPainter {
         ..quadraticBezierTo(-ancho, -largo * 0.45, 0, 0)
         ..close();
       canvas.drawPath(
-          p,
-          Paint()
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, ancho * 0.6)
-            ..color = col.withValues(alpha: 0.35 * k));
+        p,
+        Paint()
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, ancho * 0.6)
+          ..color = col.withValues(alpha: 0.35 * k),
+      );
       canvas.drawPath(
-          p,
-          Paint()
-            ..shader = LinearGradient(
-              begin: Alignment.bottomCenter,
-              end: Alignment.topCenter,
-              colors: [
-                const Color(0xFF0B5A3C).withValues(alpha: 0.95),
-                Color.lerp(col, Colors.white, 0.1)!.withValues(alpha: 0.85),
-              ],
-            ).createShader(Rect.fromLTWH(-ancho, -largo, ancho * 2, largo)));
+        p,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [
+              const Color(0xFF0B5A3C).withValues(alpha: 0.95),
+              Color.lerp(col, Colors.white, 0.1)!.withValues(alpha: 0.85),
+            ],
+          ).createShader(Rect.fromLTWH(-ancho, -largo, ancho * 2, largo)),
+      );
       // Nervio central y nervios laterales de luz.
       final nervio = Paint()
         ..style = PaintingStyle.stroke
@@ -233,21 +275,28 @@ class PintorFondoIA extends CustomPainter {
       var p = base;
       for (var i = 0; i < 5; i++) {
         final q = p + Offset(sg * escala * 0.12, -escala * 0.28);
-        liana.quadraticBezierTo(p.dx - sg * escala * 0.15, (p.dy + q.dy) / 2, q.dx, q.dy);
+        liana.quadraticBezierTo(
+          p.dx - sg * escala * 0.15,
+          (p.dy + q.dy) / 2,
+          q.dx,
+          q.dy,
+        );
         p = q;
         canvas.drawCircle(
-            q,
-            escala * 0.025,
-            Paint()
-              ..maskFilter = MaskFilter.blur(BlurStyle.normal, escala * 0.02)
-              ..color = _lima.withValues(alpha: 0.9 * k));
+          q,
+          escala * 0.025,
+          Paint()
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, escala * 0.02)
+            ..color = _lima.withValues(alpha: 0.9 * k),
+        );
       }
       canvas.drawPath(
-          liana,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = math.max(1.2, escala * 0.012)
-            ..color = _esmeralda.withValues(alpha: 0.55 * k));
+        liana,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = math.max(1.2, escala * 0.012)
+          ..color = _esmeralda.withValues(alpha: 0.55 * k),
+      );
     }
 
     final escalaPlanta = ref * 0.30;
@@ -258,20 +307,29 @@ class PintorFondoIA extends CustomPainter {
     // Brotes pequeños a lo largo del suelo.
     for (var i = 0; i < 9; i++) {
       final x = w * (0.08 + i * 0.105);
-      hoja(Offset(x, h), ref * (0.05 + rnd.nextDouble() * 0.05), (rnd.nextDouble() - 0.5) * 0.9, ref * 0.018,
-          i.isEven ? _esmeralda : _turquesa);
+      hoja(
+        Offset(x, h),
+        ref * (0.05 + rnd.nextDouble() * 0.05),
+        (rnd.nextDouble() - 0.5) * 0.9,
+        ref * 0.018,
+        i.isEven ? _esmeralda : _turquesa,
+      );
     }
 
     // 7. Niebla esmeralda al pie.
     final niebla = Rect.fromLTWH(0, h * 0.82, w, h * 0.18);
     canvas.drawRect(
-        niebla,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [_esmeralda.withValues(alpha: 0), _esmeralda.withValues(alpha: 0.16 * k)],
-          ).createShader(niebla));
+      niebla,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            _esmeralda.withValues(alpha: 0),
+            _esmeralda.withValues(alpha: 0.16 * k),
+          ],
+        ).createShader(niebla),
+    );
 
     // 8. Esporas de luz y bokeh.
     for (var i = 0; i < 60; i++) {
@@ -279,22 +337,30 @@ class PintorFondoIA extends CustomPainter {
       final rad = 0.8 + rnd.nextDouble() * 2.2;
       final col = [_esmeralda, _turquesa, _lima, _cian][i % 4];
       canvas.drawCircle(
-          p,
-          rad * 2.4,
-          Paint()
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, rad * 1.5)
-            ..color = col.withValues(alpha: 0.45 * k));
-      canvas.drawCircle(p, rad * 0.6, Paint()..color = Colors.white.withValues(alpha: 0.85 * k));
+        p,
+        rad * 2.4,
+        Paint()
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, rad * 1.5)
+          ..color = col.withValues(alpha: 0.45 * k),
+      );
+      canvas.drawCircle(
+        p,
+        rad * 0.6,
+        Paint()..color = Colors.white.withValues(alpha: 0.85 * k),
+      );
     }
     for (var i = 0; i < 18; i++) {
       final p = Offset(rnd.nextDouble() * w, rnd.nextDouble() * h);
       final rad = ref * (0.008 + rnd.nextDouble() * 0.025);
       canvas.drawCircle(
-          p,
-          rad,
-          Paint()
-            ..maskFilter = MaskFilter.blur(BlurStyle.normal, rad * 0.7)
-            ..color = (i.isEven ? _turquesa : _esmeralda).withValues(alpha: (0.08 + rnd.nextDouble() * 0.14) * k));
+        p,
+        rad,
+        Paint()
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, rad * 0.7)
+          ..color = (i.isEven ? _turquesa : _esmeralda).withValues(
+            alpha: (0.08 + rnd.nextDouble() * 0.14) * k,
+          ),
+      );
     }
   }
 

@@ -29,7 +29,8 @@ abstract final class MigracionAlmacenLocal {
       await raiz.create(recursive: true);
     }
     final destino = Directory(
-        '${raiz.path}${Platform.pathSeparator}cuentas${Platform.pathSeparator}local');
+      '${raiz.path}${Platform.pathSeparator}cuentas${Platform.pathSeparator}local',
+    );
     await destino.create(recursive: true);
 
     final pendientes = <_Movimiento>[];
@@ -44,10 +45,19 @@ abstract final class MigracionAlmacenLocal {
           (nombre.endsWith('.cifrado') ||
               nombre.endsWith('.cifrado.tmp') ||
               _archivosClave.contains(nombre))) {
-        pendientes.add(_Movimiento(e, File('${destino.path}${Platform.pathSeparator}$nombre')));
+        pendientes.add(
+          _Movimiento(
+            e,
+            File('${destino.path}${Platform.pathSeparator}$nombre'),
+          ),
+        );
       } else if (e is Directory && _carpetas.contains(nombre)) {
-        pendientes.add(_Movimiento(
-            e, Directory('${destino.path}${Platform.pathSeparator}$nombre')));
+        pendientes.add(
+          _Movimiento(
+            e,
+            Directory('${destino.path}${Platform.pathSeparator}$nombre'),
+          ),
+        );
       }
     }
 
@@ -56,16 +66,19 @@ abstract final class MigracionAlmacenLocal {
     }
 
     final marcaArchivo = File(
-        '${raiz.path}${Platform.pathSeparator}cuentas${Platform.pathSeparator}migracion_local_v1.json');
+      '${raiz.path}${Platform.pathSeparator}cuentas${Platform.pathSeparator}migracion_local_v1.json',
+    );
     await marcaArchivo.parent.create(recursive: true);
     await marcaArchivo.writeAsString(
       jsonEncode({
         'v': 1,
         'destino': RutasCopia.local,
         'llave_auto_conservada': await File(
-                '${destino.path}${Platform.pathSeparator}${RutasCopia.llaveAuto}')
-            .exists() ||
-            await File('${raiz.path}${Platform.pathSeparator}${RutasCopia.llaveAuto}').exists(),
+              '${destino.path}${Platform.pathSeparator}${RutasCopia.llaveAuto}',
+            ).exists() ||
+            await File(
+              '${raiz.path}${Platform.pathSeparator}${RutasCopia.llaveAuto}',
+            ).exists(),
       }),
       flush: true,
     );
@@ -89,11 +102,15 @@ abstract final class MigracionAlmacenLocal {
       await origen.copy(tmp.path);
       if (await tmp.length() != await origen.length()) {
         await tmp.delete();
-        throw StateError('La migración de ${origen.path} no conservó el tamaño.');
+        throw StateError(
+          'La migración de ${origen.path} no conservó el tamaño.',
+        );
       }
       await tmp.rename(destino.path);
       if (await destino.length() != await origen.length()) {
-        throw StateError('La migración de ${origen.path} no verificó el destino.');
+        throw StateError(
+          'La migración de ${origen.path} no verificó el destino.',
+        );
       }
       await origen.delete();
       return;

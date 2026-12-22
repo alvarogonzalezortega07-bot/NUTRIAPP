@@ -13,9 +13,11 @@ void main() {
   late PlanMensual plan;
 
   setUpAll(() {
-    final base = BaseAlimentos.deJson(jsonDecode(
-            File('assets/alimentos/alimentos_usda.json').readAsStringSync())
-        as Map<String, Object?>);
+    final base = BaseAlimentos.deJson(
+      jsonDecode(
+        File('assets/alimentos/alimentos_usda.json').readAsStringSync(),
+      ) as Map<String, Object?>,
+    );
     plan = GeneradorDietas(base)
         .generar(
           const ParametrosDieta(
@@ -23,7 +25,10 @@ void main() {
             numeroComidas: 5,
             alergenosExcluidos: {Alergeno.pescado},
             reparto: RepartoMacros(
-                pctProteina: 35, pctGrasa: 30, pctCarbohidratos: 35),
+              pctProteina: 35,
+              pctGrasa: 30,
+              pctCarbohidratos: 35,
+            ),
           ),
           anio: 2026,
           mes: 11,
@@ -51,10 +56,14 @@ void main() {
         final alt = comida.alternativas[k];
         final op = c.comidas[i].opciones[k];
         expect(op.filas.length, alt.raciones.length);
-        expect(op.filas.first.gramos,
-            '${alt.raciones.first.gramos.toStringAsFixed(0)} g');
-        expect(op.totales,
-            startsWith('${alt.totales.kcal.toStringAsFixed(0)} kcal'));
+        expect(
+          op.filas.first.gramos,
+          '${alt.raciones.first.gramos.toStringAsFixed(0)} g',
+        );
+        expect(
+          op.totales,
+          startsWith('${alt.totales.kcal.toStringAsFixed(0)} kcal'),
+        );
       }
     }
   });
@@ -68,7 +77,7 @@ void main() {
   test('estado crudo/cocinado según el nombre del alimento', () {
     final filas = [
       for (final c in ContenidoPlan(plan).comidas)
-        for (final o in c.opciones) ...o.filas
+        for (final o in c.opciones) ...o.filas,
     ];
     expect(filas.any((f) => f.estado == 'crudo'), isTrue);
     expect(filas.any((f) => f.estado == 'cocinado'), isTrue);

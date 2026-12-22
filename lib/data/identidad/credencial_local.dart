@@ -23,7 +23,10 @@ class CredencialLocal {
   static const paralelismo = 1;
   static const longitud = 32;
 
-  Future<RegistroCredencialLocal> crear(String usuario, String contrasena) async {
+  Future<RegistroCredencialLocal> crear(
+    String usuario,
+    String contrasena,
+  ) async {
     _validar(usuario, contrasena);
     final r = Random.secure();
     final sal = List<int>.generate(16, (_) => r.nextInt(256));
@@ -37,15 +40,26 @@ class CredencialLocal {
     );
   }
 
-  Future<bool> verificar(RegistroCredencialLocal registro, String contrasena) async {
+  Future<bool> verificar(
+    RegistroCredencialLocal registro,
+    String contrasena,
+  ) async {
     if (registro.kdf != algoritmo) return false;
-    final derivado = await _derivar(contrasena, registro.sal,
-        memoria: registro.memoriaKiB, iteraciones: registro.pasadas);
+    final derivado = await _derivar(
+      contrasena,
+      registro.sal,
+      memoria: registro.memoriaKiB,
+      iteraciones: registro.pasadas,
+    );
     return _iguales(derivado, registro.derivado);
   }
 
-  Future<List<int>> _derivar(String contrasena, List<int> sal,
-      {int? memoria, int? iteraciones}) {
+  Future<List<int>> _derivar(
+    String contrasena,
+    List<int> sal, {
+    int? memoria,
+    int? iteraciones,
+  }) {
     final m = memoria ?? memoriaKiB;
     final t = iteraciones ?? pasadas;
     final args = (contrasena, sal, m, t);
@@ -54,10 +68,18 @@ class CredencialLocal {
 
   static void _validar(String usuario, String contrasena) {
     if (usuario.trim().isEmpty) {
-      throw ArgumentError.value(usuario, 'usuario', 'El usuario local no puede estar vacío.');
+      throw ArgumentError.value(
+        usuario,
+        'usuario',
+        'El usuario local no puede estar vacío.',
+      );
     }
     if (contrasena.length < 8) {
-      throw ArgumentError.value(contrasena.length, 'contrasena', 'Usa al menos 8 caracteres.');
+      throw ArgumentError.value(
+        contrasena.length,
+        'contrasena',
+        'Usa al menos 8 caracteres.',
+      );
     }
   }
 
@@ -116,10 +138,14 @@ class RegistroCredencialLocal {
 
 Future<List<int>> _derivarAislado((String, List<int>, int, int) p) async {
   final kdf = Argon2id(
-      parallelism: CredencialLocal.paralelismo,
-      memory: p.$3,
-      iterations: p.$4,
-      hashLength: CredencialLocal.longitud);
-  final k = await kdf.deriveKeyFromPassword(password: p.$1, nonce: Uint8List.fromList(p.$2));
+    parallelism: CredencialLocal.paralelismo,
+    memory: p.$3,
+    iterations: p.$4,
+    hashLength: CredencialLocal.longitud,
+  );
+  final k = await kdf.deriveKeyFromPassword(
+    password: p.$1,
+    nonce: Uint8List.fromList(p.$2),
+  );
   return k.extractBytes();
 }

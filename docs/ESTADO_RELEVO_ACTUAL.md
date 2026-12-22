@@ -1,5 +1,13 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Auditoría prompt maestro · CI de `main` y huecos DAT/IA — 22 de diciembre de 2026
+
+- Rama: `grok/auditoria-prompt-maestro-final`. Base: `main` `7a0c15c43685f136a436ee51624b6f20eef9720e`.
+- CI de `main` run `50921806201`: `RES_TEST: failure` (`google_services_ci_test.dart` exigía que el JSON no existiera, pero CI lo inyecta desde el secreto) y `RES_FORMAT: failure` (informativo).
+- Correcciones: la prueba comprueba `.gitignore` + `git ls-files` (el JSON inyectado puede existir sin versionarse); `dart format` de `lib/` y `test/`; «Lista»/inferencia solo tras el humo; precarga en DIETA ACTUAL; certeza literal/inferencia; dieta desactualizada si cambia un informe; tope de 5 reintentos Drive; acceso local con usuario y contraseña Argon2id; E2E omite esa puerta.
+- No se publica APK. El commit lleva `[e2e]`, nunca `[apk]`. Producción sigue en 0.1.361.
+- Pendiente físico: E4B real, OAuth y restauración Xiaomi 18 Pro ↔ Pad 6S Pro.
+
 ## Bot 5 · DAT-02/DAT-03 Google Sign-In y Drive `appDataFolder` — 21 de diciembre de 2026
 
 - Rama: `grok/google-signin-drive-backup`. Base: `main` `0afb2fd85f2f5d84f2e8c318b9e10397b55f8ca8`.

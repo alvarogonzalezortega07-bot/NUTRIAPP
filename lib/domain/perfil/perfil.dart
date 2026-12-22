@@ -117,11 +117,12 @@ class PerfilNutricional {
     final e = edad, s = sexo, a = alturaCm, p = pesoKg;
     if (e == null || s == null || a == null || p == null) return null;
     return DatosCorporales(
-        pesoKg: p,
-        alturaCm: a,
-        edad: e,
-        sexo: s,
-        masaLibreGrasaKg: masaLibreGrasaKg);
+      pesoKg: p,
+      alturaCm: a,
+      edad: e,
+      sexo: s,
+      masaLibreGrasaKg: masaLibreGrasaKg,
+    );
   }
 
   PerfilNutricional copiar({
@@ -152,7 +153,9 @@ class PerfilNutricional {
       objetivo: objetivo != null ? objetivo() : this.objetivo,
       numeroComidas: numeroComidas ?? this.numeroComidas,
       sesionesSemana: sesionesSemana ?? this.sesionesSemana,
-      tipoEntrenamiento: tipoEntrenamiento != null ? tipoEntrenamiento() : this.tipoEntrenamiento,
+      tipoEntrenamiento: tipoEntrenamiento != null
+          ? tipoEntrenamiento()
+          : this.tipoEntrenamiento,
       turnosRotatorios: turnosRotatorios ?? this.turnosRotatorios,
       interesAyuno: interesAyuno ?? this.interesAyuno,
       instrucciones: instrucciones ?? this.instrucciones,
@@ -194,8 +197,9 @@ class PerfilNutricional {
       alturaCm: (j['alturaCm'] as num?)?.toDouble(),
       pesoKg: (j['pesoKg'] as num?)?.toDouble(),
       masaLibreGrasaKg: (j['masaLibreGrasaKg'] as num?)?.toDouble(),
-      actividad: NivelActividad.values
-          .byName((j['actividad'] as String?) ?? NivelActividad.moderado.name),
+      actividad: NivelActividad.values.byName(
+        (j['actividad'] as String?) ?? NivelActividad.moderado.name,
+      ),
       objetivo: objetivo == null ? null : Objetivo.values.byName(objetivo),
       numeroComidas: (j['numeroComidas'] as num?)?.toInt() ?? 4,
       sesionesSemana: (j['sesionesSemana'] as num?)?.toInt() ?? 3,
@@ -207,7 +211,8 @@ class PerfilNutricional {
       instrucciones: [
         for (final i in lista)
           InstruccionPersonal.deJson(
-              (i! as Map<Object?, Object?>).cast<String, Object?>()),
+            (i! as Map<Object?, Object?>).cast<String, Object?>(),
+          ),
       ],
       alergias: conjunto('alergias'),
       intolerancias: conjunto('intolerancias'),

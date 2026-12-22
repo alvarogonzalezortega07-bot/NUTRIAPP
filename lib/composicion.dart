@@ -4,6 +4,7 @@ import 'application/sistema/servicio_sistema.dart';
 import 'data/sistema/sistema_android.dart';
 import 'data/sistema/red_android.dart';
 import 'application/sistema/estado_red.dart';
+
 import 'dart:convert';
 import 'dart:isolate';
 
@@ -22,7 +23,10 @@ import 'application/copias/instantaneas.dart';
 import 'application/copias/servicio_copia_drive.dart';
 import 'application/copias/servicio_copias.dart';
 import 'application/identidad/autenticacion_google.dart';
+import 'application/identidad/servicio_acceso_local.dart';
 import 'application/identidad/servicio_cuenta.dart';
+import 'data/identidad/almacen_credencial_local.dart';
+import 'data/identidad/credencial_local.dart';
 import 'application/salud/servicio_salud.dart';
 import 'application/dieta/repositorio_planes.dart';
 import 'application/dieta/servicio_dietas.dart';
@@ -86,20 +90,29 @@ class Dependencias {
     this.agente,
     this.cuenta,
     this.copiaDrive,
+    this.accesoLocal,
   })  : _cargarBaseCompleta = cargarBaseCompleta,
         ajustes = ajustes ?? ServicioAjustes(RepositorioAjustesMemoria()),
         instantaneas = instantaneas ??
-            ServicioInstantaneas(datos: copias.almacen, destino: AlmacenInstantaneasMemoria()) {
+            ServicioInstantaneas(
+              datos: copias.almacen,
+              destino: AlmacenInstantaneasMemoria(),
+            ) {
     avisos = ServicioAvisos(
       planificador: planificadorAvisos ?? PlanificadorAvisosMemoria(),
       ajustes: this.ajustes,
       planVigente: () => dietas.planDelMes(DateTime.now()),
     );
-    salud = ServicioSalud(fuente: fuenteSalud, evolucion: evolucion, perfiles: perfiles);
+    salud = ServicioSalud(
+      fuente: fuenteSalud,
+      evolucion: evolucion,
+      perfiles: perfiles,
+    );
     interpretacionImc = ServicioInterpretacionImc(
       ia: clinico.ia,
       perfiles: perfiles,
-      repositorio: repositorioInterpretacionImc ?? RepositorioInterpretacionImcMemoria(),
+      repositorio:
+          repositorioInterpretacionImc ?? RepositorioInterpretacionImcMemoria(),
       evolucion: evolucion,
       clinico: clinico.perfil,
       planVigente: () => dietas.planDelMes(DateTime.now()),
@@ -157,6 +170,9 @@ class Dependencias {
   /// Copia cifrada en Drive `appDataFolder`. Null en modo local de pruebas.
   final ServicioCopiaDrive? copiaDrive;
 
+  /// Usuario y contraseña del modo local. Null en pruebas que no lo ejercitan.
+  final ServicioAccesoLocal? accesoLocal;
+
   final Future<BaseCompleta> Function() _cargarBaseCompleta;
   Future<BaseCompleta>? _baseCompleta;
 
@@ -172,14 +188,17 @@ BaseCompleta _decodificarBase(String texto) =>
     BaseCompleta.deJson(jsonDecode(texto) as Map<String, Object?>);
 
 Future<BaseCompleta> cargarBaseCompleta() async {
-  final texto =
-      await rootBundle.loadString('assets/alimentos/base_completa.json');
+  final texto = await rootBundle.loadString(
+    'assets/alimentos/base_completa.json',
+  );
   // Decodificación fuera del hilo de la interfaz para no bloquearla.
   return compute(_decodificarBase, texto);
 }
 
 Future<BaseAlimentos> cargarBaseAlimentos() async {
-  final texto = await rootBundle.loadString('assets/alimentos/alimentos_usda.json');
+  final texto = await rootBundle.loadString(
+    'assets/alimentos/alimentos_usda.json',
+  );
   // Decodificación fuera del hilo de la interfaz (216 KB de JSON).
   return compute(_decodificarAlimentos, texto);
 }
@@ -201,6 +220,7 @@ Dependencias crearDependencias() {
   RegistroCambios registro = const RegistroCambiosNulo();
   ServicioCuenta? cuenta;
   ServicioCopiaDrive? copiaDrive;
+  ServicioAccesoLocal? accesoLocal;
   final contexto = ContextoAlmacen();
   final red = kIsWeb ? null : RedAndroid();
   final ajustes = ServicioAjustes(RepositorioAjustesMemoria());
@@ -219,6 +239,10 @@ Dependencias crearDependencias() {
       auth: const AutenticacionGoogleNoDisponible(),
       sesiones: AlmacenSesionMemoria(),
       contexto: contexto,
+    );
+    accesoLocal = ServicioAccesoLocal(
+      almacen: AlmacenCredencialLocalMemoria(),
+      credencial: const CredencialLocal(enAislado: false),
     );
   } else {
     final almacen = AlmacenCifrado(
@@ -252,13 +276,15 @@ Dependencias crearDependencias() {
       almacen: almacen,
       alCambiar: ajustesNativos.cargar,
     );
+    accesoLocal = ServicioAccesoLocal(almacen: AlmacenCredencialLocalArchivo());
     copiaDrive = ServicioCopiaDrive(
       almacen: documentos,
       copias: ServicioCopias(
-          almacen: documentos,
-          cifrador: const CifradorCopiasArgon2(),
-          canal: const CanalCopiasSistema(),
-          gestor: gestor),
+        almacen: documentos,
+        cifrador: const CifradorCopiasArgon2(),
+        canal: const CanalCopiasSistema(),
+        gestor: gestor,
+      ),
       auth: auth,
       drive: ClienteDriveAppDataHttp(tokenAcceso: () => auth.tokenDrive()),
       sesion: () => contexto.sesion,
@@ -284,10 +310,14 @@ Dependencias crearDependencias() {
       ajustes: ajustesNativos,
       cuenta: cuenta,
       copiaDrive: copiaDrive,
+      accesoLocal: accesoLocal,
     );
   }
   final motorIa = crearMotorIa();
-  final evolucion = ServicioEvolucion(mediciones: mediciones, perfiles: perfiles);
+  final evolucion = ServicioEvolucion(
+    mediciones: mediciones,
+    perfiles: perfiles,
+  );
   final clinico = ServicioClinico(
     repositorio: clinicoRepo,
     conversor: const ConversorDocumentosSistema(),
@@ -298,30 +328,33 @@ Dependencias crearDependencias() {
   );
   // Gemma se descarga sola al entrar; la navegación no infiere.
   final dietas = ServicioDietas(
-      perfiles: perfiles,
-      planes: planes,
-      cargarBase: cargarBaseAlimentos,
-      clinico: clinico.perfil,
-      iaLista: () async => (await motorIa.info()).modeloEnDispositivo,
-      interpretarConIa: motorIa.redactar,
-      evolucion: () async => (await evolucion.resumen()).$1,
-      documentosClinicos: clinico.documentos,
-      mediciones: evolucion.listar,
-      // El plan mensual se calcula en otro isolate: la interfaz no se congela.
-      ejecutor: kIsWeb ? null : (trabajo) => Isolate.run(trabajo));
+    perfiles: perfiles,
+    planes: planes,
+    cargarBase: cargarBaseAlimentos,
+    clinico: clinico.perfil,
+    iaLista: () async => (await motorIa.info()).listaParaInferir,
+    interpretarConIa: motorIa.redactar,
+    evolucion: () async => (await evolucion.resumen()).$1,
+    documentosClinicos: clinico.documentos,
+    mediciones: evolucion.listar,
+    // El plan mensual se calcula en otro isolate: la interfaz no se congela.
+    ejecutor: kIsWeb ? null : (trabajo) => Isolate.run(trabajo),
+  );
   return Dependencias(
     perfiles: perfiles,
     dietas: dietas,
     compra: ServicioCompra(dietas: dietas, marcas: marcas),
     informes: ServicioInformes(
-        renderizar: generarPdfPlan,
-        renderizarInforme: generarPdfInforme,
-        exportador: const ExportadorPdfSistema()),
+      renderizar: generarPdfPlan,
+      renderizarInforme: generarPdfInforme,
+      exportador: const ExportadorPdfSistema(),
+    ),
     copias: ServicioCopias(
-        almacen: documentos,
-        cifrador: const CifradorCopiasArgon2(),
-        canal: const CanalCopiasSistema(),
-        gestor: gestor),
+      almacen: documentos,
+      cifrador: const CifradorCopiasArgon2(),
+      canal: const CanalCopiasSistema(),
+      gestor: gestor,
+    ),
     gestorClave: gestor,
     evolucion: evolucion,
     hidratacion: ServicioHidratacion(repositorio: agua, perfiles: perfiles),
@@ -331,20 +364,27 @@ Dependencias crearDependencias() {
     actualizacion: ServicioActualizacion(
       buildInstalado: kIsWeb ? 0 : buildDeVersion(versionApp),
       fuente: const FuenteActualizacionesWeb(),
-      instalador: kIsWeb ? const InstaladorApkNulo() : const InstaladorApkAndroid(),
+      instalador:
+          kIsWeb ? const InstaladorApkNulo() : const InstaladorApkAndroid(),
     ),
     cargarBaseCompleta: cargarBaseCompleta,
     ajustes: ajustes,
     sistema: kIsWeb ? null : const SistemaAndroid(),
     red: red?.estado,
     instantaneas: ServicioInstantaneas(
-        datos: documentos, destino: instantaneas, ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo)),
+      datos: documentos,
+      destino: instantaneas,
+      ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo),
+    ),
     registro: registro,
-    planificadorAvisos: kIsWeb ? PlanificadorAvisosMemoria(concedido: false) : const PlanificadorAvisosAndroid(),
+    planificadorAvisos: kIsWeb
+        ? PlanificadorAvisosMemoria(concedido: false)
+        : const PlanificadorAvisosAndroid(),
     fuenteSalud: kIsWeb ? const FuenteSaludNula() : const FuenteSaludAndroid(),
     repositorioInterpretacionImc: repoImc,
     cuenta: cuenta,
     copiaDrive: copiaDrive,
+    accesoLocal: accesoLocal,
   );
 }
 
@@ -365,9 +405,13 @@ Dependencias _dependenciasArmadas({
   required ServicioAjustes ajustes,
   required ServicioCuenta? cuenta,
   required ServicioCopiaDrive? copiaDrive,
+  required ServicioAccesoLocal? accesoLocal,
 }) {
   final motorIa = crearMotorIa();
-  final evolucion = ServicioEvolucion(mediciones: mediciones, perfiles: perfiles);
+  final evolucion = ServicioEvolucion(
+    mediciones: mediciones,
+    perfiles: perfiles,
+  );
   final clinico = ServicioClinico(
     repositorio: clinicoRepo,
     conversor: const ConversorDocumentosSistema(),
@@ -377,29 +421,32 @@ Dependencias _dependenciasArmadas({
     reloj: DateTime.now,
   );
   final dietas = ServicioDietas(
-      perfiles: perfiles,
-      planes: planes,
-      cargarBase: cargarBaseAlimentos,
-      clinico: clinico.perfil,
-      iaLista: () async => (await motorIa.info()).modeloEnDispositivo,
-      interpretarConIa: motorIa.redactar,
-      evolucion: () async => (await evolucion.resumen()).$1,
-      documentosClinicos: clinico.documentos,
-      mediciones: evolucion.listar,
-      ejecutor: kIsWeb ? null : (trabajo) => Isolate.run(trabajo));
+    perfiles: perfiles,
+    planes: planes,
+    cargarBase: cargarBaseAlimentos,
+    clinico: clinico.perfil,
+    iaLista: () async => (await motorIa.info()).listaParaInferir,
+    interpretarConIa: motorIa.redactar,
+    evolucion: () async => (await evolucion.resumen()).$1,
+    documentosClinicos: clinico.documentos,
+    mediciones: evolucion.listar,
+    ejecutor: kIsWeb ? null : (trabajo) => Isolate.run(trabajo),
+  );
   return Dependencias(
     perfiles: perfiles,
     dietas: dietas,
     compra: ServicioCompra(dietas: dietas, marcas: marcas),
     informes: ServicioInformes(
-        renderizar: generarPdfPlan,
-        renderizarInforme: generarPdfInforme,
-        exportador: const ExportadorPdfSistema()),
+      renderizar: generarPdfPlan,
+      renderizarInforme: generarPdfInforme,
+      exportador: const ExportadorPdfSistema(),
+    ),
     copias: ServicioCopias(
-        almacen: documentos,
-        cifrador: const CifradorCopiasArgon2(),
-        canal: const CanalCopiasSistema(),
-        gestor: gestor),
+      almacen: documentos,
+      cifrador: const CifradorCopiasArgon2(),
+      canal: const CanalCopiasSistema(),
+      gestor: gestor,
+    ),
     gestorClave: gestor,
     evolucion: evolucion,
     hidratacion: ServicioHidratacion(repositorio: agua, perfiles: perfiles),
@@ -409,19 +456,26 @@ Dependencias _dependenciasArmadas({
     actualizacion: ServicioActualizacion(
       buildInstalado: kIsWeb ? 0 : buildDeVersion(versionApp),
       fuente: const FuenteActualizacionesWeb(),
-      instalador: kIsWeb ? const InstaladorApkNulo() : const InstaladorApkAndroid(),
+      instalador:
+          kIsWeb ? const InstaladorApkNulo() : const InstaladorApkAndroid(),
     ),
     cargarBaseCompleta: cargarBaseCompleta,
     ajustes: ajustes,
     sistema: kIsWeb ? null : const SistemaAndroid(),
     red: red?.estado,
     instantaneas: ServicioInstantaneas(
-        datos: documentos, destino: instantaneas, ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo)),
+      datos: documentos,
+      destino: instantaneas,
+      ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo),
+    ),
     registro: registro,
-    planificadorAvisos: kIsWeb ? PlanificadorAvisosMemoria(concedido: false) : const PlanificadorAvisosAndroid(),
+    planificadorAvisos: kIsWeb
+        ? PlanificadorAvisosMemoria(concedido: false)
+        : const PlanificadorAvisosAndroid(),
     fuenteSalud: kIsWeb ? const FuenteSaludNula() : const FuenteSaludAndroid(),
     repositorioInterpretacionImc: repoImc,
     cuenta: cuenta,
     copiaDrive: copiaDrive,
+    accesoLocal: accesoLocal,
   );
 }
