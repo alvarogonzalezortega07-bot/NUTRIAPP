@@ -34,7 +34,15 @@ class Red(private val contexto: Context) : EventChannel.StreamHandler {
     }
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
-        val enviar: (String) -> Unit = { e -> principal.post { events.success(e) } }
+        onCancel(arguments)
+        val enviar: (String) -> Unit = { e ->
+            principal.post {
+                try {
+                    events.success(e)
+                } catch (_: Exception) {
+                }
+            }
+        }
         enviar(try { estadoActual() } catch (e: Exception) { "desconocida" })
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = enviar(estadoDe(caps))

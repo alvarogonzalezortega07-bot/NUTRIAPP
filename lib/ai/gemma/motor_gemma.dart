@@ -3,17 +3,20 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart'
     show AppLifecycleState, WidgetsBinding, WidgetsBindingObserver;
 import 'package:flutter_edge_ai/flutter_edge_ai.dart';
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../cola_inferencia.dart';
 import '../motor_analisis.dart';
 import '../../application/ia/politica_e2e.dart';
 import '../../data/descargas/descarga_modelo_android.dart';
 import '../../data/descargas/descarga_verificada.dart';
 import 'modelos_gemma.dart';
+import 'politica_liberacion.dart';
 import 'proteccion_recursos.dart';
 import 'proteccion_termica.dart';
 
@@ -56,9 +59,12 @@ class MotorGemma implements MotorAnalisis {
   MedicionIa? _medicion;
   String _motor = 'GPU';
   InferenceModel? _modelo;
+  InferenceModelSession? _sesionActiva;
   bool _visionCargada = false;
-  Future<void> _cola = Future.value();
+  final ColaInferencia _cola = ColaInferencia();
   Stream<int>? _preparacion;
+  static const _canalRendimiento = MethodChannel('nutriapp/rendimiento');
+  bool _mutexNativo = false;
   int _generando = 0;
   _Memoria? _memoria;
   final ProteccionTermica _proteccionTermica = ProteccionTermica();
@@ -540,6 +546,7 @@ class MotorGemma implements MotorAnalisis {
         _inferencias++;
         final s = await modelo.openSession(maxOutputTokens: 8, temperature: 0);
         try {
+          _sesionActiva = s;
           return await _responder(
             s,
             limitePrueba,
@@ -551,6 +558,7 @@ class MotorGemma implements MotorAnalisis {
             ),
           );
         } finally {
+          _sesionActiva = null;
           await s.close();
         }
       });
@@ -587,7 +595,15 @@ class MotorGemma implements MotorAnalisis {
     if (!await (await _descarga()).listo()) return;
     if (!_comprobada && !await _comprobacionGuardada()) return;
     try {
-      await _obtenerModelo();
+      await _cola.ejecutar(() async {
+        await _adquirirMutexNativo();
+        try {
+          await _obtenerModelo();
+          return '';
+        } finally {
+          await _liberarMutexNativo();
+        }
+      });
       _programarLiberacion();
     } on Object {
       // La precarga es opcional: el siguiente uso real volverá a cargar.
@@ -609,6 +625,9 @@ class MotorGemma implements MotorAnalisis {
 
   @override
   Future<void> liberarMemoria() => _liberar();
+
+  @override
+  Future<void> cancelarFondo() => _cancelarFondo();
 
   /// Marca de comprobación superada: huella del modelo + versión del runtime.
   Future<File> _archivoComprobacion() async =>
@@ -667,13 +686,17 @@ class MotorGemma implements MotorAnalisis {
 
   /// Tras [inactividad] sin generar, se libera el modelo (memoria y GPU
   /// libres para la interfaz). Se vuelve a cargar solo en el siguiente uso.
-  static const inactividad = Duration(minutes: 3);
-  static const inactividadSegundoPlano = Duration(seconds: 45);
+  static const inactividad = PoliticaLiberacionGemma.inactividad;
+  static const _politicaLiberacion = PoliticaLiberacionGemma();
   Timer? _temporizadorInactivo;
 
   void _programarLiberacion() {
     _temporizadorInactivo?.cancel();
-    final espera = _appEnSegundoPlano ? inactividadSegundoPlano : inactividad;
+    final espera = _politicaLiberacion.espera(segundoPlano: _appEnSegundoPlano);
+    if (espera == Duration.zero) {
+      unawaited(_liberar());
+      return;
+    }
     _temporizadorInactivo = Timer(espera, () => unawaited(_liberar()));
   }
 
@@ -700,10 +723,56 @@ class MotorGemma implements MotorAnalisis {
   /// generando). Se vuelve a cargar solo en el siguiente uso.
   Future<void> _liberar() async {
     if (_generando > 0 || _cargando != null) return;
+    _temporizadorInactivo?.cancel();
+    _temporizadorInactivo = null;
     final m = _modelo;
     _modelo = null;
     _visionCargada = false;
     if (m != null && !m.isClosed) await m.close();
+  }
+
+  Future<void> _cancelarFondo() async {
+    _cola.cancelarFondo();
+    if (_cola.fondoEnCurso) {
+      final s = _sesionActiva;
+      if (s != null) {
+        try {
+          await s.stopGeneration().timeout(const Duration(seconds: 5));
+        } on Object {
+          // La sesión pudo terminar justo antes.
+        }
+      }
+    }
+  }
+
+  Future<void> _adquirirMutexNativo() async {
+    if (!Platform.isAndroid) return;
+    try {
+      final ok = await _canalRendimiento.invokeMethod<bool>(
+        'adquirirInferencia',
+        {'timeoutMs': 120000},
+      );
+      if (ok != true) {
+        throw StateError(
+          'Gemma ya está ocupada con otra inferencia. Espera a que termine.',
+        );
+      }
+      _mutexNativo = true;
+    } on MissingPluginException {
+      // Pruebas o plataforma sin canal nativo.
+    } on Object {
+      // Si el canal falla, la cola Dart sigue serializando las inferencias.
+    }
+  }
+
+  Future<void> _liberarMutexNativo() async {
+    if (!_mutexNativo) return;
+    _mutexNativo = false;
+    try {
+      await _canalRendimiento.invokeMethod<void>('liberarInferencia');
+    } on Object {
+      // El proceso nativo pudo reiniciarse.
+    }
   }
 
   /// Respuesta completa con tiempo máximo: si se supera, se detiene la
@@ -757,20 +826,21 @@ class MotorGemma implements MotorAnalisis {
   }
 
   /// Una generación cada vez (el modelo es único en el dispositivo).
+  /// Las peticiones interactivas adelantan al análisis documental en cola.
   Future<String> _enCola(Future<String> Function() tarea) {
-    final r = _cola.then((_) async {
+    return _cola.ejecutar(() async {
       await _protegerAntesDeInferir();
+      await _adquirirMutexNativo();
       _generando++;
       _temporizadorInactivo?.cancel();
       try {
         return await tarea();
       } finally {
         _generando--;
+        await _liberarMutexNativo();
         if (_generando == 0) _programarLiberacion();
       }
     });
-    _cola = r.then((_) {}, onError: (_) {});
-    return r;
   }
 
   @override
@@ -786,6 +856,7 @@ class MotorGemma implements MotorAnalisis {
         temperature: 0.1,
       );
       try {
+        _sesionActiva = s;
         return await _responder(
           s,
           limiteRespuesta,
@@ -798,6 +869,7 @@ class MotorGemma implements MotorAnalisis {
           ),
         );
       } finally {
+        _sesionActiva = null;
         await s.close();
       }
     });
@@ -817,12 +889,14 @@ class MotorGemma implements MotorAnalisis {
         temperature: 0.1,
       );
       try {
+        _sesionActiva = s;
         return await _responder(
           s,
           limiteRespuesta,
           () => s.addQueryChunk(Message.text(text: instruccion, isUser: true)),
         );
       } finally {
+        _sesionActiva = null;
         await s.close();
       }
     });
@@ -853,15 +927,13 @@ class _Memoria with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState estado) {
     motor._appEnSegundoPlano = estado == AppLifecycleState.paused ||
-        estado == AppLifecycleState.hidden;
+        estado == AppLifecycleState.hidden ||
+        estado == AppLifecycleState.detached;
     if (motor._appEnSegundoPlano) {
-      // La pausa deja continuar la cola de análisis entre folios sin recargar
-      // el modelo en cada bloque. Si queda inactiva, se libera tras 45 s;
-      // la presión de memoria la libera inmediatamente.
+      // Segundo plano: liberar en cuanto no haya una generación en curso
+      // (Android 15 congela el proceso y reclama los 3,7 GB).
       motor._programarLiberacion();
     } else if (estado == AppLifecycleState.resumed) {
-      // Si vuelve al primer plano, sustituye el plazo corto de fondo por el
-      // plazo normal antes de liberar la memoria del modelo.
       motor._programarLiberacion();
     }
   }

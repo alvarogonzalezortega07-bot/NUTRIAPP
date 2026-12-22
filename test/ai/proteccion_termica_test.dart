@@ -50,6 +50,42 @@ void main() {
     },
   );
 
+  test(
+    'tras enfriar a NONE/LIGHT se reanuda sin lanzar pausa térmica',
+    () async {
+      var lecturas = 0;
+      final control = ProteccionTermica(
+        leer: () async {
+          lecturas++;
+          if (lecturas == 1) return const EstadoTermico(estado: 2);
+          return const EstadoTermico(estado: 0, headroom: 0.2);
+        },
+        esperar: (_) async {},
+      );
+      await control.comprobarAntesDeInferir();
+      expect(lecturas, greaterThanOrEqualTo(2));
+    },
+  );
+
+  test('LIGHT (estado 1) no pospone ni detiene la inferencia', () {
+    const light = EstadoTermico(estado: 1, headroom: 0.5);
+    expect(light.posponerNuevaInferencia, isFalse);
+    expect(light.detenerInferencia, isFalse);
+  });
+
+  test('el vigilante térmico se cancela y no deja un timer vivo', () async {
+    final control = ProteccionTermica(
+      leer: () async => const EstadoTermico(estado: 0),
+    );
+    var disparos = 0;
+    final t = control.vigilar(() async => disparos++);
+    expect(t.isActive, isTrue);
+    t.cancel();
+    expect(t.isActive, isFalse);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(disparos, 0);
+  });
+
   test('consultas concurrentes comparten una lectura térmica', () async {
     final lectura = Completer<EstadoTermico?>();
     var llamadas = 0;

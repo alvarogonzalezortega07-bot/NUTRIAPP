@@ -52,4 +52,7 @@ class _Redactor implements MotorAnalisis {
   Future<void> reanudarDescarga() async {}
   @override
   Future<void> liberarMemoria() async {}
+
+  @override
+  Future<void> cancelarFondo() async {}
 }

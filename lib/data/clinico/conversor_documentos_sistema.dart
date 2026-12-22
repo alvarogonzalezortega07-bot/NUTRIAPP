@@ -155,7 +155,9 @@ class _Pdf implements DocumentoAbierto {
   final int total;
 
   static Future<_Pdf> abrir(Uint8List bytes) async {
-    final digital = extraerPdfDigital(bytes);
+    final digital = kIsWeb
+        ? extraerPdfDigital(bytes)
+        : await Isolate.run(() => extraerPdfDigital(bytes));
     if (digital.protegido) {
       throw FormatoNoCompatible(
         digital.error ?? 'El PDF está protegido con contraseña.',

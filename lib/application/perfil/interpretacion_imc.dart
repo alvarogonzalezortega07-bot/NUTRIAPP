@@ -39,11 +39,14 @@ class InterpretacionImc {
       };
 
   static InterpretacionImc? deJson(Map<String, Object?>? j) {
-    if (j == null || j['texto'] is! String || j['fecha'] is! String)
+    if (j == null || j['texto'] is! String || j['fecha'] is! String) {
       return null;
+    }
+    final fecha = DateTime.tryParse(j['fecha']! as String);
+    if (fecha == null) return null;
     return InterpretacionImc(
       texto: j['texto']! as String,
-      fecha: DateTime.parse(j['fecha']! as String),
+      fecha: fecha,
       huella: (j['huella'] as String?) ?? '',
       imc: (j['imc'] as num?)?.toDouble() ?? 0,
     );
@@ -199,19 +202,24 @@ class ServicioInterpretacionImc {
     if (!e.puedeAnalizar || r == null) return null;
     final (p, m, pc) = await _datos();
     for (var intento = 0; intento < 2; intento++) {
-      final texto = (await ia.redactar(
-        instruccionImc(r, p, m, pc, estricta: intento > 0),
-      ))
-          .trim();
-      if (texto.isNotEmpty && respetaImc(texto, r.valor)) {
-        final i = InterpretacionImc(
-          texto: texto,
-          fecha: reloj(),
-          huella: huellaDe(p, m, pc),
-          imc: r.valor,
-        );
-        await repositorio.guardar(i);
-        return i;
+      try {
+        final texto = (await ia.redactar(
+          instruccionImc(r, p, m, pc, estricta: intento > 0),
+        ))
+            .trim();
+        if (texto.isNotEmpty && respetaImc(texto, r.valor)) {
+          final i = InterpretacionImc(
+            texto: texto,
+            fecha: reloj(),
+            huella: huellaDe(p, m, pc),
+            imc: r.valor,
+          );
+          await repositorio.guardar(i);
+          return i;
+        }
+      } on Object {
+        // Timeout, pausa térmica o respuesta ilegible: se reintenta una vez
+        // y, si sigue fallando, no se presenta como certeza.
       }
     }
     return null;

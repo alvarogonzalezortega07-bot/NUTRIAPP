@@ -73,6 +73,9 @@ class ProteccionTermica {
       if (estado == null || !estado.posponerNuevaInferencia) return;
       if (intento == 3) throw const AnalisisPausadoPorTemperatura();
       await _esperar(const Duration(seconds: 10));
+      // Tras el enfriamiento hay que releer: la caché de 10 s no debe
+      // devolver el estado moderado anterior cuando el dispositivo ya bajó.
+      _ultimaLectura = null;
     }
   }
 

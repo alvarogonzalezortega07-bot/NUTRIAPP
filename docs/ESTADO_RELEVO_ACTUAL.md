@@ -1,5 +1,13 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Optimización del agente Gemma 4 E4B — 22 de diciembre de 2026
+
+- Rama: `grok/optimizacion-agente-ia-gemma`. Base: `main` `0703bbb0a647d1d6f1758f993275729219c3b898`.
+- Alcance: arranque no bloqueante, caché SHA-256 por tamaño+mtime+marca, pipeline documental fuera del isolate de UI, cola única con prioridad interactiva y cancelación de fondo, mutex nativo, protección térmica con relectura tras enfriar, liberación a 150 s / segundo plano, auditoría de parsers y canales Android.
+- Verificación local: `dart format --output=none --set-exit-if-changed lib test` sin diffs; `flutter analyze --no-fatal-infos` 0 errores y 0 warnings (75 infos previas); `flutter test` **428/428** sin `google-services.json` y **428/428** con JSON dummy (borrado después). Compilación Gradle local bloqueada por AGP 9 / `share_plus` en este Flutter 3.50.4; CI de PR compilará la APK debug.
+- No se publica APK. El commit lleva `[e2e]`, nunca `[apk]`. Producción sigue en 0.1.361.
+- Pendiente físico: E4B real, térmica y sesiones en Xiaomi 18 Pro y Pad 6S Pro.
+
 ## Auditoría prompt maestro · CI de `main` y huecos DAT/IA — 22 de diciembre de 2026
 
 - Rama: `grok/auditoria-prompt-maestro-final`. Base: `main` `7a0c15c43685f136a436ee51624b6f20eef9720e`.

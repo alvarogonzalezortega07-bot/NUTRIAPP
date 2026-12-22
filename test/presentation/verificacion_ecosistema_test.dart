@@ -93,6 +93,9 @@ class MotorEstado implements MotorAnalisis {
 
   @override
   Future<void> liberarMemoria() async {}
+
+  @override
+  Future<void> cancelarFondo() async {}
 }
 
 Future<void> _abrirBarra(WidgetTester tester, String clave) async {
@@ -546,4 +549,7 @@ class MotorDescargaEspera implements MotorAnalisis {
 
   @override
   Future<void> liberarMemoria() async {}
+
+  @override
+  Future<void> cancelarFondo() async {}
 }
