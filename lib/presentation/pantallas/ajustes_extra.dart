@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../ai/errores_ia.dart';
 import '../../ai/motor_analisis.dart';
 import '../../application/actualizacion/servicio_actualizacion.dart';
 import '../../application/ajustes/servicio_ajustes.dart';
@@ -135,7 +136,7 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
       _prueba =
           '✅ Respuesta en ${(r.elapsedMilliseconds / 1000).toStringAsFixed(1)} s:\n«${t.trim()}»';
     } on Object catch (e) {
-      _prueba = '⚠️ No se pudo completar la prueba: $e';
+      _prueba = '⚠️ No se pudo completar la prueba: ${mensajeIaParaUsuario(e)}';
     }
     if (mounted) setState(() => _probando = false);
   }

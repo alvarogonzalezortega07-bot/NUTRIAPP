@@ -44,6 +44,9 @@ class _IaDescarga implements MotorAnalisis {
 
   @override
   Future<void> cancelarFondo() async {}
+
+  @override
+  Future<void> reiniciarSesion() async {}
 }
 
 void main() {

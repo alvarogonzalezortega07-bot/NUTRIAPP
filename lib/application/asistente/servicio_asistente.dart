@@ -1,4 +1,5 @@
 import '../../ai/motor_analisis.dart';
+import '../../ai/presupuesto_tokens.dart';
 
 /// Comentarios ya redactados por la IA (cifrados en el dispositivo), para no
 /// repetir el trabajo cada vez que se abre un apartado.
@@ -25,6 +26,7 @@ class ServicioAsistente {
   final MotorAnalisis ia;
   final CacheAsistente cache;
   final Map<String, Future<String?>> _enCurso = {};
+  final VentanaConversacion _ventana = VentanaConversacion();
 
   Future<String?> enCache(String clave) => cache.leer(clave);
 
@@ -43,7 +45,14 @@ class ServicioAsistente {
     if (c != null) return c;
     try {
       if (!(await ia.info()).listaParaInferir) return null;
-      final t = (await ia.redactar(instruccion)).trim();
+      final acotada = ajustarPromptAlPresupuesto(
+        instruccion,
+        salida: tokensSalidaRedaccion,
+        historial: _ventana.tokensAcumulados,
+      );
+      _ventana.anadir(acotada);
+      await ia.reiniciarSesion();
+      final t = (await ia.redactar(acotada)).trim();
       if (t.isEmpty || t.startsWith('{')) return null;
       await cache.guardar(clave, t);
       return t;

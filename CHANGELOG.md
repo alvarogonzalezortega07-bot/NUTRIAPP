@@ -67,6 +67,10 @@ Candidata de integración sobre `main` `a7532641c1798845964848e1e8e1f87036e109b4
 
 ### Corregido
 
+- Análisis Gemma de PDF clínicos densos (p. ej. microbiota de 21 folios):
+  cada consulta abre una sesión LiteRT-LM nueva, los fragmentos caben en
+  el 85 % de 4 096 tokens y un `ContextLimitException` parte el texto y
+  reintenta sin mostrar el error nativo en inglés.
 - Deriva del runtime LiteRT-LM: sin lockfile, 0.1.360 usaba 1.23.1 y
   0.1.361 pasó a 1.24.0 sin decisión explícita.
 - Texto de usuario que aún pedía escanear un código de barras. El escáner

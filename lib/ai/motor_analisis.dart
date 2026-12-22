@@ -156,6 +156,10 @@ abstract interface class MotorAnalisis {
   /// Cancela inferencias de fondo aún en cola (el análisis documental).
   /// Las peticiones interactivas no se descartan.
   Future<void> cancelarFondo() async {}
+
+  /// Cierra la conversación LiteRT-LM actual sin descargar los pesos.
+  /// Cada inferencia independiente debe partir de una sesión vacía.
+  Future<void> reiniciarSesion() async {}
 }
 
 /// Sin IA local (web y pruebas sin modelo): los documentos se guardan y se
@@ -197,4 +201,7 @@ class MotorAnalisisNoDisponible implements MotorAnalisis {
 
   @override
   Future<void> cancelarFondo() async {}
+
+  @override
+  Future<void> reiniciarSesion() async {}
 }

@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../ai/errores_ia.dart';
 import '../../ai/motor_analisis.dart';
+import '../../ai/presupuesto_tokens.dart';
 import '../../ai/prioridad_inferencia.dart';
 import '../../domain/clinico/analitos.dart';
 import '../../domain/clinico/documento_clinico.dart';
@@ -139,9 +141,10 @@ class ServicioClinico {
   /// Lectura rápida del texto de cada folio (null: la IA lee la imagen).
   final LectorTexto? ocr;
 
-  /// Texto máximo por consulta a la IA (~2.000 tokens) y folios por bloque.
-  static const maxCaracteresBloque = 6000;
-  static const maxFoliosBloque = 6;
+  /// Texto máximo por consulta a la IA y folios por bloque. El tope de
+  /// caracteres coincide con [maxCaracteresFragmento] (ventana de 4 096).
+  static const maxCaracteresBloque = maxCaracteresFragmento;
+  static const maxFoliosBloque = 4;
 
   /// Tope de un adjunto: por encima, se rechaza con aviso en español y no
   /// se congela el pipeline ni se hashea un archivo enorme en la UI.
@@ -298,7 +301,7 @@ class ServicioClinico {
       } on Object catch (e) {
         _preparacionIa = null;
         _avisos.add(
-          'No se pudo iniciar el análisis: $e. Puedes volver a intentarlo.',
+          'No se pudo iniciar el análisis: ${mensajeIaParaUsuario(e)}. Puedes volver a intentarlo.',
         );
         _avisar();
       }
@@ -397,7 +400,9 @@ class ServicioClinico {
       } on FormatoNoCompatible catch (e) {
         errores.add('«${a.nombre}»: ${e.mensaje}');
       } on Object catch (e) {
-        errores.add('«${a.nombre}»: no se pudo guardar ($e).');
+        errores.add(
+          '«${a.nombre}»: no se pudo guardar (${mensajeIaParaUsuario(e)}).',
+        );
       }
     }
     _avisar();
@@ -642,6 +647,17 @@ class ServicioClinico {
       var bloqueHasta = 0;
       // Resultados que la lectura rápida del motor ya leyó en esos folios.
       final rapidos = <Hallazgo>[];
+      bool cabeBloque(String texto, int desde, int hasta) {
+        final prompt = instruccionBloque(
+          envolverContenidoNoConfiable(texto),
+          desde,
+          hasta,
+          total,
+        );
+        return texto.length <= maxCaracteresBloque &&
+            cabeEnPresupuesto(prompt, salida: tokensSalidaDocumento);
+      }
+
       Future<void> enviarBloque() async {
         if (bloqueDesde == 0) return;
         final texto = bloque.toString();
@@ -651,15 +667,7 @@ class ServicioClinico {
         bloque.clear();
         rapidos.clear();
         bloqueDesde = 0;
-        final r = await _consultar(
-          () => instruccionBloque(
-            envolverContenidoNoConfiable(texto),
-            desde,
-            hasta,
-            total,
-          ),
-          desde,
-        );
+        final r = await _consultarTexto(texto, desde, hasta, total);
         if (r == null) {
           throw StateError(
             'Gemma devolvió una respuesta incompleta en los folios $desde–$hasta. No se marcaron como analizados.',
@@ -726,7 +734,9 @@ class ServicioClinico {
           // Un folio OCR muy extenso no se descarta por no coincidir con el
           // formato de analítica rápida: puede contener narrativa o tablas;
           // Gemma debe revisar todos sus fragmentos.
-          if (!rapida.necesitaIa && texto.length <= maxCaracteresBloque) {
+          if (!rapida.necesitaIa &&
+              texto.length <= maxCaracteresBloque &&
+              cabeBloque(texto, n, n)) {
             if (bloqueDesde != 0) {
               rapidos.addAll(rapida.resultados);
               bloqueHasta = n;
@@ -748,11 +758,11 @@ class ServicioClinico {
             continue;
           }
           if (bloqueDesde != 0 &&
-              (bloque.length + texto.length > maxCaracteresBloque ||
+              (!cabeBloque('${bloque.toString()}$texto', bloqueDesde, n) ||
                   n - bloqueDesde >= maxFoliosBloque)) {
             await enviarBloque();
           }
-          if (texto.length > maxCaracteresBloque) {
+          if (!cabeBloque(texto, n, n)) {
             // Una sola página OCR puede superar el contexto útil. No truncar
             // la cola: analizar todos los fragmentos y confirmar la página
             // únicamente cuando se hayan interpretado todos.
@@ -761,15 +771,12 @@ class ServicioClinico {
             final respuestas = <AnalisisPagina>[];
             for (var k = 0; k < partes.length; k++) {
               final parte = partes[k];
-              final instruccion = () => instruccionBloque(
-                    envolverContenidoNoConfiable(
-                      '=== FOLIO $n · FRAGMENTO ${k + 1}/${partes.length} ===\n$parte',
-                    ),
-                    n,
-                    n,
-                    total,
-                  );
-              final resultado = await _consultar(instruccion, n);
+              final resultado = await _consultarTexto(
+                '=== FOLIO $n · FRAGMENTO ${k + 1}/${partes.length} ===\n$parte',
+                n,
+                n,
+                total,
+              );
               if (resultado == null) {
                 throw StateError(
                   'Gemma devolvió una respuesta incompleta en el folio $n, fragmento ${k + 1}/${partes.length}.',
@@ -887,7 +894,7 @@ class ServicioClinico {
           doc;
       await repositorio.guardar(actual.copiar(estado: EstadoAnalisis.error));
       _avisos.add(
-        '«${doc.nombre}»: el análisis se detuvo ($e). Al volver a INFORMES se reanudará desde el último folio guardado.',
+        '«${doc.nombre}»: el análisis se detuvo (${mensajeIaParaUsuario(e)}). Pulsa ANALIZAR DOCUMENTOS PENDIENTES para continuar desde el último folio guardado.',
       );
       _avisar();
       return false;
@@ -923,13 +930,67 @@ class ServicioClinico {
   ) async {
     for (var intento = 0; intento < 2; intento++) {
       final previo = intento == 0 ? '' : _soloJson;
-      final r = interpretarPagina(
-        await ZonaInferencia.fondo(() => ia.redactar(previo + instruccion())),
-        pagina,
-      );
-      if (r != null) return r;
+      try {
+        await ia.reiniciarSesion();
+        final r = interpretarPagina(
+          await ZonaInferencia.fondo(() => ia.redactar(previo + instruccion())),
+          pagina,
+        );
+        if (r != null) return r;
+      } on Object catch (e) {
+        if (esLimiteContexto(e)) {
+          await ia.reiniciarSesion();
+          rethrow;
+        }
+        rethrow;
+      }
     }
     return null;
+  }
+
+  /// Envía un bloque; si desborda la ventana, parte por la mitad y fusiona.
+  Future<AnalisisPagina?> _consultarTexto(
+    String texto,
+    int desde,
+    int hasta,
+    int total, {
+    int profundidad = 0,
+  }) async {
+    try {
+      return await _consultar(
+        () => instruccionBloque(
+          envolverContenidoNoConfiable(texto),
+          desde,
+          hasta,
+          total,
+        ),
+        desde,
+      );
+    } on Object catch (e) {
+      if (!esLimiteContexto(e)) rethrow;
+      await ia.reiniciarSesion();
+      if (texto.length <= minCaracteresRecuperacion || profundidad >= 8) {
+        throw const LimiteContextoIa();
+      }
+      final (izq, der) = partirPorMitad(texto);
+      if (der.trim().isEmpty) throw const LimiteContextoIa();
+      final a = await _consultarTexto(
+        izq,
+        desde,
+        hasta,
+        total,
+        profundidad: profundidad + 1,
+      );
+      final b = await _consultarTexto(
+        der,
+        desde,
+        hasta,
+        total,
+        profundidad: profundidad + 1,
+      );
+      if (a == null || b == null) return null;
+      return _unirFragmentos([a, b]);
+    }
   }
 
   Future<AnalisisPagina?> _consultarImagen(
@@ -939,16 +1000,25 @@ class ServicioClinico {
   ) async {
     for (var intento = 0; intento < 2; intento++) {
       final previo = intento == 0 ? '' : _soloJson;
-      final r = interpretarPagina(
-        await ZonaInferencia.fondo(
-          () => ia.leerImagen(
-            imagen,
-            previo + instruccionParaPagina(pagina, total),
+      await ia.reiniciarSesion();
+      try {
+        final r = interpretarPagina(
+          await ZonaInferencia.fondo(
+            () => ia.leerImagen(
+              imagen,
+              previo + instruccionParaPagina(pagina, total),
+            ),
           ),
-        ),
-        pagina,
-      );
-      if (r != null) return r;
+          pagina,
+        );
+        if (r != null) return r;
+      } on Object catch (e) {
+        if (esLimiteContexto(e)) {
+          await ia.reiniciarSesion();
+          throw const LimiteContextoIa();
+        }
+        rethrow;
+      }
     }
     return null;
   }
@@ -974,8 +1044,15 @@ class ServicioClinico {
     try {
       final p = await perfil();
       if (p.vacio || !(await ia.info()).modeloEnDispositivo) return;
+      await ia.reiniciarSesion();
       final texto = (await ZonaInferencia.fondo(
-              () => ia.redactar(instruccionNarrativa(p))))
+        () => ia.redactar(
+          ajustarPromptAlPresupuesto(
+            instruccionNarrativa(p),
+            salida: tokensSalidaRedaccion,
+          ),
+        ),
+      ))
           .trim();
       if (texto.isNotEmpty) {
         await repositorio.guardarNarrativa(texto, reloj());
@@ -997,8 +1074,15 @@ String instruccionNarrativa(PerfilClinico p) {
       'lo revise su médico. Puedes usar 2 o 3 emojis.',
     )
     ..writeln('Resultados:');
-  for (final r in p.resultados) {
+  // Compactar: el motor ya valoró cada analito; no hace falta volcar
+  // cientos de filas crudas a una ventana de 4 096 tokens.
+  for (final r in p.resultados.take(40)) {
     b.writeln('- ${r.analito.nombre}: ${r.mensaje} (${r.nivel.etiqueta})');
+  }
+  if (p.resultados.length > 40) {
+    b.writeln(
+      '… y ${p.resultados.length - 40} resultados más ya validados por el motor.',
+    );
   }
   if (p.diagnosticos.isNotEmpty)
     b.writeln('Diagnósticos: ${p.diagnosticos.join('; ')}');

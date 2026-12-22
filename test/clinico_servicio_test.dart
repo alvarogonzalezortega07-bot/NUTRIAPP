@@ -281,7 +281,8 @@ void main() {
     await servicio.esperar();
     final documento = (await servicio.documentos()).single;
     expect(documento.completo, isTrue);
-    expect(ia.lecturas, 3);
+    expect(ia.lecturas, fragmentarSinTruncar(texto).length);
+    expect(ia.lecturas, greaterThan(1));
     expect(ia.textos.join('\n'), contains('ÚLTIMO_DATO_DEL_INFORME'));
     expect(
       documento.hallazgos.where((h) => h.analito == 'vitamina_d'),

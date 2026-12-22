@@ -595,7 +595,7 @@ class _Documentos extends StatelessWidget {
                       const Padding(
                         padding: EdgeInsets.fromLTRB(30, 0, 8, 4),
                         child: Text(
-                          'Análisis detenido: pulsa REANUDAR para continuar',
+                          'Análisis detenido: pulsa ANALIZAR DOCUMENTOS PENDIENTES para continuar',
                           style: TextStyle(
                             fontSize: 11,
                             color: Color(0xFFB45F00),

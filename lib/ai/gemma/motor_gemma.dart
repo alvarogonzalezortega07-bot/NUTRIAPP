@@ -11,7 +11,9 @@ import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../cola_inferencia.dart';
+import '../errores_ia.dart';
 import '../motor_analisis.dart';
+import '../presupuesto_tokens.dart';
 import '../../application/ia/politica_e2e.dart';
 import '../../data/descargas/descarga_modelo_android.dart';
 import '../../data/descargas/descarga_verificada.dart';
@@ -216,7 +218,8 @@ class MotorGemma implements MotorAnalisis {
     } on Object catch (e) {
       return InfoIa(
         EstadoIa.error,
-        detalle: 'No se pudo comprobar el modelo local: $e',
+        detalle:
+            'No se pudo comprobar el modelo local: ${mensajeIaParaUsuario(e)}',
       );
     }
     final gb = _fijado.gb;
@@ -490,7 +493,8 @@ class MotorGemma implements MotorAnalisis {
       _comprobada = false;
       unawaited(_borrarComprobacion());
       if (_usarE2b) {
-        _errorCarga = 'Gemma 4 E2B no se pudo cargar: $e';
+        _errorCarga =
+            'Gemma 4 E2B no se pudo cargar: ${mensajeIaParaUsuario(e)}';
         rethrow;
       }
       // E4B no carga (normalmente por memoria). Un fallo aislado no basta:
@@ -576,7 +580,7 @@ class MotorGemma implements MotorAnalisis {
       rethrow;
     } on Object catch (e) {
       _errorCarga =
-          'La inferencia de comprobación no se superó ($e). Se reintentará.';
+          'La inferencia de comprobación no se superó (${mensajeIaParaUsuario(e)}). Se reintentará.';
       rethrow;
     }
     await _limpiarModelosAntiguos();
@@ -628,6 +632,10 @@ class MotorGemma implements MotorAnalisis {
 
   @override
   Future<void> cancelarFondo() => _cancelarFondo();
+
+  /// Cierra la conversación actual. Los pesos de 3,66 GB siguen en memoria.
+  @override
+  Future<void> reiniciarSesion() => _cerrarSesionActiva();
 
   /// Marca de comprobación superada: huella del modelo + versión del runtime.
   Future<File> _archivoComprobacion() async =>
@@ -721,10 +729,22 @@ class MotorGemma implements MotorAnalisis {
 
   /// Libera la memoria del modelo cuando Android la necesita (si no está
   /// generando). Se vuelve a cargar solo en el siguiente uso.
+  Future<void> _cerrarSesionActiva() async {
+    final s = _sesionActiva;
+    _sesionActiva = null;
+    if (s == null) return;
+    try {
+      await s.close();
+    } on Object {
+      // La sesión pudo cerrarse al terminar el turno.
+    }
+  }
+
   Future<void> _liberar() async {
     if (_generando > 0 || _cargando != null) return;
     _temporizadorInactivo?.cancel();
     _temporizadorInactivo = null;
+    await _cerrarSesionActiva();
     final m = _modelo;
     _modelo = null;
     _visionCargada = false;
@@ -843,65 +863,111 @@ class MotorGemma implements MotorAnalisis {
     });
   }
 
+  Future<int> _tokensDe(InferenceModelSession s, String texto) async {
+    try {
+      return await s.sizeInTokens(texto);
+    } on Object {
+      return estimarTokens(texto);
+    }
+  }
+
+  Future<void> _asegurarCabe(
+    InferenceModelSession s,
+    String prompt,
+    int salida,
+  ) async {
+    final tokens = await _tokensDe(s, prompt);
+    if (tokens + salida > presupuestoTotalTokens ||
+        tokens + salida > ventanaUsableGemma) {
+      throw const LimiteContextoIa();
+    }
+  }
+
+  Never _relanzarIa(Object e) {
+    if (e is AnalisisPausadoPorTemperatura ||
+        e is AnalisisPausadoPorRecursos ||
+        e is LimiteContextoIa) {
+      throw e;
+    }
+    if (esLimiteContexto(e)) throw const LimiteContextoIa();
+    throw e;
+  }
+
   @override
   Future<String> leerImagen(Uint8List imagen, String instruccion) async {
     final reloj = Stopwatch()..start();
-    final respuesta = await _enCola(() async {
-      final modelo = await _obtenerModelo(vision: true);
-      await _protegerAntesDeInferir();
-      _inferencias++;
-      final s = await modelo.openSession(
-        enableVisionModality: true,
-        maxOutputTokens: 2048,
-        temperature: 0.1,
-      );
-      try {
-        _sesionActiva = s;
-        return await _responder(
-          s,
-          limiteRespuesta,
-          () => s.addQueryChunk(
-            Message.withImage(
-              text: instruccion,
-              imageBytes: imagen,
-              isUser: true,
-            ),
-          ),
+    try {
+      final respuesta = await _enCola(() async {
+        await _cerrarSesionActiva();
+        final modelo = await _obtenerModelo(vision: true);
+        await _protegerAntesDeInferir();
+        _inferencias++;
+        // Sesión nueva: la conversación anterior no acumula KV cache.
+        final s = await modelo.openSession(
+          enableVisionModality: true,
+          maxOutputTokens: tokensSalidaDocumento,
+          temperature: 0.1,
         );
-      } finally {
-        _sesionActiva = null;
-        await s.close();
-      }
-    });
-    await _registrarInferenciaUtil(respuesta, reloj);
-    return respuesta;
+        try {
+          _sesionActiva = s;
+          await _asegurarCabe(s, instruccion, tokensSalidaDocumento);
+          return await _responder(
+            s,
+            limiteRespuesta,
+            () => s.addQueryChunk(
+              Message.withImage(
+                text: instruccion,
+                imageBytes: imagen,
+                isUser: true,
+              ),
+            ),
+          );
+        } finally {
+          await _cerrarSesionActiva();
+        }
+      });
+      await _registrarInferenciaUtil(respuesta, reloj);
+      return respuesta;
+    } on Object catch (e) {
+      await _cerrarSesionActiva();
+      _relanzarIa(e);
+    }
   }
 
   @override
   Future<String> redactar(String instruccion) async {
     final reloj = Stopwatch()..start();
-    final respuesta = await _enCola(() async {
-      final modelo = await _obtenerModelo();
-      await _protegerAntesDeInferir();
-      _inferencias++;
-      final s = await modelo.openSession(
-        maxOutputTokens: 1536,
-        temperature: 0.1,
-      );
-      try {
-        _sesionActiva = s;
-        return await _responder(
-          s,
-          limiteRespuesta,
-          () => s.addQueryChunk(Message.text(text: instruccion, isUser: true)),
+    try {
+      final respuesta = await _enCola(() async {
+        await _cerrarSesionActiva();
+        final modelo = await _obtenerModelo();
+        await _protegerAntesDeInferir();
+        _inferencias++;
+        // Cada consulta independiente abre conversación nueva sobre el
+        // mismo Engine: no se recargan los 3,66 GB ni se hereda historial.
+        final s = await modelo.openSession(
+          maxOutputTokens: tokensSalidaDocumento,
+          temperature: 0.1,
         );
-      } finally {
-        _sesionActiva = null;
-        await s.close();
-      }
-    });
-    await _registrarInferenciaUtil(respuesta, reloj);
-    return respuesta;
+        try {
+          _sesionActiva = s;
+          await _asegurarCabe(s, instruccion, tokensSalidaDocumento);
+          return await _responder(
+            s,
+            limiteRespuesta,
+            () =>
+                s.addQueryChunk(Message.text(text: instruccion, isUser: true)),
+          );
+        } finally {
+          await _cerrarSesionActiva();
+        }
+      });
+      await _registrarInferenciaUtil(respuesta, reloj);
+      return respuesta;
+    } on Object catch (e) {
+      await _cerrarSesionActiva();
+      _relanzarIa(e);
+    }
   }
 }
 
