@@ -4,7 +4,11 @@ import '../perfil/repositorio_perfil.dart';
 
 /// Estado real de la conexión con Health Connect.
 class EstadoSalud {
-  const EstadoSalud({required this.disponibilidad, required this.concedidos, required this.total});
+  const EstadoSalud({
+    required this.disponibilidad,
+    required this.concedidos,
+    required this.total,
+  });
 
   /// disponible · actualizar · no_disponible · sin_plataforma.
   final String disponibilidad;
@@ -13,12 +17,21 @@ class EstadoSalud {
 
   bool get conectada => disponibilidad == 'disponible' && concedidos.isNotEmpty;
   bool get completa => conectada && concedidos.length >= total;
-  static const sinPlataforma = EstadoSalud(disponibilidad: 'sin_plataforma', concedidos: [], total: 0);
+  static const sinPlataforma = EstadoSalud(
+    disponibilidad: 'sin_plataforma',
+    concedidos: [],
+    total: 0,
+  );
 }
 
 /// Una lectura de Health Connect.
 class LecturaSalud {
-  const LecturaSalud({required this.tipo, required this.fecha, required this.valor, required this.origen});
+  const LecturaSalud({
+    required this.tipo,
+    required this.fecha,
+    required this.valor,
+    required this.origen,
+  });
 
   /// peso (kg) · grasa (%) · altura (m).
   final String tipo;
@@ -54,7 +67,11 @@ class FuenteSaludNula implements FuenteSalud {
 
 /// Resultado de una importación.
 class ResultadoImportacion {
-  const ResultadoImportacion({required this.nuevas, required this.leidas, this.alturaActualizada = false});
+  const ResultadoImportacion({
+    required this.nuevas,
+    required this.leidas,
+    this.alturaActualizada = false,
+  });
   final int nuevas;
   final int leidas;
   final bool alturaActualizada;
@@ -64,7 +81,12 @@ class ResultadoImportacion {
 /// apps (Fitdays, Xiaomi…) guardan en Health Connect, sin duplicar
 /// mediciones ni sobrescribir las introducidas a mano.
 class ServicioSalud {
-  ServicioSalud({required this.fuente, required this.evolucion, required this.perfiles, this.reloj = DateTime.now});
+  ServicioSalud({
+    required this.fuente,
+    required this.evolucion,
+    required this.perfiles,
+    this.reloj = DateTime.now,
+  });
 
   final FuenteSalud fuente;
   final ServicioEvolucion evolucion;
@@ -85,16 +107,28 @@ class ServicioSalud {
   /// Agrupa las lecturas en mediciones: el peso de cada momento con la
   /// grasa medida en esa misma pesada (±10 min).
   static List<Medicion> agrupar(List<LecturaSalud> lecturas) {
-    final pesos = lecturas.where((l) => l.tipo == 'peso').toList()..sort((a, b) => a.fecha.compareTo(b.fecha));
+    final pesos = lecturas.where((l) => l.tipo == 'peso').toList()
+      ..sort((a, b) => a.fecha.compareTo(b.fecha));
     final grasas = lecturas.where((l) => l.tipo == 'grasa').toList();
     return [
       for (final p in pesos)
         if (p.valor >= 25 && p.valor <= 350)
           Medicion(
-            fecha: DateTime(p.fecha.year, p.fecha.month, p.fecha.day, p.fecha.hour, p.fecha.minute),
+            fecha: DateTime(
+              p.fecha.year,
+              p.fecha.month,
+              p.fecha.day,
+              p.fecha.hour,
+              p.fecha.minute,
+            ),
             pesoKg: double.parse(p.valor.toStringAsFixed(2)),
             grasaPct: grasas
-                .where((g) => g.fecha.difference(p.fecha).inMinutes.abs() <= 10 && g.valor > 2 && g.valor < 75)
+                .where(
+                  (g) =>
+                      g.fecha.difference(p.fecha).inMinutes.abs() <= 10 &&
+                      g.valor > 2 &&
+                      g.valor < 75,
+                )
                 .map((g) => double.parse(g.valor.toStringAsFixed(1)))
                 .firstOrNull,
             origen: 'Health Connect · ${p.origen}',
@@ -105,14 +139,21 @@ class ServicioSalud {
   /// Importa lo nuevo desde [desde] (o el último año). Las mediciones que ya
   /// existen en esa misma fecha y minuto no se tocan.
   Future<ResultadoImportacion> importar({DateTime? desde}) async {
-    final inicio = desde ?? reloj().subtract(const Duration(days: diasIniciales));
+    final inicio =
+        desde ?? reloj().subtract(const Duration(days: diasIniciales));
     final lecturas = await fuente.leer(inicio);
-    final existentes = {for (final m in await evolucion.listar()) _clave(m.fecha)};
-    final nuevas = agrupar(lecturas).where((m) => !existentes.contains(_clave(m.fecha))).toList();
+    final existentes = {
+      for (final m in await evolucion.listar()) _clave(m.fecha),
+    };
+    final nuevas = agrupar(lecturas)
+        .where((m) => !existentes.contains(_clave(m.fecha)))
+        .toList();
     await evolucion.anadirVarias(nuevas);
     // Altura: solo si el perfil no la tiene (no se sobrescribe la del usuario).
     var altura = false;
-    final alturas = lecturas.where((l) => l.tipo == 'altura' && l.valor > 1.0 && l.valor < 2.5).toList()
+    final alturas = lecturas
+        .where((l) => l.tipo == 'altura' && l.valor > 1.0 && l.valor < 2.5)
+        .toList()
       ..sort((a, b) => b.fecha.compareTo(a.fecha));
     final p = await perfiles.cargar();
     if (p != null && alturas.isNotEmpty && p.alturaCm == null) {
@@ -120,8 +161,13 @@ class ServicioSalud {
       await perfiles.guardar(p.copiar(alturaCm: () => cm));
       altura = true;
     }
-    return ResultadoImportacion(nuevas: nuevas.length, leidas: lecturas.length, alturaActualizada: altura);
+    return ResultadoImportacion(
+      nuevas: nuevas.length,
+      leidas: lecturas.length,
+      alturaActualizada: altura,
+    );
   }
 
-  static String _clave(DateTime f) => '${f.year}-${f.month}-${f.day}-${f.hour}-${f.minute}';
+  static String _clave(DateTime f) =>
+      '${f.year}-${f.month}-${f.day}-${f.hour}-${f.minute}';
 }

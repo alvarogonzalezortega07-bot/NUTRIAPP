@@ -48,19 +48,24 @@ class _TarjetaHidratacionState extends State<TarjetaHidratacion> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text('Ajustar el objetivo de hoy',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+              const Text(
+                'Ajustar el objetivo de hoy',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+              ),
               const SizedBox(height: 10),
               const Text('Ejercicio hoy'),
-              Wrap(spacing: 8, children: [
-                for (final m in const [0, 30, 60, 90, 120])
-                  ChoiceChip(
-                    key: Key('ejercicio_$m'),
-                    label: Text(m == 0 ? 'Nada' : '$m min'),
-                    selected: minutos == m,
-                    onSelected: (_) => set(() => minutos = m),
-                  ),
-              ]),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final m in const [0, 30, 60, 90, 120])
+                    ChoiceChip(
+                      key: Key('ejercicio_$m'),
+                      label: Text(m == 0 ? 'Nada' : '$m min'),
+                      selected: minutos == m,
+                      onSelected: (_) => set(() => minutos = m),
+                    ),
+                ],
+              ),
               SwitchListTile(
                 key: const Key('interruptor_calor'),
                 contentPadding: EdgeInsets.zero,
@@ -80,7 +85,9 @@ class _TarjetaHidratacionState extends State<TarjetaHidratacion> {
                 key: const Key('guardar_hidratacion'),
                 onPressed: () => Navigator.pop(ctx, true),
                 style: FilledButton.styleFrom(
-                    backgroundColor: _agua2, minimumSize: const Size.fromHeight(50)),
+                  backgroundColor: _agua2,
+                  minimumSize: const Size.fromHeight(50),
+                ),
                 child: const Text('GUARDAR'),
               ),
             ],
@@ -89,7 +96,10 @@ class _TarjetaHidratacionState extends State<TarjetaHidratacion> {
       ),
     );
     if (ok != true) return;
-    final n = await widget.servicio.ajustar(minutosEjercicio: minutos, calor: calor);
+    final n = await widget.servicio.ajustar(
+      minutosEjercicio: minutos,
+      calor: calor,
+    );
     if (mounted) setState(() => _e = n);
   }
 
@@ -109,13 +119,19 @@ class _TarjetaHidratacionState extends State<TarjetaHidratacion> {
         ),
         boxShadow: [
           BoxShadow(
-              color: _agua2.withValues(alpha: 0.35),
-              blurRadius: 18,
-              offset: const Offset(0, 8)),
+            color: _agua2.withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
         ],
       ),
       child: e == null
-          ? const SizedBox(height: 110, child: Center(child: CircularProgressIndicator(color: Colors.white)))
+          ? const SizedBox(
+              height: 110,
+              child: Center(
+                child: CircularProgressIndicator(color: Colors.white),
+              ),
+            )
           : Row(
               children: [
                 SizedBox(
@@ -128,12 +144,20 @@ class _TarjetaHidratacionState extends State<TarjetaHidratacion> {
                     builder: (context, v, _) => CustomPaint(
                       painter: _Anillo(v),
                       child: Center(
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          const Text('💧', style: TextStyle(fontSize: 22)),
-                          Text('${(v * 100).round()} %',
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Text('💧', style: TextStyle(fontSize: 22)),
+                            Text(
+                              '${(v * 100).round()} %',
                               style: const TextStyle(
-                                  color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16)),
-                        ]),
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -143,31 +167,60 @@ class _TarjetaHidratacionState extends State<TarjetaHidratacion> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(children: [
-                        const Expanded(
-                          child: Text('HIDRATACIÓN DE HOY',
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'HIDRATACIÓN DE HOY',
                               style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.6)),
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            key: const Key('ajustes_hidratacion'),
+                            tooltip: 'Ajustar objetivo',
+                            onPressed: _ajustes,
+                            icon: const Icon(
+                              Icons.tune_rounded,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        '${e.dia.ml} / ${e.objetivoMl} ml',
+                        key: const Key('ml_hidratacion'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
                         ),
-                        IconButton(
-                          key: const Key('ajustes_hidratacion'),
-                          tooltip: 'Ajustar objetivo',
-                          onPressed: _ajustes,
-                          icon: const Icon(Icons.tune_rounded, color: Colors.white),
-                        ),
-                      ]),
-                      Text('${e.dia.ml} / ${e.objetivoMl} ml',
-                          key: const Key('ml_hidratacion'),
-                          style: const TextStyle(
-                              color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900)),
+                      ),
                       const SizedBox(height: 6),
-                      Wrap(spacing: 6, runSpacing: 6, children: [
-                        _Boton('−250', const Key('menos_250'), () => _sumar(-250)),
-                        _Boton('+250', const Key('mas_250'), () => _sumar(250)),
-                        _Boton('+500', const Key('mas_500'), () => _sumar(500)),
-                      ]),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          _Boton(
+                            '−250',
+                            const Key('menos_250'),
+                            () => _sumar(-250),
+                          ),
+                          _Boton(
+                            '+250',
+                            const Key('mas_250'),
+                            () => _sumar(250),
+                          ),
+                          _Boton(
+                            '+500',
+                            const Key('mas_500'),
+                            () => _sumar(500),
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
@@ -206,10 +259,14 @@ class _Anillo extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
     final r = size.shortestSide / 2 - 7;
-    canvas.drawCircle(c, r, Paint()
-      ..color = Colors.white.withValues(alpha: 0.25)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 11);
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.25)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 11,
+    );
     canvas.drawArc(
       Rect.fromCircle(center: c, radius: r),
       -math.pi / 2,

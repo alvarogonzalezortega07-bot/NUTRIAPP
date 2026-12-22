@@ -1,5 +1,6 @@
 import '../../domain/clinico/analitos.dart';
 import '../../domain/clinico/documento_clinico.dart';
+import '../../domain/clinico/pipeline_documental.dart';
 import 'extraccion.dart';
 
 /// Lectura rápida (motor, sin IA) de un folio ya convertido a texto.
@@ -55,34 +56,119 @@ const _plausible = <String, (double, double)>{
 
 /// Palabras que pueden ir entre el nombre y el valor sin cambiar de prueba.
 const _relleno = {
-  'suero', 'plasma', 'sangre', 'en', 'basal', 'ayunas', 'calculado',
-  'calculada', 'directo', 'directa', 's', 'p', 'b', 'srm', 'resultado', 'de',
+  'suero',
+  'plasma',
+  'sangre',
+  'en',
+  'basal',
+  'ayunas',
+  'calculado',
+  'calculada',
+  'directo',
+  'directa',
+  's',
+  'p',
+  'b',
+  'srm',
+  'resultado',
+  'de',
 };
 
 /// Indicios de información clínica que requiere a Gemma (inicio de palabra).
 const _claves = [
-  'diagnostic', 'juicio clinico', 'impresion diagnostica', 'antecedente',
-  'enfermedad', 'sindrome', 'insuficiencia', 'diabetes', 'diabetic',
-  'hipertension', 'dislipemia', 'hipercolesterolemia', 'hipertrigliceridemia',
-  'obesidad', 'celiac', 'celiaquia', 'crohn', 'colitis', 'gastritis', 'reflujo',
-  'anemia', 'ferropeni', 'gota', 'hiperuricemia', 'hipotiroid', 'hipertiroid',
-  'tiroiditis', 'nefropat', 'enfermedad renal', 'hepatopat', 'esteatosis',
-  'cirrosis', 'cancer', 'neoplasia', 'tumor', 'tratamiento', 'medicacion',
-  'farmaco', 'comprimido', 'capsula', 'posologia', 'cada 8', 'cada 12',
-  'cada 24', 'alergi', 'intoleranci', 'anafilaxia', 'recomend', 'dieta',
-  'evitar', 'restriccion', 'embaraz', 'lactancia', 'cirugia', 'intervencion',
-  'ingreso', 'alta hospitalaria', 'pauta', 'metformina', 'insulina',
-  'estatina', 'atorvastatina', 'simvastatina', 'rosuvastatina',
-  'levotiroxina', 'eutirox', 'omeprazol', 'enalapril', 'losartan', 'warfarina',
-  'sintrom', 'acenocumarol', 'litio', 'diuretico', 'furosemida', 'semaglutida',
-  'ozempic', 'iecas', 'ieca', 'ara ii', 'anticoagula', 'corticoide',
-  'prednisona', 'hierro oral', 'suplement',
+  'diagnostic',
+  'juicio clinico',
+  'impresion diagnostica',
+  'antecedente',
+  'enfermedad',
+  'sindrome',
+  'insuficiencia',
+  'diabetes',
+  'diabetic',
+  'hipertension',
+  'dislipemia',
+  'hipercolesterolemia',
+  'hipertrigliceridemia',
+  'obesidad',
+  'celiac',
+  'celiaquia',
+  'crohn',
+  'colitis',
+  'gastritis',
+  'reflujo',
+  'anemia',
+  'ferropeni',
+  'gota',
+  'hiperuricemia',
+  'hipotiroid',
+  'hipertiroid',
+  'tiroiditis',
+  'nefropat',
+  'enfermedad renal',
+  'hepatopat',
+  'esteatosis',
+  'cirrosis',
+  'cancer',
+  'neoplasia',
+  'tumor',
+  'tratamiento',
+  'medicacion',
+  'farmaco',
+  'comprimido',
+  'capsula',
+  'posologia',
+  'cada 8',
+  'cada 12',
+  'cada 24',
+  'alergi',
+  'intoleranci',
+  'anafilaxia',
+  'recomend',
+  'dieta',
+  'evitar',
+  'restriccion',
+  'embaraz',
+  'lactancia',
+  'cirugia',
+  'intervencion',
+  'ingreso',
+  'alta hospitalaria',
+  'pauta',
+  'metformina',
+  'insulina',
+  'estatina',
+  'atorvastatina',
+  'simvastatina',
+  'rosuvastatina',
+  'levotiroxina',
+  'eutirox',
+  'omeprazol',
+  'enalapril',
+  'losartan',
+  'warfarina',
+  'sintrom',
+  'acenocumarol',
+  'litio',
+  'diuretico',
+  'furosemida',
+  'semaglutida',
+  'ozempic',
+  'iecas',
+  'ieca',
+  'ara ii',
+  'anticoagula',
+  'corticoide',
+  'prednisona',
+  'hierro oral',
+  'suplement',
 ];
 
 final _numero = RegExp(r'(?<![a-z0-9.,])([<>≤≥]\s*)?(\d+(?:[.,]\d+)?)(?![\d])');
 final _rango = RegExp(r'(\d+(?:[.,]\d+)?)\s*(?:-|–|—|a)\s*(\d+(?:[.,]\d+)?)');
 final _limite = RegExp(r'([<>≤≥])\s*(\d+(?:[.,]\d+)?)');
-final _tokenUnidad = RegExp(r'^[\s:]*\(?\s*([a-zµμ%][a-zµμ0-9%/.^²]*(?:/[a-z0-9.²]+)*)\s*\)?');
+final _tokenUnidad = RegExp(
+  r'^[\s:]*\(?\s*([a-zµμ%][a-zµμ0-9%/.^²]*(?:/[a-z0-9.²]+)*)\s*\)?',
+);
 
 double _num(String s) => double.parse(s.replaceAll(',', '.'));
 
@@ -139,7 +225,8 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
         .toList();
     var valido = true;
     for (final w in palabras) {
-      if (_relleno.contains(w) || identificarAnalito(w) == a) continue; // «(HbA1c)»
+      if (_relleno.contains(w) || identificarAnalito(w) == a)
+        continue; // «(HbA1c)»
       if (convertir(a, 1, w) != null && w != '') {
         unidad = w; // «Glucosa (mg/dL) 95»
         continue;
@@ -156,11 +243,13 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
     final valor = _num(v.group(2)!);
     var tras = resto.substring(v.end);
     final u = _tokenUnidad.firstMatch(tras);
-    if (u != null && convertir(a, 1, u.group(1)!.replaceAll(RegExp(r'[.]$'), '')) != null) {
+    if (u != null &&
+        convertir(a, 1, u.group(1)!.replaceAll(RegExp(r'[.]$'), '')) != null) {
       unidad = u.group(1)!.replaceAll(RegExp(r'[.]$'), '');
       tras = tras.substring(u.end);
     }
-    if (unidad == null && a.clave == 'hba1c' && tras.trimLeft().startsWith('%')) unidad = '%';
+    if (unidad == null && a.clave == 'hba1c' && tras.trimLeft().startsWith('%'))
+      unidad = '%';
     if (unidad == null) {
       dudas = true; // sin unidad no se adivina
       continue;
@@ -189,17 +278,21 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
         }
       }
     }
-    if (resultados.any((h) => h.analito == a.clave)) continue; // primera aparición
-    resultados.add(Hallazgo(
-      tipo: TipoHallazgo.resultado,
-      texto: a.nombre,
-      analito: a.clave,
-      valor: valor,
-      unidad: unidad,
-      refMin: refMin,
-      refMax: refMax,
-      pagina: pagina,
-    ));
+    if (resultados.any((h) => h.analito == a.clave))
+      continue; // primera aparición
+    resultados.add(
+      Hallazgo(
+        tipo: TipoHallazgo.resultado,
+        texto: a.nombre,
+        analito: a.clave,
+        valor: valor,
+        unidad: unidad,
+        refMin: refMin,
+        refMax: refMax,
+        pagina: pagina,
+        certeza: CertezaHallazgo.literal,
+      ),
+    );
   }
   final n = normalizarTexto(texto);
   final relleno = ' $n ';
@@ -218,7 +311,8 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
   for (final x in sinonimosLeidos) {
     resto = resto.replaceAll(' $x ', ' ');
   }
-  final pendientes =
-      analitos.any((a) => !leidos.contains(a.clave) && _contieneSinonimo(resto.trim(), a));
+  final pendientes = analitos.any(
+    (a) => !leidos.contains(a.clave) && _contieneSinonimo(resto.trim(), a),
+  );
   return LecturaRapida(resultados, necesitaIa: clinico || dudas || pendientes);
 }

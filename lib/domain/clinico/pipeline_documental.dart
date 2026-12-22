@@ -134,12 +134,15 @@ class InventarioDocumento {
   bool get hayErrores => unidades.any((u) => u.estado == EstadoUnidad.error);
 
   bool get revisionPendiente => unidades.any(
-      (u) => u.necesitaRevision || u.estado == EstadoUnidad.revisionPendiente);
+        (u) => u.necesitaRevision || u.estado == EstadoUnidad.revisionPendiente,
+      );
 
   int get leidas => unidades
-      .where((u) =>
-          u.estado == EstadoUnidad.leida ||
-          u.estado == EstadoUnidad.revisionPendiente)
+      .where(
+        (u) =>
+            u.estado == EstadoUnidad.leida ||
+            u.estado == EstadoUnidad.revisionPendiente,
+      )
       .length;
 
   Map<String, Object?> aJson() => {
@@ -160,8 +163,10 @@ class InventarioDocumento {
 }
 
 /// Clave durable del checkpoint: misma huella y misma versión de pipeline.
-String claveCheckpoint(String huellaArchivo,
-        [String version = versionPipelineDocumental]) =>
+String claveCheckpoint(
+  String huellaArchivo, [
+  String version = versionPipelineDocumental,
+]) =>
     '$huellaArchivo@$version';
 
 InventarioDocumento inventarioPendiente({
@@ -185,8 +190,10 @@ InventarioDocumento inventarioPendiente({
 
 /// Parte el texto en fragmentos sin cortar a mitad de línea si es posible y
 /// sin descartar el final. Cada fragmento queda por debajo del tope.
-List<String> fragmentarSinTruncar(String texto,
-    {int maximo = maxCaracteresFragmento}) {
+List<String> fragmentarSinTruncar(
+  String texto, {
+  int maximo = maxCaracteresFragmento,
+}) {
   if (texto.isEmpty) return const [];
   if (texto.length <= maximo) return [texto];
   final partes = <String>[];
@@ -298,7 +305,9 @@ int contarTablas(String texto) {
 
 /// Alérgenos afirmados (las negaciones no cuentan).
 Set<Alergeno> alergenosAfirmados(
-    String texto, Set<Alergeno> Function(String) detectar) {
+  String texto,
+  Set<Alergeno> Function(String) detectar,
+) {
   if (hallazgoNegado(texto)) return {};
   return detectar(texto);
 }

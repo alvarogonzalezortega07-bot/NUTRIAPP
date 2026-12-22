@@ -52,12 +52,16 @@ class _IconoCarpetaState extends State<IconoCarpeta> {
                   color: Color.lerp(c.colorClaro, c.colorOscuro, 0.45),
                   boxShadow: [
                     BoxShadow(
-                      color: c.colorClaro.withValues(alpha: _pulsado ? 0.30 : 0.55),
+                      color: c.colorClaro.withValues(
+                        alpha: _pulsado ? 0.30 : 0.55,
+                      ),
                       blurRadius: t * 0.22,
                       spreadRadius: -t * 0.04,
                     ),
                     BoxShadow(
-                      color: c.colorOscuro.withValues(alpha: _pulsado ? 0.25 : 0.50),
+                      color: c.colorOscuro.withValues(
+                        alpha: _pulsado ? 0.25 : 0.50,
+                      ),
                       blurRadius: t * (_pulsado ? 0.10 : 0.26),
                       offset: Offset(0, t * (_pulsado ? 0.03 : 0.12)),
                     ),
@@ -98,52 +102,65 @@ class _Cupula extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radio),
         // Aro de neón: cian tecnológico + color del apartado.
-        gradient: SweepGradient(colors: [
-          const Color(0xFF22E6FF),
-          Color.lerp(claro, Colors.white, 0.3)!,
-          const Color(0xFFFF8A2A),
-          claro,
-          const Color(0xFF22E6FF),
-        ]),
+        gradient: SweepGradient(
+          colors: [
+            const Color(0xFF22E6FF),
+            Color.lerp(claro, Colors.white, 0.3)!,
+            const Color(0xFFFF8A2A),
+            claro,
+            const Color(0xFF22E6FF),
+          ],
+        ),
         boxShadow: [
-          BoxShadow(color: const Color(0xFF22E6FF).withValues(alpha: 0.45), blurRadius: t * 0.16),
+          BoxShadow(
+            color: const Color(0xFF22E6FF).withValues(alpha: 0.45),
+            blurRadius: t * 0.16,
+          ),
         ],
       ),
       padding: EdgeInsets.all(borde),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(radio - borde),
-        child: Stack(fit: StackFit.expand, children: [
-          // La misma ilustración que la carpeta de la portada, sobre azul
-          // profundo (identidad visual entre portada e interior).
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: RadialGradient(colors: [Color(0xFF1C5F86), Color(0xFF061F33)]),
-            ),
-          ),
-          Image.asset(
-            'assets/portada/esc_${carpeta.name}.jpg',
-            cacheWidth: 360, // decodificada al tamaño del icono, no a 1280 px
-            fit: BoxFit.cover,
-            filterQuality: FilterQuality.high,
-            semanticLabel: carpeta.etiquetaCorta,
-            errorBuilder: (context, error, pila) => ColoredBox(
-              color: const Color(0xFF050C22),
-              child: Icon(carpeta.icono, size: t * 0.5, color: claro),
-            ),
-          ),
-          // Reflejo de cristal.
-          IgnorePointer(
-            child: DecoratedBox(
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // La misma ilustración que la carpeta de la portada, sobre azul
+            // profundo (identidad visual entre portada e interior).
+            const DecoratedBox(
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.center,
-                  colors: [Colors.white.withValues(alpha: 0.22), Colors.white.withValues(alpha: 0.0)],
+                gradient: RadialGradient(
+                  colors: [Color(0xFF1C5F86), Color(0xFF061F33)],
                 ),
               ),
             ),
-          ),
-        ]),
+            Image.asset(
+              'assets/portada/esc_${carpeta.name}.jpg',
+              cacheWidth: 360, // decodificada al tamaño del icono, no a 1280 px
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.high,
+              semanticLabel: carpeta.etiquetaCorta,
+              errorBuilder: (context, error, pila) => ColoredBox(
+                color: const Color(0xFF050C22),
+                child: Icon(carpeta.icono, size: t * 0.5, color: claro),
+              ),
+            ),
+            // Reflejo de cristal.
+            IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.center,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.22),
+                      Colors.white.withValues(alpha: 0.0),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

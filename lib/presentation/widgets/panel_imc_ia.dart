@@ -74,15 +74,23 @@ class _PanelImcIaState extends State<PanelImcIa> {
         color: c,
         // Si la lectura falla no se queda una barra de carga infinita.
         child: _fallo
-            ? Row(children: [
-                const Expanded(
-                    child: Text('No se pudo leer el perfil ahora mismo; tus datos no se han tocado.',
-                        style: TextStyle(fontSize: 12, color: Color(0xFF9E1F4B)))),
-                TextButton(onPressed: () {
-                  setState(() => _fallo = false);
-                  unawaited(_cargar());
-                }, child: const Text('Reintentar')),
-              ])
+            ? Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'No se pudo leer el perfil ahora mismo; tus datos no se han tocado.',
+                      style: TextStyle(fontSize: 12, color: Color(0xFF9E1F4B)),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      setState(() => _fallo = false);
+                      unawaited(_cargar());
+                    },
+                    child: const Text('Reintentar'),
+                  ),
+                ],
+              )
             : const LinearProgressIndicator(minHeight: 3),
       );
     }
@@ -94,83 +102,145 @@ class _PanelImcIaState extends State<PanelImcIa> {
       subtitulo: 'Cálculo exacto del motor · interpretación de Gemma',
       icono: Icons.speed_rounded,
       color: c,
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        if (r == null)
-          Text('🧮 ${e.imc.motivo}', key: const Key('imc_falta'),
-              style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF8A4A00)))
-        else
-          Text.rich(
-            key: const Key('imc_canonico'),
-            TextSpan(children: [
-              TextSpan(text: 'IMC ${r.texto} kg/m² · ${r.categoria.etiqueta}\n',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: _colorCategoria(r.categoria))),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (r == null)
+            Text(
+              '🧮 ${e.imc.motivo}',
+              key: const Key('imc_falta'),
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF8A4A00),
+              ),
+            )
+          else
+            Text.rich(
+              key: const Key('imc_canonico'),
               TextSpan(
-                  text: 'Peso ${r.pesoKg.toStringAsFixed(1).replaceAll('.', ',')} kg / '
-                      '(${(r.alturaCm / 100).toStringAsFixed(2).replaceAll('.', ',')} m)² · fórmula OMS. '
-                      'Solo usa peso y altura: no distingue músculo y grasa.',
-                  style: const TextStyle(fontSize: 12, color: texto)),
-            ]),
-          ),
-        const Divider(height: 18),
-        if (_analizando)
-          const Row(children: [
-            SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2.4)),
-            SizedBox(width: 10),
-            Expanded(child: Text('Gemma está analizando tu perfil en el dispositivo… puedes seguir usando la app.')),
-          ])
-        else if (i != null) ...[
-          Row(children: [
-            Icon(e.actualizada ? Icons.verified_rounded : Icons.history_rounded,
-                size: 18, color: e.actualizada ? const Color(0xFF1E9E1A) : const Color(0xFFE2780B)),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                e.actualizada
-                    ? 'Análisis del ${_fecha(i.fecha)}'
-                    : 'Análisis del ${_fecha(i.fecha)} · DESACTUALIZADO: tus datos han cambiado',
-                key: const Key('imc_ia_fecha'),
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: e.actualizada ? texto : const Color(0xFF8A4A00)),
+                children: [
+                  TextSpan(
+                    text: 'IMC ${r.texto} kg/m² · ${r.categoria.etiqueta}\n',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 16,
+                      color: _colorCategoria(r.categoria),
+                    ),
+                  ),
+                  TextSpan(
+                    text:
+                        'Peso ${r.pesoKg.toStringAsFixed(1).replaceAll('.', ',')} kg / '
+                        '(${(r.alturaCm / 100).toStringAsFixed(2).replaceAll('.', ',')} m)² · fórmula OMS. '
+                        'Solo usa peso y altura: no distingue músculo y grasa.',
+                    style: const TextStyle(fontSize: 12, color: texto),
+                  ),
+                ],
               ),
             ),
-          ]),
-          const SizedBox(height: 6),
-          Opacity(
-            opacity: e.actualizada ? 1 : 0.6,
-            child: Text(i.texto, key: const Key('imc_ia_texto'), style: const TextStyle(height: 1.35, color: texto)),
-          ),
-          const SizedBox(height: 4),
-          const Text('Estimación orientativa de la IA: revísala con un profesional sanitario.',
-              style: TextStyle(fontSize: 11, fontStyle: FontStyle.italic, color: Color(0xFF28536A))),
-        ] else
-          const Text('Aún no hay análisis de la IA.', style: TextStyle(color: texto)),
-        if (!_analizando && e.faltan.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          for (final f in e.faltan)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Text('• ${f.mensaje}', style: const TextStyle(fontSize: 12, color: Color(0xFF28536A))),
+          const Divider(height: 18),
+          if (_analizando)
+            const Row(
+              children: [
+                SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2.4),
+                ),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Gemma está analizando tu perfil en el dispositivo… puedes seguir usando la app.',
+                  ),
+                ),
+              ],
+            )
+          else if (i != null) ...[
+            Row(
+              children: [
+                Icon(
+                  e.actualizada
+                      ? Icons.verified_rounded
+                      : Icons.history_rounded,
+                  size: 18,
+                  color: e.actualizada
+                      ? const Color(0xFF1E9E1A)
+                      : const Color(0xFFE2780B),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    e.actualizada
+                        ? 'Análisis del ${_fecha(i.fecha)}'
+                        : 'Análisis del ${_fecha(i.fecha)} · DESACTUALIZADO: tus datos han cambiado',
+                    key: const Key('imc_ia_fecha'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: e.actualizada ? texto : const Color(0xFF8A4A00),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Opacity(
+              opacity: e.actualizada ? 1 : 0.6,
+              child: Text(
+                i.texto,
+                key: const Key('imc_ia_texto'),
+                style: const TextStyle(height: 1.35, color: texto),
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Estimación orientativa de la IA: revísala con un profesional sanitario.',
+              style: TextStyle(
+                fontSize: 11,
+                fontStyle: FontStyle.italic,
+                color: Color(0xFF28536A),
+              ),
+            ),
+          ] else
+            const Text(
+              'Aún no hay análisis de la IA.',
+              style: TextStyle(color: texto),
+            ),
+          if (!_analizando && e.faltan.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            for (final f in e.faltan)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  '• ${f.mensaje}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF28536A),
+                  ),
+                ),
+              ),
+          ],
+          if (_fallo && !_analizando)
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'La IA no dio una respuesta válida; el IMC sigue calculado. Puedes reintentarlo.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF9E1F4B)),
+              ),
+            ),
+          if (e.puedeAnalizar && !_analizando)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const Key('boton_imc_ia'),
+                onPressed: _analizar,
+                icon: const Icon(Icons.auto_awesome_rounded),
+                label: Text(
+                  i == null ? 'Analizar con IA' : 'Actualizar análisis',
+                ),
+              ),
             ),
         ],
-        if (_fallo && !_analizando)
-          const Padding(
-            padding: EdgeInsets.only(top: 6),
-            child: Text('La IA no dio una respuesta válida; el IMC sigue calculado. Puedes reintentarlo.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF9E1F4B))),
-          ),
-        if (e.puedeAnalizar && !_analizando)
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              key: const Key('boton_imc_ia'),
-              onPressed: _analizar,
-              icon: const Icon(Icons.auto_awesome_rounded),
-              label: Text(i == null ? 'Analizar con IA' : 'Actualizar análisis'),
-            ),
-          ),
-      ]),
+      ),
     );
   }
 

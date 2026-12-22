@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/micronutrientes/cobertura.dart';
 import '../tema/carpetas.dart';
 
-String _n(double v) => (v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(1)).replaceAll('.', ',');
+String _n(double v) => (v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(1))
+    .replaceAll('.', ',');
 
 /// Panel de vitaminas y minerales del plan (módulo 19).
 class PanelMicronutrientes extends StatelessWidget {
@@ -23,24 +24,35 @@ class PanelMicronutrientes extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [Color(0xFFFFC371), Color(0xFFFF5F6D)]),
-                  borderRadius: BorderRadius.circular(12),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFFFC371), Color(0xFFFF5F6D)],
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(Icons.science_rounded, color: Colors.white),
                 ),
-                child: const Icon(Icons.science_rounded, color: Colors.white),
-              ),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text('VITAMINAS Y MINERALES DEL PLAN',
-                    style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 0.5)),
-              ),
-            ]),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'VITAMINAS Y MINERALES DEL PLAN',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             const SizedBox(height: 4),
-            const Text('Media diaria estimada frente a las referencias EFSA',
-                style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario)),
+            const Text(
+              'Media diaria estimada frente a las referencias EFSA',
+              style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario),
+            ),
             const SizedBox(height: 10),
             for (final c in coberturas) _Fila(c),
             if (bajos.isNotEmpty) ...[
@@ -63,7 +75,10 @@ class PanelMicronutrientes extends StatelessWidget {
               'Estimación con los datos USDA de los alimentos del plan. Una ingesta '
               'baja no diagnostica una deficiencia: ante dudas, analítica y '
               'consulta profesional. La vitamina D también se obtiene con el sol.',
-              style: TextStyle(fontSize: 10.5, color: ColoresApp.textoSecundario),
+              style: TextStyle(
+                fontSize: 10.5,
+                color: ColoresApp.textoSecundario,
+              ),
             ),
           ],
         ),
@@ -96,14 +111,20 @@ class _Fila extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(children: [
-            Expanded(
-              child: Text('${r.nombre}${c.datosCompletos ? '' : ' *'}',
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
-            ),
-            Text('${pct.round()} %',
-                style: TextStyle(fontWeight: FontWeight.w900, color: color)),
-          ]),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '${r.nombre}${c.datosCompletos ? '' : ' *'}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text(
+                '${pct.round()} %',
+                style: TextStyle(fontWeight: FontWeight.w900, color: color),
+              ),
+            ],
+          ),
           const SizedBox(height: 4),
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
@@ -120,8 +141,13 @@ class _Fila extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 2),
-          Text('${_n(c.ingesta)} de ${_n(r.valor)} ${r.unidad} (${r.siglas})',
-              style: const TextStyle(fontSize: 11.5, color: ColoresApp.textoSecundario)),
+          Text(
+            '${_n(c.ingesta)} de ${_n(r.valor)} ${r.unidad} (${r.siglas})',
+            style: const TextStyle(
+              fontSize: 11.5,
+              color: ColoresApp.textoSecundario,
+            ),
+          ),
         ],
       ),
     );

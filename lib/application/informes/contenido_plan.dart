@@ -52,16 +52,24 @@ class ContenidoPlan {
     final p = plan;
     return [
       ('Energía diaria', '${p.kcalObjetivo} kcal'),
-      ('Proteínas', '${p.pctProteina} % · ${_f(p.kcalObjetivo * p.pctProteina / 100 / 4)} g'),
-      ('Grasas', '${p.pctGrasa} % · ${_f(p.kcalObjetivo * p.pctGrasa / 100 / 9)} g'),
-      ('Carbohidratos',
-          '${p.pctCarbohidratos} % · ${_f(p.kcalObjetivo * p.pctCarbohidratos / 100 / 4)} g'),
+      (
+        'Proteínas',
+        '${p.pctProteina} % · ${_f(p.kcalObjetivo * p.pctProteina / 100 / 4)} g',
+      ),
+      (
+        'Grasas',
+        '${p.pctGrasa} % · ${_f(p.kcalObjetivo * p.pctGrasa / 100 / 9)} g',
+      ),
+      (
+        'Carbohidratos',
+        '${p.pctCarbohidratos} % · ${_f(p.kcalObjetivo * p.pctCarbohidratos / 100 / 4)} g',
+      ),
       ('Comidas al día', '${p.comidas.length}'),
       (
         'Excluidos (alergias e intolerancias)',
         p.alergenosExcluidos.isEmpty
             ? 'Ninguno'
-            : p.alergenosExcluidos.map((a) => a.etiqueta).join(', ')
+            : p.alergenosExcluidos.map((a) => a.etiqueta).join(', '),
       ),
     ];
   }

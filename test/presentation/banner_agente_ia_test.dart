@@ -12,12 +12,14 @@ import '../apoyo.dart';
 
 class _IaDescarga implements MotorAnalisis {
   @override
-  Future<InfoIa> info() async => const InfoIa(EstadoIa.descargando,
-      modelo: 'Gemma 4 E4B',
-      progreso: 25,
-      tamanoGb: 3.66,
-      datosMoviles: true,
-      restante: Duration(minutes: 4));
+  Future<InfoIa> info() async => const InfoIa(
+        EstadoIa.descargando,
+        modelo: 'Gemma 4 E4B',
+        progreso: 25,
+        tamanoGb: 3.66,
+        datosMoviles: true,
+        restante: Duration(minutes: 4),
+      );
 
   @override
   Stream<int> instalar() async* {
@@ -42,14 +44,22 @@ class _IaDescarga implements MotorAnalisis {
 }
 
 void main() {
-  testWidgets('el banner muestra progreso, pausa y aviso de datos móviles',
-      (tester) async {
+  testWidgets('el banner muestra progreso, pausa y aviso de datos móviles', (
+    tester,
+  ) async {
     final ia = _IaDescarga();
     final red = ValueNotifier(EstadoRed.conectadaMovil);
-    final agente = AgenteIa(ia: ia, clinico: clinicoPrueba(ia: ia), red: red);
+    final agente = AgenteIa(
+      ia: ia,
+      clinico: clinicoPrueba(ia: ia),
+      red: red,
+    );
     await agente.refrescar();
     await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: BannerAgenteIa(agente: agente))));
+      MaterialApp(
+        home: Scaffold(body: BannerAgenteIa(agente: agente)),
+      ),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
     expect(find.byKey(const Key('banner_agente_ia')), findsOneWidget);
@@ -58,13 +68,20 @@ void main() {
     expect(find.byKey(const Key('aviso_datos_moviles_ia')), findsOneWidget);
   });
 
-  testWidgets('el banner muestra Lista cuando el agente ya está listo',
-      (tester) async {
+  testWidgets('el banner muestra Lista cuando el agente ya está listo', (
+    tester,
+  ) async {
     final ia = MotorIaFalso();
-    final agente = AgenteIa(ia: ia, clinico: clinicoPrueba(ia: ia));
+    final agente = AgenteIa(
+      ia: ia,
+      clinico: clinicoPrueba(ia: ia),
+    );
     await agente.refrescar();
     await tester.pumpWidget(
-        MaterialApp(home: Scaffold(body: BannerAgenteIa(agente: agente))));
+      MaterialApp(
+        home: Scaffold(body: BannerAgenteIa(agente: agente)),
+      ),
+    );
     await tester.pump();
     expect(find.byKey(const Key('banner_agente_ia')), findsOneWidget);
     expect(find.textContaining('Lista'), findsWidgets);

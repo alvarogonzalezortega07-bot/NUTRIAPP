@@ -12,5 +12,6 @@ class RepositorioAjustesCifrado implements RepositorioAjustes {
       Map.of(await _almacen.leer(_nombre) ?? <String, Object?>{});
 
   @override
-  Future<void> guardar(Map<String, Object?> datos) => _almacen.guardar(_nombre, datos);
+  Future<void> guardar(Map<String, Object?> datos) =>
+      _almacen.guardar(_nombre, datos);
 }

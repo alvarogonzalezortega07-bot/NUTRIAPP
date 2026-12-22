@@ -46,7 +46,9 @@ const _diccionario = <String, List<String>>{
   'lechuga': ['lettuce'], 'tomate': ['tomato'], 'zanahoria': ['carrot'],
   'cebolla': ['onion'], 'ajo': ['garlic'], 'pimiento': ['pepper'],
   'calabacin': ['zucchini'], 'calabaza': ['pumpkin', 'squash'],
-  'berenjena': ['eggplant'], 'pepino': ['cucumber'], 'coliflor': ['cauliflower'],
+  'berenjena': ['eggplant'],
+  'pepino': ['cucumber'],
+  'coliflor': ['cauliflower'],
   'col': ['cabbage'], 'repollo': ['cabbage'], 'apio': ['celery'],
   'alcachofa': ['artichoke'], 'esparrago': ['asparagus'], 'puerro': ['leek'],
   'champinon': ['mushroom'], 'seta': ['mushroom'], 'remolacha': ['beet'],
@@ -95,8 +97,10 @@ String normalizar(String t) {
 }
 
 /// Palabras de un texto normalizado (solo letras y números).
-List<String> palabras(String t) =>
-    normalizar(t).split(RegExp(r'[^a-z0-9]+')).where((w) => w.isNotEmpty).toList();
+List<String> palabras(String t) => normalizar(t)
+    .split(RegExp(r'[^a-z0-9]+'))
+    .where((w) => w.isNotEmpty)
+    .toList();
 
 const _sufijos = ['', 's', 'es', 'y', 'ies'];
 
@@ -136,9 +140,11 @@ class _Termino {
     final directo = _diccionario[t];
     if (directo != null) return directo;
     String? singular;
-    if (t.endsWith('es') && t.length > 4) singular = t.substring(0, t.length - 2);
+    if (t.endsWith('es') && t.length > 4)
+      singular = t.substring(0, t.length - 2);
     if (singular == null || !_diccionario.containsKey(singular)) {
-      if (t.endsWith('s') && t.length > 3) singular = t.substring(0, t.length - 1);
+      if (t.endsWith('s') && t.length > 3)
+        singular = t.substring(0, t.length - 1);
     }
     return _diccionario[singular] ?? [t];
   }

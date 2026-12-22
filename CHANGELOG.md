@@ -44,6 +44,9 @@ Candidata de integración sobre `main` `a7532641c1798845964848e1e8e1f87036e109b4
   otro dispositivo, cola sin red y aislamiento `cuentas/local/` frente a
   `cuentas/google/<uid>/`. CI inyecta `GOOGLE_SERVICES_JSON_BASE64` sin
   versionar el JSON. Guía: `docs/GOOGLE_CUENTA_Y_DRIVE.md`.
+- **Auditoría del prompt maestro (22 dic).** CI de `main` vuelve a pasar
+  con el JSON inyectado; formato Dart limpio; acceso local con usuario y
+  contraseña; «Lista» solo tras el humo; tope de reintentos de Drive.
 
 ### Cambiado
 

@@ -10,7 +10,11 @@ import '../widgets/vista_plan.dart';
 /// Carpeta 7 — LISTA DE LA COMPRA: generada solo desde la DIETA ACTUAL del
 /// mes vigente, por semanas o mes completo, con casillas de adquirido.
 class PantallaCompra extends StatefulWidget {
-  const PantallaCompra({super.key, required this.servicio, required this.reloj});
+  const PantallaCompra({
+    super.key,
+    required this.servicio,
+    required this.reloj,
+  });
 
   final ServicioCompra servicio;
   final DateTime Function() reloj;
@@ -89,7 +93,14 @@ class _PantallaCompraState extends State<PantallaCompra> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Aparicion(orden: 0, child: _Cesta(hechos: hechos, total: total, titulo: tituloPlan(l.plan))),
+        Aparicion(
+          orden: 0,
+          child: _Cesta(
+            hechos: hechos,
+            total: total,
+            titulo: tituloPlan(l.plan),
+          ),
+        ),
         const SizedBox(height: 12),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
@@ -97,7 +108,10 @@ class _PantallaCompraState extends State<PantallaCompra> {
             key: const Key('periodos_compra'),
             segments: [
               for (final p in periodos)
-                ButtonSegment(value: p.clave, label: Text(p.clave == 'MES' ? 'Mes' : p.clave)),
+                ButtonSegment(
+                  value: p.clave,
+                  label: Text(p.clave == 'MES' ? 'Mes' : p.clave),
+                ),
             ],
             selected: {l.periodo.clave},
             showSelectedIcon: false,
@@ -108,9 +122,14 @@ class _PantallaCompraState extends State<PantallaCompra> {
           ),
         ),
         const SizedBox(height: 6),
-        Text('📅 ${l.periodo.etiqueta} · $pendientes por comprar',
-            key: const Key('resumen_compra'),
-            style: const TextStyle(fontSize: 12, color: ColoresApp.textoSecundario)),
+        Text(
+          '📅 ${l.periodo.etiqueta} · $pendientes por comprar',
+          key: const Key('resumen_compra'),
+          style: const TextStyle(
+            fontSize: 12,
+            color: ColoresApp.textoSecundario,
+          ),
+        ),
         for (final e in grupos.entries) ...[
           const SizedBox(height: 14),
           _GrupoCompra(
@@ -131,10 +150,13 @@ class _PantallaCompraState extends State<PantallaCompra> {
   }
 }
 
-
 /// Anillo de progreso de la cesta.
 class _Cesta extends StatelessWidget {
-  const _Cesta({required this.hechos, required this.total, required this.titulo});
+  const _Cesta({
+    required this.hechos,
+    required this.total,
+    required this.titulo,
+  });
   final int hechos;
   final int total;
   final String titulo;
@@ -148,48 +170,85 @@ class _Cesta extends StatelessWidget {
       decoration: BoxDecoration(
         gradient: c.degradadoVivo,
         borderRadius: BorderRadius.circular(24),
-        boxShadow: [BoxShadow(color: c.colorOscuro.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 8))],
-      ),
-      child: Row(children: [
-        TweenAnimationBuilder<double>(
-          tween: Tween(begin: 0, end: v),
-          duration: const Duration(milliseconds: 900),
-          curve: Curves.easeOutCubic,
-          builder: (context, x, _) => SizedBox(
-            width: 84,
-            height: 84,
-            child: Stack(alignment: Alignment.center, children: [
-              SizedBox.expand(
-                child: CircularProgressIndicator(
-                  value: x,
-                  strokeWidth: 9,
-                  strokeCap: StrokeCap.round,
-                  color: Colors.white,
-                  backgroundColor: Colors.white.withValues(alpha: 0.25),
-                ),
-              ),
-              Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('🛒', style: TextStyle(fontSize: 22)),
-                Text('${(x * 100).round()} %',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
-              ]),
-            ]),
+        boxShadow: [
+          BoxShadow(
+            color: c.colorOscuro.withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
           ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(titulo.toUpperCase(),
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13, letterSpacing: 0.8)),
-            const SizedBox(height: 6),
-            Text('$hechos de $total en la cesta',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16)),
-            const SizedBox(height: 4),
-            const Text('Toca un artículo para marcarlo',
-                style: TextStyle(color: Colors.white, fontSize: 11.5)),
-          ]),
-        ),
-      ]),
+        ],
+      ),
+      child: Row(
+        children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: v),
+            duration: const Duration(milliseconds: 900),
+            curve: Curves.easeOutCubic,
+            builder: (context, x, _) => SizedBox(
+              width: 84,
+              height: 84,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox.expand(
+                    child: CircularProgressIndicator(
+                      value: x,
+                      strokeWidth: 9,
+                      strokeCap: StrokeCap.round,
+                      color: Colors.white,
+                      backgroundColor: Colors.white.withValues(alpha: 0.25),
+                    ),
+                  ),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('🛒', style: TextStyle(fontSize: 22)),
+                      Text(
+                        '${(x * 100).round()} %',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  titulo.toUpperCase(),
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '$hechos de $total en la cesta',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                const Text(
+                  'Toca un artículo para marcarlo',
+                  style: TextStyle(color: Colors.white, fontSize: 11.5),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -223,7 +282,8 @@ class _GrupoCompra extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (emoji, color) = estilo(grupo);
-    final hechos = articulos.where((a) => adquiridos.contains(a.alimentoId)).length;
+    final hechos =
+        articulos.where((a) => adquiridos.contains(a.alimentoId)).length;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -231,36 +291,71 @@ class _GrupoCompra extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Container(
-            width: 36,
-            height: 36,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
-            child: Text(emoji, style: const TextStyle(fontSize: 20)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(emoji, style: const TextStyle(fontSize: 20)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  grupo.etiqueta.toUpperCase(),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 1.0,
+                    color: color,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  '$hechos/${articulos.length}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(grupo.etiqueta.toUpperCase(),
-                style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1.0, color: color, fontSize: 12.5)),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(12)),
-            child: Text('$hechos/${articulos.length}',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11.5)),
-          ),
-        ]),
-        const SizedBox(height: 8),
-        for (final a in articulos) _Ficha(a: a, color: color, hecho: adquiridos.contains(a.alimentoId), alMarcar: alMarcar),
-      ]),
+          const SizedBox(height: 8),
+          for (final a in articulos)
+            _Ficha(
+              a: a,
+              color: color,
+              hecho: adquiridos.contains(a.alimentoId),
+              alMarcar: alMarcar,
+            ),
+        ],
+      ),
     );
   }
 }
 
 class _Ficha extends StatelessWidget {
-  const _Ficha({required this.a, required this.color, required this.hecho, required this.alMarcar});
+  const _Ficha({
+    required this.a,
+    required this.color,
+    required this.hecho,
+    required this.alMarcar,
+  });
   final ArticuloCompra a;
   final Color color;
   final bool hecho;
@@ -270,7 +365,8 @@ class _Ficha extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Material(
-          color: hecho ? color.withValues(alpha: 0.08) : const Color(0xFFF8F8F6),
+          color:
+              hecho ? color.withValues(alpha: 0.08) : const Color(0xFFF8F8F6),
           borderRadius: BorderRadius.circular(14),
           child: InkWell(
             key: Key('compra_${a.alimentoId}'),
@@ -279,41 +375,62 @@ class _Ficha extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                child: Row(children: [
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    width: 26,
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: hecho ? color : Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: color, width: 2),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Row(
+                  children: [
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      width: 26,
+                      height: 26,
+                      decoration: BoxDecoration(
+                        color: hecho ? color : Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: color, width: 2),
+                      ),
+                      child: hecho
+                          ? Icon(
+                              Icons.check_rounded,
+                              key: Key('marcado_${a.alimentoId}'),
+                              size: 18,
+                              color: Colors.white,
+                            )
+                          : null,
                     ),
-                    child: hecho
-                        ? Icon(Icons.check_rounded,
-                            key: Key('marcado_${a.alimentoId}'), size: 18, color: Colors.white)
-                        : null,
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      '${a.nombre}${a.perecedero ? ' 🧊' : ''}${a.pesoCocinado ? ' 🍳' : ''}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        decoration: hecho ? TextDecoration.lineThrough : null,
-                        color: hecho ? ColoresApp.textoSecundario : ColoresApp.texto,
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '${a.nombre}${a.perecedero ? ' 🧊' : ''}${a.pesoCocinado ? ' 🍳' : ''}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          decoration: hecho ? TextDecoration.lineThrough : null,
+                          color: hecho
+                              ? ColoresApp.textoSecundario
+                              : ColoresApp.texto,
+                        ),
                       ),
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
-                    child: Text(a.cantidadCompra,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        a.cantidadCompra,
                         key: Key('cantidad_${a.alimentoId}'),
-                        style: TextStyle(fontWeight: FontWeight.w900, color: color, fontSize: 12.5)),
-                  ),
-                ]),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: color,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

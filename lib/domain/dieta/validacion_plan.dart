@@ -56,12 +56,14 @@ ResultadoValidacionPlan validarPlanAntesDeGuardar(
         // Coherencia ración ↔ nutrientes guardados.
         if ((n.kcal - r.nutrientes.kcal).abs() > 1.5) {
           errores.add(
-              '${r.nombre}: las kcal de la ración no coinciden con ${r.gramos} g.');
+            '${r.nombre}: las kcal de la ración no coinciden con ${r.gramos} g.',
+          );
         }
       }
       if (alt.raciones.isNotEmpty && (kcal - alt.totales.kcal).abs() > 2) {
-        errores
-            .add('${c.tipo.etiqueta}: la energía de la alternativa no cuadra.');
+        errores.add(
+          '${c.tipo.etiqueta}: la energía de la alternativa no cuadra.',
+        );
       }
       final macrosKcal = p * 4 + g * 9 + h * 4;
       if (kcal > 0 && (macrosKcal - kcal).abs() / kcal > 0.12) {
@@ -88,9 +90,12 @@ Resultado<PlanMensual> aceptarPlanSiValido(
 }) {
   final plan = generado.valor;
   if (!generado.esValido || plan == null) return generado;
-  final v = validarPlanAntesDeGuardar(plan, base,
-      alergenosExcluidos: alergenosExcluidos,
-      alimentosExcluidos: alimentosExcluidos);
+  final v = validarPlanAntesDeGuardar(
+    plan,
+    base,
+    alergenosExcluidos: alergenosExcluidos,
+    alimentosExcluidos: alimentosExcluidos,
+  );
   if (!v.esValido) {
     return Resultado.error([
       for (final e in v.errores) ErrorValidacion('validacion', e),

@@ -14,14 +14,20 @@ void main() {
 
   setUpAll(() {
     final j = jsonDecode(
-            File('assets/alimentos/alimentos_usda.json').readAsStringSync())
-        as Map<String, Object?>;
+      File('assets/alimentos/alimentos_usda.json').readAsStringSync(),
+    ) as Map<String, Object?>;
     base = BaseAlimentos.deJson(j);
     gen = GeneradorDietas(base);
   });
 
   PlanMensual generar(ParametrosDieta p) => gen
-      .generar(p, anio: 2026, mes: 11, version: 1, ahora: DateTime(2026, 11, 26))
+      .generar(
+        p,
+        anio: 2026,
+        mes: 11,
+        version: 1,
+        ahora: DateTime(2026, 11, 26),
+      )
       .valor!;
 
   test('la base contiene más de 300 alimentos mediterráneos verificados', () {
@@ -30,10 +36,14 @@ void main() {
     expect(conRol, greaterThanOrEqualTo(300));
     expect(base.fuente, contains('CC0'));
     expect(base.porId('pollo_pechuga')!.por100g.kcal, 120);
-    expect(base.alimentos.map((a) => a.id).toSet().length,
-        base.alimentos.length);
-    expect(base.alimentos.map((a) => a.fdcId).toSet().length,
-        base.alimentos.length);
+    expect(
+      base.alimentos.map((a) => a.id).toSet().length,
+      base.alimentos.length,
+    );
+    expect(
+      base.alimentos.map((a) => a.fdcId).toSet().length,
+      base.alimentos.length,
+    );
     for (final a in base.alimentos) {
       expect(a.frecuencia, inInclusiveRange(1, 3), reason: a.id);
       if (a.racionMinG != null) {
@@ -41,9 +51,11 @@ void main() {
       }
     }
     for (final rol in RolCulinario.values) {
-      expect(base.alimentos.where((a) => a.roles.contains(rol)).length,
-          greaterThanOrEqualTo(5),
-          reason: rol.clave);
+      expect(
+        base.alimentos.where((a) => a.roles.contains(rol)).length,
+        greaterThanOrEqualTo(5),
+        reason: rol.clave,
+      );
     }
   });
 
@@ -94,9 +106,10 @@ void main() {
                   numeroComidas: c.$2,
                   alergenosExcluidos: ex,
                   reparto: RepartoMacros(
-                      pctProteina: c.$3,
-                      pctGrasa: c.$4,
-                      pctCarbohidratos: c.$5),
+                    pctProteina: c.$3,
+                    pctGrasa: c.$4,
+                    pctCarbohidratos: c.$5,
+                  ),
                 ),
                 anio: anio,
                 mes: mes,
@@ -112,11 +125,16 @@ void main() {
               final desv = (alt.totales.kcal - comida.kcalObjetivo).abs() /
                   comida.kcalObjetivo *
                   100;
-              expect(desv, lessThanOrEqualTo(10),
-                  reason: '$anio/$mes $c $ex ${comida.tipo.name}');
+              expect(
+                desv,
+                lessThanOrEqualTo(10),
+                reason: '$anio/$mes $c $ex ${comida.tipo.name}',
+              );
               for (final r in alt.raciones) {
-                expect(base.porId(r.alimentoId)!.alergenos.intersection(ex),
-                    isEmpty);
+                expect(
+                  base.porId(r.alimentoId)!.alergenos.intersection(ex),
+                  isEmpty,
+                );
               }
             }
           }
@@ -129,10 +147,14 @@ void main() {
   PlanMensual planDe(int anio, int mes, {int version = 1}) => gen
       .generar(
         const ParametrosDieta(
-            kcalDia: 1900,
-            numeroComidas: 5,
-            reparto: RepartoMacros(
-                pctProteina: 35, pctGrasa: 30, pctCarbohidratos: 35)),
+          kcalDia: 1900,
+          numeroComidas: 5,
+          reparto: RepartoMacros(
+            pctProteina: 35,
+            pctGrasa: 30,
+            pctCarbohidratos: 35,
+          ),
+        ),
         anio: anio,
         mes: mes,
         version: version,
@@ -171,11 +193,13 @@ void main() {
         for (final alt in c.alternativas) {
           for (final r in alt.raciones) {
             final a = base.porId(r.alimentoId)!;
-            expect(a.roles.intersection(rolesDe(c.tipo)), isNotEmpty,
-                reason: '${c.tipo.name}: ${a.id}');
+            expect(
+              a.roles.intersection(rolesDe(c.tipo)),
+              isNotEmpty,
+              reason: '${c.tipo.name}: ${a.id}',
+            );
             if (a.racionMaxG != null) {
-              expect(r.gramos, lessThanOrEqualTo(a.racionMaxG!),
-                  reason: a.id);
+              expect(r.gramos, lessThanOrEqualTo(a.racionMaxG!), reason: a.id);
             }
           }
         }
@@ -183,14 +207,16 @@ void main() {
     }
   });
 
-  test('regla culinaria: la misma opción del día no repite alimentos (salvo la grasa)', () {
+  test(
+      'regla culinaria: la misma opción del día no repite alimentos (salvo la grasa)',
+      () {
     final plan = planDe(2026, 11);
     for (var k = 0; k < 4; k++) {
       final ids = [
         for (final c in plan.comidas)
           for (final r in c.alternativas[k].raciones)
             if (!base.porId(r.alimentoId)!.roles.contains(RolCulinario.grasa))
-              r.alimentoId
+              r.alimentoId,
       ];
       expect(ids.toSet().length, ids.length, reason: 'opción ${k + 1}: $ids');
     }
@@ -200,7 +226,7 @@ void main() {
     Set<String> ids(PlanMensual p) => {
           for (final c in p.comidas)
             for (final a in c.alternativas)
-              for (final r in a.raciones) r.alimentoId
+              for (final r in a.raciones) r.alimentoId,
         };
     final nov = ids(planDe(2026, 11));
     expect(nov.length, greaterThanOrEqualTo(45));
@@ -226,7 +252,7 @@ void main() {
     double media(int f) {
       final xs = [
         for (final a in base.alimentos)
-          if (a.frecuencia == f && a.roles.isNotEmpty) cuenta[a.id] ?? 0
+          if (a.frecuencia == f && a.roles.isNotEmpty) cuenta[a.id] ?? 0,
       ];
       return xs.reduce((x, y) => x + y) / xs.length;
     }
@@ -235,7 +261,7 @@ void main() {
     // El aceite de oliva es la grasa más usada.
     final grasas = {
       for (final a in base.alimentos)
-        if (a.roles.contains(RolCulinario.grasa)) a.id: cuenta[a.id] ?? 0
+        if (a.roles.contains(RolCulinario.grasa)) a.id: cuenta[a.id] ?? 0,
     };
     final maxima = grasas.values.reduce((x, y) => x > y ? x : y);
     expect(grasas['aceite_oliva'], maxima);
@@ -249,12 +275,17 @@ void main() {
     (1200, 3, 35, 30, 35),
   ]) {
     test('${caso.$1} kcal, ${caso.$2} comidas: cada alternativa ±10 %', () {
-      final plan = generar(ParametrosDieta(
-        kcalDia: caso.$1,
-        numeroComidas: caso.$2,
-        reparto: RepartoMacros(
-            pctProteina: caso.$3, pctGrasa: caso.$4, pctCarbohidratos: caso.$5),
-      ));
+      final plan = generar(
+        ParametrosDieta(
+          kcalDia: caso.$1,
+          numeroComidas: caso.$2,
+          reparto: RepartoMacros(
+            pctProteina: caso.$3,
+            pctGrasa: caso.$4,
+            pctCarbohidratos: caso.$5,
+          ),
+        ),
+      );
       expect(plan.comidas.length, caso.$2);
       expect(plan.comidas.fold<int>(0, (a, c) => a + c.kcalObjetivo), caso.$1);
       for (final c in plan.comidas) {
@@ -273,29 +304,46 @@ void main() {
   }
 
   test('reparto de 5 comidas = ejemplo del documento (1.900 kcal)', () {
-    final plan = generar(const ParametrosDieta(
+    final plan = generar(
+      const ParametrosDieta(
         kcalDia: 1900,
         numeroComidas: 5,
-        reparto:
-            RepartoMacros(pctProteina: 35, pctGrasa: 30, pctCarbohidratos: 35)));
-    expect([for (final c in plan.comidas) c.kcalObjetivo],
-        [400, 250, 550, 250, 450]);
+        reparto: RepartoMacros(
+          pctProteina: 35,
+          pctGrasa: 30,
+          pctCarbohidratos: 35,
+        ),
+      ),
+    );
+    expect(
+      [for (final c in plan.comidas) c.kcalObjetivo],
+      [400, 250, 550, 250, 450],
+    );
   });
 
   test('respeta alérgenos excluidos en todas las alternativas', () {
     final excluidos = {Alergeno.pescado, Alergeno.leche, Alergeno.gluten};
-    final plan = generar(ParametrosDieta(
+    final plan = generar(
+      ParametrosDieta(
         kcalDia: 2000,
         numeroComidas: 5,
         alergenosExcluidos: excluidos,
         reparto: const RepartoMacros(
-            pctProteina: 30, pctGrasa: 30, pctCarbohidratos: 40)));
+          pctProteina: 30,
+          pctGrasa: 30,
+          pctCarbohidratos: 40,
+        ),
+      ),
+    );
     for (final c in plan.comidas) {
       for (final alt in c.alternativas) {
         for (final r in alt.raciones) {
           final a = base.porId(r.alimentoId)!;
-          expect(a.alergenos.intersection(excluidos), isEmpty,
-              reason: '${c.tipo.name}: ${a.id}');
+          expect(
+            a.alergenos.intersection(excluidos),
+            isEmpty,
+            reason: '${c.tipo.name}: ${a.id}',
+          );
         }
       }
     }
@@ -303,36 +351,46 @@ void main() {
 
   test('es determinista', () {
     const p = ParametrosDieta(
-        kcalDia: 2100,
-        numeroComidas: 4,
-        reparto:
-            RepartoMacros(pctProteina: 30, pctGrasa: 30, pctCarbohidratos: 40));
+      kcalDia: 2100,
+      numeroComidas: 4,
+      reparto: RepartoMacros(
+        pctProteina: 30,
+        pctGrasa: 30,
+        pctCarbohidratos: 40,
+      ),
+    );
     expect(jsonEncode(generar(p).aJson()), jsonEncode(generar(p).aJson()));
   });
 
   test('rechaza objetivos fuera del rango seguro', () {
     final r = gen.generar(
-        const ParametrosDieta(
-            kcalDia: 800,
-            numeroComidas: 3,
-            reparto: RepartoMacros(
-                pctProteina: 35, pctGrasa: 30, pctCarbohidratos: 35)),
-        anio: 2026,
-        mes: 11,
-        version: 1,
-        ahora: DateTime(2026));
+      const ParametrosDieta(
+        kcalDia: 800,
+        numeroComidas: 3,
+        reparto: RepartoMacros(
+          pctProteina: 35,
+          pctGrasa: 30,
+          pctCarbohidratos: 35,
+        ),
+      ),
+      anio: 2026,
+      mes: 11,
+      version: 1,
+      ahora: DateTime(2026),
+    );
     expect(r.esValido, isFalse);
   });
 
   test('parámetros desde el perfil: nunca por debajo de la TMB', () {
     const perfil = PerfilNutricional(
-        edad: 35,
-        sexo: Sexo.hombre,
-        alturaCm: 180,
-        pesoKg: 80,
-        actividad: NivelActividad.sedentario,
-        objetivo: Objetivo.bajarPeso,
-        numeroComidas: 5);
+      edad: 35,
+      sexo: Sexo.hombre,
+      alturaCm: 180,
+      pesoKg: 80,
+      actividad: NivelActividad.sedentario,
+      objetivo: Objetivo.bajarPeso,
+      numeroComidas: 5,
+    );
     // TMB 1755; GET 1755 × 1,2 = 2106; −15 % = 1790,1 → 1790 kcal.
     final p = gen.parametrosDesdePerfil(perfil).valor!;
     expect(p.kcalDia, 1790);
@@ -341,59 +399,84 @@ void main() {
   });
 
   test('parámetros desde el perfil incompleto dan error', () {
-    expect(gen.parametrosDesdePerfil(const PerfilNutricional()).esValido,
-        isFalse);
+    expect(
+      gen.parametrosDesdePerfil(const PerfilNutricional()).esValido,
+      isFalse,
+    );
   });
 
   test('el plan se serializa y recupera sin pérdidas', () {
-    final plan = generar(const ParametrosDieta(
+    final plan = generar(
+      const ParametrosDieta(
         kcalDia: 1900,
         numeroComidas: 5,
-        reparto:
-            RepartoMacros(pctProteina: 35, pctGrasa: 30, pctCarbohidratos: 35)));
+        reparto: RepartoMacros(
+          pctProteina: 35,
+          pctGrasa: 30,
+          pctCarbohidratos: 35,
+        ),
+      ),
+    );
     final copia = PlanMensual.deJson(
-        jsonDecode(jsonEncode(plan.aJson())) as Map<String, Object?>);
+      jsonDecode(jsonEncode(plan.aJson())) as Map<String, Object?>,
+    );
     expect(jsonEncode(copia.aJson()), jsonEncode(plan.aJson()));
     expect(copia.id, '2026_11_v1');
   });
 
-  test('las alergias e intolerancias del perfil se excluyen y se registran',
-      () {
-    const perfil = PerfilNutricional(
+  test(
+    'las alergias e intolerancias del perfil se excluyen y se registran',
+    () {
+      const perfil = PerfilNutricional(
         edad: 40,
         sexo: Sexo.mujer,
         alturaCm: 165,
         pesoKg: 62,
         numeroComidas: 5,
         alergias: {Alergeno.pescado},
-        intolerancias: {Alergeno.leche});
-    final par = gen.parametrosDesdePerfil(perfil).valor!;
-    expect(par.alergenosExcluidos, {Alergeno.pescado, Alergeno.leche});
-    final plan = generar(par);
-    expect(plan.alergenosExcluidos, {Alergeno.pescado, Alergeno.leche});
-    for (final c in plan.comidas) {
-      expect(c.alternativas, isNotEmpty);
-      for (final alt in c.alternativas) {
-        for (final r in alt.raciones) {
-          final a = base.porId(r.alimentoId)!;
-          expect(a.alergenos.contains(Alergeno.pescado), isFalse, reason: a.id);
-          expect(a.alergenos.contains(Alergeno.leche), isFalse, reason: a.id);
+        intolerancias: {Alergeno.leche},
+      );
+      final par = gen.parametrosDesdePerfil(perfil).valor!;
+      expect(par.alergenosExcluidos, {Alergeno.pescado, Alergeno.leche});
+      final plan = generar(par);
+      expect(plan.alergenosExcluidos, {Alergeno.pescado, Alergeno.leche});
+      for (final c in plan.comidas) {
+        expect(c.alternativas, isNotEmpty);
+        for (final alt in c.alternativas) {
+          for (final r in alt.raciones) {
+            final a = base.porId(r.alimentoId)!;
+            expect(
+              a.alergenos.contains(Alergeno.pescado),
+              isFalse,
+              reason: a.id,
+            );
+            expect(a.alergenos.contains(Alergeno.leche), isFalse, reason: a.id);
+          }
         }
       }
-    }
-    final copia = PlanMensual.deJson(
-        jsonDecode(jsonEncode(plan.aJson())) as Map<String, Object?>);
-    expect(copia.alergenosExcluidos, {Alergeno.pescado, Alergeno.leche});
-  });
+      final copia = PlanMensual.deJson(
+        jsonDecode(jsonEncode(plan.aJson())) as Map<String, Object?>,
+      );
+      expect(copia.alergenosExcluidos, {Alergeno.pescado, Alergeno.leche});
+    },
+  );
 
-  test('planes antiguos sin alérgenos registrados se leen con conjunto vacío',
-      () {
-    final plan = generar(const ParametrosDieta(
-        kcalDia: 1900,
-        numeroComidas: 5,
-        reparto:
-            RepartoMacros(pctProteina: 35, pctGrasa: 30, pctCarbohidratos: 35)));
-    final j = plan.aJson()..remove('alergenos_excluidos');
-    expect(PlanMensual.deJson(j).alergenosExcluidos, isEmpty);
-  });
+  test(
+    'planes antiguos sin alérgenos registrados se leen con conjunto vacío',
+    () {
+      final plan = generar(
+        const ParametrosDieta(
+          kcalDia: 1900,
+          numeroComidas: 5,
+          reparto: RepartoMacros(
+            pctProteina: 35,
+            pctGrasa: 30,
+            pctCarbohidratos: 35,
+          ),
+        ),
+      );
+      final j = plan.aJson()..remove('alergenos_excluidos');
+      expect(PlanMensual.deJson(j).alergenosExcluidos, isEmpty);
+    },
+  );
 }

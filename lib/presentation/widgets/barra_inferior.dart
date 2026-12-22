@@ -34,7 +34,8 @@ class BarraInferior extends StatelessWidget {
             key: Key('barra_${c.name}'),
             carpeta: c,
             alto: alto,
-            activa: c == activa || (c == Carpeta.perfil && activa == Carpeta.evolucion),
+            activa: c == activa ||
+                (c == Carpeta.perfil && activa == Carpeta.evolucion),
             alPulsar: () => alSeleccionar(c),
           ),
         );
@@ -54,22 +55,28 @@ class BarraInferior extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(6, alto * 0.10, 6, 6),
           child: SizedBox(
             height: alto,
-            child: Stack(clipBehavior: Clip.none, children: [
-              Positioned.fill(child: CustomPaint(painter: _PintorBarra(alto))),
-              Row(
-                children: [
-                  for (final c in Carpeta.barraIzquierda) elemento(c),
-                  Expanded(
-                    flex: 11,
-                    child: _BotonInicio(
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: CustomPaint(painter: _PintorBarra(alto)),
+                ),
+                Row(
+                  children: [
+                    for (final c in Carpeta.barraIzquierda) elemento(c),
+                    Expanded(
+                      flex: 11,
+                      child: _BotonInicio(
                         alto: alto,
                         activa: portada,
-                        alPulsar: () => alSeleccionar(Carpeta.inicio)),
-                  ),
-                  for (final c in Carpeta.barraDerecha) elemento(c),
-                ],
-              ),
-            ]),
+                        alPulsar: () => alSeleccionar(Carpeta.inicio),
+                      ),
+                    ),
+                    for (final c in Carpeta.barraDerecha) elemento(c),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -86,45 +93,56 @@ class _PintorBarra extends CustomPainter {
   void paint(Canvas canvas, Size s) {
     // Como la referencia del usuario: cristal azul cielo muy claro, filo
     // blanco luminoso y resplandor suave alrededor.
-    final r = RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(alto * 0.30));
+    final r = RRect.fromRectAndRadius(
+      Offset.zero & s,
+      Radius.circular(alto * 0.30),
+    );
     final rect = Offset.zero & s;
     canvas.drawRRect(
-        r,
-        Paint()
-          ..color = const Color(0xCCE8FBFF)
-          ..maskFilter = MaskFilter.blur(BlurStyle.outer, alto * 0.16));
+      r,
+      Paint()
+        ..color = const Color(0xCCE8FBFF)
+        ..maskFilter = MaskFilter.blur(BlurStyle.outer, alto * 0.16),
+    );
     canvas.drawRRect(
-        r,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFD6F2FE), Color(0xFFC8EEFD), Color(0xFFBCE9FB)],
-          ).createShader(rect));
+      r,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFD6F2FE), Color(0xFFC8EEFD), Color(0xFFBCE9FB)],
+        ).createShader(rect),
+    );
     canvas.save();
     canvas.clipRRect(r);
     final banda = Rect.fromLTWH(0, 0, s.width, s.height * 0.45);
     canvas.drawRect(
-        banda,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.white.withValues(alpha: 0.55), Colors.white.withValues(alpha: 0)],
-          ).createShader(banda));
+      banda,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Colors.white.withValues(alpha: 0.55),
+            Colors.white.withValues(alpha: 0),
+          ],
+        ).createShader(banda),
+    );
     canvas.restore();
     canvas.drawRRect(
-        r,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4
-          ..color = const Color(0xF2FFFFFF));
+      r,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..color = const Color(0xF2FFFFFF),
+    );
     canvas.drawRRect(
-        r.deflate(2.4),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 1
-          ..color = const Color(0x6688D8F5));
+      r.deflate(2.4),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = const Color(0x6688D8F5),
+    );
   }
 
   @override
@@ -185,29 +203,33 @@ class _Elemento extends StatelessWidget {
                 key: Key('icono_barra_${c.name}'),
                 height: alto * 0.66,
                 width: alto * 0.66,
-                child: IconoBarraColor(carpeta: c, tamano: alto * 0.66, activo: activa),
+                child: IconoBarraColor(
+                  carpeta: c,
+                  tamano: alto * 0.66,
+                  activo: activa,
+                ),
               ),
               const SizedBox(height: 2),
               Flexible(
                 child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  alto < 60 ? c.etiquetaCorta : c.etiquetaBarra,
-                  textAlign: TextAlign.center,
-                  maxLines: alto < 60 ? 1 : 2,
-                  style: TextStyle(
-                    fontFamily: 'Montserrat',
-                    fontSize: (alto * 0.118).clamp(8.0, 11.5),
-                    height: 1.05,
-                    color: tituloBarra,
-                    fontWeight: FontWeight.w900,
-                    shadows: [
-                      const Shadow(color: Color(0xB3FFFFFF), blurRadius: 3),
-                      if (activa) Shadow(color: c.colorClaro, blurRadius: 9),
-                    ],
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    alto < 60 ? c.etiquetaCorta : c.etiquetaBarra,
+                    textAlign: TextAlign.center,
+                    maxLines: alto < 60 ? 1 : 2,
+                    style: TextStyle(
+                      fontFamily: 'Montserrat',
+                      fontSize: (alto * 0.118).clamp(8.0, 11.5),
+                      height: 1.05,
+                      color: tituloBarra,
+                      fontWeight: FontWeight.w900,
+                      shadows: [
+                        const Shadow(color: Color(0xB3FFFFFF), blurRadius: 3),
+                        if (activa) Shadow(color: c.colorClaro, blurRadius: 9),
+                      ],
+                    ),
                   ),
                 ),
-              ),
               ),
             ],
           ),
@@ -220,7 +242,11 @@ class _Elemento extends StatelessWidget {
 /// Botón INICIO central: casa de neón en un pulsador de cristal que
 /// sobresale de la barra.
 class _BotonInicio extends StatelessWidget {
-  const _BotonInicio({required this.alto, required this.activa, required this.alPulsar});
+  const _BotonInicio({
+    required this.alto,
+    required this.activa,
+    required this.alPulsar,
+  });
 
   final double alto;
   final bool activa;
@@ -254,15 +280,19 @@ class _BotonInicio extends StatelessWidget {
                 children: [
                   Expanded(
                     child: IconoBarraColor(
-                        key: const Key('icono_barra_inicio'),
-                        carpeta: Carpeta.inicio,
-                        tamano: alto * 0.98,
-                        activo: activa),
+                      key: const Key('icono_barra_inicio'),
+                      carpeta: Carpeta.inicio,
+                      tamano: alto * 0.98,
+                      activo: activa,
+                    ),
                   ),
                   // Rótulo en píldora verde luminosa, como la referencia.
                   Container(
                     key: const Key('pildora_inicio'),
-                    padding: EdgeInsets.symmetric(horizontal: alto * 0.10, vertical: alto * 0.025),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: alto * 0.10,
+                      vertical: alto * 0.025,
+                    ),
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(alto),
                       gradient: const LinearGradient(
@@ -270,21 +300,31 @@ class _BotonInicio extends StatelessWidget {
                         end: Alignment.bottomCenter,
                         colors: [Color(0xFF3CEB7A), Color(0xFF12B44E)],
                       ),
-                      border: Border.all(color: const Color(0xFFD9FFE6), width: 1.6),
-                      boxShadow: const [BoxShadow(color: Color(0x9928E06A), blurRadius: 8)],
+                      border: Border.all(
+                        color: const Color(0xFFD9FFE6),
+                        width: 1.6,
+                      ),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x9928E06A), blurRadius: 8),
+                      ],
                     ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text('INICIO',
+                      child: Text(
+                        'INICIO',
                         maxLines: 1,
                         softWrap: false,
                         style: TextStyle(
-                            fontFamily: 'Montserrat',
-                            color: Colors.white,
-                            fontSize: (alto * 0.14).clamp(9.0, 12.5),
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.0,
-                            shadows: const [Shadow(color: Color(0x80006A2A), blurRadius: 2)])),
+                          fontFamily: 'Montserrat',
+                          color: Colors.white,
+                          fontSize: (alto * 0.14).clamp(9.0, 12.5),
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.0,
+                          shadows: const [
+                            Shadow(color: Color(0x80006A2A), blurRadius: 2),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ],

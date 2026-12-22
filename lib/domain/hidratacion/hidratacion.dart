@@ -13,19 +13,29 @@ const mlPorHoraEjercicio = 500;
 const mlPorCalor = 500;
 const maximoObjetivoMl = 4000;
 
-int objetivoBebidaMl({Sexo? sexo, int minutosEjercicio = 0, bool calor = false}) {
+int objetivoBebidaMl({
+  Sexo? sexo,
+  int minutosEjercicio = 0,
+  bool calor = false,
+}) {
   final base = switch (sexo) {
     Sexo.hombre => 2000, // 80 % de 2,5 L
     Sexo.mujer => 1600, // 80 % de 2,0 L
     null => 1800,
   };
-  final ejercicio = (minutosEjercicio.clamp(0, 600) * mlPorHoraEjercicio / 60 / 50).round() * 50;
+  final ejercicio =
+      (minutosEjercicio.clamp(0, 600) * mlPorHoraEjercicio / 60 / 50).round() *
+          50;
   final total = base + ejercicio + (calor ? mlPorCalor : 0);
   return total > maximoObjetivoMl ? maximoObjetivoMl : total;
 }
 
 class DiaHidratacion {
-  const DiaHidratacion({this.ml = 0, this.minutosEjercicio = 0, this.calor = false});
+  const DiaHidratacion({
+    this.ml = 0,
+    this.minutosEjercicio = 0,
+    this.calor = false,
+  });
 
   final int ml;
   final int minutosEjercicio;
@@ -38,8 +48,11 @@ class DiaHidratacion {
         calor: calor ?? this.calor,
       );
 
-  Map<String, Object?> aJson() =>
-      {'ml': ml, 'ejercicio_min': minutosEjercicio, 'calor': calor};
+  Map<String, Object?> aJson() => {
+        'ml': ml,
+        'ejercicio_min': minutosEjercicio,
+        'calor': calor,
+      };
 
   static DiaHidratacion deJson(Map<String, Object?> j) => DiaHidratacion(
         ml: (j['ml'] as num?)?.toInt() ?? 0,

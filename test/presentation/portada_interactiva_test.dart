@@ -47,6 +47,10 @@ void main() {
     await t.tap(find.byKey(const Key('vista_rapida_abrir')));
     await t.pumpAndSettle();
     expect(find.byKey(const Key('vista_rapida_perfil')), findsNothing);
-    expect(find.byKey(const Key('portada_perfil')), findsNothing, reason: 'se abrió el apartado');
+    expect(
+      find.byKey(const Key('portada_perfil')),
+      findsNothing,
+      reason: 'se abrió el apartado',
+    );
   });
 }

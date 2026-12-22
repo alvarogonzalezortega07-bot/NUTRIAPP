@@ -58,7 +58,13 @@ class ClaveNoDisponible implements Exception {
 ///   (`llave_auto.json`) en la carpeta de la cuenta. En modo local ese
 ///   archivo NO viaja con Auto Backup ni con la transferencia directa: solo
 ///   recupera la misma clave si el Keystore falla en este dispositivo.
-class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, AlmacenRestauracionAtomica, GestorClave, RegistroCambios {
+class AlmacenCifrado
+    implements
+        AlmacenDocumentos,
+        AlmacenAdjuntosCopia,
+        AlmacenRestauracionAtomica,
+        GestorClave,
+        RegistroCambios {
   AlmacenCifrado({
     required this.clave,
     required this.directorio,
@@ -84,8 +90,9 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
   static const _directorioTransaccion = '.restauracion_nutriapp';
   Completer<void>? _restauracionEnCurso;
 
-  File _archivoTransaccion(Directory raiz, String nombre) =>
-      File('${raiz.path}${Platform.pathSeparator}$_directorioTransaccion${Platform.pathSeparator}$nombre');
+  File _archivoTransaccion(Directory raiz, String nombre) => File(
+        '${raiz.path}${Platform.pathSeparator}$_directorioTransaccion${Platform.pathSeparator}$nombre',
+      );
 
   /// Si Android terminó el proceso en medio de una restauración, revierte el
   /// lote antes de permitir que cualquier repositorio lea los datos.
@@ -97,7 +104,9 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
 
   Future<void> _revertirRestauracionPendiente() async {
     final raiz = await directorio();
-    final transaccion = Directory('${raiz.path}${Platform.pathSeparator}$_directorioTransaccion');
+    final transaccion = Directory(
+      '${raiz.path}${Platform.pathSeparator}$_directorioTransaccion',
+    );
     if (!await transaccion.exists()) return;
     final manifiesto = _archivoTransaccion(raiz, 'journal.json');
     if (!await manifiesto.exists()) {
@@ -106,23 +115,34 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
     }
     final datos = jsonDecode(await manifiesto.readAsString());
     if (datos is! Map<Object?, Object?> || datos['entries'] is! List) {
-      throw StateError('El diario de restauración está dañado; no se han modificado los datos.');
+      throw StateError(
+        'El diario de restauración está dañado; no se han modificado los datos.',
+      );
     }
-    final entradas = (datos['entries'] as List).whereType<Map<Object?, Object?>>().toList();
+    final entradas =
+        (datos['entries'] as List).whereType<Map<Object?, Object?>>().toList();
     for (final entrada in entradas.reversed) {
       final tipo = entrada['tipo'];
       final nombre = entrada['nombre'];
       final copiaNombre = entrada['copia'];
-      if (nombre is! String || !_nombreAdjuntoValido(nombre) ||
-          (tipo != 'documento' && tipo != 'adjunto') || copiaNombre is! String ||
+      if (nombre is! String ||
+          !_nombreAdjuntoValido(nombre) ||
+          (tipo != 'documento' && tipo != 'adjunto') ||
+          copiaNombre is! String ||
           !RegExp(r'^original_[0-9]+\.bin$').hasMatch(copiaNombre)) {
-        throw StateError('El diario de restauración contiene una ruta no válida.');
+        throw StateError(
+          'El diario de restauración contiene una ruta no válida.',
+        );
       }
-      final destino = tipo == 'documento' ? await _archivo(nombre) : await _archivoBinario(nombre);
+      final destino = tipo == 'documento'
+          ? await _archivo(nombre)
+          : await _archivoBinario(nombre);
       if (entrada['existia'] == true) {
         final copia = _archivoTransaccion(raiz, copiaNombre);
         if (!await copia.exists()) {
-          throw StateError('Falta una copia temporal de recuperación; se conserva el diario.');
+          throw StateError(
+            'Falta una copia temporal de recuperación; se conserva el diario.',
+          );
         }
         await destino.parent.create(recursive: true);
         final temporal = File('${destino.path}.rollback');
@@ -165,10 +185,13 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
   }) async {
     await _revertirRestauracionPendiente();
     for (final nombre in [...documentos.keys, ...adjuntos.keys]) {
-      if (!_nombreAdjuntoValido(nombre)) throw ArgumentError.value(nombre, 'nombre');
+      if (!_nombreAdjuntoValido(nombre))
+        throw ArgumentError.value(nombre, 'nombre');
     }
     final raiz = await directorio();
-    final transaccion = Directory('${raiz.path}${Platform.pathSeparator}$_directorioTransaccion');
+    final transaccion = Directory(
+      '${raiz.path}${Platform.pathSeparator}$_directorioTransaccion',
+    );
     await transaccion.create(recursive: true);
     final destinos = <(String, String, File)>[];
     for (final nombre in documentos.keys) {
@@ -183,11 +206,20 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
         final (tipo, nombre, archivo) = destinos[i];
         final existia = await archivo.exists();
         final copiaNombre = 'original_$i.bin';
-        if (existia) await archivo.copy(_archivoTransaccion(raiz, copiaNombre).path);
-        entradas.add({'tipo': tipo, 'nombre': nombre, 'existia': existia, 'copia': copiaNombre});
+        if (existia)
+          await archivo.copy(_archivoTransaccion(raiz, copiaNombre).path);
+        entradas.add({
+          'tipo': tipo,
+          'nombre': nombre,
+          'existia': existia,
+          'copia': copiaNombre,
+        });
       }
       final manifiesto = _archivoTransaccion(raiz, 'journal.json');
-      await manifiesto.writeAsString(jsonEncode({'entries': entradas}), flush: true);
+      await manifiesto.writeAsString(
+        jsonEncode({'entries': entradas}),
+        flush: true,
+      );
       for (final e in documentos.entries) {
         await _guardarSinRecuperacion(e.key, e.value);
       }
@@ -224,7 +256,10 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
     if (!await f.exists()) {
       await f.parent.create(recursive: true);
       final tmp = File('${f.path}.tmp');
-      await tmp.writeAsString(jsonEncode({'v': 1, 'clave': base64Encode(k)}), flush: true);
+      await tmp.writeAsString(
+        jsonEncode({'v': 1, 'clave': base64Encode(k)}),
+        flush: true,
+      );
       await tmp.rename(f.path);
     }
     _autoComprobado = true;
@@ -320,7 +355,9 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
       await for (final e in dir.list())
         if (e is File && e.path.endsWith(ext))
           e.uri.pathSegments.last.substring(
-              0, e.uri.pathSegments.last.length - ext.length),
+            0,
+            e.uri.pathSegments.last.length - ext.length,
+          ),
     ]..sort();
   }
 
@@ -331,13 +368,16 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
   }
 
   Future<void> _guardarSinRecuperacion(
-      String nombre, Map<String, Object?> datos) async {
+    String nombre,
+    Map<String, Object?> datos,
+  ) async {
     final k = await (await _obtenerClave()).extractBytes();
     _cache.remove(nombre);
     // Documentos grandes: cifrado en otro isolate (interfaz fluida).
     final json = jsonEncode(datos);
-    final contenido =
-        json.length >= umbralAislado ? await Isolate.run(() => _cifrarTexto(json, k)) : await _cifrarTexto(json, k);
+    final contenido = json.length >= umbralAislado
+        ? await Isolate.run(() => _cifrarTexto(json, k))
+        : await _cifrarTexto(json, k);
     final archivo = await _archivo(nombre);
     final existia = await archivo.exists();
     final anterior = existia ? await _archivarVersion(nombre, archivo) : null;
@@ -367,7 +407,9 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
       try {
         final f = await _archivoRegistro();
         final previo = await leerBinarioDe(f);
-        final lista = previo == null ? <Object?>[] : (jsonDecode(utf8.decode(previo)) as List<Object?>);
+        final lista = previo == null
+            ? <Object?>[]
+            : (jsonDecode(utf8.decode(previo)) as List<Object?>);
         lista.add({
           'fecha': DateTime.now().toIso8601String(),
           'documento': nombre,
@@ -375,8 +417,13 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
           'propietario': 'perfil_local',
           if (versionAnterior != null) 'version_anterior': versionAnterior,
         });
-        final recorte = lista.length > maxRegistro ? lista.sublist(lista.length - maxRegistro) : lista;
-        await escribirBinarioEn(f, Uint8List.fromList(utf8.encode(jsonEncode(recorte))));
+        final recorte = lista.length > maxRegistro
+            ? lista.sublist(lista.length - maxRegistro)
+            : lista;
+        await escribirBinarioEn(
+          f,
+          Uint8List.fromList(utf8.encode(jsonEncode(recorte))),
+        );
       } on Object {
         // El registro nunca impide guardar los datos.
       }
@@ -391,7 +438,8 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
     await _colaRegistro;
     final b = await leerBinarioDe(await _archivoRegistro());
     if (b == null) return const [];
-    final l = (jsonDecode(utf8.decode(b)) as List<Object?>).cast<Map<String, Object?>>();
+    final l = (jsonDecode(utf8.decode(b)) as List<Object?>)
+        .cast<Map<String, Object?>>();
     return l.reversed.take(maximo).toList();
   }
 
@@ -424,7 +472,10 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
   Future<String> _archivarVersion(String nombre, File actual) async {
     final h = await _dirHistorial(nombre);
     await h.create(recursive: true);
-    final marca = DateTime.now().microsecondsSinceEpoch.toString().padLeft(20, '0');
+    final marca = DateTime.now().microsecondsSinceEpoch.toString().padLeft(
+          20,
+          '0',
+        );
     await actual.copy('${h.path}${Platform.pathSeparator}$marca$_ext');
     final todas = await versiones(nombre);
     for (final f in todas.skip(versionesHistorial)) {
@@ -445,25 +496,35 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
       return await Isolate.run(() => _descifrarTexto(texto, k));
     } on SecretBoxAuthenticationError {
       throw const ErrorDescifrado(
-          'El archivo está dañado o se cifró con otra clave.');
+        'El archivo está dañado o se cifró con otra clave.',
+      );
     } on FormatException {
       throw const ErrorDescifrado('El archivo no tiene un formato válido.');
     }
   }
 
-  static Future<Map<String, Object?>> _descifrarTexto(String texto, List<int> k) async {
+  static Future<Map<String, Object?>> _descifrarTexto(
+    String texto,
+    List<int> k,
+  ) async {
     final envoltorio = jsonDecode(texto) as Map<String, Object?>;
     final caja = SecretBox(
       base64Decode(envoltorio['datos']! as String),
       nonce: base64Decode(envoltorio['nonce']! as String),
       mac: Mac(base64Decode(envoltorio['mac']! as String)),
     );
-    final claro = await AesGcm.with256bits().decrypt(caja, secretKey: SecretKeyData(k));
+    final claro = await AesGcm.with256bits().decrypt(
+      caja,
+      secretKey: SecretKeyData(k),
+    );
     return jsonDecode(utf8.decode(claro)) as Map<String, Object?>;
   }
 
   static Future<String> _cifrarTexto(String json, List<int> k) async {
-    final caja = await AesGcm.with256bits().encrypt(utf8.encode(json), secretKey: SecretKeyData(k));
+    final caja = await AesGcm.with256bits().encrypt(
+      utf8.encode(json),
+      secretKey: SecretKeyData(k),
+    );
     return jsonEncode({
       'v': _version,
       'nonce': base64Encode(caja.nonce),
@@ -475,10 +536,13 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
   /// Caché de documentos ya descifrados, validada con la fecha y el tamaño
   /// del archivo (si otro proceso lo cambia, se vuelve a leer). Se entrega
   /// siempre una COPIA para que nadie altere la caché.
-  final Map<String, ({DateTime fecha, int tamano, Map<String, Object?> datos})> _cache = {};
+  final Map<String, ({DateTime fecha, int tamano, Map<String, Object?> datos})>
+      _cache = {};
 
   static Object? _copia(Object? v) => switch (v) {
-        Map<Object?, Object?>() => <String, Object?>{for (final e in v.entries) e.key! as String: _copia(e.value)},
+        Map<Object?, Object?>() => <String, Object?>{
+            for (final e in v.entries) e.key! as String: _copia(e.value),
+          },
         List<Object?>() => [for (final x in v) _copia(x)],
         _ => v,
       };
@@ -545,33 +609,45 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
   @override
   Future<List<String>> nombresAdjuntosCopia() async {
     await _recuperarRestauracionPendiente();
-    final dir = Directory((await directorio()).path + Platform.pathSeparator + 'originales');
+    final dir = Directory(
+      (await directorio()).path + Platform.pathSeparator + 'originales',
+    );
     if (!await dir.exists()) return const [];
     return [
       await for (final e in dir.list())
         if (e is File && e.path.endsWith('.bin'))
-          e.uri.pathSegments.last.substring(0, e.uri.pathSegments.last.length - 4),
+          e.uri.pathSegments.last.substring(
+            0,
+            e.uri.pathSegments.last.length - 4,
+          ),
     ]..sort();
   }
 
   static bool _nombreAdjuntoValido(String nombre) =>
-      RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(nombre) && nombre != '.' && nombre != '..';
+      RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(nombre) &&
+      nombre != '.' &&
+      nombre != '..';
 
   @override
   Future<Uint8List?> leerAdjuntoCopia(String nombre) async {
-    if (!_nombreAdjuntoValido(nombre)) throw ArgumentError.value(nombre, 'nombre');
+    if (!_nombreAdjuntoValido(nombre))
+      throw ArgumentError.value(nombre, 'nombre');
     return leerBinario(nombre);
   }
 
   @override
   Future<void> guardarAdjuntoCopia(String nombre, Uint8List bytes) async {
-    if (!_nombreAdjuntoValido(nombre)) throw ArgumentError.value(nombre, 'nombre');
+    if (!_nombreAdjuntoValido(nombre))
+      throw ArgumentError.value(nombre, 'nombre');
     await guardarBinario(nombre, bytes);
   }
 
   Future<void> _guardarAdjuntoSinRecuperacion(
-      String nombre, Uint8List bytes) async {
-    if (!_nombreAdjuntoValido(nombre)) throw ArgumentError.value(nombre, 'nombre');
+    String nombre,
+    Uint8List bytes,
+  ) async {
+    if (!_nombreAdjuntoValido(nombre))
+      throw ArgumentError.value(nombre, 'nombre');
     await escribirBinarioEn(await _archivoBinario(nombre), bytes);
   }
 
@@ -579,8 +655,10 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
   /// [f] de forma atómica. Formato: nonce (12 B) + mac (16 B) + cifrado.
   Future<void> escribirBinarioEn(File f, Uint8List datos) async {
     final clave = await (await _obtenerClave()).extractBytes();
-    final caja = await Isolate.run(() =>
-        AesGcm.with256bits().encrypt(datos, secretKey: SecretKeyData(clave)));
+    final caja = await Isolate.run(
+      () =>
+          AesGcm.with256bits().encrypt(datos, secretKey: SecretKeyData(clave)),
+    );
     await f.parent.create(recursive: true);
     final b = BytesBuilder(copy: false)
       ..add(caja.nonce)
@@ -594,16 +672,25 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
   Future<Uint8List?> leerBinarioDe(File f) async {
     if (!await f.exists()) return null;
     final todo = await f.readAsBytes();
-    if (todo.length < 28) throw const ErrorDescifrado('El archivo está dañado.');
+    if (todo.length < 28)
+      throw const ErrorDescifrado('El archivo está dañado.');
     final clave = await (await _obtenerClave()).extractBytes();
     try {
-      final claro = await Isolate.run(() => AesGcm.with256bits().decrypt(
-          SecretBox(todo.sublist(28),
-              nonce: todo.sublist(0, 12), mac: Mac(todo.sublist(12, 28))),
-          secretKey: SecretKeyData(clave)));
+      final claro = await Isolate.run(
+        () => AesGcm.with256bits().decrypt(
+          SecretBox(
+            todo.sublist(28),
+            nonce: todo.sublist(0, 12),
+            mac: Mac(todo.sublist(12, 28)),
+          ),
+          secretKey: SecretKeyData(clave),
+        ),
+      );
       return Uint8List.fromList(claro);
     } on SecretBoxAuthenticationError {
-      throw const ErrorDescifrado('El archivo está dañado o se cifró con otra clave.');
+      throw const ErrorDescifrado(
+        'El archivo está dañado o se cifró con otra clave.',
+      );
     }
   }
 
@@ -682,7 +769,8 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
     final d = await directorio();
     final s = Platform.pathSeparator;
     final destino = Directory(
-        '${d.path}${s}apartado_${DateTime.now().millisecondsSinceEpoch}');
+      '${d.path}${s}apartado_${DateTime.now().millisecondsSinceEpoch}',
+    );
     await destino.create(recursive: true);
     _autoComprobado = false;
     await for (final e in d.list()) {
@@ -692,7 +780,10 @@ class AlmacenCifrado implements AlmacenDocumentos, AlmacenAdjuntosCopia, Almacen
           (nombre.endsWith(_ext) || nombre == _respaldo || nombre == _auto)) {
         await e.rename('${destino.path}$s$nombre');
       } else if (e is Directory &&
-          (nombre == 'historial' || nombre == 'originales' || nombre == 'instantaneas' || nombre == 'registro')) {
+          (nombre == 'historial' ||
+              nombre == 'originales' ||
+              nombre == 'instantaneas' ||
+              nombre == 'registro')) {
         await e.rename('${destino.path}$s$nombre');
       }
     }

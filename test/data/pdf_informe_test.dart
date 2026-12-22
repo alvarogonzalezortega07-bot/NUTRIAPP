@@ -23,7 +23,9 @@ void main() {
     final c = ContenidoInforme(perfil, fecha: DateTime(2026, 11, 26));
     expect(c.nombreArchivo, 'NUTRIAPP_INFORME_COMPLETO_2026-11-26.pdf');
     expect(c.fechaTexto, '26 de noviembre de 2026');
-    final calc = c.secciones.firstWhere((s) => s.titulo == 'Cálculos energéticos');
+    final calc = c.secciones.firstWhere(
+      (s) => s.titulo == 'Cálculos energéticos',
+    );
     expect(calc.origen, OrigenDato.calculo);
     final f = {for (final (k, v) in calc.filas) k: v};
     // IMC = 80 / 1,80² = 24,69 → 24,7.
@@ -34,31 +36,40 @@ void main() {
     expect(f['Gasto energético total'], startsWith('2720 kcal/día'));
     expect(f['Objetivo calórico'], '2720 kcal/día');
     // P 2720·0,35/4 = 238; G 2720·0,30/9 = 90,7; HC 238.
-    expect(f['Gramos diarios'],
-        'Proteínas 238 g · Grasas 91 g · Carbohidratos 238 g');
+    expect(
+      f['Gramos diarios'],
+      'Proteínas 238 g · Grasas 91 g · Carbohidratos 238 g',
+    );
     expect(c.resumen.first, 'IMC 24,7: normopeso.');
     expect(c.resumen, contains('Exclusiones activas: Pescado.'));
   });
 
   test('las carpetas sin datos se declaran pendientes, sin inventar', () {
-    final c = ContenidoInforme(const PerfilNutricional(), fecha: DateTime(2026, 11, 26));
+    final c = ContenidoInforme(
+      const PerfilNutricional(),
+      fecha: DateTime(2026, 11, 26),
+    );
     final pendientes = c.secciones
         .where((s) => s.origen == OrigenDato.pendiente)
         .map((s) => s.titulo)
         .toList();
-    expect(pendientes, containsAll([
-      'Cálculos energéticos',
-      'Plan nutricional vigente',
-      'Síntesis de informes clínicos',
-      'Suplementación',
-      'Evolución y progreso',
-    ]));
+    expect(
+      pendientes,
+      containsAll([
+        'Cálculos energéticos',
+        'Plan nutricional vigente',
+        'Síntesis de informes clínicos',
+        'Suplementación',
+        'Evolución y progreso',
+      ]),
+    );
     expect(c.resumen.first, contains('Perfil incompleto'));
   });
 
   test('genera un PDF válido', () async {
     final bytes = await generarPdfInforme(
-        ContenidoInforme(perfil, fecha: DateTime(2026, 11, 26)));
+      ContenidoInforme(perfil, fecha: DateTime(2026, 11, 26)),
+    );
     expect(ascii.decode(bytes.sublist(0, 5)), '%PDF-');
   });
 }

@@ -61,7 +61,7 @@ class TelemetriaIa {
   int? percentil(EtapaIa etapa, double p) {
     final v = [
       for (final m in _muestras)
-        if (m.etapa == etapa) m.duracionMs
+        if (m.etapa == etapa) m.duracionMs,
     ]..sort();
     if (v.isEmpty) return null;
     final i = ((v.length - 1) * p).round().clamp(0, v.length - 1);

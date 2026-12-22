@@ -2,4 +2,5 @@
 /// la vista previa web.
 library;
 
-export 'fabrica_ia_web.dart' if (dart.library.io) 'gemma/motor_gemma.dart' show crearMotorIa;
+export 'fabrica_ia_web.dart' if (dart.library.io) 'gemma/motor_gemma.dart'
+    show crearMotorIa;

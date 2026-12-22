@@ -80,23 +80,25 @@ class MotorDescargaControlada implements MotorAnalisis {
 }
 
 void main() {
-  test('al entrar, la descarga arranca sola y el humo precede a «Lista»',
-      () async {
-    final ia = MotorDescargaControlada();
-    final clinico = clinicoPrueba(ia: ia);
-    final agente = AgenteIa(ia: ia, clinico: clinico);
-    final ciclo = agente.arrancar();
-    await Future<void>.delayed(const Duration(milliseconds: 30));
-    expect(ia.instalaciones, 1);
-    expect(ia.humos, 0);
-    ia.puedeTerminar.complete();
-    await ciclo;
-    expect(ia.humos, 1);
-    expect(ia.lista, isTrue);
-    await agente.refrescar();
-    expect(agente.estado.fase, FaseAgente.lista);
-    expect(agente.estado.modelo, 'Gemma 4 E4B');
-  });
+  test(
+    'al entrar, la descarga arranca sola y el humo precede a «Lista»',
+    () async {
+      final ia = MotorDescargaControlada();
+      final clinico = clinicoPrueba(ia: ia);
+      final agente = AgenteIa(ia: ia, clinico: clinico);
+      final ciclo = agente.arrancar();
+      await Future<void>.delayed(const Duration(milliseconds: 30));
+      expect(ia.instalaciones, 1);
+      expect(ia.humos, 0);
+      ia.puedeTerminar.complete();
+      await ciclo;
+      expect(ia.humos, 1);
+      expect(ia.lista, isTrue);
+      await agente.refrescar();
+      expect(agente.estado.fase, FaseAgente.lista);
+      expect(agente.estado.modelo, 'Gemma 4 E4B');
+    },
+  );
 
   test(
       'un documento adjuntado durante la descarga queda en cola y se analiza al terminar',
@@ -107,21 +109,28 @@ void main() {
     final ciclo = agente.arrancar();
     await Future<void>.delayed(const Duration(milliseconds: 20));
     await clinico.adjuntar([
-      ArchivoAdjunto('informe_1.pdf', Uint8List.fromList([9, 9, 9]))
+      ArchivoAdjunto('informe_1.pdf', Uint8List.fromList([9, 9, 9])),
     ]);
-    expect((await clinico.documentos()).single.estado,
-        isNot(EstadoAnalisis.analizado));
+    expect(
+      (await clinico.documentos()).single.estado,
+      isNot(EstadoAnalisis.analizado),
+    );
     ia.puedeTerminar.complete();
     await ciclo;
     await clinico.esperar();
     expect(
-        (await clinico.documentos()).single.estado, EstadoAnalisis.analizado);
+      (await clinico.documentos()).single.estado,
+      EstadoAnalisis.analizado,
+    );
     expect(ia.inferencias, greaterThan(1));
   });
 
   test('pausar conserva el avance y reanudar no reinicia desde cero', () async {
     final ia = MotorDescargaControlada();
-    final agente = AgenteIa(ia: ia, clinico: clinicoPrueba(ia: ia));
+    final agente = AgenteIa(
+      ia: ia,
+      clinico: clinicoPrueba(ia: ia),
+    );
     unawaited(agente.arrancar());
     await Future<void>.delayed(const Duration(milliseconds: 20));
     await agente.pausar();
@@ -147,13 +156,17 @@ void main() {
   test('cancelar el análisis no borra el documento ni el original', () async {
     final repo = RepositorioClinicoMemoria();
     final doc = DocumentoClinico(
-        id: 'cancelar-1',
-        nombre: 'informe_1.pdf',
-        subido: noviembre2026(),
-        paginas: 1,
-        estado: EstadoAnalisis.pendiente);
+      id: 'cancelar-1',
+      nombre: 'informe_1.pdf',
+      subido: noviembre2026(),
+      paginas: 1,
+      estado: EstadoAnalisis.pendiente,
+    );
     await repo.guardarOriginal(
-        doc.id, doc.nombre, Uint8List.fromList([1, 2, 3, 4]));
+      doc.id,
+      doc.nombre,
+      Uint8List.fromList([1, 2, 3, 4]),
+    );
     await repo.guardar(doc);
     final clinico = clinicoPrueba(repo: repo);
     await clinico.cancelarAnalisis();
@@ -162,9 +175,11 @@ void main() {
   });
 
   test('el mismo archivo adjuntado dos veces no se analiza otra vez', () async {
-    final ia = MotorIaFalso(respuestas: [
-      '{"tipo":"otro","fecha":null,"resumen":"ok","resultados":[],"diagnosticos":[],"medicacion":[],"alergias":[],"intolerancias":[],"recomendaciones":[]}'
-    ]);
+    final ia = MotorIaFalso(
+      respuestas: [
+        '{"tipo":"otro","fecha":null,"resumen":"ok","resultados":[],"diagnosticos":[],"medicacion":[],"alergias":[],"intolerancias":[],"recomendaciones":[]}',
+      ],
+    );
     final clinico = clinicoPrueba(ia: ia);
     final bytes = Uint8List.fromList([7, 7, 7]);
     await clinico.adjuntar([ArchivoAdjunto('informe_1.pdf', bytes)]);

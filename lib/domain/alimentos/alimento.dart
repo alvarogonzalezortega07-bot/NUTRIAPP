@@ -107,8 +107,13 @@ class Nutrientes {
     this.fibraG,
   });
 
-  static const cero =
-      Nutrientes(kcal: 0, proteinaG: 0, grasaG: 0, carbohidratosG: 0, fibraG: 0);
+  static const cero = Nutrientes(
+    kcal: 0,
+    proteinaG: 0,
+    grasaG: 0,
+    carbohidratosG: 0,
+    fibraG: 0,
+  );
 
   final double kcal;
   final double proteinaG;
@@ -131,7 +136,8 @@ class Nutrientes {
         proteinaG: proteinaG + o.proteinaG,
         grasaG: grasaG + o.grasaG,
         carbohidratosG: carbohidratosG + o.carbohidratosG,
-        fibraG: (fibraG == null || o.fibraG == null) ? null : fibraG! + o.fibraG!,
+        fibraG:
+            (fibraG == null || o.fibraG == null) ? null : fibraG! + o.fibraG!,
       );
 
   Map<String, Object?> aJson() => {
@@ -202,12 +208,15 @@ class BaseAlimentos {
 
   Alimento? porId(String id) => _porId[id];
 
-  List<Alimento> delGrupo(GrupoAlimento g) =>
-      [for (final a in alimentos) if (a.grupo == g) a];
+  List<Alimento> delGrupo(GrupoAlimento g) => [
+        for (final a in alimentos)
+          if (a.grupo == g) a,
+      ];
 
   static BaseAlimentos deJson(Map<String, Object?> j) {
-    final lista = (j['alimentos']! as List<Object?>)
-        .map((e) => (e! as Map<Object?, Object?>).cast<String, Object?>());
+    final lista = (j['alimentos']! as List<Object?>).map(
+      (e) => (e! as Map<Object?, Object?>).cast<String, Object?>(),
+    );
     return BaseAlimentos(
       fuente: '${j['fuente']} · ${j['licencia']}',
       alimentos: [
@@ -222,8 +231,8 @@ class BaseAlimentos {
             },
             fdcId: (a['fdc_id']! as num).toInt(),
             por100g: Nutrientes.deJson(
-                (a['por_100g']! as Map<Object?, Object?>)
-                    .cast<String, Object?>()),
+              (a['por_100g']! as Map<Object?, Object?>).cast<String, Object?>(),
+            ),
             roles: {
               for (final r in (a['roles'] as List<Object?>? ?? const []))
                 RolCulinario.deClave(r! as String),

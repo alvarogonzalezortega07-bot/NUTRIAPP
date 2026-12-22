@@ -28,7 +28,8 @@ abstract interface class AlmacenRestauracionAtomica {
   });
 }
 
-class AlmacenDocumentosMemoria implements AlmacenDocumentos, AlmacenRestauracionAtomica {
+class AlmacenDocumentosMemoria
+    implements AlmacenDocumentos, AlmacenRestauracionAtomica {
   final Map<String, Map<String, Object?>> documentos = {};
 
   @override
@@ -39,17 +40,22 @@ class AlmacenDocumentosMemoria implements AlmacenDocumentos, AlmacenRestauracion
 
   @override
   Future<void> guardar(String nombre, Map<String, Object?> datos) async =>
-      documentos[nombre] = jsonDecode(jsonEncode(datos)) as Map<String, Object?>;
+      documentos[nombre] =
+          jsonDecode(jsonEncode(datos)) as Map<String, Object?>;
 
   @override
   Future<void> restaurarAtomico({
     required Map<String, Map<String, Object?>> documentos,
     Map<String, Uint8List> adjuntos = const {},
   }) async {
-    if (adjuntos.isNotEmpty) throw StateError('El almacén en memoria no admite adjuntos de restauración.');
+    if (adjuntos.isNotEmpty)
+      throw StateError(
+        'El almacén en memoria no admite adjuntos de restauración.',
+      );
     final siguientes = Map<String, Map<String, Object?>>.from(this.documentos);
     for (final entrada in documentos.entries) {
-      siguientes[entrada.key] = jsonDecode(jsonEncode(entrada.value)) as Map<String, Object?>;
+      siguientes[entrada.key] =
+          jsonDecode(jsonEncode(entrada.value)) as Map<String, Object?>;
     }
     this.documentos
       ..clear()
@@ -86,7 +92,11 @@ abstract interface class CanalCopias {
 }
 
 class ContenidoCopia {
-  const ContenidoCopia(this.creada, this.documentos, {this.adjuntos = const {}});
+  const ContenidoCopia(
+    this.creada,
+    this.documentos, {
+    this.adjuntos = const {},
+  });
   final DateTime creada;
   final Map<String, Map<String, Object?>> documentos;
   final Map<String, Uint8List> adjuntos;
@@ -123,7 +133,13 @@ class ServicioCopias {
   }
 
   Future<List<String>> _datos() async => (await almacen.nombres())
-      .where((n) => n != _meta && n != 'estado_instantaneas' && n != 'drive_estado' && n != 'drive_cola')
+      .where(
+        (n) =>
+            n != _meta &&
+            n != 'estado_instantaneas' &&
+            n != 'drive_estado' &&
+            n != 'drive_cola',
+      )
       .toList();
 
   /// Hay datos del usuario y ninguna copia manual exportada en 30 días.
@@ -160,17 +176,20 @@ class ServicioCopias {
       final proveedor = almacenaAdjuntos as AlmacenAdjuntosCopia;
       for (final n in await proveedor.nombresAdjuntosCopia()) {
         final bytes = await proveedor.leerAdjuntoCopia(n);
-        if (bytes == null) throw StateError('No se pudo leer el adjunto "$n"; copia cancelada.');
+        if (bytes == null)
+          throw StateError('No se pudo leer el adjunto "$n"; copia cancelada.');
         adjuntos[n] = base64Encode(bytes);
       }
     }
-    final claro = utf8.encode(jsonEncode({
-      'app': 'NUTRIAPP',
-      'formato': _formato,
-      'creada': reloj().toIso8601String(),
-      'documentos': documentos,
-      'adjuntos': adjuntos,
-    }));
+    final claro = utf8.encode(
+      jsonEncode({
+        'app': 'NUTRIAPP',
+        'formato': _formato,
+        'creada': reloj().toIso8601String(),
+        'documentos': documentos,
+        'adjuntos': adjuntos,
+      }),
+    );
     return cifrador.cifrar(claro, contrasena);
   }
 
@@ -197,7 +216,10 @@ class ServicioCopias {
     return Resultado.ok(nombre);
   }
 
-  Future<Resultado<ContenidoCopia>> abrir(List<int> bytes, String contrasena) async {
+  Future<Resultado<ContenidoCopia>> abrir(
+    List<int> bytes,
+    String contrasena,
+  ) async {
     try {
       final claro = await cifrador.descifrar(bytes, contrasena);
       final j = jsonDecode(utf8.decode(claro));
@@ -206,7 +228,8 @@ class ServicioCopias {
       }
       if ((j['formato'] as num? ?? 0) > _formato) {
         throw const CopiaNoValida(
-            'Copia creada con una versión más reciente: actualiza la aplicación.');
+          'Copia creada con una versión más reciente: actualiza la aplicación.',
+        );
       }
       final docs = <String, Map<String, Object?>>{
         for (final e in (j['documentos'] as Map).entries)
@@ -224,21 +247,33 @@ class ServicioCopias {
             throw const CopiaNoValida('Un adjunto de la copia no es válido.');
           }
           final nombre = e.key as String;
-          if (!RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(nombre) || nombre == '.' || nombre == '..') {
+          if (!RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(nombre) ||
+              nombre == '.' ||
+              nombre == '..') {
             throw const CopiaNoValida('El nombre de un adjunto no es válido.');
           }
           try {
-            adjuntos[nombre] = Uint8List.fromList(base64Decode(e.value as String));
+            adjuntos[nombre] = Uint8List.fromList(
+              base64Decode(e.value as String),
+            );
           } on FormatException {
             throw const CopiaNoValida('Los bytes de un adjunto están dañados.');
           }
         }
       }
-      return Resultado.ok(ContenidoCopia(
-          DateTime.parse(j['creada'] as String), docs, adjuntos: adjuntos));
+      return Resultado.ok(
+        ContenidoCopia(
+          DateTime.parse(j['creada'] as String),
+          docs,
+          adjuntos: adjuntos,
+        ),
+      );
     } on ContrasenaIncorrecta {
       return const Resultado.error([
-        ErrorValidacion('contrasena', 'Contraseña incorrecta o archivo alterado.'),
+        ErrorValidacion(
+          'contrasena',
+          'Contraseña incorrecta o archivo alterado.',
+        ),
       ]);
     } on CopiaNoValida catch (e) {
       return Resultado.error([ErrorValidacion('copia', e.motivo)]);
@@ -254,18 +289,24 @@ class ServicioCopias {
   Future<int> restaurar(ContenidoCopia c) async {
     final almacenaAdjuntos = almacen;
     if (c.adjuntos.isNotEmpty && almacenaAdjuntos is! AlmacenAdjuntosCopia) {
-      throw StateError('Este almacén no permite restaurar los adjuntos de la copia.');
+      throw StateError(
+        'Este almacén no permite restaurar los adjuntos de la copia.',
+      );
     }
     final atomica = almacen;
     if (atomica is AlmacenRestauracionAtomica) {
-      await (atomica as AlmacenRestauracionAtomica)
-          .restaurarAtomico(documentos: c.documentos, adjuntos: c.adjuntos);
+      await (atomica as AlmacenRestauracionAtomica).restaurarAtomico(
+        documentos: c.documentos,
+        adjuntos: c.adjuntos,
+      );
     } else {
       // Fallback for external stores without a transaction journal.
       if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
         for (final e in c.adjuntos.entries) {
-          await (almacenaAdjuntos as AlmacenAdjuntosCopia)
-              .guardarAdjuntoCopia(e.key, e.value);
+          await (almacenaAdjuntos as AlmacenAdjuntosCopia).guardarAdjuntoCopia(
+            e.key,
+            e.value,
+          );
         }
       }
       for (final e in c.documentos.entries) {

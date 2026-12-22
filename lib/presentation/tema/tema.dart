@@ -32,8 +32,14 @@ ThemeData temaClaro() {
       fillColor: const Color(0xFFEFFBFF),
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      labelStyle: const TextStyle(color: Color(0xFF28536A), fontWeight: FontWeight.w600),
-      floatingLabelStyle: const TextStyle(color: Color(0xFF0B3A8C), fontWeight: FontWeight.w800),
+      labelStyle: const TextStyle(
+        color: Color(0xFF28536A),
+        fontWeight: FontWeight.w600,
+      ),
+      floatingLabelStyle: const TextStyle(
+        color: Color(0xFF0B3A8C),
+        fontWeight: FontWeight.w800,
+      ),
       prefixIconColor: const Color(0xFF0E4FB8),
       suffixIconColor: const Color(0xFF092A43),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
@@ -50,9 +56,15 @@ ThemeData temaClaro() {
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((s) => Colors.white),
       trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? const Color(0xFF17C943) : const Color(0xFFB4C6D6)),
+        (s) => s.contains(WidgetState.selected)
+            ? const Color(0xFF17C943)
+            : const Color(0xFFB4C6D6),
+      ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? const Color(0xFF11A836) : const Color(0xFF93A9BD)),
+        (s) => s.contains(WidgetState.selected)
+            ? const Color(0xFF11A836)
+            : const Color(0xFF93A9BD),
+      ),
     ),
     sliderTheme: const SliderThemeData(
       activeTrackColor: Color(0xFF17DFFF),

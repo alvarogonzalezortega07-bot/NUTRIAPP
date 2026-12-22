@@ -28,11 +28,14 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
   @override
   void initState() {
     super.initState();
-    widget.cargarBase().then((b) {
-      if (mounted) setState(() => _buscador = BuscadorAlimentos(b));
-    }, onError: (Object e) {
-      if (mounted) setState(() => _error = 'No se pudo cargar la base: $e');
-    });
+    widget.cargarBase().then(
+      (b) {
+        if (mounted) setState(() => _buscador = BuscadorAlimentos(b));
+      },
+      onError: (Object e) {
+        if (mounted) setState(() => _error = 'No se pudo cargar la base: $e');
+      },
+    );
   }
 
   @override
@@ -58,8 +61,7 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
           IconButton(
             tooltip: 'Inicio',
             icon: const Icon(Icons.home_rounded),
-            onPressed: () =>
-                Navigator.of(context).popUntil((r) => r.isFirst),
+            onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
           ),
         ],
       ),
@@ -104,36 +106,47 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
                       : ListView.separated(
                           padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
                           itemCount: _resultados.length,
-                          separatorBuilder: (context, i) => const SizedBox(height: 6),
+                          separatorBuilder: (context, i) =>
+                              const SizedBox(height: 6),
                           itemBuilder: (context, i) {
                             final a = _resultados[i];
                             final kcal = b.base.valor(a, 'kcal');
-                            final veredicto =
-                                valorar(datosDeBaseCompleta(b.base, a)).veredicto;
+                            final veredicto = valorar(
+                              datosDeBaseCompleta(b.base, a),
+                            ).veredicto;
                             return Card(
                               color: Colors.white,
                               margin: EdgeInsets.zero,
                               child: ListTile(
                                 key: Key('alimento_${a.fdcId}'),
-                                leading: Icon(veredicto.icono,
-                                    color: veredicto.color,
-                                    semanticLabel: veredicto.etiqueta),
-                                title: Text(a.nombreMostrado,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w700)),
-                                subtitle: Text(a.nombreEs == null
-                                    ? a.categoria
-                                    : '${a.categoria} · ${a.descripcion}'),
+                                leading: Icon(
+                                  veredicto.icono,
+                                  color: veredicto.color,
+                                  semanticLabel: veredicto.etiqueta,
+                                ),
+                                title: Text(
+                                  a.nombreMostrado,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  a.nombreEs == null
+                                      ? a.categoria
+                                      : '${a.categoria} · ${a.descripcion}',
+                                ),
                                 trailing: Text(
-                                    kcal == null
-                                        ? 's/d'
-                                        : '${kcal.round()} kcal',
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w800)),
+                                  kcal == null ? 's/d' : '${kcal.round()} kcal',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
                                 onTap: () => Navigator.of(context).push(
                                   MaterialPageRoute<void>(
                                     builder: (_) => PantallaFichaAlimento(
-                                        base: b.base, alimento: a),
+                                      base: b.base,
+                                      alimento: a,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -168,8 +181,11 @@ class _Ayuda extends StatelessWidget {
 
 /// Análisis nutricional completo de un alimento para cualquier cantidad.
 class PantallaFichaAlimento extends StatefulWidget {
-  const PantallaFichaAlimento(
-      {super.key, required this.base, required this.alimento});
+  const PantallaFichaAlimento({
+    super.key,
+    required this.base,
+    required this.alimento,
+  });
 
   final BaseCompleta base;
   final AlimentoCompleto alimento;
@@ -211,23 +227,34 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(a.nombreMostrado,
-              key: const Key('ficha_nombre'),
-              style:
-                  const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          Text(
+            a.nombreMostrado,
+            key: const Key('ficha_nombre'),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+          ),
           if (a.nombreEs != null)
-            Text(a.descripcion,
-                style: const TextStyle(color: ColoresApp.textoSecundario)),
-          Text('${a.categoria} · USDA FDC ${a.fdcId}',
-              style: const TextStyle(
-                  fontSize: 12, color: ColoresApp.textoSecundario)),
+            Text(
+              a.descripcion,
+              style: const TextStyle(color: ColoresApp.textoSecundario),
+            ),
+          Text(
+            '${a.categoria} · USDA FDC ${a.fdcId}',
+            style: const TextStyle(
+              fontSize: 12,
+              color: ColoresApp.textoSecundario,
+            ),
+          ),
           const SizedBox(height: 12),
           TarjetaValoracion(valoracion: valorar(datosDeBaseCompleta(base, a))),
-          Builder(builder: (context) {
-            final (clave, instruccion) =
-                comentarioAlimento(a.nombreMostrado, valorar(datosDeBaseCompleta(base, a)));
-            return ComentarioIa(clave: clave, instruccion: instruccion);
-          }),
+          Builder(
+            builder: (context) {
+              final (clave, instruccion) = comentarioAlimento(
+                a.nombreMostrado,
+                valorar(datosDeBaseCompleta(base, a)),
+              );
+              return ComentarioIa(clave: clave, instruccion: instruccion);
+            },
+          ),
           const SizedBox(height: 14),
           TextField(
             key: const Key('campo_gramos'),
@@ -251,12 +278,15 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(e.key.toUpperCase(),
-                          style: const TextStyle(
-                              fontSize: 11.5,
-                              letterSpacing: 1.3,
-                              fontWeight: FontWeight.w800,
-                              color: ColoresApp.textoSecundario)),
+                      Text(
+                        e.key.toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          letterSpacing: 1.3,
+                          fontWeight: FontWeight.w800,
+                          color: ColoresApp.textoSecundario,
+                        ),
+                      ),
                       const SizedBox(height: 6),
                       for (final d in e.value)
                         Padding(
@@ -266,14 +296,19 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
                               Expanded(child: Text(d.nombre)),
                               Text(
                                 () {
-                                  final v = base.valorPara(a, d.clave, cantidad);
+                                  final v = base.valorPara(
+                                    a,
+                                    d.clave,
+                                    cantidad,
+                                  );
                                   return v == null
                                       ? 'sin dato'
                                       : '${_formato(v)} ${d.unidad}';
                                 }(),
                                 key: Key('valor_${d.clave}'),
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w700),
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ],
                           ),
@@ -285,7 +320,10 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
           Text(
             'Fuente: ${base.fuente}. «Sin dato» significa que la fuente no lo '
             'aporta; no equivale a cero.',
-            style: const TextStyle(fontSize: 11, color: ColoresApp.textoSecundario),
+            style: const TextStyle(
+              fontSize: 11,
+              color: ColoresApp.textoSecundario,
+            ),
           ),
         ],
       ),

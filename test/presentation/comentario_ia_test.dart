@@ -7,52 +7,68 @@ import 'package:nutriapp/application/asistente/servicio_asistente.dart';
 import 'package:nutriapp/presentation/widgets/comentario_ia.dart';
 
 void main() {
-  testWidgets('navegar a una pantalla no activa Gemma; la consulta requiere toque',
-      (tester) async {
-    final motor = _MotorContador();
-    final servicio = ServicioAsistente(
-      ia: motor,
-      cache: CacheAsistenteMemoria(),
-    );
+  testWidgets(
+    'navegar a una pantalla no activa Gemma; la consulta requiere toque',
+    (tester) async {
+      final motor = _MotorContador();
+      final servicio = ServicioAsistente(
+        ia: motor,
+        cache: CacheAsistenteMemoria(),
+      );
 
-    await tester.pumpWidget(MaterialApp(
-      home: AmbitoAsistente(
-        servicio: servicio,
-        child: const Scaffold(
-          body: ComentarioIa(clave: 'evolucion_prueba', instruccion: 'Resume estos datos'),
+      await tester.pumpWidget(
+        MaterialApp(
+          home: AmbitoAsistente(
+            servicio: servicio,
+            child: const Scaffold(
+              body: ComentarioIa(
+                clave: 'evolucion_prueba',
+                instruccion: 'Resume estos datos',
+              ),
+            ),
+          ),
         ),
-      ),
-    ));
-    await tester.pump();
+      );
+      await tester.pump();
 
-    expect(motor.consultasInfo, 0);
-    expect(motor.inferencias, 0);
-    expect(find.byKey(const Key('consultar_ia_evolucion_prueba')), findsOneWidget);
+      expect(motor.consultasInfo, 0);
+      expect(motor.inferencias, 0);
+      expect(
+        find.byKey(const Key('consultar_ia_evolucion_prueba')),
+        findsOneWidget,
+      );
 
-    await tester.tap(find.byKey(const Key('consultar_ia_evolucion_prueba')));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('consultar_ia_evolucion_prueba')));
+      await tester.pumpAndSettle();
 
-    expect(motor.consultasInfo, 1);
-    expect(motor.inferencias, 1);
-    expect(find.text('Comentario generado'), findsOneWidget);
-  });
+      expect(motor.consultasInfo, 1);
+      expect(motor.inferencias, 1);
+      expect(find.text('Comentario generado'), findsOneWidget);
+    },
+  );
 
-  testWidgets('un fallo de Gemma ofrece reintentar sin mantenerla activa',
-      (tester) async {
+  testWidgets('un fallo de Gemma ofrece reintentar sin mantenerla activa', (
+    tester,
+  ) async {
     final motor = _MotorContador()..fallarPrimeraInferencia = true;
     final servicio = ServicioAsistente(
       ia: motor,
       cache: CacheAsistenteMemoria(),
     );
 
-    await tester.pumpWidget(MaterialApp(
-      home: AmbitoAsistente(
-        servicio: servicio,
-        child: const Scaffold(
-          body: ComentarioIa(clave: 'dieta_prueba', instruccion: 'Resume estos datos'),
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AmbitoAsistente(
+          servicio: servicio,
+          child: const Scaffold(
+            body: ComentarioIa(
+              clave: 'dieta_prueba',
+              instruccion: 'Resume estos datos',
+            ),
+          ),
         ),
       ),
-    ));
+    );
     expect(motor.inferencias, 0);
 
     await tester.tap(find.byKey(const Key('consultar_ia_dieta_prueba')));
@@ -77,7 +93,7 @@ class _MotorContador implements MotorAnalisis {
   @override
   Future<InfoIa> info() async {
     consultasInfo++;
-    return const InfoIa(EstadoIa.disponible);
+    return const InfoIa(EstadoIa.lista);
   }
 
   @override

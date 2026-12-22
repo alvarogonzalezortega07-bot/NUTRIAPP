@@ -28,14 +28,17 @@ import 'package:cryptography/cryptography.dart';
 /// 5. Cualquier alteración del nonce, del texto cifrado o del MAC hace
 ///    fallar AES-GCM: la copia se rechaza y no se restaura nada.
 class CopiaDriveAlterada implements Exception {
-  const CopiaDriveAlterada([this.motivo = 'La copia de Drive está alterada o no es de esta cuenta.']);
+  const CopiaDriveAlterada([
+    this.motivo = 'La copia de Drive está alterada o no es de esta cuenta.',
+  ]);
   final String motivo;
   @override
   String toString() => motivo;
 }
 
 class CifradorDriveAesGcm {
-  CifradorDriveAesGcm({Random? aleatorio}) : _aleatorio = aleatorio ?? Random.secure();
+  CifradorDriveAesGcm({Random? aleatorio})
+      : _aleatorio = aleatorio ?? Random.secure();
 
   final Random _aleatorio;
   static final _aes = AesGcm.with256bits();
@@ -46,7 +49,8 @@ class CifradorDriveAesGcm {
   static const infoKek = 'NUTRIAPP-DRIVE-KEK-v1';
   static const version = 1;
 
-  List<int> nuevaDek() => List<int>.generate(32, (_) => _aleatorio.nextInt(256));
+  List<int> nuevaDek() =>
+      List<int>.generate(32, (_) => _aleatorio.nextInt(256));
 
   Future<SecretKey> _kek(String uid, List<int> sal) => _hkdf.deriveKey(
         secretKey: SecretKey(utf8.encode(uid)),
@@ -55,29 +59,45 @@ class CifradorDriveAesGcm {
       );
 
   /// Sobre que permite recuperar la DEK en otro dispositivo de la misma cuenta.
-  Future<Uint8List> envolverDek({required String uid, required List<int> dek}) async {
+  Future<Uint8List> envolverDek({
+    required String uid,
+    required List<int> dek,
+  }) async {
     if (dek.length != 32) {
-      throw ArgumentError.value(dek.length, 'dek', 'La DEK debe tener 32 bytes.');
+      throw ArgumentError.value(
+        dek.length,
+        'dek',
+        'La DEK debe tener 32 bytes.',
+      );
     }
     final sal = List<int>.generate(16, (_) => _aleatorio.nextInt(256));
     final caja = await _aes.encrypt(dek, secretKey: await _kek(uid, sal));
-    return Uint8List.fromList(utf8.encode(jsonEncode({
-      'app': appSobre,
-      'v': version,
-      'uid': uid,
-      'kdf': 'HKDF-SHA256',
-      'info': infoKek,
-      'sal': base64Encode(sal),
-      'nonce': base64Encode(caja.nonce),
-      'mac': base64Encode(caja.mac.bytes),
-      'datos': base64Encode(caja.cipherText),
-    })));
+    return Uint8List.fromList(
+      utf8.encode(
+        jsonEncode({
+          'app': appSobre,
+          'v': version,
+          'uid': uid,
+          'kdf': 'HKDF-SHA256',
+          'info': infoKek,
+          'sal': base64Encode(sal),
+          'nonce': base64Encode(caja.nonce),
+          'mac': base64Encode(caja.mac.bytes),
+          'datos': base64Encode(caja.cipherText),
+        }),
+      ),
+    );
   }
 
-  Future<List<int>> desenvolverDek({required String uid, required List<int> sobre}) async {
+  Future<List<int>> desenvolverDek({
+    required String uid,
+    required List<int> sobre,
+  }) async {
     final j = _json(sobre, appSobre);
     if (j['uid'] != uid) {
-      throw const CopiaDriveAlterada('El sobre de Drive pertenece a otra cuenta.');
+      throw const CopiaDriveAlterada(
+        'El sobre de Drive pertenece a otra cuenta.',
+      );
     }
     if (j['kdf'] != 'HKDF-SHA256' || j['info'] != infoKek) {
       throw const CopiaDriveAlterada('El sobre de Drive no es de NUTRIAPP.');
@@ -108,15 +128,19 @@ class CifradorDriveAesGcm {
     required DateTime creada,
   }) async {
     final caja = await _aes.encrypt(claro, secretKey: SecretKey(dek));
-    return Uint8List.fromList(utf8.encode(jsonEncode({
-      'app': appCopia,
-      'v': version,
-      'uid': uid,
-      'creada': creada.toUtc().toIso8601String(),
-      'nonce': base64Encode(caja.nonce),
-      'mac': base64Encode(caja.mac.bytes),
-      'datos': base64Encode(caja.cipherText),
-    })));
+    return Uint8List.fromList(
+      utf8.encode(
+        jsonEncode({
+          'app': appCopia,
+          'v': version,
+          'uid': uid,
+          'creada': creada.toUtc().toIso8601String(),
+          'nonce': base64Encode(caja.nonce),
+          'mac': base64Encode(caja.mac.bytes),
+          'datos': base64Encode(caja.cipherText),
+        }),
+      ),
+    );
   }
 
   Future<({DateTime creada, Uint8List claro})> descifrarCopia({
@@ -126,7 +150,9 @@ class CifradorDriveAesGcm {
   }) async {
     final j = _json(archivo, appCopia);
     if (j['uid'] != uid) {
-      throw const CopiaDriveAlterada('La copia de Drive pertenece a otra cuenta.');
+      throw const CopiaDriveAlterada(
+        'La copia de Drive pertenece a otra cuenta.',
+      );
     }
     try {
       final claro = await _aes.decrypt(
@@ -137,7 +163,10 @@ class CifradorDriveAesGcm {
         ),
         secretKey: SecretKey(dek),
       );
-      return (creada: DateTime.parse(j['creada']! as String), claro: Uint8List.fromList(claro));
+      return (
+        creada: DateTime.parse(j['creada']! as String),
+        claro: Uint8List.fromList(claro),
+      );
     } on SecretBoxAuthenticationError {
       throw const CopiaDriveAlterada();
     } on FormatException {
@@ -148,24 +177,26 @@ class CifradorDriveAesGcm {
   /// Metadatos públicos del criptograma (sin datos clínicos).
   Map<String, Object?> metadatosCopia(List<int> archivo) {
     final j = _json(archivo, appCopia);
-    return {
-      'v': j['v'],
-      'uid': j['uid'],
-      'creada': j['creada'],
-    };
+    return {'v': j['v'], 'uid': j['uid'], 'creada': j['creada']};
   }
 
   Map<String, Object?> _json(List<int> bytes, String app) {
     try {
       final j = jsonDecode(utf8.decode(bytes));
-      if (j is! Map || j['app'] != app || (j['v'] as num?)?.toInt() != version) {
-        throw const CopiaDriveAlterada('El archivo no es una copia de NUTRIAPP en Drive.');
+      if (j is! Map ||
+          j['app'] != app ||
+          (j['v'] as num?)?.toInt() != version) {
+        throw const CopiaDriveAlterada(
+          'El archivo no es una copia de NUTRIAPP en Drive.',
+        );
       }
       return j.cast<String, Object?>();
     } on CopiaDriveAlterada {
       rethrow;
     } on Object {
-      throw const CopiaDriveAlterada('El archivo no es una copia de NUTRIAPP en Drive.');
+      throw const CopiaDriveAlterada(
+        'El archivo no es una copia de NUTRIAPP en Drive.',
+      );
     }
   }
 }

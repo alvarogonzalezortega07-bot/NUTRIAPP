@@ -11,52 +11,66 @@ import 'package:nutriapp/data/identidad/contexto_almacen.dart';
 import '../apoyo.dart';
 
 void main() {
-  testWidgets('Ajustes muestra Continuar con Google y el modo local sigue disponible', (tester) async {
-    await tamanoPrueba(tester, const Size(390, 2200));
-    final auth = AutenticacionGoogleFalsa(
-      usuario: const UsuarioGoogle(uid: 'uid_abc-1', correo: 'a@ejemplo.test'),
-    );
-    final contexto = ContextoAlmacen();
-    final cuenta = ServicioCuenta(auth: auth, sesiones: AlmacenSesionMemoria(), contexto: contexto);
-    final almacen = AlmacenDocumentosMemoria();
-    final drive = ClienteDriveAppDataMemoria();
-    final copiaDrive = ServicioCopiaDrive(
-      almacen: almacen,
-      copias: copiasPrueba(almacen, CanalCopiasFalso()),
-      auth: auth,
-      drive: drive,
-      sesion: () => contexto.sesion,
-    );
+  testWidgets(
+    'Ajustes muestra Continuar con Google y el modo local sigue disponible',
+    (tester) async {
+      await tamanoPrueba(tester, const Size(390, 2200));
+      final auth = AutenticacionGoogleFalsa(
+        usuario: const UsuarioGoogle(
+          uid: 'uid_abc-1',
+          correo: 'a@ejemplo.test',
+        ),
+      );
+      final contexto = ContextoAlmacen();
+      final cuenta = ServicioCuenta(
+        auth: auth,
+        sesiones: AlmacenSesionMemoria(),
+        contexto: contexto,
+      );
+      final almacen = AlmacenDocumentosMemoria();
+      final drive = ClienteDriveAppDataMemoria();
+      final copiaDrive = ServicioCopiaDrive(
+        almacen: almacen,
+        copias: copiasPrueba(almacen, CanalCopiasFalso()),
+        auth: auth,
+        drive: drive,
+        sesion: () => contexto.sesion,
+      );
 
-    await tester.pumpWidget(appPrueba(cuenta: cuenta, copiaDrive: copiaDrive));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('boton_ajustes')));
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        appPrueba(cuenta: cuenta, copiaDrive: copiaDrive),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('boton_ajustes')));
+      await tester.pumpAndSettle();
 
-    await tester.ensureVisible(find.byKey(const Key('continuar_con_google')));
-    await tester.pumpAndSettle();
-    expect(find.text('Continuar con Google'), findsOneWidget);
-    expect(find.byKey(const Key('continuar_sin_cuenta')), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('continuar_con_google')));
+      await tester.pumpAndSettle();
+      expect(find.text('Continuar con Google'), findsOneWidget);
+      expect(find.byKey(const Key('continuar_sin_cuenta')), findsOneWidget);
 
-    await tester.tap(find.byKey(const Key('continuar_con_google')));
-    await tester.pumpAndSettle();
-    expect(cuenta.sesion.esGoogle, isTrue);
-    expect(find.byKey(const Key('estado_sesion')), findsOneWidget);
-    expect(find.textContaining('a@ejemplo.test'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('continuar_con_google')));
+      await tester.pumpAndSettle();
+      expect(cuenta.sesion.esGoogle, isTrue);
+      expect(find.byKey(const Key('estado_sesion')), findsOneWidget);
+      expect(find.textContaining('a@ejemplo.test'), findsOneWidget);
 
-    await tester.ensureVisible(find.byKey(const Key('boton_copia_drive')));
-    await tester.pumpAndSettle();
-    expect(find.text('Hacer copia ahora'), findsOneWidget);
-    expect(find.text('Restaurar desde Google Drive'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('boton_copia_drive')));
+      await tester.pumpAndSettle();
+      expect(find.text('Hacer copia ahora'), findsOneWidget);
+      expect(find.text('Restaurar desde Google Drive'), findsOneWidget);
 
-    await tester.ensureVisible(find.byKey(const Key('continuar_sin_cuenta')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('continuar_sin_cuenta')));
-    await tester.pumpAndSettle();
-    expect(cuenta.sesion.esLocal, isTrue);
-  });
+      await tester.ensureVisible(find.byKey(const Key('continuar_sin_cuenta')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('continuar_sin_cuenta')));
+      await tester.pumpAndSettle();
+      expect(cuenta.sesion.esLocal, isTrue);
+    },
+  );
 
-  testWidgets('sin Firebase el botón informa y no bloquea el modo local', (tester) async {
+  testWidgets('sin Firebase el botón informa y no bloquea el modo local', (
+    tester,
+  ) async {
     await tamanoPrueba(tester, const Size(390, 2200));
     final cuenta = ServicioCuenta(
       auth: AutenticacionGoogleFalsa(configurada: false),

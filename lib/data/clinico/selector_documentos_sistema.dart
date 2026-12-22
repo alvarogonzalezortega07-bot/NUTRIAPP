@@ -8,7 +8,23 @@ class SelectorDocumentosSistema implements SelectorDocumentos {
 
   static const _tipos = XTypeGroup(
     label: 'Documentos clínicos',
-    extensions: ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'bmp', 'gif', 'txt', 'csv', 'md', 'rtf', 'docx', 'odt'],
+    extensions: [
+      'pdf',
+      'jpg',
+      'jpeg',
+      'png',
+      'webp',
+      'heic',
+      'heif',
+      'bmp',
+      'gif',
+      'txt',
+      'csv',
+      'md',
+      'rtf',
+      'docx',
+      'odt',
+    ],
     mimeTypes: [
       'application/pdf',
       'image/*',

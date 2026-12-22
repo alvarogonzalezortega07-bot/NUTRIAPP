@@ -26,7 +26,8 @@ class PantallaPreparacion extends StatefulWidget {
   State<PantallaPreparacion> createState() => _PantallaPreparacionState();
 }
 
-class _PantallaPreparacionState extends State<PantallaPreparacion> with WidgetsBindingObserver {
+class _PantallaPreparacionState extends State<PantallaPreparacion>
+    with WidgetsBindingObserver {
   EstadoSistema? _e;
 
   @override
@@ -60,29 +61,53 @@ class _PantallaPreparacionState extends State<PantallaPreparacion> with WidgetsB
     }
   }
 
-  Widget _fila(String emoji, String titulo, String texto, bool hecho, VoidCallback alPulsar, Key k) => Container(
+  Widget _fila(
+    String emoji,
+    String titulo,
+    String texto,
+    bool hecho,
+    VoidCallback alPulsar,
+    Key k,
+  ) =>
+      Container(
         key: k,
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: hecho ? const Color(0xFF14A05A) : const Color(0xFFF08C00), width: 1.4),
-        ),
-        child: Row(children: [
-          Text(emoji, style: const TextStyle(fontSize: 26)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(titulo, style: const TextStyle(fontWeight: FontWeight.w900)),
-              Text(texto, style: const TextStyle(fontSize: 12, color: ColoresApp.textoSecundario)),
-            ]),
+          border: Border.all(
+            color: hecho ? const Color(0xFF14A05A) : const Color(0xFFF08C00),
+            width: 1.4,
           ),
-          const SizedBox(width: 8),
-          hecho
-              ? const Text('✅', style: TextStyle(fontSize: 22))
-              : FilledButton(onPressed: alPulsar, child: const Text('ACTIVAR')),
-        ]),
+        ),
+        child: Row(
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 26)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(titulo,
+                      style: const TextStyle(fontWeight: FontWeight.w900)),
+                  Text(
+                    texto,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: ColoresApp.textoSecundario,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            hecho
+                ? const Text('✅', style: TextStyle(fontSize: 22))
+                : FilledButton(
+                    onPressed: alPulsar, child: const Text('ACTIVAR')),
+          ],
+        ),
       );
 
   @override
@@ -93,24 +118,35 @@ class _PantallaPreparacionState extends State<PantallaPreparacion> with WidgetsB
       appBar: AppBar(title: const Text('ACTUALIZACIONES AUTOMÁTICAS')),
       body: e == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.all(16), children: [
-              const Text(
-                'Android necesita este permiso para que NUTRIAPP instale sus actualizaciones. '
-                'Las comprobaciones en segundo plano usan JobScheduler; Gemma se descarga sola '
-                'al entrar en la app.',
-                style: TextStyle(fontSize: 14),
-              ),
-              const SizedBox(height: 14),
-              _fila('🔐', 'Actualizaciones automáticas', 'Permitir que NUTRIAPP instale sus versiones nuevas.',
-                  e.permisoInstalar, widget.sistema.pedirInstalar, const Key('prep_instalar')),
-              const SizedBox(height: 16),
-              FilledButton(
-                key: const Key('prep_listo'),
-                onPressed: () => Navigator.of(context).pop(),
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                child: Text(todo ? 'PERMISO ACTIVADO ✅' : 'CONTINUAR'),
-              ),
-            ]),
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const Text(
+                  'Android necesita este permiso para que NUTRIAPP instale sus actualizaciones. '
+                  'Las comprobaciones en segundo plano usan JobScheduler; Gemma se descarga sola '
+                  'al entrar en la app.',
+                  style: TextStyle(fontSize: 14),
+                ),
+                const SizedBox(height: 14),
+                _fila(
+                  '🔐',
+                  'Actualizaciones automáticas',
+                  'Permitir que NUTRIAPP instale sus versiones nuevas.',
+                  e.permisoInstalar,
+                  widget.sistema.pedirInstalar,
+                  const Key('prep_instalar'),
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  key: const Key('prep_listo'),
+                  onPressed: () => Navigator.of(context).pop(),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                  child: Text(todo ? 'PERMISO ACTIVADO ✅' : 'CONTINUAR'),
+                ),
+              ],
+            ),
     );
   }
 }

@@ -33,10 +33,8 @@ abstract interface class ClienteDriveAppData {
 
 /// Implementación HTTP (API Drive v3). El token lo aporta el inicio de sesión.
 class ClienteDriveAppDataHttp implements ClienteDriveAppData {
-  ClienteDriveAppDataHttp({
-    required this.tokenAcceso,
-    http.Client? cliente,
-  }) : _cliente = cliente ?? http.Client();
+  ClienteDriveAppDataHttp({required this.tokenAcceso, http.Client? cliente})
+      : _cliente = cliente ?? http.Client();
 
   final Future<String> Function() tokenAcceso;
   final http.Client _cliente;
@@ -55,19 +53,27 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
 
   @override
   Future<ArchivoDrive?> buscar(String nombre) async {
-    final q = Uri.encodeQueryComponent("name = '$nombre' and '$_alcanceEspacio' in parents");
+    final q = Uri.encodeQueryComponent(
+      "name = '$nombre' and '$_alcanceEspacio' in parents",
+    );
     final uri = Uri.parse(
-        '$_base/files?spaces=$_alcanceEspacio&q=$q&fields=files(id,name,modifiedTime)&pageSize=10');
-    final r = await _enviar(() async => _cliente.get(uri, headers: await _cabeceras()));
+      '$_base/files?spaces=$_alcanceEspacio&q=$q&fields=files(id,name,modifiedTime)&pageSize=10',
+    );
+    final r = await _enviar(
+      () async => _cliente.get(uri, headers: await _cabeceras()),
+    );
     final j = jsonDecode(r.body);
     if (j is! Map || j['files'] is! List) return null;
-    final archivos = (j['files'] as List).whereType<Map<Object?, Object?>>().toList();
+    final archivos =
+        (j['files'] as List).whereType<Map<Object?, Object?>>().toList();
     if (archivos.isEmpty) return null;
     final f = archivos.first;
     return ArchivoDrive(
       id: f['id']! as String,
       nombre: f['name']! as String,
-      modificado: f['modifiedTime'] is String ? DateTime.tryParse(f['modifiedTime']! as String) : null,
+      modificado: f['modifiedTime'] is String
+          ? DateTime.tryParse(f['modifiedTime']! as String)
+          : null,
     );
   }
 
@@ -84,7 +90,9 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
     });
     final cuerpo = BytesBuilder()
       ..add(utf8.encode('--$frontera\r\n'))
-      ..add(utf8.encode('Content-Type: application/json; charset=UTF-8\r\n\r\n'))
+      ..add(
+        utf8.encode('Content-Type: application/json; charset=UTF-8\r\n\r\n'),
+      )
       ..add(utf8.encode('$meta\r\n'))
       ..add(utf8.encode('--$frontera\r\n'))
       ..add(utf8.encode('Content-Type: application/octet-stream\r\n\r\n'))
@@ -93,35 +101,63 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
     final tipo = 'multipart/related; boundary=$frontera';
     final http.Response r;
     if (idExistente == null) {
-      final uri = Uri.parse('$_subida/files?uploadType=multipart&fields=id,name,modifiedTime');
-      r = await _enviar(() async => _cliente.post(uri, headers: await _cabeceras(tipo: tipo), body: cuerpo.takeBytes()));
+      final uri = Uri.parse(
+        '$_subida/files?uploadType=multipart&fields=id,name,modifiedTime',
+      );
+      r = await _enviar(
+        () async => _cliente.post(
+          uri,
+          headers: await _cabeceras(tipo: tipo),
+          body: cuerpo.takeBytes(),
+        ),
+      );
     } else {
-      final uri = Uri.parse('$_subida/files/$idExistente?uploadType=multipart&fields=id,name,modifiedTime');
-      r = await _enviar(() async => _cliente.patch(uri, headers: await _cabeceras(tipo: tipo), body: cuerpo.takeBytes()));
+      final uri = Uri.parse(
+        '$_subida/files/$idExistente?uploadType=multipart&fields=id,name,modifiedTime',
+      );
+      r = await _enviar(
+        () async => _cliente.patch(
+          uri,
+          headers: await _cabeceras(tipo: tipo),
+          body: cuerpo.takeBytes(),
+        ),
+      );
     }
     final j = jsonDecode(r.body) as Map<String, Object?>;
     return ArchivoDrive(
       id: j['id']! as String,
       nombre: (j['name'] as String?) ?? nombre,
-      modificado: j['modifiedTime'] is String ? DateTime.tryParse(j['modifiedTime']! as String) : null,
+      modificado: j['modifiedTime'] is String
+          ? DateTime.tryParse(j['modifiedTime']! as String)
+          : null,
     );
   }
 
   @override
   Future<Uint8List> descargar(String id) async {
     final uri = Uri.parse('$_base/files/$id?alt=media');
-    final r = await _enviar(() async => _cliente.get(uri, headers: await _cabeceras()));
+    final r = await _enviar(
+      () async => _cliente.get(uri, headers: await _cabeceras()),
+    );
     return r.bodyBytes;
   }
 
-  Future<http.Response> _enviar(Future<http.Response> Function() peticion) async {
+  Future<http.Response> _enviar(
+    Future<http.Response> Function() peticion,
+  ) async {
     try {
       final r = await peticion();
       if (r.statusCode == 401 || r.statusCode == 403) {
-        throw ErrorDrive('Drive rechazó el acceso. Vuelve a conceder el permiso de copia.', codigo: r.statusCode);
+        throw ErrorDrive(
+          'Drive rechazó el acceso. Vuelve a conceder el permiso de copia.',
+          codigo: r.statusCode,
+        );
       }
       if (r.statusCode < 200 || r.statusCode >= 300) {
-        throw ErrorDrive('Drive respondió ${r.statusCode}.', codigo: r.statusCode);
+        throw ErrorDrive(
+          'Drive respondió ${r.statusCode}.',
+          codigo: r.statusCode,
+        );
       }
       return r;
     } on ErrorDrive {
@@ -136,7 +172,8 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
 
 /// Drive en memoria para pruebas (sin red).
 class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
-  final Map<String, ({String nombre, Uint8List bytes, DateTime modificado})> archivos = {};
+  final Map<String, ({String nombre, Uint8List bytes, DateTime modificado})>
+      archivos = {};
   int _n = 0;
   bool fallarSiguiente = false;
   bool sinRed = false;
@@ -156,7 +193,11 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
     _red();
     for (final e in archivos.entries) {
       if (e.value.nombre == nombre) {
-        return ArchivoDrive(id: e.key, nombre: nombre, modificado: e.value.modificado);
+        return ArchivoDrive(
+          id: e.key,
+          nombre: nombre,
+          modificado: e.value.modificado,
+        );
       }
     }
     return null;
@@ -172,7 +213,11 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
     subidas++;
     final id = idExistente ?? 'file_${++_n}';
     final ahora = DateTime.now().toUtc();
-    archivos[id] = (nombre: nombre, bytes: Uint8List.fromList(bytes), modificado: ahora);
+    archivos[id] = (
+      nombre: nombre,
+      bytes: Uint8List.fromList(bytes),
+      modificado: ahora,
+    );
     return ArchivoDrive(id: id, nombre: nombre, modificado: ahora);
   }
 
@@ -181,7 +226,8 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
     _red();
     descargas++;
     final a = archivos[id];
-    if (a == null) throw const ErrorDrive('El archivo de Drive no existe.', codigo: 404);
+    if (a == null)
+      throw const ErrorDrive('El archivo de Drive no existe.', codigo: 404);
     return Uint8List.fromList(a.bytes);
   }
 }

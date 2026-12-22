@@ -11,8 +11,11 @@ import '../../application/copias/servicio_copias.dart';
 /// paralelismo 1) para derivar la clave de la contraseña, y AES-256-GCM,
 /// que además detecta cualquier alteración. Formato JSON autodescriptivo.
 class CifradorCopiasArgon2 implements CifradorCopias {
-  const CifradorCopiasArgon2(
-      {this.memoriaKiB = 19456, this.pasadas = 2, this.enAislado = true});
+  const CifradorCopiasArgon2({
+    this.memoriaKiB = 19456,
+    this.pasadas = 2,
+    this.enAislado = true,
+  });
 
   final int memoriaKiB;
   final int pasadas;
@@ -25,20 +28,30 @@ class CifradorCopiasArgon2 implements CifradorCopias {
   Future<Uint8List> cifrar(List<int> claro, String contrasena) async {
     final r = Random.secure();
     final sal = List<int>.generate(16, (_) => r.nextInt(256));
-    final clave = await _derivar(contrasena, sal, memoriaKiB, pasadas, enAislado);
+    final clave = await _derivar(
+      contrasena,
+      sal,
+      memoriaKiB,
+      pasadas,
+      enAislado,
+    );
     final caja = await _aes.encrypt(claro, secretKey: SecretKey(clave));
-    return Uint8List.fromList(utf8.encode(jsonEncode({
-      'app': 'NUTRIAPP-COPIA',
-      'v': 1,
-      'kdf': 'Argon2id',
-      'memoria_kib': memoriaKiB,
-      'pasadas': pasadas,
-      'paralelismo': 1,
-      'sal': base64Encode(sal),
-      'nonce': base64Encode(caja.nonce),
-      'mac': base64Encode(caja.mac.bytes),
-      'datos': base64Encode(caja.cipherText),
-    })));
+    return Uint8List.fromList(
+      utf8.encode(
+        jsonEncode({
+          'app': 'NUTRIAPP-COPIA',
+          'v': 1,
+          'kdf': 'Argon2id',
+          'memoria_kib': memoriaKiB,
+          'pasadas': pasadas,
+          'paralelismo': 1,
+          'sal': base64Encode(sal),
+          'nonce': base64Encode(caja.nonce),
+          'mac': base64Encode(caja.mac.bytes),
+          'datos': base64Encode(caja.cipherText),
+        }),
+      ),
+    );
   }
 
   @override
@@ -60,12 +73,19 @@ class CifradorCopiasArgon2 implements CifradorCopias {
       throw const CopiaNoValida('Parámetros de cifrado no admitidos.');
     }
     final clave = await _derivar(
-        contrasena, base64Decode(j['sal']! as String), m, t, enAislado);
+      contrasena,
+      base64Decode(j['sal']! as String),
+      m,
+      t,
+      enAislado,
+    );
     try {
       final claro = await _aes.decrypt(
-        SecretBox(base64Decode(j['datos']! as String),
-            nonce: base64Decode(j['nonce']! as String),
-            mac: Mac(base64Decode(j['mac']! as String))),
+        SecretBox(
+          base64Decode(j['datos']! as String),
+          nonce: base64Decode(j['nonce']! as String),
+          mac: Mac(base64Decode(j['mac']! as String)),
+        ),
         secretKey: SecretKey(clave),
       );
       return Uint8List.fromList(claro);
@@ -74,8 +94,13 @@ class CifradorCopiasArgon2 implements CifradorCopias {
     }
   }
 
-  static Future<List<int>> _derivar(String contrasena, List<int> sal,
-          int memoria, int pasadas, bool aislado) =>
+  static Future<List<int>> _derivar(
+    String contrasena,
+    List<int> sal,
+    int memoria,
+    int pasadas,
+    bool aislado,
+  ) =>
       aislado
           ? compute(_derivarAislado, (contrasena, sal, memoria, pasadas))
           : _derivarAislado((contrasena, sal, memoria, pasadas));
@@ -83,7 +108,11 @@ class CifradorCopiasArgon2 implements CifradorCopias {
 
 Future<List<int>> _derivarAislado((String, List<int>, int, int) p) async {
   final kdf = Argon2id(
-      parallelism: 1, memory: p.$3, iterations: p.$4, hashLength: 32);
+    parallelism: 1,
+    memory: p.$3,
+    iterations: p.$4,
+    hashLength: 32,
+  );
   final k = await kdf.deriveKeyFromPassword(password: p.$1, nonce: p.$2);
   return k.extractBytes();
 }

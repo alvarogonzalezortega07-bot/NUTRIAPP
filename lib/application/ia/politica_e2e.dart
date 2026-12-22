@@ -21,6 +21,12 @@ bool arrancarAgenteAlAbrir({
 }) =>
     !esE2eActualizacion(e2e: e2e, e2eModelo: e2eModelo);
 
+/// El E2E de actualización abre la app sin pasar por el alta local.
+bool omitirAccesoLocalEnE2e({
+  bool e2e = const bool.fromEnvironment('NUTRIAPP_E2E'),
+}) =>
+    e2e;
+
 /// Impide que cualquier otra ruta (análisis, reintento) descargue el
 /// modelo real durante el E2E de actualización.
 bool omitirDescargaRealEnE2eActualizacion({

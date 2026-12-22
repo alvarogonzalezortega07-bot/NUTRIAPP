@@ -13,11 +13,15 @@ class RepositorioHidratacionCifrado implements RepositorioHidratacion {
     return {
       for (final e in d.entries)
         if (e.value is Map)
-          e.key: DiaHidratacion.deJson((e.value! as Map<Object?, Object?>).cast<String, Object?>()),
+          e.key: DiaHidratacion.deJson(
+            (e.value! as Map<Object?, Object?>).cast<String, Object?>(),
+          ),
     };
   }
 
   @override
-  Future<void> guardar(Map<String, DiaHidratacion> dias) =>
-      _almacen.guardar(_nombre, {for (final e in dias.entries) e.key: e.value.aJson()});
+  Future<void> guardar(Map<String, DiaHidratacion> dias) => _almacen.guardar(
+        _nombre,
+        {for (final e in dias.entries) e.key: e.value.aJson()},
+      );
 }

@@ -12,7 +12,6 @@ enum ModoPortada {
   /// Pantallas apaisadas: tres columnas (tres carpetas a cada lado y DIETA
   /// ACTUAL con el holograma en el centro), sin desplazamiento.
   horizontal,
-
 }
 
 /// Distribución calculada de la portada para un tamaño de pantalla concreto.
@@ -86,8 +85,16 @@ class DistribucionPortada {
   final double separacion;
 
   /// Carpetas de la columna izquierda y derecha en modo horizontal.
-  static const izquierda = [Carpeta.perfil, Carpeta.suplementacion, Carpeta.compra];
-  static const derecha = [Carpeta.informes, Carpeta.misDietas, Carpeta.evolucion];
+  static const izquierda = [
+    Carpeta.perfil,
+    Carpeta.suplementacion,
+    Carpeta.compra,
+  ];
+  static const derecha = [
+    Carpeta.informes,
+    Carpeta.misDietas,
+    Carpeta.evolucion,
+  ];
 
   /// Calcula la distribución.
   ///
@@ -120,7 +127,13 @@ class DistribucionPortada {
   static const proporcionMarca = 118 / 300;
 
   static DistribucionPortada _vertical(
-      double w, double h, double arriba, double abajo, double x0, double anchoUtil) {
+    double w,
+    double h,
+    double arriba,
+    double abajo,
+    double x0,
+    double anchoUtil,
+  ) {
     final m = _c(anchoUtil * 0.03, 8, 40);
     // Separación única entre todas las carpetas (horizontal y vertical).
     final g = _c(anchoUtil * 0.04, 12, 36);
@@ -134,20 +147,37 @@ class DistribucionPortada {
     // entre los pulsadores; el lema va en su propia línea, legible.
     final mb = _c(anchoUtil * 0.035, 8, 40); // = margenBotones
     final entre = anchoUtil - 2 * (mb + 2.18 * boton + 6);
-    final marcaMax = math.min(math.min(anchoUtil * 0.46, 430.0), util * 0.15 / proporcionMarca);
+    final marcaMax = math.min(
+      math.min(anchoUtil * 0.46, 430.0),
+      util * 0.15 / proporcionMarca,
+    );
 
-    ({double logoAncho, Rect logo, Rect lema, double tamLema, double fin}) cabecera(double ancho) {
+    ({double logoAncho, Rect logo, Rect lema, double tamLema, double fin})
+        cabecera(double ancho) {
       final alto = ancho * proporcionMarca;
       // Si la marca es más ancha que el hueco entre pulsadores, baja hasta
       // que la palabra NUTRIAPP queda bajo ellos (las hojas, estrechas,
       // siguen entre los pulsadores).
       final top = ancho <= entre ? arriba + 2 : yBotones + boton - alto * 0.29;
-      final logo = Rect.fromCenter(center: Offset(xc, top + alto / 2), width: ancho, height: alto);
+      final logo = Rect.fromCenter(
+        center: Offset(xc, top + alto / 2),
+        width: ancho,
+        height: alto,
+      );
       final tam = _c(ancho * 0.052, 11, 17);
       final fila = math.max(yBotones + boton, logo.bottom);
       final lema = Rect.fromCenter(
-          center: Offset(xc, fila + 2 + tam * 0.72), width: math.min(anchoUtil - 2 * m, math.max(ancho, tam * 22)), height: tam * 1.45);
-      return (logoAncho: ancho, logo: logo, lema: lema, tamLema: tam, fin: lema.bottom + g * 0.5);
+        center: Offset(xc, fila + 2 + tam * 0.72),
+        width: math.min(anchoUtil - 2 * m, math.max(ancho, tam * 22)),
+        height: tam * 1.45,
+      );
+      return (
+        logoAncho: ancho,
+        logo: logo,
+        lema: lema,
+        tamLema: tam,
+        fin: lema.bottom + g * 0.5,
+      );
     }
 
     final cab = cabecera(math.max(60.0, math.min(entre, marcaMax)));
@@ -163,7 +193,10 @@ class DistribucionPortada {
     // - debajo, la ÚNICA plataforma de IA.
     ({double disponible, double cw}) espacio(double fin) {
       final disponible = h - abajo - fin - estadoAlto - g * 1.6;
-      return (disponible: disponible, cw: math.min(anchoUtil - 2 * m, disponible * 0.85));
+      return (
+        disponible: disponible,
+        cw: math.min(anchoUtil - 2 * m, disponible * 0.85),
+      );
     }
 
     // La marca ya no crece en pantallas altas: ese alto es para las carpetas.
@@ -183,19 +216,35 @@ class DistribucionPortada {
     // accesibilidad de 48); si hace falta, las carpetas ceden ese espacio.
     const altoPlat = 1390.0 - 1326.0, minPlat = 50.0;
     var sy = math.min(b, s0 * 1.6);
-    if (altoPlat * sy < minPlat) sy = math.min(sy, (disp - minPlat) / (y1d - y0d - altoPlat));
-    final sobra = disp - ((y1d - y0d - altoPlat) * sy + math.max(altoPlat * sy, minPlat));
+    if (altoPlat * sy < minPlat)
+      sy = math.min(sy, (disp - minPlat) / (y1d - y0d - altoPlat));
+    final sobra =
+        disp - ((y1d - y0d - altoPlat) * sy + math.max(altoPlat * sy, minPlat));
     final y1 = cab.fin + g * 0.3 + sobra * 0.5;
     Rect mapa(Rect r) => Rect.fromLTRB(
-        xc + (r.left - xcd) * sx, y1 + (r.top - y0d) * sy, xc + (r.right - xcd) * sx, y1 + (r.bottom - y0d) * sy);
-    final carpetas = {for (final e in disenoPortada.entries) e.key: mapa(e.value)};
+          xc + (r.left - xcd) * sx,
+          y1 + (r.top - y0d) * sy,
+          xc + (r.right - xcd) * sx,
+          y1 + (r.bottom - y0d) * sy,
+        );
+    final carpetas = {
+      for (final e in disenoPortada.entries) e.key: mapa(e.value),
+    };
     final plat = mapa(plataformaPortada);
     final hPlat = math.max(plat.height, minPlat);
     final holograma = Rect.fromCenter(
-        center: Offset(plat.center.dx, plat.top + hPlat / 2), width: math.max(plat.width, hPlat * 2.3), height: hPlat);
+      center: Offset(plat.center.dx, plat.top + hPlat / 2),
+      width: math.max(plat.width, hPlat * 2.3),
+      height: hPlat,
+    );
     final cw = (x1d - x0d) * sx;
     final fin = holograma.bottom;
-    final estado = Rect.fromLTWH(xc - cw * 0.45, fin + g * 0.6, cw * 0.9, estadoAlto);
+    final estado = Rect.fromLTWH(
+      xc - cw * 0.45,
+      fin + g * 0.6,
+      cw * 0.9,
+      estadoAlto,
+    );
     return DistribucionPortada._(
       modo: ModoPortada.vertical,
       alto: math.max(h, estado.bottom + abajo + 4),
@@ -212,13 +261,25 @@ class DistribucionPortada {
   }
 
   static DistribucionPortada _horizontal(
-      double w, double h, double arriba, double abajo, double x0, double anchoUtil) {
+    double w,
+    double h,
+    double arriba,
+    double abajo,
+    double x0,
+    double anchoUtil,
+  ) {
     final util = h - arriba - abajo;
     final m = _c(anchoUtil * 0.025, 10, 48);
     final cabeceraAlto = _c(util * 0.21, 52, 170);
     // Separación amplia, salvo que impida carpetas de al menos 54 dp de alto
     // (móviles en horizontal).
-    final g = math.max(6.0, math.min(_c(util * 0.036, 9, 30), (util - cabeceraAlto - 28 - 3 * 54.5) / 3));
+    final g = math.max(
+      6.0,
+      math.min(
+        _c(util * 0.036, 9, 30),
+        (util - cabeceraAlto - 28 - 3 * 54.5) / 3,
+      ),
+    );
     final boton = _c(cabeceraAlto * 0.62, 48, 64);
     const estadoAlto = 28.0;
 
@@ -228,10 +289,16 @@ class DistribucionPortada {
     final columna = 3 * hs + 2 * g;
     // Laterales lo más cuadradas posible (ancho ≤ 1,6 × alto); DIETA ACTUAL
     // se queda con el ancho restante.
-    final lado = math.min((anchoUtil - 2 * m - anchoUtil * 0.30 - 2 * g) / 2, hs * 1.6);
+    final lado = math.min(
+      (anchoUtil - 2 * m - anchoUtil * 0.30 - 2 * g) / 2,
+      hs * 1.6,
+    );
     // DIETA ACTUAL con la proporción de su carpeta del diseño (ancho ≤ 1,2 ×
     // alto): el marco exacto apenas se estira.
-    final centro = math.min(anchoUtil - 2 * m - 2 * lado - 2 * g, columna * 0.66 * 1.2);
+    final centro = math.min(
+      anchoUtil - 2 * m - 2 * lado - 2 * g,
+      columna * 0.66 * 1.2,
+    );
     final total = 2 * lado + centro + 2 * g;
     final xc = x0 + anchoUtil / 2;
     final izq = xc - total / 2;
@@ -240,22 +307,50 @@ class DistribucionPortada {
     // Todas las carpetas comparten la misma forma vectorial y llenan su celda.
     final dietaAlto = columna * 0.66;
     final carpetas = <Carpeta, Rect>{
-      for (var i = 0; i < 3; i++) izquierda[i]: Rect.fromLTWH(izq, y1 + i * (hs + g), lado, hs),
-      for (var i = 0; i < 3; i++) derecha[i]: Rect.fromLTWH(der - lado, y1 + i * (hs + g), lado, hs),
-      Carpeta.dietaActual: Rect.fromLTWH(xc - centro / 2, y1, centro, dietaAlto),
+      for (var i = 0; i < 3; i++)
+        izquierda[i]: Rect.fromLTWH(izq, y1 + i * (hs + g), lado, hs),
+      for (var i = 0; i < 3; i++)
+        derecha[i]: Rect.fromLTWH(der - lado, y1 + i * (hs + g), lado, hs),
+      Carpeta.dietaActual: Rect.fromLTWH(
+        xc - centro / 2,
+        y1,
+        centro,
+        dietaAlto,
+      ),
     };
-    final holograma = Rect.fromLTRB(xc - centro / 2, y1 + dietaAlto + g * 0.3, xc + centro / 2, y1 + columna);
+    final holograma = Rect.fromLTRB(
+      xc - centro / 2,
+      y1 + dietaAlto + g * 0.3,
+      xc + centro / 2,
+      y1 + columna,
+    );
     final fin = y1 + columna;
-    final estado = Rect.fromLTWH(xc - centro, fin + g * 0.4, centro * 2, estadoAlto);
+    final estado = Rect.fromLTWH(
+      xc - centro,
+      fin + g * 0.4,
+      centro * 2,
+      estadoAlto,
+    );
     // Marca centrada con el lema debajo (la imagen de la marca incluye el
     // lema), del mayor tamaño que cabe en la cabecera entre los pulsadores.
     final tamLema = _c(cabeceraAlto * 0.19, 11, 15);
     final libre = anchoUtil - 2 * (m + 2.18 * boton + 10);
-    final logoAncho = math.max(100.0, math.min(libre, (cabeceraAlto - tamLema * 1.6 - 4) / proporcionMarca));
+    final logoAncho = math.max(
+      100.0,
+      math.min(libre, (cabeceraAlto - tamLema * 1.6 - 4) / proporcionMarca),
+    );
     final logoAlto = logoAncho * proporcionMarca;
-    final logo = Rect.fromLTWH(xc - logoAncho / 2, arriba + 2, logoAncho, logoAlto);
+    final logo = Rect.fromLTWH(
+      xc - logoAncho / 2,
+      arriba + 2,
+      logoAncho,
+      logoAlto,
+    );
     final lema = Rect.fromCenter(
-        center: Offset(xc, logo.bottom + 2 + tamLema * 0.72), width: math.min(libre, tamLema * 21.5), height: tamLema * 1.45);
+      center: Offset(xc, logo.bottom + 2 + tamLema * 0.72),
+      width: math.min(libre, tamLema * 21.5),
+      height: tamLema * 1.45,
+    );
     return DistribucionPortada._(
       modo: ModoPortada.horizontal,
       alto: math.max(h, estado.bottom + abajo + 4),

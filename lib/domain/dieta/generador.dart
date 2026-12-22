@@ -52,9 +52,15 @@ class PoliticaObjetivos {
           const RepartoMacros(
               pctProteina: 35, pctGrasa: 30, pctCarbohidratos: 35),
         Objetivo.ganarMusculo => const RepartoMacros(
-            pctProteina: 30, pctGrasa: 25, pctCarbohidratos: 45),
+            pctProteina: 30,
+            pctGrasa: 25,
+            pctCarbohidratos: 45,
+          ),
         Objetivo.subirPeso || null => const RepartoMacros(
-            pctProteina: 25, pctGrasa: 30, pctCarbohidratos: 45),
+            pctProteina: 25,
+            pctGrasa: 30,
+            pctCarbohidratos: 45,
+          ),
       };
 
   /// Pesos relativos de cada comida. Con 5 comidas se usa el ejemplo del
@@ -144,8 +150,9 @@ class GeneradorDietas {
   static const toleranciaKcalComidaPct = 10.0;
 
   /// Roles culinarios admitidos en cada momento del día.
-  static Set<RolCulinario> rolesDe(TipoComida t) =>
-      {for (final h in _plantillas[t]!) h.rol};
+  static Set<RolCulinario> rolesDe(TipoComida t) => {
+        for (final h in _plantillas[t]!) h.rol,
+      };
 
   /// Intentos de combinación por alternativa; se conserva la de menor
   /// desviación energética (se acepta en cuanto queda dentro de ±5 %).
@@ -157,24 +164,30 @@ class GeneradorDietas {
     final datos = p.datosCorporales;
     if (datos == null) {
       return const Resultado.error([
-        ErrorValidacion('perfil',
-            'Faltan datos esenciales: edad, sexo, altura y peso.'),
+        ErrorValidacion(
+          'perfil',
+          'Faltan datos esenciales: edad, sexo, altura y peso.',
+        ),
       ]);
     }
     final tmb = calc.calcularTmb(datos);
     final valorTmb = tmb.valor;
     if (!tmb.esValido || valorTmb == null) return Resultado.error(tmb.errores);
     final gasto = calc.gastoEnergeticoTotal(valorTmb.kcal, p.actividad);
-    final objetivo =
-        calc.objetivoCalorico(gasto, PoliticaObjetivos.ajustePct(p.objetivo));
+    final objetivo = calc.objetivoCalorico(
+      gasto,
+      PoliticaObjetivos.ajustePct(p.objetivo),
+    );
     // Seguridad: nunca por debajo del metabolismo basal.
     final kcal = math.max(objetivo.valor!, valorTmb.kcal);
-    return Resultado.ok(ParametrosDieta(
-      kcalDia: (kcal / 10).round() * 10,
-      reparto: PoliticaObjetivos.reparto(p.objetivo),
-      numeroComidas: p.numeroComidas,
-      alergenosExcluidos: p.alergenosExcluidos,
-    ));
+    return Resultado.ok(
+      ParametrosDieta(
+        kcalDia: (kcal / 10).round() * 10,
+        reparto: PoliticaObjetivos.reparto(p.objetivo),
+        numeroComidas: p.numeroComidas,
+        alergenosExcluidos: p.alergenosExcluidos,
+      ),
+    );
   }
 
   Resultado<PlanMensual> generar(
@@ -186,13 +199,16 @@ class GeneradorDietas {
   }) {
     if (par.kcalDia < 1000 || par.kcalDia > 5000) {
       return const Resultado.error([
-        ErrorValidacion('kcal',
-            'Objetivo calórico fuera del rango seguro (1.000–5.000 kcal).'),
+        ErrorValidacion(
+          'kcal',
+          'Objetivo calórico fuera del rango seguro (1.000–5.000 kcal).',
+        ),
       ]);
     }
     if (par.reparto.suma != 100) {
-      return const Resultado.error(
-          [ErrorValidacion('reparto', 'Los porcentajes deben sumar 100.')]);
+      return const Resultado.error([
+        ErrorValidacion('reparto', 'Los porcentajes deben sumar 100.'),
+      ]);
     }
     final distribucion = PoliticaObjetivos.distribucion(par.numeroComidas);
     final pesos = distribucion.values.toList();
@@ -211,28 +227,45 @@ class GeneradorDietas {
       final kcalComida = kcalComidas[i++];
       final alternativas = <Alternativa>[];
       for (var k = 0; k < par.alternativas; k++) {
-        final alt =
-            _alternativa(tipo, kcalComida, par, k, semilla, usadosDia[k]);
+        final alt = _alternativa(
+          tipo,
+          kcalComida,
+          par,
+          k,
+          semilla,
+          usadosDia[k],
+        );
         if (alt == null) {
-          avisos.add('${tipo.etiqueta}: no hay alimentos compatibles con las '
-              'exclusiones para la alternativa ${k + 1}.');
+          avisos.add(
+            '${tipo.etiqueta}: no hay alimentos compatibles con las '
+            'exclusiones para la alternativa ${k + 1}.',
+          );
           continue;
         }
         final desv = (alt.totales.kcal - kcalComida) / kcalComida * 100;
         if (desv.abs() > toleranciaKcalComidaPct) {
-          avisos.add('${tipo.etiqueta}, alternativa ${k + 1}: desviación de '
-              '${desv.toStringAsFixed(0)} % respecto al objetivo.');
+          avisos.add(
+            '${tipo.etiqueta}, alternativa ${k + 1}: desviación de '
+            '${desv.toStringAsFixed(0)} % respecto al objetivo.',
+          );
         }
         alternativas.add(alt);
       }
       if (alternativas.isEmpty) {
         return Resultado.error([
-          ErrorValidacion('exclusiones',
-              'No existe una solución viable para ${tipo.etiqueta}: revisa las exclusiones.'),
+          ErrorValidacion(
+            'exclusiones',
+            'No existe una solución viable para ${tipo.etiqueta}: revisa las exclusiones.',
+          ),
         ]);
       }
-      comidas.add(ComidaPlan(
-          tipo: tipo, kcalObjetivo: kcalComida, alternativas: alternativas));
+      comidas.add(
+        ComidaPlan(
+          tipo: tipo,
+          kcalObjetivo: kcalComida,
+          alternativas: alternativas,
+        ),
+      );
     }
     // Verificación independiente: ningún alimento del plan puede contener un
     // alérgeno excluido. Si ocurriera, el plan no se entrega.
@@ -243,29 +276,33 @@ class GeneradorDietas {
           if (a == null ||
               a.alergenos.intersection(par.alergenosExcluidos).isNotEmpty) {
             return Resultado.error([
-              ErrorValidacion('seguridad',
-                  'Validación de alérgenos fallida en ${r.nombre}: plan bloqueado.'),
+              ErrorValidacion(
+                'seguridad',
+                'Validación de alérgenos fallida en ${r.nombre}: plan bloqueado.',
+              ),
             ]);
           }
         }
       }
     }
-    return Resultado.ok(PlanMensual(
-      anio: anio,
-      mes: mes,
-      version: version,
-      creado: ahora,
-      kcalObjetivo: par.kcalDia,
-      pctProteina: par.reparto.pctProteina,
-      pctGrasa: par.reparto.pctGrasa,
-      pctCarbohidratos: par.reparto.pctCarbohidratos,
-      comidas: comidas,
-      avisos: avisos,
-      fuenteDatos: base.fuente,
-      modo: par.personalizacion.isEmpty ? 'autonomo' : 'inteligente',
-      alergenosExcluidos: par.alergenosExcluidos,
-      personalizacion: par.personalizacion,
-    ));
+    return Resultado.ok(
+      PlanMensual(
+        anio: anio,
+        mes: mes,
+        version: version,
+        creado: ahora,
+        kcalObjetivo: par.kcalDia,
+        pctProteina: par.reparto.pctProteina,
+        pctGrasa: par.reparto.pctGrasa,
+        pctCarbohidratos: par.reparto.pctCarbohidratos,
+        comidas: comidas,
+        avisos: avisos,
+        fuenteDatos: base.fuente,
+        modo: par.personalizacion.isEmpty ? 'autonomo' : 'inteligente',
+        alergenosExcluidos: par.alergenosExcluidos,
+        personalizacion: par.personalizacion,
+      ),
+    );
   }
 
   bool _permitido(Alimento a, ParametrosDieta par) =>
@@ -280,11 +317,11 @@ class GeneradorDietas {
       for (final a in this.base.alimentos)
         if (a.roles.contains(rol) && _permitido(a, par)) a,
     ]..sort((x, y) {
-      final xp = par.alimentosPreferidos.contains(x.id);
-      final yp = par.alimentosPreferidos.contains(y.id);
-      if (xp != yp) return xp ? -1 : 1;
-      return x.id.compareTo(y.id);
-    });
+        final xp = par.alimentosPreferidos.contains(x.id);
+        final yp = par.alimentosPreferidos.contains(y.id);
+        if (xp != yp) return xp ? -1 : 1;
+        return x.id.compareTo(y.id);
+      });
     return [
       for (var ronda = 1; ronda <= 3; ronda++)
         for (final a in base)
@@ -292,8 +329,14 @@ class GeneradorDietas {
     ];
   }
 
-  Alternativa? _alternativa(TipoComida tipo, int kcalComida,
-      ParametrosDieta par, int k, int semilla, Set<String> usadosDia) {
+  Alternativa? _alternativa(
+    TipoComida tipo,
+    int kcalComida,
+    ParametrosDieta par,
+    int k,
+    int semilla,
+    Set<String> usadosDia,
+  ) {
     final huecos = _plantillas[tipo]!;
     final escala = math.max(1.0, kcalComida / _kcalReferencia[tipo]!);
     final objetivo = _objetivoMacros(kcalComida, par.reparto);
@@ -308,7 +351,7 @@ class GeneradorDietas {
         final hueco = huecos[h];
         final ciclo = [
           for (final a in ciclos[h])
-            if (!usados.contains(a.id)) a
+            if (!usados.contains(a.id)) a,
         ];
         if (ciclo.isEmpty) {
           if (hueco.minG == 0 || hueco.fijoG != null) continue; // opcional
@@ -337,8 +380,7 @@ class GeneradorDietas {
           continue;
         }
         final min = hueco.minG == 0 ? 0.0 : (a.racionMinG ?? hueco.minG);
-        final max =
-            math.min(hueco.maxG, a.racionMaxG ?? hueco.maxG) * escala;
+        final max = math.min(hueco.maxG, a.racionMaxG ?? hueco.maxG) * escala;
         limites.add((min, math.max(min, max)));
       }
       if (!viable) break;
@@ -355,16 +397,18 @@ class GeneradorDietas {
     if (mejor == null) return null;
     final (_, elegidos, gramos) = mejor;
     usadosDia.addAll(elegidos.map((a) => a.id));
-    return Alternativa(raciones: [
-      for (var j = 0; j < elegidos.length; j++)
-        if (gramos[j] > 0)
-          Racion(
-            alimentoId: elegidos[j].id,
-            nombre: elegidos[j].nombre,
-            gramos: gramos[j],
-            nutrientes: elegidos[j].paraGramos(gramos[j]),
-          ),
-    ]);
+    return Alternativa(
+      raciones: [
+        for (var j = 0; j < elegidos.length; j++)
+          if (gramos[j] > 0)
+            Racion(
+              alimentoId: elegidos[j].id,
+              nombre: elegidos[j].nombre,
+              gramos: gramos[j],
+              nutrientes: elegidos[j].paraGramos(gramos[j]),
+            ),
+      ],
+    );
   }
 
   /// Gramos objetivo de proteína, carbohidratos y grasa de la comida.
@@ -377,8 +421,11 @@ class GeneradorDietas {
   /// Mínimos cuadrados con límites (gradiente proyectado), errores medidos
   /// en kcal para equilibrar los tres macronutrientes, más un término que
   /// fija la energía total. Redondeo final a 5 g (aceite a 1 g).
-  List<double> _optimizar(List<Alimento> alimentos,
-      List<(double, double)> limites, List<double> objetivo) {
+  List<double> _optimizar(
+    List<Alimento> alimentos,
+    List<(double, double)> limites,
+    List<double> objetivo,
+  ) {
     final n = alimentos.length;
     // Filas: proteína, carbohidratos, grasa (en kcal por gramo).
     final a = [
@@ -428,8 +475,11 @@ class GeneradorDietas {
     }
     return [
       for (var j = 0; j < n; j++)
-        _redondear(alimentos[j].id.startsWith('aceite_') ? 1 : 5, x[j],
-            limites[j]),
+        _redondear(
+          alimentos[j].id.startsWith('aceite_') ? 1 : 5,
+          x[j],
+          limites[j],
+        ),
     ];
   }
 

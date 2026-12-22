@@ -66,13 +66,17 @@ class DescargaVerificada implements Descarga {
       } on Object {
         intentos++;
         if (intentos > 12) rethrow;
-        await Future<void>.delayed(Duration(seconds: (2 * intentos).clamp(2, 30)));
+        await Future<void>.delayed(
+          Duration(seconds: (2 * intentos).clamp(2, 30)),
+        );
       }
     }
     final huella = await _calcularHuella(_parte.path);
     if (huella != sha256) {
       await _parte.delete();
-      throw StateError('El modelo descargado no supera la verificación SHA-256.');
+      throw StateError(
+        'El modelo descargado no supera la verificación SHA-256.',
+      );
     }
     if (await destino.exists()) await destino.delete();
     await _parte.rename(destino.path);
@@ -116,7 +120,9 @@ class DescargaVerificada implements Descarga {
       }
       if (r.statusCode != 200 && r.statusCode != 206) {
         await r.drain<void>();
-        throw HttpException('Respuesta ${r.statusCode} del servidor de modelos');
+        throw HttpException(
+          'Respuesta ${r.statusCode} del servidor de modelos',
+        );
       }
       final salida = _parte.openWrite(mode: FileMode.append);
       var ultimo = -1;

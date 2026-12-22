@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'application/suplementacion/servicio_suplementacion.dart';
 import 'application/actualizacion/servicio_actualizacion.dart';
 import 'application/ia/politica_e2e.dart';
+import 'presentation/pantallas/acceso_local.dart';
 import 'composicion.dart';
 import 'domain/dieta/plan.dart';
 import 'domain/perfil/perfil.dart';
@@ -34,11 +35,9 @@ import 'presentation/widgets/fondo_ecosistema.dart';
 import 'presentation/pantallas/avisos.dart';
 
 class NutriApp extends StatelessWidget {
-  const NutriApp(
-      {super.key, required this.dependencias, this.reloj});
+  const NutriApp({super.key, required this.dependencias, this.reloj});
 
   final Dependencias dependencias;
-
 
   /// Permite fijar la fecha en las pruebas. Por defecto, la fecha local.
   final DateTime Function()? reloj;
@@ -63,21 +62,32 @@ class NutriApp extends StatelessWidget {
             return MediaQuery(
               data: MediaQuery.of(context).copyWith(
                 textScaler: TextScaler.linear(escala),
-                disableAnimations: !visual.animaciones || MediaQuery.of(context).disableAnimations,
-                highContrast: visual.altoContraste || MediaQuery.of(context).highContrast,
-                boldText: visual.altoContraste || MediaQuery.of(context).boldText,
+                disableAnimations: !visual.animaciones ||
+                    MediaQuery.of(context).disableAnimations,
+                highContrast:
+                    visual.altoContraste || MediaQuery.of(context).highContrast,
+                boldText:
+                    visual.altoContraste || MediaQuery.of(context).boldText,
               ),
-              child: AmbitoAsistente(servicio: dependencias.asistente, child: child!),
+              child: AmbitoAsistente(
+                servicio: dependencias.asistente,
+                child: child!,
+              ),
             );
           },
         ),
       ),
       home: Arranque(
         gestor: dependencias.gestorClave,
-        app: Armazon(
+        app: PuertaAcceso(
+          acceso: dependencias.accesoLocal,
+          cuenta: dependencias.cuenta,
+          omitir: omitirAccesoLocalEnE2e(),
+          app: Armazon(
             reloj: reloj ?? DateTime.now,
             dependencias: dependencias,
-),
+          ),
+        ),
       ),
     );
   }
@@ -86,11 +96,7 @@ class NutriApp extends StatelessWidget {
 /// Estructura común: barra superior (Inicio y Atrás), contenido de la
 /// carpeta activa y barra inferior. Mantiene el historial de navegación.
 class Armazon extends StatefulWidget {
-  const Armazon(
-      {super.key,
-      required this.reloj,
-      required this.dependencias,
-});
+  const Armazon({super.key, required this.reloj, required this.dependencias});
 
   final DateTime Function() reloj;
   final Dependencias dependencias;
@@ -120,7 +126,10 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     if (a.fase != FaseActualizacion.desactivada) {
       // Cada 15 min (antes 5): al abrir/volver ya se comprueba y Android lo
       // hace cada 30 min en segundo plano; menos consultas de red y batería.
-      _temporizador = Timer.periodic(const Duration(minutes: 15), (_) => a.comprobar());
+      _temporizador = Timer.periodic(
+        const Duration(minutes: 15),
+        (_) => a.comprobar(),
+      );
     }
   }
 
@@ -135,7 +144,9 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   void _reintentarDrive() {
     final red = widget.dependencias.red?.value;
     if (red != null && !red.sinConexion) {
-      unawaited(widget.dependencias.copiaDrive?.alVolverLaRed() ?? Future<void>.value());
+      unawaited(
+        widget.dependencias.copiaDrive?.alVolverLaRed() ?? Future<void>.value(),
+      );
     }
   }
 
@@ -146,14 +157,17 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     await d.ajustes.cargar();
     unawaited(_mantenimiento());
     final s = d.sistema;
-    if (s == null || !mounted || const bool.fromEnvironment('NUTRIAPP_SIN_PREPARACION')) return;
+    if (s == null ||
+        !mounted ||
+        const bool.fromEnvironment('NUTRIAPP_SIN_PREPARACION')) return;
     final ahora = DateTime.now().millisecondsSinceEpoch;
     if (ahora - d.ajustes.preparacionMostrada < 20 * 3600 * 1000) return;
     if (!await PantallaPreparacion.faltaAlgo(s) || !mounted) return;
     await d.ajustes.marcarPreparacionMostrada(ahora);
     if (!mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-        builder: (_) => PantallaPreparacion(sistema: s)));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => PantallaPreparacion(sistema: s)),
+    );
   }
 
   /// Al abrir y al volver a la app: copia diaria (instantánea verificada) si
@@ -165,7 +179,9 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     // Connect en cada vuelta (eran trabajos duplicados al volver).
     final ahora = DateTime.now();
     if (_manteniendo ||
-        (_ultimoMantenimiento != null && ahora.difference(_ultimoMantenimiento!) < const Duration(minutes: 10))) {
+        (_ultimoMantenimiento != null &&
+            ahora.difference(_ultimoMantenimiento!) <
+                const Duration(minutes: 10))) {
       return;
     }
     _manteniendo = true;
@@ -183,7 +199,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   Future<void> _mantenimientoSinLimite() async {
     final d = widget.dependencias;
     try {
-      if (d.ajustes.general.value.copiaDiaria) await d.instantaneas.diariaSiToca();
+      if (d.ajustes.general.value.copiaDiaria)
+        await d.instantaneas.diariaSiToca();
     } on Object {
       // El estado (error y reintento) queda visible en Ajustes → Copia.
     }
@@ -220,9 +237,12 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
       unawaited(a.comprobar());
       unawaited(_mantenimiento());
       unawaited(widget.dependencias.agente?.alVolver() ?? Future<void>.value());
-      unawaited(widget.dependencias.copiaDrive?.alVolverLaRed() ?? Future<void>.value());
+      unawaited(
+        widget.dependencias.copiaDrive?.alVolverLaRed() ?? Future<void>.value(),
+      );
     }
-    if (estado == AppLifecycleState.paused || estado == AppLifecycleState.hidden) {
+    if (estado == AppLifecycleState.paused ||
+        estado == AppLifecycleState.hidden) {
       unawaited(widget.dependencias.clinico.ia.liberarMemoria());
     }
   }
@@ -263,20 +283,22 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   Future<void> _abrirAjustes() async {
     final restaurado = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-          builder: (_) => PantallaAjustes(
-              copias: widget.dependencias.copias,
-              actualizacion: widget.dependencias.actualizacion,
-              ajustes: widget.dependencias.ajustes,
-              clinico: widget.dependencias.clinico,
-              sistema: widget.dependencias.sistema,
-              perfiles: widget.dependencias.perfiles,
-              instantaneas: widget.dependencias.instantaneas,
-              registro: widget.dependencias.registro,
-              avisos: widget.dependencias.avisos,
-              salud: widget.dependencias.salud,
-              cuenta: widget.dependencias.cuenta,
-              copiaDrive: widget.dependencias.copiaDrive,
-              alGestionarCuenta: () => _abrir(Carpeta.perfil))),
+        builder: (_) => PantallaAjustes(
+          copias: widget.dependencias.copias,
+          actualizacion: widget.dependencias.actualizacion,
+          ajustes: widget.dependencias.ajustes,
+          clinico: widget.dependencias.clinico,
+          sistema: widget.dependencias.sistema,
+          perfiles: widget.dependencias.perfiles,
+          instantaneas: widget.dependencias.instantaneas,
+          registro: widget.dependencias.registro,
+          avisos: widget.dependencias.avisos,
+          salud: widget.dependencias.salud,
+          cuenta: widget.dependencias.cuenta,
+          copiaDrive: widget.dependencias.copiaDrive,
+          alGestionarCuenta: () => _abrir(Carpeta.perfil),
+        ),
+      ),
     );
     if (!mounted) return;
     if (restaurado == true) {
@@ -329,50 +351,61 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     switch (_activa) {
       case Carpeta.inicio:
         return PantallaInicio(
-            alAbrir: _abrir,
-            fecha: widget.reloj(),
-            alBuscarAlimentos: _abrirAlimentos,
-            planDelMes: _planInicio ??= widget.dependencias.dietas.planDelMes(widget.reloj()),
-            datosPerfil: _perfilInicio ??= widget.dependencias.perfiles.cargar(),
-            alAjustes: _abrirAjustes,
-            alAvisos: _abrirAvisos,
-            hayAvisos: _hayAvisos,
-            version: versionCorta,
-          );
+          alAbrir: _abrir,
+          fecha: widget.reloj(),
+          alBuscarAlimentos: _abrirAlimentos,
+          planDelMes: _planInicio ??= widget.dependencias.dietas.planDelMes(
+            widget.reloj(),
+          ),
+          datosPerfil: _perfilInicio ??= widget.dependencias.perfiles.cargar(),
+          alAjustes: _abrirAjustes,
+          alAvisos: _abrirAvisos,
+          hayAvisos: _hayAvisos,
+          version: versionCorta,
+        );
       case Carpeta.perfil:
         return PantallaPerfil(
-            repositorio: widget.dependencias.perfiles,
-            informes: widget.dependencias.informes,
-            planVigente: () =>
-                widget.dependencias.dietas.planDelMes(widget.reloj()),
-            clinico: widget.dependencias.clinico,
-            evolucion: widget.dependencias.evolucion,
-            alAbrirEvolucion: () => _abrir(Carpeta.evolucion),
-            alAbrirInformes: () => _abrir(Carpeta.informes),
-            interpretacionImc: widget.dependencias.interpretacionImc,
-            reloj: widget.reloj);
+          repositorio: widget.dependencias.perfiles,
+          informes: widget.dependencias.informes,
+          planVigente: () =>
+              widget.dependencias.dietas.planDelMes(widget.reloj()),
+          clinico: widget.dependencias.clinico,
+          evolucion: widget.dependencias.evolucion,
+          alAbrirEvolucion: () => _abrir(Carpeta.evolucion),
+          alAbrirInformes: () => _abrir(Carpeta.informes),
+          interpretacionImc: widget.dependencias.interpretacionImc,
+          reloj: widget.reloj,
+        );
       case Carpeta.informes:
         return PantallaInformesClinicos(servicio: widget.dependencias.clinico);
       case Carpeta.dietaActual:
         return PantallaDietaActual(
-            servicio: widget.dependencias.dietas,
-            informes: widget.dependencias.informes,
-            hidratacion: widget.dependencias.hidratacion,
-            reloj: widget.reloj);
+          servicio: widget.dependencias.dietas,
+          informes: widget.dependencias.informes,
+          hidratacion: widget.dependencias.hidratacion,
+          reloj: widget.reloj,
+          precargarIa: widget.dependencias.clinico.precargarSinInferencia,
+        );
       case Carpeta.misDietas:
         return PantallaMisDietas(
-            servicio: widget.dependencias.dietas,
-            informes: widget.dependencias.informes);
+          servicio: widget.dependencias.dietas,
+          informes: widget.dependencias.informes,
+        );
       case Carpeta.suplementacion:
         return PantallaSuplementacion(
-            servicio: ServicioSuplementacion(widget.dependencias.dietas),
-            reloj: widget.reloj);
+          servicio: ServicioSuplementacion(widget.dependencias.dietas),
+          reloj: widget.reloj,
+        );
       case Carpeta.evolucion:
         return PantallaEvolucion(
-            servicio: widget.dependencias.evolucion, reloj: widget.reloj);
+          servicio: widget.dependencias.evolucion,
+          reloj: widget.reloj,
+        );
       case Carpeta.compra:
         return PantallaCompra(
-            servicio: widget.dependencias.compra, reloj: widget.reloj);
+          servicio: widget.dependencias.compra,
+          reloj: widget.reloj,
+        );
     }
   }
 
@@ -385,50 +418,63 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
       },
       // Fondo único del ecosistema detrás de todo (barra de estado, contenido
       // y barra inferior): el mismo recurso en la portada y en los interiores.
-      child: Stack(children: [
-        // RepaintBoundary: el fondo no se repinta al cambiar el contenido.
-        Positioned.fill(child: RepaintBoundary(child: FondoEcosistema(interior: _activa != Carpeta.inicio))),
-        Scaffold(
-        backgroundColor: Colors.transparent,
-        // En la portada el contenido continúa bajo la barra inferior.
-        extendBody: _activa == Carpeta.inicio,
-        body: Stack(
-          children: [
-            Column(
+      child: Stack(
+        children: [
+          // RepaintBoundary: el fondo no se repinta al cambiar el contenido.
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: FondoEcosistema(interior: _activa != Carpeta.inicio),
+            ),
+          ),
+          Scaffold(
+            backgroundColor: Colors.transparent,
+            // En la portada el contenido continúa bajo la barra inferior.
+            extendBody: _activa == Carpeta.inicio,
+            body: Stack(
               children: [
-                BarraSuperior(
-                  carpeta: _activa,
-                  alInicio: () => _abrir(Carpeta.inicio),
-                  alAtras: _atras,
-                  alAjustes: _abrirAjustes,
-                  alAvisos: _abrirAvisos,
-                  hayAvisos: _hayAvisos,
-                  insignia: _activa == Carpeta.informes
-                      ? InsigniaIa(servicio: widget.dependencias.clinico)
-                      : null,
-                ),
-                // Sin conexión: aviso discreto en los interiores (la portada
-                // no cambia). Todo sigue funcionando y guardándose en local.
-                if (_activa != Carpeta.inicio && widget.dependencias.red != null)
-                  AvisoSinConexion(red: widget.dependencias.red!),
-                if (_activa != Carpeta.inicio && widget.dependencias.agente != null)
-                  BannerAgenteIa(agente: widget.dependencias.agente!),
-                Expanded(
-                  child: KeyedSubtree(
-                    key: ValueKey('$_activa-$_generacion'),
-                    child: _activa == Carpeta.inicio || _activa == Carpeta.perfil
-                        ? _contenido()
-                        : MarcoApartado(carpeta: _activa, child: _contenido()),
-                  ),
+                Column(
+                  children: [
+                    BarraSuperior(
+                      carpeta: _activa,
+                      alInicio: () => _abrir(Carpeta.inicio),
+                      alAtras: _atras,
+                      alAjustes: _abrirAjustes,
+                      alAvisos: _abrirAvisos,
+                      hayAvisos: _hayAvisos,
+                      insignia: _activa == Carpeta.informes
+                          ? InsigniaIa(servicio: widget.dependencias.clinico)
+                          : null,
+                    ),
+                    // Sin conexión: aviso discreto en los interiores (la portada
+                    // no cambia). Todo sigue funcionando y guardándose en local.
+                    if (_activa != Carpeta.inicio &&
+                        widget.dependencias.red != null)
+                      AvisoSinConexion(red: widget.dependencias.red!),
+                    if (_activa != Carpeta.inicio &&
+                        widget.dependencias.agente != null)
+                      BannerAgenteIa(agente: widget.dependencias.agente!),
+                    Expanded(
+                      child: KeyedSubtree(
+                        key: ValueKey('$_activa-$_generacion'),
+                        child: _activa == Carpeta.inicio ||
+                                _activa == Carpeta.perfil
+                            ? _contenido()
+                            : MarcoApartado(
+                                carpeta: _activa,
+                                child: _contenido(),
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          ],
-        ),
-        bottomNavigationBar:
-            RepaintBoundary(child: BarraInferior(activa: _activa, alSeleccionar: _abrir)),
+            bottomNavigationBar: RepaintBoundary(
+              child: BarraInferior(activa: _activa, alSeleccionar: _abrir),
+            ),
+          ),
+        ],
       ),
-      ]),
     );
   }
 }

@@ -33,7 +33,8 @@ class ServicioDietas {
   /// Dónde se ejecuta el cálculo del plan (≈1 mes de menús). En la app va en
   /// otro isolate para no congelar la interfaz; en las pruebas, en línea.
   final Future<Resultado<PlanMensual>> Function(
-      Resultado<PlanMensual> Function() trabajo)? ejecutor;
+    Resultado<PlanMensual> Function() trabajo,
+  )? ejecutor;
 
   /// Valoración de los informes clínicos analizados por la IA (si los hay).
   Future<PerfilClinico?> Function()? clinico;
@@ -100,7 +101,11 @@ class ServicioDietas {
     final resumen = await evolucion?.call();
     final meds = await mediciones?.call() ?? const <Medicion>[];
     return construirContextoDieta(
-        perfil: perfil, documentos: docs, evolucion: resumen, mediciones: meds);
+      perfil: perfil,
+      documentos: docs,
+      evolucion: resumen,
+      mediciones: meds,
+    );
   }
 
   Future<List<DocumentoClinico>> _documentos() async {
@@ -132,24 +137,27 @@ class ServicioDietas {
     final resumenEvolucion = await evolucion?.call();
     final meds = await mediciones?.call() ?? const <Medicion>[];
     final contexto = construirContextoDieta(
-        perfil: perfil,
-        documentos: docs,
-        evolucion: resumenEvolucion,
-        mediciones: meds);
+      perfil: perfil,
+      documentos: docs,
+      evolucion: resumenEvolucion,
+      mediciones: meds,
+    );
     if (contexto.informesPendientes.isNotEmpty) {
       return Resultado.error([
         ErrorValidacion(
-            'informes',
-            'Hay informes clínicos sin terminar (${contexto.informesPendientes.join(', ')}). '
-                'El análisis debe completarse antes de generar la dieta; no se ignoran en silencio.'),
+          'informes',
+          'Hay informes clínicos sin terminar (${contexto.informesPendientes.join(', ')}). '
+              'El análisis debe completarse antes de generar la dieta; no se ignoran en silencio.',
+        ),
       ]);
     }
     if (contexto.revisionesPendientes.isNotEmpty) {
       return Resultado.error([
         ErrorValidacion(
-            'revision',
-            'Hay datos clínicos pendientes de confirmación. Revísalos en INFORMES antes de generar la dieta. '
-                '${contexto.revisionesPendientes.take(4).join(' · ')}'),
+          'revision',
+          'Hay datos clínicos pendientes de confirmación. Revísalos en INFORMES antes de generar la dieta. '
+              '${contexto.revisionesPendientes.take(4).join(' · ')}',
+        ),
       ]);
     }
     final base = await _obtenerBase();
@@ -163,8 +171,13 @@ class ServicioDietas {
       parametros = aplicarClinica(parametros, pc, base, pesoKg: perfil.pesoKg);
     }
     var modoLocal = false;
-    final preferencias =
-        await _preferencias(perfil, pc, resumenEvolucion, base, contexto);
+    final preferencias = await _preferencias(
+      perfil,
+      pc,
+      resumenEvolucion,
+      base,
+      contexto,
+    );
     if (preferencias.modoLocal) modoLocal = true;
     parametros = ParametrosDieta(
       kcalDia: parametros.kcalDia,
@@ -173,11 +186,11 @@ class ServicioDietas {
       alergenosExcluidos: parametros.alergenosExcluidos,
       alimentosExcluidos: {
         ...parametros.alimentosExcluidos,
-        ...preferencias.excluir
+        ...preferencias.excluir,
       },
       alimentosPreferidos: {
         ...parametros.alimentosPreferidos,
-        ...preferencias.preferir
+        ...preferencias.preferir,
       },
       alternativas: parametros.alternativas,
       personalizacion: [
@@ -189,12 +202,19 @@ class ServicioDietas {
       ],
     );
     final previo = await planDelMes(ahora);
-    final trabajo =
-        _trabajoGenerar(base, parametros, ahora, (previo?.version ?? 0) + 1);
+    final trabajo = _trabajoGenerar(
+      base,
+      parametros,
+      ahora,
+      (previo?.version ?? 0) + 1,
+    );
     final generado = await _ejecutar(trabajo);
-    final validado = aceptarPlanSiValido(generado, base,
-        alergenosExcluidos: parametros.alergenosExcluidos,
-        alimentosExcluidos: parametros.alimentosExcluidos);
+    final validado = aceptarPlanSiValido(
+      generado,
+      base,
+      alergenosExcluidos: parametros.alergenosExcluidos,
+      alimentosExcluidos: parametros.alimentosExcluidos,
+    );
     final plan = validado.valor;
     if (!validado.esValido || plan == null) {
       // El plan anterior permanece intacto.
@@ -240,14 +260,14 @@ class ServicioDietas {
       return (
         preferir: directas.preferir,
         excluir: directas.excluir,
-        modoLocal: false
+        modoLocal: false,
       );
     }
     if (!await lista()) {
       return (
         preferir: directas.preferir,
         excluir: directas.excluir,
-        modoLocal: true
+        modoLocal: true,
       );
     }
     try {
@@ -257,7 +277,7 @@ class ServicioDietas {
         return (
           preferir: directas.preferir,
           excluir: directas.excluir,
-          modoLocal: true
+          modoLocal: true,
         );
       }
       final mapa = json.cast<String, Object?>();
@@ -265,7 +285,7 @@ class ServicioDietas {
         return (
           preferir: directas.preferir,
           excluir: directas.excluir,
-          modoLocal: true
+          modoLocal: true,
         );
       }
       final fuentes = _normalizar(instrucciones.join(' '));
@@ -292,25 +312,25 @@ class ServicioDietas {
         base: base,
         alergenosExcluidos: {
           ...perfil.alergenosExcluidos,
-          ...?clinico?.alergenos
+          ...?clinico?.alergenos,
         },
         exclusionesMotor: directas.excluir,
       );
       final excluir = {
         ..._resolverAlimentos(excluidas, base),
         ...directas.excluir,
-        ...validada.excluirIds
+        ...validada.excluirIds,
       };
       final preferir = {
         ..._resolverAlimentos(preferidas, base),
-        ...validada.preferirIds
+        ...validada.preferirIds,
       }.difference(excluir);
       return (preferir: preferir, excluir: excluir, modoLocal: false);
     } on Object {
       return (
         preferir: directas.preferir,
         excluir: directas.excluir,
-        modoLocal: true
+        modoLocal: true,
       );
     }
   }
@@ -348,7 +368,9 @@ ${instrucciones.map((i) => '- $i').join('\n')}''';
   }
 
   ({Set<String> preferir, Set<String> excluir}) _preferenciasDirectas(
-      List<String> instrucciones, BaseAlimentos base) {
+    List<String> instrucciones,
+    BaseAlimentos base,
+  ) {
     final preferir = <String>{};
     final excluir = <String>{};
     for (final alimento in base.alimentos) {
@@ -369,8 +391,9 @@ ${instrucciones.map((i) => '- $i').join('\n')}''';
         final n = _normalizar(i);
         final palabras = n.split(RegExp(r'[^a-z0-9]+')).map(_raiz).toSet();
         return palabrasNombre.any(palabras.contains) &&
-            RegExp(r'\b(no me gust(?:a|an)|no quiero|no me apetece|no me apetecen|evita|evitar|sin|excluye|excluir)\b')
-                .hasMatch(n);
+            RegExp(
+              r'\b(no me gust(?:a|an)|no quiero|no me apetece|no me apetecen|evita|evitar|sin|excluye|excluir)\b',
+            ).hasMatch(n);
       });
       (excluido ? excluir : preferir).add(alimento.id);
     }
@@ -408,7 +431,8 @@ ${instrucciones.map((i) => '- $i').join('\n')}''';
       : palabra;
 
   Future<Resultado<PlanMensual>> _ejecutar(
-      Resultado<PlanMensual> Function() trabajo) async {
+    Resultado<PlanMensual> Function() trabajo,
+  ) async {
     final ej = ejecutor;
     if (ej == null) return trabajo();
     try {
@@ -421,14 +445,21 @@ ${instrucciones.map((i) => '- $i').join('\n')}''';
   }
 
   Future<SustitucionInteligente> _sustitucion(PlanMensual plan) async =>
-      SustitucionInteligente(await _obtenerBase(), alergenosExcluidos: {
-        ...plan.alergenosExcluidos,
-        ...await restriccionesActivas(),
-      });
+      SustitucionInteligente(
+        await _obtenerBase(),
+        alergenosExcluidos: {
+          ...plan.alergenosExcluidos,
+          ...await restriccionesActivas(),
+        },
+      );
 
   /// Equivalencias para una ración del plan (módulo 05).
   Future<List<PropuestaSustitucion>> sustitutos(
-      PlanMensual plan, int comida, int alternativa, int indice) async {
+    PlanMensual plan,
+    int comida,
+    int alternativa,
+    int indice,
+  ) async {
     final c = plan.comidas[comida];
     return (await _sustitucion(plan))
         .proponer(c.alternativas[alternativa].raciones[indice], c.tipo);
@@ -437,18 +468,21 @@ ${instrucciones.map((i) => '- $i').join('\n')}''';
   /// Guarda una nueva versión del plan con la sustitución. El motor vuelve
   /// a validar los alérgenos (los del plan y los del perfil actual).
   Future<Resultado<PlanMensual>> sustituir(
-      PlanMensual plan,
-      int comida,
-      int alternativa,
-      int indice,
-      PropuestaSustitucion propuesta,
-      DateTime ahora) async {
+    PlanMensual plan,
+    int comida,
+    int alternativa,
+    int indice,
+    PropuestaSustitucion propuesta,
+    DateTime ahora,
+  ) async {
     final s = await _sustitucion(plan);
     final a = s.base.porId(propuesta.alimento.id);
     if (a == null || !s.permitido(a)) {
       return const Resultado.error([
-        ErrorValidacion('seguridad',
-            'La sustitución contiene un alérgeno excluido: no se guarda.'),
+        ErrorValidacion(
+          'seguridad',
+          'La sustitución contiene un alérgeno excluido: no se guarda.',
+        ),
       ]);
     }
     final ultimo = await planDelMes(DateTime(plan.anio, plan.mes));
@@ -472,14 +506,27 @@ ${instrucciones.map((i) => '- $i').join('\n')}''';
   /// Vitaminas y minerales del plan frente a las referencias EFSA.
   Future<List<Cobertura>> coberturaMicros(PlanMensual plan) async {
     final p = await perfiles.cargar();
-    return coberturaPlan(plan, await _obtenerBase(),
-        sexo: p?.sexo, edad: p?.edad);
+    return coberturaPlan(
+      plan,
+      await _obtenerBase(),
+      sexo: p?.sexo,
+      edad: p?.edad,
+    );
   }
 }
 
 /// Cierre sin referencias al servicio (solo datos puros), apto para
 /// ejecutarse en otro isolate.
-Resultado<PlanMensual> Function() _trabajoGenerar(BaseAlimentos base,
-        ParametrosDieta parametros, DateTime ahora, int version) =>
-    () => GeneradorDietas(base).generar(parametros,
-        anio: ahora.year, mes: ahora.month, version: version, ahora: ahora);
+Resultado<PlanMensual> Function() _trabajoGenerar(
+  BaseAlimentos base,
+  ParametrosDieta parametros,
+  DateTime ahora,
+  int version,
+) =>
+    () => GeneradorDietas(base).generar(
+          parametros,
+          anio: ahora.year,
+          mes: ahora.month,
+          version: version,
+          ahora: ahora,
+        );

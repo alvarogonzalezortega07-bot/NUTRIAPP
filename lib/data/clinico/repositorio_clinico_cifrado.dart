@@ -24,20 +24,27 @@ class RepositorioClinicoCifrado implements RepositorioClinico {
     _fila = r.then((_) {}, onError: (_) {});
     return r;
   }
+
   static String _original(String id) => 'clinico_original_$id';
 
-  Future<Map<String, Object?>> _leer() async => await _almacen.leer(_nombre) ?? {};
+  Future<Map<String, Object?>> _leer() async =>
+      await _almacen.leer(_nombre) ?? {};
 
   @override
   Future<List<DocumentoClinico>> listar() async {
     final l = (await _leer())['documentos'] as List<Object?>? ?? const [];
     return [
       for (final e in l)
-        DocumentoClinico.deJson((e! as Map<Object?, Object?>).cast<String, Object?>())
+        DocumentoClinico.deJson(
+          (e! as Map<Object?, Object?>).cast<String, Object?>(),
+        ),
     ]..sort((a, b) => b.subido.compareTo(a.subido));
   }
 
-  Future<void> _escribir(List<DocumentoClinico> docs, Map<String, Object?> previo) =>
+  Future<void> _escribir(
+    List<DocumentoClinico> docs,
+    Map<String, Object?> previo,
+  ) =>
       _almacen.guardar(_nombre, {
         ...previo,
         'documentos': [for (final d in docs) d.aJson()],
@@ -46,16 +53,19 @@ class RepositorioClinicoCifrado implements RepositorioClinico {
   @override
   Future<void> guardar(DocumentoClinico d) => _enFila(() async {
         final previo = await _leer();
-        final docs = (await listar()).where((x) => x.id != d.id).toList()..add(d);
+        final docs = (await listar()).where((x) => x.id != d.id).toList()
+          ..add(d);
         await _escribir(docs, previo);
       });
 
   @override
   Future<void> borrar(String id) => _enFila(() async {
         final previo = await _leer();
-        await _escribir((await listar()).where((x) => x.id != id).toList(), previo);
+        await _escribir(
+            (await listar()).where((x) => x.id != id).toList(), previo);
         await _almacen.borrarBinario(_original(id));
-        await _almacen.eliminarDefinitivamente(_original(id)); // formato anterior
+        await _almacen
+            .eliminarDefinitivamente(_original(id)); // formato anterior
       });
 
   /// El original se guarda como binario cifrado (sin base64 ni JSON), en un
@@ -82,7 +92,8 @@ class RepositorioClinicoCifrado implements RepositorioClinico {
   }
 
   @override
-  Future<void> guardarNarrativa(String texto, DateTime fecha) => _enFila(() async {
+  Future<void> guardarNarrativa(String texto, DateTime fecha) =>
+      _enFila(() async {
         final previo = await _leer();
         await _almacen.guardar(_nombre, {
           ...previo,

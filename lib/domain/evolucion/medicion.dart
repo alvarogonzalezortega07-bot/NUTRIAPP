@@ -56,8 +56,12 @@ class Medicion {
         );
 
   /// IMC de esta medición con su altura (o [alturaActualCm] si no la tiene).
-  EvaluacionImc imc({double? alturaActualCm}) =>
-      evaluarImc(pesoKg: pesoKg, alturaCm: alturaCm ?? alturaActualCm, fecha: fecha, origen: origen);
+  EvaluacionImc imc({double? alturaActualCm}) => evaluarImc(
+        pesoKg: pesoKg,
+        alturaCm: alturaCm ?? alturaActualCm,
+        fecha: fecha,
+        origen: origen,
+      );
 
   String get id => fecha.toIso8601String();
 
@@ -88,13 +92,14 @@ class Medicion {
       );
 
   /// Validación de rangos plausibles (evita errores de tecleo).
-  static List<String> validar(
-      {required double? peso,
-      double? cintura,
-      double? cadera,
-      double? grasa,
-      double? musculo,
-      int? visceral}) {
+  static List<String> validar({
+    required double? peso,
+    double? cintura,
+    double? cadera,
+    double? grasa,
+    double? musculo,
+    int? visceral,
+  }) {
     final e = <String>[];
     if (musculo != null && peso != null && (musculo < 10 || musculo >= peso)) {
       e.add('Masa muscular entre 10 kg y el peso total.');
@@ -183,7 +188,9 @@ class ResumenEvolucion {
     double? ritmo;
     final dias = act.fecha.difference(ini.fecha).inHours / 24;
     if (m.length >= 2 && dias >= 7) {
-      final xs = [for (final x in m) x.fecha.difference(ini.fecha).inHours / 24];
+      final xs = [
+        for (final x in m) x.fecha.difference(ini.fecha).inHours / 24,
+      ];
       final ys = [for (final x in m) x.pesoKg];
       final mx = xs.reduce((a, b) => a + b) / xs.length;
       final my = ys.reduce((a, b) => a + b) / ys.length;
@@ -198,8 +205,10 @@ class ResumenEvolucion {
     // Ritmo de pérdida > 1 % del peso por semana: orientación habitual de
     // pérdida gradual (0,5–1 kg/semana); consultar con un profesional.
     if (ritmo != null && ritmo < 0 && -ritmo > act.pesoKg * 0.01) {
-      avisos.add('Pérdida rápida (más del 1 % del peso por semana): conviene '
-          'revisarla con un profesional.');
+      avisos.add(
+        'Pérdida rápida (más del 1 % del peso por semana): conviene '
+        'revisarla con un profesional.',
+      );
     }
     final h = alturaCm;
     return ResumenEvolucion(
@@ -209,10 +218,14 @@ class ResumenEvolucion {
       cambioPct: (act.pesoKg - ini.pesoKg) / ini.pesoKg * 100,
       ritmoKgSemana: ritmo,
       // IMC actual con la altura vigente del perfil (misma fuente que PERFIL).
-      imc: evaluarImc(pesoKg: act.pesoKg, alturaCm: h ?? act.alturaCm).resultado?.valor,
+      imc: evaluarImc(
+        pesoKg: act.pesoKg,
+        alturaCm: h ?? act.alturaCm,
+      ).resultado?.valor,
       historialImc: [
         for (final x in m)
-          if (x.imc(alturaActualCm: h).resultado case final r?) (x.fecha, r.valor),
+          if (x.imc(alturaActualCm: h).resultado case final r?)
+            (x.fecha, r.valor),
       ],
       cinturaAltura:
           (h == null || act.cinturaCm == null) ? null : act.cinturaCm! / h,

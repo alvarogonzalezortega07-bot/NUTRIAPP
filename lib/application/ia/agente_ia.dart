@@ -118,14 +118,14 @@ class AgenteIa {
             }
           } on Object {
             await refrescar();
-            _programarReintento();
+            await _reintentarSiProcede();
             return;
           }
         }
         info = await ia.info();
         if (!info.modeloEnDispositivo) {
           await refrescar();
-          _programarReintento();
+          await _reintentarSiProcede();
           return;
         }
         await telemetria.medirAsync(EtapaIa.humo, ia.precalentar);
@@ -135,10 +135,23 @@ class AgenteIa {
       });
     } on Object {
       await refrescar();
-      _programarReintento();
+      await _reintentarSiProcede();
     } finally {
       _ciclo = null;
     }
+  }
+
+  Future<void> _reintentarSiProcede() async {
+    final info = await ia.info();
+    final detalle = info.detalle ?? '';
+    // SHA-256 agotado u otro fallo terminal: no reintentar en bucle.
+    if (info.estado == EstadoIa.error &&
+        (detalle.contains('SHA-256') ||
+            detalle.contains('desde Ajustes') ||
+            detalle.contains('no supera'))) {
+      return;
+    }
+    _programarReintento();
   }
 
   void _programarReintento() {
@@ -152,9 +165,11 @@ class AgenteIa {
   Future<EstadoAgente> _calcular() async {
     final info = await ia.info();
     final docs = await clinico.documentos();
-    final pendientes = docs.any((d) =>
-        d.estado != EstadoAnalisis.analizado &&
-        d.estado != EstadoAnalisis.error);
+    final pendientes = docs.any(
+      (d) =>
+          d.estado != EstadoAnalisis.analizado &&
+          d.estado != EstadoAnalisis.error,
+    );
     final movil = red?.value.esMovil == true || info.datosMoviles;
     FaseAgente fase;
     if (info.estado == EstadoIa.noDisponible) {

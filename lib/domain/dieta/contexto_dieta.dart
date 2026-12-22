@@ -55,8 +55,9 @@ class ContextoDieta {
   bool get listoParaGenerar =>
       informesPendientes.isEmpty && revisionesPendientes.isEmpty;
 
-  List<String> get resumen =>
-      [for (final d in datos) '${d.clave}: ${d.valor} (${d.origen})'];
+  List<String> get resumen => [
+        for (final d in datos) '${d.clave}: ${d.valor} (${d.origen})',
+      ];
 }
 
 /// Huella estable del contexto (perfil + informes usables + última medición).
@@ -65,7 +66,12 @@ String huellaContextoDieta({
   required PerfilClinico clinico,
   ResumenEvolucion? evolucion,
   List<Medicion> mediciones = const [],
+  List<DocumentoClinico> documentos = const [],
 }) {
+  final docs = [
+    for (final d in documentos)
+      if (d.estado == EstadoAnalisis.analizado) '${d.id}:${d.nombre}',
+  ]..sort();
   final b = StringBuffer()
     ..write(perfil.aJson())
     ..write('|')
@@ -73,13 +79,15 @@ String huellaContextoDieta({
     ..write('|')
     ..write(clinico.diagnosticos.join(';'))
     ..write('|')
-    ..write(clinico.resultados
-        .map((r) => '${r.analito.clave}:${r.valor}')
-        .join(','))
+    ..write(
+      clinico.resultados.map((r) => '${r.analito.clave}:${r.valor}').join(','),
+    )
     ..write('|')
     ..write(evolucion?.actual.pesoKg)
     ..write('|')
-    ..write(mediciones.length);
+    ..write(mediciones.length)
+    ..write('|')
+    ..write(docs.join(','));
   return b.toString().hashCode.toRadixString(16);
 }
 
@@ -102,35 +110,56 @@ ContextoDieta construirContextoDieta({
   final datos = <DatoConProcedencia>[
     if (perfil.objetivo != null)
       DatoConProcedencia(
-          clave: 'objetivo',
-          valor: perfil.objetivo!.etiqueta,
-          origen: 'perfil'),
+        clave: 'objetivo',
+        valor: perfil.objetivo!.etiqueta,
+        origen: 'perfil',
+      ),
     DatoConProcedencia(
-        clave: 'actividad', valor: perfil.actividad.etiqueta, origen: 'perfil'),
+      clave: 'actividad',
+      valor: perfil.actividad.etiqueta,
+      origen: 'perfil',
+    ),
     DatoConProcedencia(
-        clave: 'deporte',
-        valor: perfil.tipoEntrenamiento?.etiqueta ?? 'no indicado',
-        origen: 'perfil'),
+      clave: 'deporte',
+      valor: perfil.tipoEntrenamiento?.etiqueta ?? 'no indicado',
+      origen: 'perfil',
+    ),
     DatoConProcedencia(
-        clave: 'sesiones',
-        valor: '${perfil.sesionesSemana}/semana',
-        origen: 'perfil'),
+      clave: 'sesiones',
+      valor: '${perfil.sesionesSemana}/semana',
+      origen: 'perfil',
+    ),
     DatoConProcedencia(
-        clave: 'comidas', valor: '${perfil.numeroComidas}', origen: 'perfil'),
+      clave: 'comidas',
+      valor: '${perfil.numeroComidas}',
+      origen: 'perfil',
+    ),
     if (perfil.pesoKg != null)
       DatoConProcedencia(
-          clave: 'peso', valor: '${perfil.pesoKg} kg', origen: 'perfil'),
+        clave: 'peso',
+        valor: '${perfil.pesoKg} kg',
+        origen: 'perfil',
+      ),
     if (perfil.alturaCm != null)
       DatoConProcedencia(
-          clave: 'altura', valor: '${perfil.alturaCm} cm', origen: 'perfil'),
+        clave: 'altura',
+        valor: '${perfil.alturaCm} cm',
+        origen: 'perfil',
+      ),
     for (final a in perfil.alergias)
       DatoConProcedencia(clave: 'alergia', valor: a.etiqueta, origen: 'perfil'),
     for (final a in perfil.intolerancias)
       DatoConProcedencia(
-          clave: 'intolerancia', valor: a.etiqueta, origen: 'perfil'),
+        clave: 'intolerancia',
+        valor: a.etiqueta,
+        origen: 'perfil',
+      ),
     for (final i in perfil.instrucciones)
       DatoConProcedencia(
-          clave: i.tipo.etiqueta, valor: i.texto, origen: 'perfil'),
+        clave: i.tipo.etiqueta,
+        valor: i.texto,
+        origen: 'perfil',
+      ),
     for (final r in clinico.resultados)
       DatoConProcedencia(
         clave: r.analito.clave,
@@ -143,7 +172,10 @@ ContextoDieta construirContextoDieta({
       DatoConProcedencia(clave: 'diagnostico', valor: d, origen: 'informe'),
     for (final a in clinico.alergenos.difference(perfil.alergenosExcluidos))
       DatoConProcedencia(
-          clave: 'alergeno_informe', valor: a.etiqueta, origen: 'informe'),
+        clave: 'alergeno_informe',
+        valor: a.etiqueta,
+        origen: 'informe',
+      ),
     if (evolucion != null)
       DatoConProcedencia(
         clave: 'evolucion',
@@ -161,10 +193,12 @@ ContextoDieta construirContextoDieta({
   return ContextoDieta(
     version: versionContextoDieta,
     huella: huellaContextoDieta(
-        perfil: perfil,
-        clinico: clinico,
-        evolucion: evolucion,
-        mediciones: mediciones),
+      perfil: perfil,
+      clinico: clinico,
+      evolucion: evolucion,
+      mediciones: mediciones,
+      documentos: documentos,
+    ),
     datos: datos,
     informesPendientes: pendientes,
     revisionesPendientes: revisiones,
@@ -246,5 +280,8 @@ ValidacionPropuestaIa validarPropuestaIaDieta({
     preferir.add(a.id);
   }
   return ValidacionPropuestaIa(
-      preferirIds: preferir, excluirIds: excluir, rechazos: rechazos);
+    preferirIds: preferir,
+    excluirIds: excluir,
+    rechazos: rechazos,
+  );
 }

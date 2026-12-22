@@ -11,32 +11,44 @@ void main() {
     expect(estado.detenerInferencia, isFalse);
   });
 
-  test('estado moderado pausa nuevas inferencias y severo detiene la activa', () {
-    const moderado = EstadoTermico(estado: 2, headroom: 0.7);
-    const severo = EstadoTermico(estado: 3, headroom: 0.99);
-    expect(moderado.posponerNuevaInferencia, isTrue);
-    expect(moderado.detenerInferencia, isFalse);
-    expect(severo.detenerInferencia, isTrue);
-  });
+  test(
+    'estado moderado pausa nuevas inferencias y severo detiene la activa',
+    () {
+      const moderado = EstadoTermico(estado: 2, headroom: 0.7);
+      const severo = EstadoTermico(estado: 3, headroom: 0.99);
+      expect(moderado.posponerNuevaInferencia, isTrue);
+      expect(moderado.detenerInferencia, isFalse);
+      expect(severo.detenerInferencia, isTrue);
+    },
+  );
 
-  test('headroom cercano al límite activa pausa aunque el estado no cambie', () {
-    const estado = EstadoTermico(estado: 0, headroom: 0.92);
-    expect(estado.posponerNuevaInferencia, isTrue);
-    expect(estado.detenerInferencia, isFalse);
-  });
+  test(
+    'headroom cercano al límite activa pausa aunque el estado no cambie',
+    () {
+      const estado = EstadoTermico(estado: 0, headroom: 0.92);
+      expect(estado.posponerNuevaInferencia, isTrue);
+      expect(estado.detenerInferencia, isFalse);
+    },
+  );
 
-  test('si el dispositivo no enfría, termina en pausa recuperable tras 30 s', () async {
-    var esperas = 0;
-    final control = ProteccionTermica(
-      leer: () async => const EstadoTermico(estado: 2),
-      esperar: (_) async {
-        esperas++;
-      },
-    );
+  test(
+    'si el dispositivo no enfría, termina en pausa recuperable tras 30 s',
+    () async {
+      var esperas = 0;
+      final control = ProteccionTermica(
+        leer: () async => const EstadoTermico(estado: 2),
+        esperar: (_) async {
+          esperas++;
+        },
+      );
 
-    await expectLater(control.comprobarAntesDeInferir(), throwsA(isA<AnalisisPausadoPorTemperatura>()));
-    expect(esperas, 3);
-  });
+      await expectLater(
+        control.comprobarAntesDeInferir(),
+        throwsA(isA<AnalisisPausadoPorTemperatura>()),
+      );
+      expect(esperas, 3);
+    },
+  );
 
   test('consultas concurrentes comparten una lectura térmica', () async {
     final lectura = Completer<EstadoTermico?>();

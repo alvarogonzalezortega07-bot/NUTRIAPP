@@ -10,9 +10,10 @@ void main() {
   late BuscadorAlimentos buscador;
 
   setUpAll(() {
-    base = BaseCompleta.deJson(jsonDecode(
-            File('assets/alimentos/base_completa.json').readAsStringSync())
-        as Map<String, Object?>);
+    base = BaseCompleta.deJson(
+      jsonDecode(File('assets/alimentos/base_completa.json').readAsStringSync())
+          as Map<String, Object?>,
+    );
     buscador = BuscadorAlimentos(base);
   });
 
@@ -38,15 +39,22 @@ void main() {
   });
 
   test('expresiones de dos palabras: «judía verde»', () {
-    expect(buscador.buscar('judía verde').first.descripcion,
-        'Beans, snap, green, raw');
+    expect(
+      buscador.buscar('judía verde').first.descripcion,
+      'Beans, snap, green, raw',
+    );
   });
 
   test('sin falsos positivos por trozos de palabra', () {
     expect(buscador.buscar('merluza'), isEmpty); // no existe en SR Legacy
-    expect(buscador.buscar('huevo').every((a) =>
-        a.nombreEs != null || a.descripcion.toLowerCase().contains('egg')),
-        isTrue);
+    expect(
+      buscador.buscar('huevo').every(
+            (a) =>
+                a.nombreEs != null ||
+                a.descripcion.toLowerCase().contains('egg'),
+          ),
+      isTrue,
+    );
   });
 
   test('admite búsquedas en inglés', () {

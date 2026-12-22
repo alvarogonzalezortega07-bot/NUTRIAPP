@@ -34,21 +34,60 @@ List<Referencia> referenciasEfsa({Sexo? sexo, int? edad}) {
   final mujer = sexo == Sexo.mujer;
   return [
     const Referencia('fibra_g', 'Fibra', 'g', 25, TipoReferencia.ai),
-    Referencia('vitamina_c_mg', 'Vitamina C', 'mg', mujer ? 95 : 110, TipoReferencia.pri),
-    const Referencia('vitamina_d_ug', 'Vitamina D', 'µg', 15, TipoReferencia.ai),
-    const Referencia('vitamina_b12_ug', 'Vitamina B12', 'µg', 4, TipoReferencia.ai),
-    Referencia('calcio_mg', 'Calcio', 'mg',
-        (edad != null && edad < 25) ? 1000 : 950, TipoReferencia.pri),
-    Referencia('hierro_mg', 'Hierro', 'mg',
-        (mujer && (edad == null || edad < 50)) ? 16 : 11, TipoReferencia.pri),
-    Referencia('magnesio_mg', 'Magnesio', 'mg', mujer ? 300 : 350, TipoReferencia.ai),
+    Referencia(
+      'vitamina_c_mg',
+      'Vitamina C',
+      'mg',
+      mujer ? 95 : 110,
+      TipoReferencia.pri,
+    ),
+    const Referencia(
+      'vitamina_d_ug',
+      'Vitamina D',
+      'µg',
+      15,
+      TipoReferencia.ai,
+    ),
+    const Referencia(
+      'vitamina_b12_ug',
+      'Vitamina B12',
+      'µg',
+      4,
+      TipoReferencia.ai,
+    ),
+    Referencia(
+      'calcio_mg',
+      'Calcio',
+      'mg',
+      (edad != null && edad < 25) ? 1000 : 950,
+      TipoReferencia.pri,
+    ),
+    Referencia(
+      'hierro_mg',
+      'Hierro',
+      'mg',
+      (mujer && (edad == null || edad < 50)) ? 16 : 11,
+      TipoReferencia.pri,
+    ),
+    Referencia(
+      'magnesio_mg',
+      'Magnesio',
+      'mg',
+      mujer ? 300 : 350,
+      TipoReferencia.ai,
+    ),
     const Referencia('potasio_mg', 'Potasio', 'mg', 3500, TipoReferencia.ai),
     const Referencia('sodio_mg', 'Sodio', 'mg', 2000, TipoReferencia.limite),
   ];
 }
 
 class Cobertura {
-  const Cobertura(this.referencia, this.ingesta, this.datosCompletos, this.fuentes);
+  const Cobertura(
+    this.referencia,
+    this.ingesta,
+    this.datosCompletos,
+    this.fuentes,
+  );
 
   final Referencia referencia;
 
@@ -77,9 +116,7 @@ List<Cobertura> coberturaPlan(
   int? edad,
 }) {
   final refs = referenciasEfsa(sexo: sexo, edad: edad);
-  return [
-    for (final r in refs) _cobertura(r, plan, base),
-  ];
+  return [for (final r in refs) _cobertura(r, plan, base)];
 }
 
 Cobertura _cobertura(Referencia r, PlanMensual plan, BaseAlimentos base) {
@@ -112,7 +149,7 @@ Cobertura _cobertura(Referencia r, PlanMensual plan, BaseAlimentos base) {
       if (a.roles.isNotEmpty &&
           a.alergenos.intersection(excluidos).isEmpty &&
           (r.clave == 'fibra_g' ? a.por100g.fibraG : a.micros[r.clave]) != null)
-        a
+        a,
   ];
   double aporte(Alimento a) {
     final v = r.clave == 'fibra_g' ? a.por100g.fibraG! : a.micros[r.clave]!;
@@ -128,6 +165,8 @@ Cobertura _cobertura(Referencia r, PlanMensual plan, BaseAlimentos base) {
     r,
     total,
     completo,
-    r.tipo == TipoReferencia.limite ? const [] : [for (final a in candidatos.take(3)) a.nombre],
+    r.tipo == TipoReferencia.limite
+        ? const []
+        : [for (final a in candidatos.take(3)) a.nombre],
   );
 }

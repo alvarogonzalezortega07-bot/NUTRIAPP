@@ -9,7 +9,8 @@ class SistemaAndroid implements ServicioSistema {
 
   @override
   Future<EstadoSistema> estado() async {
-    final m = await _canal.invokeMapMethod<String, Object?>('estado') ?? const {};
+    final m =
+        await _canal.invokeMapMethod<String, Object?>('estado') ?? const {};
     return EstadoSistema(
       permisoInstalar: m['permisoInstalar'] == true,
       bateriaLibre: m['bateriaLibre'] == true,
@@ -22,5 +23,6 @@ class SistemaAndroid implements ServicioSistema {
   @override
   Future<void> pedirBateria() => _canal.invokeMethod<void>('pedirBateria');
   @override
-  Future<void> abrirInicioAutomatico() => _canal.invokeMethod<void>('inicioAutomatico');
+  Future<void> abrirInicioAutomatico() =>
+      _canal.invokeMethod<void>('inicioAutomatico');
 }

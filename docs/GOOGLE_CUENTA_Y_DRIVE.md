@@ -6,8 +6,12 @@ Database ni Functions del proyecto.
 
 ## Acceso
 
-- **Continuar sin cuenta:** modo local, carpeta `cuentas/local/`. Funciona
+- **Usuario y contraseña (modo local):** carpeta `cuentas/local/`. La
+  credencial se deriva con Argon2id y se guarda en
+  `cuentas/local/credencial_acceso.json` (nunca la contraseña). Funciona
   sin red y sin `google-services.json`.
+- **Continuar sin cuenta** en Ajustes cierra la sesión de Google y vuelve
+  al modo local, sin mezclar carpetas.
 - **Continuar con Google:** Firebase Authentication + Google Sign-In.
   Carpeta `cuentas/google/<uid>/`. Pedir el alcance
   `https://www.googleapis.com/auth/drive.appdata`.
@@ -46,7 +50,8 @@ guarde datos clínicos en claro.
 ## Cola sin red
 
 Si no hay conexión o Drive responde 5xx, la petición queda en
-`drive_cola` de la cuenta Google. Al volver la red se reintenta sola.
+`drive_cola` de la cuenta Google. Al volver la red se reintenta sola,
+como máximo 5 veces; después hay que pulsar «Hacer copia ahora».
 Los datos locales no se pierden.
 
 Si Drive tiene una copia más reciente que la última subida correcta, la

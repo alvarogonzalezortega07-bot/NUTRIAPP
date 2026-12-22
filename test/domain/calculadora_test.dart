@@ -5,9 +5,17 @@ import 'package:nutriapp/domain/motor/modelos.dart';
 void main() {
   const calc = CalculadoraNutricional();
   const hombre = DatosCorporales(
-      pesoKg: 80, alturaCm: 180, edad: 35, sexo: Sexo.hombre);
-  const mujer =
-      DatosCorporales(pesoKg: 60, alturaCm: 165, edad: 30, sexo: Sexo.mujer);
+    pesoKg: 80,
+    alturaCm: 180,
+    edad: 35,
+    sexo: Sexo.hombre,
+  );
+  const mujer = DatosCorporales(
+    pesoKg: 60,
+    alturaCm: 165,
+    edad: 30,
+    sexo: Sexo.mujer,
+  );
 
   group('IMC', () {
     test('80 kg y 180 cm = 24,69', () {
@@ -53,11 +61,12 @@ void main() {
 
     test('sin método: Cunningham si hay masa libre de grasa', () {
       const d = DatosCorporales(
-          pesoKg: 80,
-          alturaCm: 180,
-          edad: 35,
-          sexo: Sexo.hombre,
-          masaLibreGrasaKg: 65);
+        pesoKg: 80,
+        alturaCm: 180,
+        edad: 35,
+        sexo: Sexo.hombre,
+        masaLibreGrasaKg: 65,
+      );
       final r = calc.calcularTmb(d);
       expect(r.valor!.metodo, MetodoTmb.cunningham);
       expect(r.valor!.kcal, closeTo(1930, 1e-9));
@@ -77,7 +86,11 @@ void main() {
 
     test('rechaza menores, pesos y alturas fuera de rango', () {
       const d = DatosCorporales(
-          pesoKg: 20, alturaCm: 250, edad: 15, sexo: Sexo.mujer);
+        pesoKg: 20,
+        alturaCm: 250,
+        edad: 15,
+        sexo: Sexo.mujer,
+      );
       final campos = calc.validar(d).map((e) => e.campo).toSet();
       expect(campos, {'peso', 'altura', 'edad'});
       expect(calc.calcularTmb(d).esValido, isFalse);
@@ -85,19 +98,22 @@ void main() {
 
     test('masa libre de grasa no puede superar el peso', () {
       const d = DatosCorporales(
-          pesoKg: 70,
-          alturaCm: 175,
-          edad: 40,
-          sexo: Sexo.hombre,
-          masaLibreGrasaKg: 75);
+        pesoKg: 70,
+        alturaCm: 175,
+        edad: 40,
+        sexo: Sexo.hombre,
+        masaLibreGrasaKg: 75,
+      );
       expect(calc.validar(d).single.campo, 'masaLibreGrasa');
     });
   });
 
   group('GET y objetivo', () {
     test('GET moderado = TMB × 1,55', () {
-      expect(calc.gastoEnergeticoTotal(1755, NivelActividad.moderado),
-          closeTo(2720.25, 1e-9));
+      expect(
+        calc.gastoEnergeticoTotal(1755, NivelActividad.moderado),
+        closeTo(2720.25, 1e-9),
+      );
     });
 
     test('déficit del 15 %', () {
@@ -114,9 +130,13 @@ void main() {
   group('Macros', () {
     test('ejemplo del documento: 1900 kcal, 35/30/35', () {
       final r = calc.macros(
-          1900,
-          const RepartoMacros(
-              pctProteina: 35, pctGrasa: 30, pctCarbohidratos: 35));
+        1900,
+        const RepartoMacros(
+          pctProteina: 35,
+          pctGrasa: 30,
+          pctCarbohidratos: 35,
+        ),
+      );
       expect(r.valor!.proteinaG, closeTo(166.25, 1e-9));
       expect(r.valor!.grasaG, closeTo(63.333, 0.001));
       expect(r.valor!.carbohidratosG, closeTo(166.25, 1e-9));
@@ -124,17 +144,25 @@ void main() {
 
     test('rechaza repartos que no suman 100', () {
       final r = calc.macros(
-          1900,
-          const RepartoMacros(
-              pctProteina: 40, pctGrasa: 30, pctCarbohidratos: 35));
+        1900,
+        const RepartoMacros(
+          pctProteina: 40,
+          pctGrasa: 30,
+          pctCarbohidratos: 35,
+        ),
+      );
       expect(r.esValido, isFalse);
     });
 
     test('rechaza calorías no positivas', () {
       final r = calc.macros(
-          0,
-          const RepartoMacros(
-              pctProteina: 35, pctGrasa: 30, pctCarbohidratos: 35));
+        0,
+        const RepartoMacros(
+          pctProteina: 35,
+          pctGrasa: 30,
+          pctCarbohidratos: 35,
+        ),
+      );
       expect(r.esValido, isFalse);
     });
   });

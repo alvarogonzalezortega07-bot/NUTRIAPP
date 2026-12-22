@@ -12,7 +12,8 @@ class RepositorioMedicionesMemoria implements RepositorioMediciones {
   @override
   Future<List<Medicion>> listar() async => List.unmodifiable(_m);
   @override
-  Future<void> guardarTodas(List<Medicion> mediciones) async => _m = List.of(mediciones);
+  Future<void> guardarTodas(List<Medicion> mediciones) async =>
+      _m = List.of(mediciones);
 }
 
 /// Casos de uso de EVOLUCIÓN Y PROGRESO.
@@ -22,8 +23,8 @@ class ServicioEvolucion {
   final RepositorioMediciones mediciones;
   final RepositorioPerfil perfiles;
 
-  Future<List<Medicion>> listar() async =>
-      List.of(await mediciones.listar())..sort((a, b) => b.fecha.compareTo(a.fecha));
+  Future<List<Medicion>> listar() async => List.of(await mediciones.listar())
+    ..sort((a, b) => b.fecha.compareTo(a.fecha));
 
   /// Añade una medición; si [actualizarPerfil], el peso pasa al perfil
   /// (y con él a los cálculos, al IMC y a la próxima dieta). Cada medición
@@ -33,7 +34,10 @@ class ServicioEvolucion {
 
   /// Añade varias mediciones con UNA sola escritura cifrada (importaciones de
   /// Health Connect: antes se reescribía el archivo entero por cada pesada).
-  Future<void> anadirVarias(List<Medicion> nuevas, {bool actualizarPerfil = true}) async {
+  Future<void> anadirVarias(
+    List<Medicion> nuevas, {
+    bool actualizarPerfil = true,
+  }) async {
     if (nuevas.isEmpty) return;
     final p = await perfiles.cargar();
     final ids = {for (final m in nuevas) m.id};
@@ -54,13 +58,26 @@ class ServicioEvolucion {
   /// Registra en el historial el peso y la altura guardados desde PERFIL
   /// (fuente única del IMC). No duplica: si ya hay una medición de hoy con
   /// el mismo peso y la misma altura, no hace nada.
-  Future<void> registrarDesdePerfil({required double pesoKg, double? alturaCm, required DateTime fecha}) async {
+  Future<void> registrarDesdePerfil({
+    required double pesoKg,
+    double? alturaCm,
+    required DateTime fecha,
+  }) async {
     final lista = await mediciones.listar();
-    final ultima = lista.isEmpty ? null : lista.reduce((a, b) => a.fecha.isAfter(b.fecha) ? a : b);
-    if (ultima != null && ultima.pesoKg == pesoKg && (ultima.alturaCm ?? alturaCm) == alturaCm) return;
+    final ultima = lista.isEmpty
+        ? null
+        : lista.reduce((a, b) => a.fecha.isAfter(b.fecha) ? a : b);
+    if (ultima != null &&
+        ultima.pesoKg == pesoKg &&
+        (ultima.alturaCm ?? alturaCm) == alturaCm) return;
     await mediciones.guardarTodas([
       ...lista,
-      Medicion(fecha: fecha, pesoKg: pesoKg, alturaCm: alturaCm, origen: 'perfil'),
+      Medicion(
+        fecha: fecha,
+        pesoKg: pesoKg,
+        alturaCm: alturaCm,
+        origen: 'perfil',
+      ),
     ]);
   }
 
@@ -79,14 +96,19 @@ class ServicioEvolucion {
     final eraUltima = lista.every((x) => !x.fecha.isAfter(borrada.fecha));
     final p = await perfiles.cargar();
     if (eraUltima && p != null && p.pesoKg == borrada.pesoKg) {
-      final nueva = restantes.reduce((a, b) => a.fecha.isAfter(b.fecha) ? a : b);
+      final nueva = restantes.reduce(
+        (a, b) => a.fecha.isAfter(b.fecha) ? a : b,
+      );
       await perfiles.guardar(p.copiar(pesoKg: () => nueva.pesoKg));
     }
   }
 
   Future<(ResumenEvolucion?, Sexo?)> resumen() async {
     final p = await perfiles.cargar();
-    final r = ResumenEvolucion.de(await mediciones.listar(), alturaCm: p?.alturaCm);
+    final r = ResumenEvolucion.de(
+      await mediciones.listar(),
+      alturaCm: p?.alturaCm,
+    );
     return (r, p?.sexo);
   }
 }

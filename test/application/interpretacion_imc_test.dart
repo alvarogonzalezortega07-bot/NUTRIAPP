@@ -21,7 +21,8 @@ class _Ia implements MotorAnalisis {
   bool lista = true;
   final List<String> instrucciones = [];
   @override
-  Future<InfoIa> info() async => InfoIa(lista ? EstadoIa.lista : EstadoIa.noInstalada);
+  Future<InfoIa> info() async =>
+      InfoIa(lista ? EstadoIa.lista : EstadoIa.noInstalada);
   @override
   Stream<int> instalar() => const Stream.empty();
   @override
@@ -44,12 +45,24 @@ class _Ia implements MotorAnalisis {
 }
 
 final _doc = DocumentoClinico(
-    id: 'd1', nombre: 'analitica.pdf', subido: DateTime(2026, 11, 1), paginas: 2,
-    estado: EstadoAnalisis.analizado, paginasAnalizadas: 2);
+  id: 'd1',
+  nombre: 'analitica.pdf',
+  subido: DateTime(2026, 11, 1),
+  paginas: 2,
+  estado: EstadoAnalisis.analizado,
+  paginasAnalizadas: 2,
+);
 
 PerfilClinico _clinico() => const PerfilClinico(
-    documentos: [], resultados: [], diagnosticos: [], medicaciones: [], alergenos: {},
-    ajustes: {}, recomendaciones: [], sinIdentificar: []);
+      documentos: [],
+      resultados: [],
+      diagnosticos: [],
+      medicaciones: [],
+      alergenos: {},
+      ajustes: {},
+      recomendaciones: [],
+      sinIdentificar: [],
+    );
 
 void main() {
   late RepositorioPerfilMemoria perfiles;
@@ -67,9 +80,15 @@ void main() {
           final c = _clinico();
           return conDocs
               ? PerfilClinico(
-                  documentos: [_doc], resultados: c.resultados, diagnosticos: c.diagnosticos,
-                  medicaciones: c.medicaciones, alergenos: c.alergenos, ajustes: c.ajustes,
-                  recomendaciones: c.recomendaciones, sinIdentificar: c.sinIdentificar)
+                  documentos: [_doc],
+                  resultados: c.resultados,
+                  diagnosticos: c.diagnosticos,
+                  medicaciones: c.medicaciones,
+                  alergenos: c.alergenos,
+                  ajustes: c.ajustes,
+                  recomendaciones: c.recomendaciones,
+                  sinIdentificar: c.sinIdentificar,
+                )
               : c;
         },
         planVigente: () async => plan,
@@ -78,10 +97,17 @@ void main() {
 
   setUp(() async {
     perfiles = RepositorioPerfilMemoria(perfilCompletoPrueba); // 80 kg, 180 cm
-    evo = ServicioEvolucion(mediciones: RepositorioMedicionesMemoria(), perfiles: perfiles);
+    evo = ServicioEvolucion(
+      mediciones: RepositorioMedicionesMemoria(),
+      perfiles: perfiles,
+    );
     ia = _Ia(['Tu IMC es 24,7 (normopeso). Revísalo con un profesional.']);
     conDocs = true;
-    plan = (await servicioDietasPrueba(perfiles, RepositorioPlanesMemoria()).generar(noviembre2026())).valor!;
+    plan = (await servicioDietasPrueba(
+      perfiles,
+      RepositorioPlanesMemoria(),
+    ).generar(noviembre2026()))
+        .valor!;
   });
 
   test('Gemma recibe el IMC del motor y no puede cambiarlo', () async {
@@ -95,16 +121,21 @@ void main() {
     expect(i.fecha, DateTime(2026, 12, 5, 10));
   });
 
-  test('un texto con otro IMC se descarta (reintento estricto y sin guardar)', () async {
-    ia = _Ia(['Tu IMC es 31,2: obesidad.']);
-    final s = servicio();
-    expect(await s.analizar(), isNull);
-    expect(ia.instrucciones.length, 2);
-    expect(ia.instrucciones.last, contains('escribe exactamente 24,7'));
-    expect((await s.estado()).interpretacion, isNull);
-  });
+  test(
+    'un texto con otro IMC se descarta (reintento estricto y sin guardar)',
+    () async {
+      ia = _Ia(['Tu IMC es 31,2: obesidad.']);
+      final s = servicio();
+      expect(await s.analizar(), isNull);
+      expect(ia.instrucciones.length, 2);
+      expect(ia.instrucciones.last, contains('escribe exactamente 24,7'));
+      expect((await s.estado()).interpretacion, isNull);
+    },
+  );
 
-  test('si cambia el peso, el análisis queda desactualizado (el IMC se recalcula al momento)', () async {
+  test(
+      'si cambia el peso, el análisis queda desactualizado (el IMC se recalcula al momento)',
+      () async {
     final s = servicio();
     await s.analizar();
     expect((await s.estado()).actualizada, isTrue);
@@ -115,16 +146,25 @@ void main() {
     expect(e.imc.resultado!.valor, closeTo(24.074074074, 1e-9));
   });
 
-  test('requisitos: sin informes o sin IA no se analiza, pero el IMC se calcula', () async {
-    conDocs = false;
-    ia.lista = false;
-    final s = servicio();
-    final e = await s.estado();
-    expect(e.imc.calculado, isTrue);
-    expect(e.faltan, containsAll([RequisitoInterpretacion.documentos, RequisitoInterpretacion.ia]));
-    expect(await s.analizar(), isNull);
-    expect(ia.instrucciones, isEmpty);
-  });
+  test(
+    'requisitos: sin informes o sin IA no se analiza, pero el IMC se calcula',
+    () async {
+      conDocs = false;
+      ia.lista = false;
+      final s = servicio();
+      final e = await s.estado();
+      expect(e.imc.calculado, isTrue);
+      expect(
+        e.faltan,
+        containsAll([
+          RequisitoInterpretacion.documentos,
+          RequisitoInterpretacion.ia,
+        ]),
+      );
+      expect(await s.analizar(), isNull);
+      expect(ia.instrucciones, isEmpty);
+    },
+  );
 
   test('dos peticiones simultáneas: una sola inferencia', () async {
     final s = servicio();
@@ -140,16 +180,24 @@ void main() {
     expect(respetaImc('Sin cifras', 24.6913), isTrue);
   });
 
-  test('el plan mensual se calcula en otro isolate con el mismo resultado', () async {
-    final enLinea = (await servicioDietasPrueba(perfiles, RepositorioPlanesMemoria()).generar(noviembre2026())).valor!;
-    final aislado = ServicioDietas(
+  test(
+    'el plan mensual se calcula en otro isolate con el mismo resultado',
+    () async {
+      final enLinea = (await servicioDietasPrueba(
+        perfiles,
+        RepositorioPlanesMemoria(),
+      ).generar(noviembre2026()))
+          .valor!;
+      final aislado = ServicioDietas(
         perfiles: perfiles,
         planes: RepositorioPlanesMemoria(),
         cargarBase: () async => basePrueba,
-        ejecutor: (t) => Isolate.run(t));
-    final r = await aislado.generar(noviembre2026());
-    expect(r.esValido, isTrue);
-    expect(r.valor!.comidas.length, enLinea.comidas.length);
-    expect(r.valor!.kcalObjetivo, enLinea.kcalObjetivo);
-  });
+        ejecutor: (t) => Isolate.run(t),
+      );
+      final r = await aislado.generar(noviembre2026());
+      expect(r.esValido, isTrue);
+      expect(r.valor!.comidas.length, enLinea.comidas.length);
+      expect(r.valor!.kcalObjetivo, enLinea.kcalObjetivo);
+    },
+  );
 }

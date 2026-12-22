@@ -33,8 +33,11 @@ abstract interface class GestorClave {
 }
 
 class GestorClaveMemoria implements GestorClave {
-  GestorClaveMemoria(
-      {this.estadoInicial = EstadoClave.lista, this.contrasena, this.automatica = true});
+  GestorClaveMemoria({
+    this.estadoInicial = EstadoClave.lista,
+    this.contrasena,
+    this.automatica = true,
+  });
 
   EstadoClave estadoInicial;
   String? contrasena;

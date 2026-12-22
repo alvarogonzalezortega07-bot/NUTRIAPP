@@ -119,12 +119,19 @@ final Map<IconData, Tono> _tonos = {
 };
 
 /// Tono de un icono según lo que representa (azul por defecto).
-Tono tonoDe(IconData icono) => _tonos[icono] ?? (const Color(0xFF2A78E4), const Color(0xFF0A2F73));
+Tono tonoDe(IconData icono) =>
+    _tonos[icono] ?? (const Color(0xFF2A78E4), const Color(0xFF0A2F73));
 
 /// Icono principal en placa de color con relieve (cabeceras de panel,
 /// pestañas y accesos).
 class IconoColor extends StatelessWidget {
-  const IconoColor(this.icono, {super.key, this.tam = 32, this.etiqueta, this.tono});
+  const IconoColor(
+    this.icono, {
+    super.key,
+    this.tam = 32,
+    this.etiqueta,
+    this.tono,
+  });
 
   final IconData icono;
   final double tam;
@@ -146,40 +153,68 @@ class IconoColor extends StatelessWidget {
             end: Alignment.bottomRight,
             colors: [claro, Color.lerp(claro, oscuro, 0.55)!, oscuro],
           ),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.85), width: tam >= 30 ? 1.3 : 1),
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.85),
+            width: tam >= 30 ? 1.3 : 1,
+          ),
           boxShadow: [
-            BoxShadow(color: claro.withValues(alpha: 0.55), blurRadius: tam * 0.28),
-            BoxShadow(color: const Color(0x55031522), blurRadius: tam * 0.12, offset: Offset(0, tam * 0.06)),
+            BoxShadow(
+              color: claro.withValues(alpha: 0.55),
+              blurRadius: tam * 0.28,
+            ),
+            BoxShadow(
+              color: const Color(0x55031522),
+              blurRadius: tam * 0.12,
+              offset: Offset(0, tam * 0.06),
+            ),
           ],
         ),
-        child: Stack(children: [
-          // Brillo superior (relieve de cristal).
-          Positioned(
-            left: tam * 0.08,
-            right: tam * 0.08,
-            top: tam * 0.05,
-            height: tam * 0.42,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(tam * 0.26), bottom: Radius.circular(tam * 0.5)),
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.white.withValues(alpha: 0.55), Colors.white.withValues(alpha: 0)],
+        child: Stack(
+          children: [
+            // Brillo superior (relieve de cristal).
+            Positioned(
+              left: tam * 0.08,
+              right: tam * 0.08,
+              top: tam * 0.05,
+              height: tam * 0.42,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(tam * 0.26),
+                    bottom: Radius.circular(tam * 0.5),
+                  ),
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.white.withValues(alpha: 0.55),
+                      Colors.white.withValues(alpha: 0),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          Center(
-            child: Icon(icono,
+            Center(
+              child: Icon(
+                icono,
                 size: tam * 0.58,
                 color: Colors.white,
-                shadows: [Shadow(color: oscuro.withValues(alpha: 0.9), blurRadius: tam * 0.08, offset: Offset(0, tam * 0.03))]),
-          ),
-        ]),
+                shadows: [
+                  Shadow(
+                    color: oscuro.withValues(alpha: 0.9),
+                    blurRadius: tam * 0.08,
+                    offset: Offset(0, tam * 0.03),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
-    return etiqueta == null ? ExcludeSemantics(child: placa) : Semantics(label: etiqueta, image: true, child: placa);
+    return etiqueta == null
+        ? ExcludeSemantics(child: placa)
+        : Semantics(label: etiqueta, image: true, child: placa);
   }
 }
 

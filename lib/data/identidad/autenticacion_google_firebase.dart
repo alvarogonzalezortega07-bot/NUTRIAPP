@@ -7,10 +7,8 @@ import 'arranque_firebase.dart';
 /// Firebase Authentication + Google Sign-In. Solo identidad: ningún dato
 /// personal se escribe en el proyecto Firebase (plan Spark).
 class AutenticacionGoogleFirebase implements AutenticacionGoogle {
-  AutenticacionGoogleFirebase({
-    FirebaseAuth? auth,
-    GoogleSignIn? google,
-  })  : _auth = auth ?? FirebaseAuth.instance,
+  AutenticacionGoogleFirebase({FirebaseAuth? auth, GoogleSignIn? google})
+      : _auth = auth ?? FirebaseAuth.instance,
         _google = google ?? GoogleSignIn.instance;
 
   final FirebaseAuth _auth;
@@ -27,14 +25,12 @@ class AutenticacionGoogleFirebase implements AutenticacionGoogle {
     _iniciadoGoogle = true;
   }
 
-  UsuarioGoogle _deFirebase(User u) => UsuarioGoogle(
-        uid: u.uid,
-        correo: u.email,
-        nombre: u.displayName,
-      );
+  UsuarioGoogle _deFirebase(User u) =>
+      UsuarioGoogle(uid: u.uid, correo: u.email, nombre: u.displayName);
 
   @override
-  Future<bool> disponible() async => ArranqueFirebase.listo || await ArranqueFirebase.iniciar();
+  Future<bool> disponible() async =>
+      ArranqueFirebase.listo || await ArranqueFirebase.iniciar();
 
   @override
   Future<UsuarioGoogle?> sesionActual() async {
@@ -46,7 +42,9 @@ class AutenticacionGoogleFirebase implements AutenticacionGoogle {
   @override
   Future<UsuarioGoogle> entrar() async {
     if (!await disponible()) {
-      throw StateError('El acceso con Google no está configurado en esta instalación.');
+      throw StateError(
+        'El acceso con Google no está configurado en esta instalación.',
+      );
     }
     await _asegurarGoogle();
     final cuenta = await _google.authenticate();
@@ -80,7 +78,9 @@ class AutenticacionGoogleFirebase implements AutenticacionGoogle {
     _cuentaGoogle = cuenta;
     final idToken = cuenta.authentication.idToken;
     if (idToken == null) return null;
-    final resultado = await _auth.signInWithCredential(GoogleAuthProvider.credential(idToken: idToken));
+    final resultado = await _auth.signInWithCredential(
+      GoogleAuthProvider.credential(idToken: idToken),
+    );
     final u = resultado.user;
     return u == null ? null : _deFirebase(u);
   }
@@ -111,7 +111,9 @@ class AutenticacionGoogleFirebase implements AutenticacionGoogle {
   Future<bool> tieneAlcanceDrive() async {
     try {
       final c = await _cuenta();
-      final auth = await c.authorizationClient.authorizationForScopes(_alcances);
+      final auth = await c.authorizationClient.authorizationForScopes(
+        _alcances,
+      );
       return auth != null;
     } on Object {
       return false;

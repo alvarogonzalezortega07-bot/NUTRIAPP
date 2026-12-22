@@ -27,11 +27,13 @@ void main() {
 
   test('sin ritmo con menos de 7 días; aviso de pérdida rápida', () {
     expect(
-        ResumenEvolucion.de([
-          Medicion(fecha: d0, pesoKg: 80),
-          Medicion(fecha: d0.add(const Duration(days: 3)), pesoKg: 79),
-        ])!.ritmoKgSemana,
-        isNull);
+      ResumenEvolucion.de([
+        Medicion(fecha: d0, pesoKg: 80),
+        Medicion(fecha: d0.add(const Duration(days: 3)), pesoKg: 79),
+      ])!
+          .ritmoKgSemana,
+      isNull,
+    );
     // −2 kg en 7 días: 2 > 1 % de 78 = 0,78 kg/semana.
     final r = ResumenEvolucion.de([
       Medicion(fecha: d0, pesoKg: 80),
@@ -48,9 +50,9 @@ void main() {
     expect(riesgoCinturaCadera(0.89, Sexo.hombre), Riesgo.saludable);
     expect(riesgoCinturaCadera(0.90, Sexo.hombre), Riesgo.alto);
     expect(riesgoCinturaCadera(0.85, Sexo.mujer), Riesgo.alto);
-    final r = ResumenEvolucion.de(
-        [Medicion(fecha: d0, pesoKg: 80, cinturaCm: 90, caderaCm: 100)],
-        alturaCm: 180)!;
+    final r = ResumenEvolucion.de([
+      Medicion(fecha: d0, pesoKg: 80, cinturaCm: 90, caderaCm: 100),
+    ], alturaCm: 180)!;
     expect(r.cinturaAltura, closeTo(0.5, 1e-9)); // 90 / 180
     expect(r.cinturaCadera, closeTo(0.9, 1e-9)); // 90 / 100
   });
@@ -59,20 +61,30 @@ void main() {
     expect(Medicion.validar(peso: null), isNotEmpty);
     expect(Medicion.validar(peso: 800), isNotEmpty);
     expect(Medicion.validar(peso: 80, cintura: 20), isNotEmpty);
-    expect(Medicion.validar(peso: 80, cintura: 90, cadera: 100, grasa: 18), isEmpty);
+    expect(
+      Medicion.validar(peso: 80, cintura: 90, cadera: 100, grasa: 18),
+      isEmpty,
+    );
   });
 
-  test('servicio: añadir actualiza el peso del perfil y se puede borrar', () async {
-    final perfiles = RepositorioPerfilMemoria(perfilCompletoPrueba);
-    final s = ServicioEvolucion(
-        mediciones: RepositorioMedicionesMemoria(), perfiles: perfiles);
-    await s.anadir(Medicion(fecha: d0, pesoKg: 79.4));
-    expect((await perfiles.cargar())!.pesoKg, 79.4);
-    await s.anadir(Medicion(fecha: d0.subtract(const Duration(days: 5)), pesoKg: 81));
-    // Una medición anterior no cambia el peso actual del perfil.
-    expect((await perfiles.cargar())!.pesoKg, 79.4);
-    expect((await s.listar()).first.pesoKg, 79.4);
-    await s.borrar((await s.listar()).first.id);
-    expect((await s.listar()).single.pesoKg, 81);
-  });
+  test(
+    'servicio: añadir actualiza el peso del perfil y se puede borrar',
+    () async {
+      final perfiles = RepositorioPerfilMemoria(perfilCompletoPrueba);
+      final s = ServicioEvolucion(
+        mediciones: RepositorioMedicionesMemoria(),
+        perfiles: perfiles,
+      );
+      await s.anadir(Medicion(fecha: d0, pesoKg: 79.4));
+      expect((await perfiles.cargar())!.pesoKg, 79.4);
+      await s.anadir(
+        Medicion(fecha: d0.subtract(const Duration(days: 5)), pesoKg: 81),
+      );
+      // Una medición anterior no cambia el peso actual del perfil.
+      expect((await perfiles.cargar())!.pesoKg, 79.4);
+      expect((await s.listar()).first.pesoKg, 79.4);
+      await s.borrar((await s.listar()).first.id);
+      expect((await s.listar()).single.pesoKg, 81);
+    },
+  );
 }

@@ -13,11 +13,8 @@ class SesionCuenta {
         correo = null,
         nombre = null;
 
-  const SesionCuenta.google({
-    required this.uid,
-    this.correo,
-    this.nombre,
-  }) : metodo = MetodoAcceso.google;
+  const SesionCuenta.google({required this.uid, this.correo, this.nombre})
+      : metodo = MetodoAcceso.google;
 
   final MetodoAcceso metodo;
   final String? uid;

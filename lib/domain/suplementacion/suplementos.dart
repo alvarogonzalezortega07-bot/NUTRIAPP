@@ -56,7 +56,8 @@ const fichasSuplementos = <FichaSuplemento>[
       'Si tomas anticoagulantes o vas a operarte, consúltalo con tu médico.',
       'Con alergia al pescado, elige omega 3 de algas.',
     ],
-    fuente: 'EFSA (2010, 2012): valores de referencia y nivel máximo de EPA/DHA.',
+    fuente:
+        'EFSA (2010, 2012): valores de referencia y nivel máximo de EPA/DHA.',
   ),
   FichaSuplemento(
     id: 'vitamina_d',
@@ -83,7 +84,8 @@ const fichasSuplementos = <FichaSuplemento>[
           'perjudicial.',
       'El calcio y el café reducen su absorción; la vitamina C la favorece.',
     ],
-    fuente: 'EFSA (2015, 2024): valores de referencia y nivel seguro de hierro.',
+    fuente:
+        'EFSA (2015, 2024): valores de referencia y nivel seguro de hierro.',
   ),
   FichaSuplemento(
     id: 'vitamina_b12',
@@ -133,7 +135,13 @@ enum EstadoSuplemento {
 }
 
 class Evaluacion {
-  const Evaluacion(this.ficha, this.estado, this.motivo, {this.dato, this.nivel});
+  const Evaluacion(
+    this.ficha,
+    this.estado,
+    this.motivo, {
+    this.dato,
+    this.nivel,
+  });
   final FichaSuplemento ficha;
   final EstadoSuplemento estado;
   final String motivo;
@@ -159,15 +167,31 @@ List<Evaluacion> evaluarSuplementos(
 }) {
   ResultadoEvaluado? lab(String clave) =>
       clinico?.resultados.where((r) => r.analito.clave == clave).firstOrNull;
-  String n(double v) => v.toStringAsFixed(v >= 100 ? 0 : 1).replaceAll('.', ',');
+  String n(double v) =>
+      v.toStringAsFixed(v >= 100 ? 0 : 1).replaceAll('.', ',');
   double pct(String clave) =>
       cobertura.firstWhere((c) => c.referencia.clave == clave).porcentaje;
-  final hayPescado = plan.comidas.any((c) => c.alternativas.any((a) => a.raciones
-      .any((r) => base.porId(r.alimentoId)?.alergenos.contains(Alergeno.pescado) ?? false)));
-  final fuerza = {Objetivo.ganarMusculo, Objetivo.recomposicion, Objetivo.tonificar}
-      .contains(perfil.objetivo);
-  Evaluacion e(String id, bool valorar, String motivoSi, String motivoNo,
-          {double? cob}) =>
+  final hayPescado = plan.comidas.any(
+    (c) => c.alternativas.any(
+      (a) => a.raciones.any(
+        (r) =>
+            base.porId(r.alimentoId)?.alergenos.contains(Alergeno.pescado) ??
+            false,
+      ),
+    ),
+  );
+  final fuerza = {
+    Objetivo.ganarMusculo,
+    Objetivo.recomposicion,
+    Objetivo.tonificar,
+  }.contains(perfil.objetivo);
+  Evaluacion e(
+    String id,
+    bool valorar,
+    String motivoSi,
+    String motivoNo, {
+    double? cob,
+  }) =>
       Evaluacion(
         fichasSuplementos.firstWhere((f) => f.id == id),
         valorar ? EstadoSuplemento.valorar : EstadoSuplemento.noIndicado,
@@ -182,62 +206,126 @@ List<Evaluacion> evaluarSuplementos(
   final labFe = lab('ferritina');
   final labB12 = lab('vitamina_b12');
   final labTg = lab('trigliceridos');
-  Evaluacion conLab(String id, ResultadoEvaluado r, bool valorar, String motivo) => Evaluacion(
+  Evaluacion conLab(
+    String id,
+    ResultadoEvaluado r,
+    bool valorar,
+    String motivo,
+  ) =>
+      Evaluacion(
         fichasSuplementos.firstWhere((f) => f.id == id),
         valorar ? EstadoSuplemento.valorar : EstadoSuplemento.noIndicado,
         '$motivo (analítica, folio ${r.pagina}).',
         dato: '${n(r.valor)} ${r.analito.unidad}',
       );
   return [
-    e('creatina', fuerza && perfil.sesionesSemana >= 3,
-        'Entrenas ${perfil.sesionesSemana} días/semana con objetivo de fuerza o composición corporal.',
-        'Útil sobre todo en entrenamiento de fuerza o muy intenso frecuente.'),
+    e(
+      'creatina',
+      fuerza && perfil.sesionesSemana >= 3,
+      'Entrenas ${perfil.sesionesSemana} días/semana con objetivo de fuerza o composición corporal.',
+      'Útil sobre todo en entrenamiento de fuerza o muy intenso frecuente.',
+    ),
     if (labTg != null && labTg.valor >= 150)
-      conLab('omega3', labTg, true,
-          'Triglicéridos ${n(labTg.valor)} mg/dL (≥ 150): el omega 3 en dosis de 2–4 g se estudia para reducirlos; coméntalo con tu médico')
+      conLab(
+        'omega3',
+        labTg,
+        true,
+        'Triglicéridos ${n(labTg.valor)} mg/dL (≥ 150): el omega 3 en dosis de 2–4 g se estudia para reducirlos; coméntalo con tu médico',
+      )
     else
-      e('omega3', !hayPescado,
-          'Tu plan de este mes no incluye pescado: valora una fuente de omega 3.',
-          'Tu plan incluye pescado, fuente natural de omega 3.'),
+      e(
+        'omega3',
+        !hayPescado,
+        'Tu plan de este mes no incluye pescado: valora una fuente de omega 3.',
+        'Tu plan incluye pescado, fuente natural de omega 3.',
+      ),
     if (labD != null)
       labD.valor < 20
-          ? conLab('vitamina_d', labD, true,
-              'Vitamina D ${n(labD.valor)} ng/mL (< 20, IOM): valora con tu médico la suplementación')
+          ? conLab(
+              'vitamina_d',
+              labD,
+              true,
+              'Vitamina D ${n(labD.valor)} ng/mL (< 20, IOM): valora con tu médico la suplementación',
+            )
           : labD.valor > 50
-              ? conLab('vitamina_d', labD, false,
-                  'Vitamina D ${n(labD.valor)} ng/mL (> 50): no conviene suplementar sin control')
-              : conLab('vitamina_d', labD, false,
-                  'Vitamina D ${n(labD.valor)} ng/mL: suficiente (≥ 20)')
+              ? conLab(
+                  'vitamina_d',
+                  labD,
+                  false,
+                  'Vitamina D ${n(labD.valor)} ng/mL (> 50): no conviene suplementar sin control',
+                )
+              : conLab(
+                  'vitamina_d',
+                  labD,
+                  false,
+                  'Vitamina D ${n(labD.valor)} ng/mL: suficiente (≥ 20)',
+                )
     else
-      e('vitamina_d', vitD < 50,
-          'El plan aporta el ${vitD.round()} % de la referencia: valora una analítica y tu exposición solar.',
-          'El plan aporta el ${vitD.round()} % de la referencia.',
-          cob: vitD),
+      e(
+        'vitamina_d',
+        vitD < 50,
+        'El plan aporta el ${vitD.round()} % de la referencia: valora una analítica y tu exposición solar.',
+        'El plan aporta el ${vitD.round()} % de la referencia.',
+        cob: vitD,
+      ),
     if (labFe != null)
-      (labFe.valor < 15 || (labFe.refMin != null && labFe.valor < labFe.refMin!))
-          ? conLab('hierro', labFe, true,
-              'Ferritina ${n(labFe.valor)} µg/L (baja): valora con tu médico si necesitas hierro')
-          : conLab('hierro', labFe, false,
+      (labFe.valor < 15 ||
+              (labFe.refMin != null && labFe.valor < labFe.refMin!))
+          ? conLab(
+              'hierro',
+              labFe,
+              true,
+              'Ferritina ${n(labFe.valor)} µg/L (baja): valora con tu médico si necesitas hierro',
+            )
+          : conLab(
+              'hierro',
+              labFe,
+              false,
               labFe.refMax != null && labFe.valor > labFe.refMax!
                   ? 'Ferritina ${n(labFe.valor)} µg/L, por encima del rango: no tomes hierro sin indicación'
-                  : 'Ferritina ${n(labFe.valor)} µg/L: sin déficit de hierro')
+                  : 'Ferritina ${n(labFe.valor)} µg/L: sin déficit de hierro',
+            )
     else
-      e('hierro', hierro < 80,
-          'El plan aporta el ${hierro.round()} % de la referencia: solo con analítica (ferritina).',
-          'El plan aporta el ${hierro.round()} % de la referencia.',
-          cob: hierro),
+      e(
+        'hierro',
+        hierro < 80,
+        'El plan aporta el ${hierro.round()} % de la referencia: solo con analítica (ferritina).',
+        'El plan aporta el ${hierro.round()} % de la referencia.',
+        cob: hierro,
+      ),
     if (labB12 != null && labB12.refMin != null)
       labB12.valor < labB12.refMin!
-          ? conLab('vitamina_b12', labB12, true,
-              'Vitamina B12 ${n(labB12.valor)} pg/mL, por debajo del rango del laboratorio')
-          : conLab('vitamina_b12', labB12, false,
-              'Vitamina B12 ${n(labB12.valor)} pg/mL, dentro del rango del laboratorio')
+          ? conLab(
+              'vitamina_b12',
+              labB12,
+              true,
+              'Vitamina B12 ${n(labB12.valor)} pg/mL, por debajo del rango del laboratorio',
+            )
+          : conLab(
+              'vitamina_b12',
+              labB12,
+              false,
+              'Vitamina B12 ${n(labB12.valor)} pg/mL, dentro del rango del laboratorio',
+            )
     else
-      e('vitamina_b12', b12 < 50,
-          'El plan aporta el ${b12.round()} % de la referencia.',
-          'El plan aporta el ${b12.round()} % de la referencia.',
-          cob: b12),
-    e('proteina', false, '', 'Tu plan ya cubre el objetivo de proteína (${plan.pctProteina} % de la energía).'),
-    e('electrolitos', false, '', 'No necesarios con tu dieta salvo ejercicio prolongado con mucho sudor.'),
+      e(
+        'vitamina_b12',
+        b12 < 50,
+        'El plan aporta el ${b12.round()} % de la referencia.',
+        'El plan aporta el ${b12.round()} % de la referencia.',
+        cob: b12,
+      ),
+    e(
+      'proteina',
+      false,
+      '',
+      'Tu plan ya cubre el objetivo de proteína (${plan.pctProteina} % de la energía).',
+    ),
+    e(
+      'electrolitos',
+      false,
+      '',
+      'No necesarios con tu dieta salvo ejercicio prolongado con mucho sudor.',
+    ),
   ];
 }

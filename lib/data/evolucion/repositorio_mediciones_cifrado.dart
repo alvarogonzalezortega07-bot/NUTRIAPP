@@ -14,11 +14,13 @@ class RepositorioMedicionesCifrado implements RepositorioMediciones {
     final l = (d?['mediciones'] as List<Object?>?) ?? const [];
     return [
       for (final e in l)
-        Medicion.deJson((e! as Map<Object?, Object?>).cast<String, Object?>())
+        Medicion.deJson((e! as Map<Object?, Object?>).cast<String, Object?>()),
     ];
   }
 
   @override
-  Future<void> guardarTodas(List<Medicion> mediciones) => _almacen.guardar(
-      _nombre, {'mediciones': [for (final m in mediciones) m.aJson()]});
+  Future<void> guardarTodas(List<Medicion> mediciones) =>
+      _almacen.guardar(_nombre, {
+        'mediciones': [for (final m in mediciones) m.aJson()],
+      });
 }

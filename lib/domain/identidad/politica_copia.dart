@@ -51,12 +51,17 @@ abstract final class RutasCopia {
         limpio.contains('/') ||
         limpio.contains('\\') ||
         !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(limpio)) {
-      throw ArgumentError.value(uid, 'uid', 'UID de Google no válido para almacenamiento.');
+      throw ArgumentError.value(
+        uid,
+        'uid',
+        'UID de Google no válido para almacenamiento.',
+      );
     }
     return limpio;
   }
 
-  static String directorioGoogle(String uid) => '$google/${uidGoogleSeguro(uid)}';
+  static String directorioGoogle(String uid) =>
+      '$google/${uidGoogleSeguro(uid)}';
 
   static String normalizar(String rutaRelativa) =>
       rutaRelativa.replaceAll('\\', '/').replaceFirst(RegExp(r'^/+'), '');
@@ -113,7 +118,8 @@ class PoliticaCopia {
     if (n.endsWith('/${RutasCopia.llaveAuto}') || n == RutasCopia.llaveAuto) {
       return true;
     }
-    if (n.endsWith('/${RutasCopia.llaveRespaldo}') || n == RutasCopia.llaveRespaldo) {
+    if (n.endsWith('/${RutasCopia.llaveRespaldo}') ||
+        n == RutasCopia.llaveRespaldo) {
       return true;
     }
     for (final p in prefijosExcluidosSistema) {

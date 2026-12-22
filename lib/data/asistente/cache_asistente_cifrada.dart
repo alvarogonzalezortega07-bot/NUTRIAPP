@@ -21,7 +21,9 @@ class CacheAsistenteCifrada implements CacheAsistente {
     final r = _fila.then((_) async {
       final d = await _almacen.leer(_nombre) ?? {};
       final e = Map<String, Object?>.from(
-          (d['entradas'] as Map<Object?, Object?>?)?.cast<String, Object?>() ?? {});
+        (d['entradas'] as Map<Object?, Object?>?)?.cast<String, Object?>() ??
+            {},
+      );
       e.remove(clave);
       e[clave] = texto;
       while (e.length > _maximo) {

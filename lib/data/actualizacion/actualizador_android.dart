@@ -19,12 +19,14 @@ class FuenteActualizacionesWeb implements FuenteActualizaciones {
   @override
   Future<VersionDisponible?> ultima() async {
     try {
-      final r = await http
-          .get(Uri.parse(url), headers: {'User-Agent': 'NUTRIAPP'})
-          .timeout(const Duration(seconds: 20));
+      final r = await http.get(Uri.parse(url), headers: {
+        'User-Agent': 'NUTRIAPP'
+      }).timeout(const Duration(seconds: 20));
       if (r.statusCode != 200) return null;
       final j = jsonDecode(utf8.decode(r.bodyBytes));
-      return j is Map ? VersionDisponible.deJson(j.cast<String, Object?>()) : null;
+      return j is Map
+          ? VersionDisponible.deJson(j.cast<String, Object?>())
+          : null;
     } on Object {
       return null;
     }
@@ -45,7 +47,8 @@ class InstaladorApkAndroid implements InstaladorApk {
   Future<void> comprobarNativo() => _canal.invokeMethod<void>('comprobar');
 
   @override
-  Future<bool> permisoConcedido() async => await _canal.invokeMethod<bool>('permiso') ?? false;
+  Future<bool> permisoConcedido() async =>
+      await _canal.invokeMethod<bool>('permiso') ?? false;
 
   @override
   Future<void> pedirPermiso() => _canal.invokeMethod<void>('pedirPermiso');

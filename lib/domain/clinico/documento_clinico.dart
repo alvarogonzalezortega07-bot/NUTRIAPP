@@ -31,7 +31,7 @@ enum TipoHallazgo {
   medicacion,
   alergia,
   intolerancia,
-  recomendacion
+  recomendacion,
 }
 
 /// Un dato extraído de una página concreta del documento.
@@ -283,7 +283,8 @@ class DocumentoClinico {
         versionPipeline: j['pipeline'] as String?,
         inventario: j['inventario'] is Map
             ? InventarioDocumento.deJson(
-                (j['inventario']! as Map).cast<String, Object?>())
+                (j['inventario']! as Map).cast<String, Object?>(),
+              )
             : null,
       );
 }

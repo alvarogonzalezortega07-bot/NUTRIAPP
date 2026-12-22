@@ -51,11 +51,13 @@ const _limites = <String, (double, double)>{
 ResultadoCambioIa aplicarCambioIa(CambioIaTipado c) {
   if (!c.permisoExplicito) {
     return const ResultadoCambioIa.error(
-        'Hace falta permiso explícito para aplicar el cambio.');
+      'Hace falta permiso explícito para aplicar el cambio.',
+    );
   }
   if (c.origen.trim().isEmpty || c.justificacion.trim().isEmpty) {
     return const ResultadoCambioIa.error(
-        'El cambio debe citar origen y justificación.');
+      'El cambio debe citar origen y justificación.',
+    );
   }
   final n = double.tryParse(c.valorPropuesto.replaceAll(',', '.'));
   if (n == null || n.isNaN) {
@@ -97,7 +99,9 @@ SerieGrafico serieImc(List<Medicion> mediciones, {double? alturaCm}) {
 
 /// Tabla y gráfico coinciden exactamente con las mediciones.
 bool graficoCoincideConTabla(
-    SerieGrafico grafico, List<(DateTime, double)> tabla) {
+  SerieGrafico grafico,
+  List<(DateTime, double)> tabla,
+) {
   if (grafico.puntos.length != tabla.length) return false;
   for (var i = 0; i < tabla.length; i++) {
     if (grafico.puntos[i].$1 != tabla[i].$1) return false;

@@ -40,15 +40,18 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
         final rot = (fmt == 'jpg' || fmt == 'jpeg')
             ? gradosDeOrientacion(orientacionJpeg(bytes))
             : 0;
-        return DocumentoEnMemoria(
-            [PaginaDocumento.imagen(await _png(bytes, rotacion: rot))]);
+        return DocumentoEnMemoria([
+          PaginaDocumento.imagen(await _png(bytes, rotacion: rot)),
+        ]);
       case 'txt' || 'csv' || 'md' || 'rtf' || 'docx' || 'odt':
         return DocumentoEnMemoria(
-            await _aislado(() => _paginasTexto(nombre, bytes)));
+          await _aislado(() => _paginasTexto(nombre, bytes)),
+        );
       default:
         throw FormatoNoCompatible(
-            'El formato .$ext no es compatible. Adjunta PDF, '
-            'fotos o imágenes, Word (.docx), ODT o texto.');
+          'El formato .$ext no es compatible. Adjunta PDF, '
+          'fotos o imágenes, Word (.docx), ODT o texto.',
+        );
     }
   }
 
@@ -56,14 +59,16 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
     final e = extraerPorNombre(nombre, bytes);
     if (e.protegido) {
       throw FormatoNoCompatible(
-          e.error ?? 'El documento está protegido con contraseña.');
+        e.error ?? 'El documento está protegido con contraseña.',
+      );
     }
     if (e.error != null && e.paginas.isEmpty) {
       throw FormatoNoCompatible(e.error!);
     }
     if (e.paginas.isEmpty) {
       throw const FormatoNoCompatible(
-          'El documento no contiene texto legible.');
+        'El documento no contiene texto legible.',
+      );
     }
     return [for (final p in e.paginas) PaginaDocumento.texto(p)];
   }
@@ -92,8 +97,9 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
       rethrow;
     } on Object {
       throw const FormatoNoCompatible(
-          'No se pudo abrir la imagen (formato no admitido '
-          'por el dispositivo). Prueba con JPG o PNG.');
+        'No se pudo abrir la imagen (formato no admitido '
+        'por el dispositivo). Prueba con JPG o PNG.',
+      );
     } finally {
       rotada?.dispose();
       image?.dispose();
@@ -124,7 +130,8 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
   }
 
   static Future<List<PaginaDocumento>> _aislado(
-      List<PaginaDocumento> Function() trabajo) async {
+    List<PaginaDocumento> Function() trabajo,
+  ) async {
     if (kIsWeb) return trabajo();
     try {
       return await Isolate.run(trabajo);
@@ -132,7 +139,8 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
       rethrow;
     } on Object catch (e) {
       throw FormatoNoCompatible(
-          'No se pudo procesar el documento en segundo plano: $e');
+        'No se pudo procesar el documento en segundo plano: $e',
+      );
     }
   }
 }
@@ -150,7 +158,8 @@ class _Pdf implements DocumentoAbierto {
     final digital = extraerPdfDigital(bytes);
     if (digital.protegido) {
       throw FormatoNoCompatible(
-          digital.error ?? 'El PDF está protegido con contraseña.');
+        digital.error ?? 'El PDF está protegido con contraseña.',
+      );
     }
     if (digital.error != null && digital.total == 0) {
       throw FormatoNoCompatible(digital.error!);
@@ -163,8 +172,9 @@ class _Pdf implements DocumentoAbierto {
         }
       } on Object {
         throw const FormatoNoCompatible(
-            'No se pudo abrir el PDF (¿está protegido con '
-            'contraseña o dañado?).');
+          'No se pudo abrir el PDF (¿está protegido con '
+          'contraseña o dañado?).',
+        );
       }
     }
     if (n == 0) {
@@ -174,7 +184,7 @@ class _Pdf implements DocumentoAbierto {
         ? digital.paginasTexto
         : [
             ...digital.paginasTexto,
-            ...List.filled(n - digital.paginasTexto.length, '')
+            ...List.filled(n - digital.paginasTexto.length, ''),
           ];
     return _Pdf(bytes, textos, n);
   }
@@ -191,7 +201,8 @@ class _Pdf implements DocumentoAbierto {
     } on Object {
       if (directo.isNotEmpty) return PaginaDocumento.texto(directo);
       throw FormatoNoCompatible(
-          'No se pudo rasterizar el folio ${indice + 1} del PDF.');
+        'No se pudo rasterizar el folio ${indice + 1} del PDF.',
+      );
     }
   }
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/dieta/servicio_dietas.dart';
@@ -24,6 +26,7 @@ class PantallaDietaActual extends StatefulWidget {
     required this.informes,
     required this.reloj,
     this.hidratacion,
+    this.precargarIa,
   });
 
   /// Registro diario de líquidos (módulo 18), dentro de la dieta del día.
@@ -31,6 +34,9 @@ class PantallaDietaActual extends StatefulWidget {
   final ServicioDietas servicio;
   final ServicioInformes informes;
   final DateTime Function() reloj;
+
+  /// Precarga Gemma al entrar a preparar la dieta, sin inferir.
+  final Future<void> Function()? precargarIa;
 
   @override
   State<PantallaDietaActual> createState() => _PantallaDietaActualState();
@@ -63,6 +69,12 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
   void initState() {
     super.initState();
     _cargar();
+    final precargar = widget.precargarIa;
+    if (precargar != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(precargar());
+      });
+    }
   }
 
   Future<void> _cargar() async {
@@ -70,8 +82,9 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
       final plan = await widget.servicio.planDelMes(widget.reloj());
       final pendientes = await widget.servicio.datosPendientes();
       final restricciones = await widget.servicio.restriccionesActivas();
-      final desactualizada =
-          await widget.servicio.dietaDesactualizada(widget.reloj());
+      final desactualizada = await widget.servicio.dietaDesactualizada(
+        widget.reloj(),
+      );
       if (!mounted) return;
       setState(() {
         _plan = plan;
@@ -97,14 +110,17 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
         builder: (ctx) => AlertDialog(
           title: const Text('¿Generar una nueva versión?'),
           content: const Text(
-              'La versión actual se conservará en MIS DIETAS. Se creará una versión nueva del plan de este mes.'),
+            'La versión actual se conservará en MIS DIETAS. Se creará una versión nueva del plan de este mes.',
+          ),
           actions: [
             TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Cancelar')),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
             FilledButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Generar')),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Generar'),
+            ),
           ],
         ),
       );
@@ -149,14 +165,25 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
     );
     if (elegida == null || !mounted) return;
     final mensajero = ScaffoldMessenger.of(context);
-    final res =
-        await widget.servicio.sustituir(plan, c, a, r, elegida, widget.reloj());
+    final res = await widget.servicio.sustituir(
+      plan,
+      c,
+      a,
+      r,
+      elegida,
+      widget.reloj(),
+    );
     if (!mounted) return;
     if (res.esValido) {
       setState(() => _plan = res.valor);
-      mensajero.showSnackBar(SnackBar(
-          content: Text('Guardada la versión ${res.valor!.version}; '
-              'la anterior se conserva en MIS DIETAS.')));
+      mensajero.showSnackBar(
+        SnackBar(
+          content: Text(
+            'Guardada la versión ${res.valor!.version}; '
+            'la anterior se conserva en MIS DIETAS.',
+          ),
+        ),
+      );
     } else {
       setState(() => _error = res.errores.map((e) => e.mensaje).join('\n'));
     }
@@ -178,27 +205,35 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
                 : 'Plan validado del mes en curso',
             pie: plan == null
                 ? null
-                : Wrap(spacing: 8, runSpacing: 8, children: [
-                    ChipCabecera(
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ChipCabecera(
                         icono: Icons.local_fire_department_rounded,
                         texto: '${plan.kcalObjetivo} kcal/día',
-                        carpeta: Carpeta.dietaActual),
-                    ChipCabecera(
+                        carpeta: Carpeta.dietaActual,
+                      ),
+                      ChipCabecera(
                         icono: Icons.restaurant_rounded,
                         texto: '${plan.comidas.length} comidas',
-                        carpeta: Carpeta.dietaActual),
-                    ChipCabecera(
+                        carpeta: Carpeta.dietaActual,
+                      ),
+                      ChipCabecera(
                         icono: Icons.layers_rounded,
                         texto: 'Versión ${plan.version}',
-                        carpeta: Carpeta.dietaActual),
-                  ]),
+                        carpeta: Carpeta.dietaActual,
+                      ),
+                    ],
+                  ),
           ),
         ),
         const SizedBox(height: 14),
         if (widget.hidratacion != null) ...[
           Aparicion(
-              orden: 1,
-              child: TarjetaHidratacion(servicio: widget.hidratacion!)),
+            orden: 1,
+            child: TarjetaHidratacion(servicio: widget.hidratacion!),
+          ),
           const SizedBox(height: 14),
         ],
         if (_error != null) ...[
@@ -218,13 +253,17 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
           const SizedBox(height: 12),
           if (plan.personalizacion.isNotEmpty) ...[
             Aparicion(
-                orden: 2, child: _TarjetaPersonalizacion(plan.personalizacion)),
+              orden: 2,
+              child: _TarjetaPersonalizacion(plan.personalizacion),
+            ),
             const SizedBox(height: 12),
           ],
-          Builder(builder: (context) {
-            final (clave, instruccion) = comentarioDieta(plan);
-            return ComentarioIa(clave: clave, instruccion: instruccion);
-          }),
+          Builder(
+            builder: (context) {
+              final (clave, instruccion) = comentarioDieta(plan);
+              return ComentarioIa(clave: clave, instruccion: instruccion);
+            },
+          ),
           VistaPlan(
             key: ValueKey(plan.id),
             plan: plan,
@@ -253,23 +292,28 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text('Desactualizada',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF8A5A00))),
-                      const SizedBox(height: 4),
-                      const Text(
-                          'El perfil, los informes o la evolución han cambiado. El plan actual se conserva; genera una nueva versión si quieres actualizarlo.'),
-                      const SizedBox(height: 8),
-                      FilledButton(
-                        key: const Key('boton_regenerar_desactualizada'),
-                        onPressed:
-                            _generando ? null : () => _generar(confirmar: true),
-                        child: const Text('Regenerar dieta'),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Desactualizada',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF8A5A00),
                       ),
-                    ]),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'El perfil, los informes o la evolución han cambiado. El plan actual se conserva; genera una nueva versión si quieres actualizarlo.',
+                    ),
+                    const SizedBox(height: 8),
+                    FilledButton(
+                      key: const Key('boton_regenerar_desactualizada'),
+                      onPressed:
+                          _generando ? null : () => _generar(confirmar: true),
+                      child: const Text('Regenerar dieta'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -277,15 +321,17 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
             const Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text(
-                  'Modo local alternativo: el motor determinista generó el plan.',
-                  key: Key('modo_local_dieta')),
+                'Modo local alternativo: el motor determinista generó el plan.',
+                key: Key('modo_local_dieta'),
+              ),
             ),
           if (_contextoUsado.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text('Contexto usado (${_contextoUsado.length} datos)',
-                key: const Key('contexto_dieta'),
-                style:
-                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+            Text(
+              'Contexto usado (${_contextoUsado.length} datos)',
+              key: const Key('contexto_dieta'),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+            ),
           ],
         ],
       ],
@@ -304,35 +350,52 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('DIETA - ${mesesTexto[mes.month - 1]} ${mes.year}',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w900, fontSize: 16)),
+              Text(
+                'DIETA - ${mesesTexto[mes.month - 1]} ${mes.year}',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16,
+                ),
+              ),
               const SizedBox(height: 4),
-              const Text('Estado: pendiente de generar',
-                  key: Key('estado_pendiente'),
-                  style: TextStyle(color: ColoresApp.textoSecundario)),
+              const Text(
+                'Estado: pendiente de generar',
+                key: Key('estado_pendiente'),
+                style: TextStyle(color: ColoresApp.textoSecundario),
+              ),
               const SizedBox(height: 12),
-              const Text('ESTADO DE PREPARACIÓN',
-                  style: TextStyle(
-                      fontSize: 11.5,
-                      letterSpacing: 1.4,
-                      fontWeight: FontWeight.w800,
-                      color: ColoresApp.textoSecundario)),
+              const Text(
+                'ESTADO DE PREPARACIÓN',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  letterSpacing: 1.4,
+                  fontWeight: FontWeight.w800,
+                  color: ColoresApp.textoSecundario,
+                ),
+              ),
               const SizedBox(height: 6),
               _Comprobacion(
-                  listo ? 'Perfil con datos esenciales' : 'Perfil incompleto',
-                  listo,
-                  listo ? null : 'Falta: ${_pendientes.join(', ')}'),
+                listo ? 'Perfil con datos esenciales' : 'Perfil incompleto',
+                listo,
+                listo ? null : 'Falta: ${_pendientes.join(', ')}',
+              ),
               _Comprobacion(
-                  'Alergias e intolerancias',
-                  true,
-                  _restricciones.isEmpty
-                      ? 'Ninguna registrada'
-                      : 'Se excluirán: ${_restricciones.map((a) => a.etiqueta).join(', ')}'),
-              const _Comprobacion('Informes clínicos', false,
-                  'Opcional en modo autónomo (IA en la Fase 2)'),
+                'Alergias e intolerancias',
+                true,
+                _restricciones.isEmpty
+                    ? 'Ninguna registrada'
+                    : 'Se excluirán: ${_restricciones.map((a) => a.etiqueta).join(', ')}',
+              ),
               const _Comprobacion(
-                  'Base de alimentos USDA (39 alimentos)', true, null),
+                'Informes clínicos',
+                false,
+                'Opcional en modo autónomo (IA en la Fase 2)',
+              ),
+              const _Comprobacion(
+                'Base de alimentos USDA (39 alimentos)',
+                true,
+                null,
+              ),
             ],
           ),
         ),
@@ -367,20 +430,28 @@ class _Comprobacion extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(ok ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-              color: ok ? Carpeta.perfil.colorOscuro : const Color(0xFFB26A00),
-              size: 20),
+          Icon(
+            ok ? Icons.check_circle_rounded : Icons.error_outline_rounded,
+            color: ok ? Carpeta.perfil.colorOscuro : const Color(0xFFB26A00),
+            size: 20,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(texto,
-                    style: const TextStyle(fontWeight: FontWeight.w600)),
+                Text(
+                  texto,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
                 if (detalle != null)
-                  Text(detalle!,
-                      style: const TextStyle(
-                          fontSize: 12, color: ColoresApp.textoSecundario)),
+                  Text(
+                    detalle!,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: ColoresApp.textoSecundario,
+                    ),
+                  ),
               ],
             ),
           ),
@@ -391,8 +462,11 @@ class _Comprobacion extends StatelessWidget {
 }
 
 class _BotonGenerar extends StatelessWidget {
-  const _BotonGenerar(
-      {required this.activo, required this.generando, required this.alPulsar});
+  const _BotonGenerar({
+    required this.activo,
+    required this.generando,
+    required this.alPulsar,
+  });
 
   final bool activo;
   final bool generando;
@@ -406,10 +480,14 @@ class _BotonGenerar extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(24),
           gradient: const LinearGradient(
-              colors: [ColoresApp.naranjaBoton1, ColoresApp.naranjaBoton2]),
+            colors: [ColoresApp.naranjaBoton1, ColoresApp.naranjaBoton2],
+          ),
           boxShadow: const [
             BoxShadow(
-                color: Color(0x66FF7A1A), blurRadius: 18, offset: Offset(0, 8)),
+              color: Color(0x66FF7A1A),
+              blurRadius: 18,
+              offset: Offset(0, 8),
+            ),
           ],
         ),
         child: TextButton.icon(
@@ -419,19 +497,24 @@ class _BotonGenerar extends StatelessWidget {
             minimumSize: const Size.fromHeight(64),
             foregroundColor: const Color(0xFF2A1200),
             disabledForegroundColor: const Color(0xFF2A1200),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+            ),
           ),
           icon: generando
               ? const SizedBox(
                   width: 22,
                   height: 22,
-                  child: CircularProgressIndicator(strokeWidth: 3))
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                )
               : const Icon(Icons.auto_awesome_rounded, size: 26),
           label: Text(
             generando ? 'GENERANDO…' : 'GENERAR DIETA',
             style: const TextStyle(
-                fontSize: 20, fontWeight: FontWeight.w900, letterSpacing: 2),
+              fontSize: 20,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 2,
+            ),
           ),
         ),
       ),
@@ -452,8 +535,9 @@ class _HojaSustitucion extends StatelessWidget {
     final o = original.nutrientes;
     return SafeArea(
       child: ConstrainedBox(
-        constraints:
-            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.8),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+        ),
         child: FutureBuilder<List<PropuestaSustitucion>>(
           future: propuestas,
           builder: (context, snap) {
@@ -463,49 +547,67 @@ class _HojaSustitucion extends StatelessWidget {
               shrinkWrap: true,
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
               children: [
-                Text('Sustituir ${original.nombre}',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w900, fontSize: 17)),
+                Text(
+                  'Sustituir ${original.nombre}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 17,
+                  ),
+                ),
                 const SizedBox(height: 4),
                 Text(
-                    '${_g(original.gramos)} g · ${_g(o.kcal)} kcal · '
-                    'P ${_g(o.proteinaG)} · HC ${_g(o.carbohidratosG)} · '
-                    'G ${_g(o.grasaG)}',
-                    style: const TextStyle(color: ColoresApp.textoSecundario)),
+                  '${_g(original.gramos)} g · ${_g(o.kcal)} kcal · '
+                  'P ${_g(o.proteinaG)} · HC ${_g(o.carbohidratosG)} · '
+                  'G ${_g(o.grasaG)}',
+                  style: const TextStyle(color: ColoresApp.textoSecundario),
+                ),
                 const SizedBox(height: 4),
                 const Text(
-                    'Equivalencias por energía y macronutrientes, con los '
-                    'gramos recalculados. Nunca se proponen alimentos con tus '
-                    'alérgenos excluidos.',
-                    style: TextStyle(
-                        fontSize: 12, color: ColoresApp.textoSecundario)),
+                  'Equivalencias por energía y macronutrientes, con los '
+                  'gramos recalculados. Nunca se proponen alimentos con tus '
+                  'alérgenos excluidos.',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: ColoresApp.textoSecundario,
+                  ),
+                ),
                 const SizedBox(height: 10),
                 if (lista == null)
                   const Center(
-                      child: Padding(
-                          padding: EdgeInsets.all(24),
-                          child: CircularProgressIndicator()))
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: CircularProgressIndicator(),
+                    ),
+                  )
                 else if (lista.isEmpty)
-                  const Text('No hay equivalencias compatibles.',
-                      key: Key('sin_sustitutos'))
+                  const Text(
+                    'No hay equivalencias compatibles.',
+                    key: Key('sin_sustitutos'),
+                  )
                 else
                   for (var i = 0; i < lista.length; i++)
                     Card(
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
                         key: Key('sustituto_$i'),
-                        title: Text(lista[i].alimento.nombre,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.w700)),
+                        title: Text(
+                          lista[i].alimento.nombre,
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
                         subtitle: Text(
-                            '${lista[i].estado.etiqueta.isEmpty ? '' : 'Peso ${lista[i].estado.etiqueta} · '}'
-                            '${_g(lista[i].nutrientes.kcal)} kcal · '
-                            'P ${_g(lista[i].nutrientes.proteinaG)} · '
-                            'HC ${_g(lista[i].nutrientes.carbohidratosG)} · '
-                            'G ${_g(lista[i].nutrientes.grasaG)}'),
-                        trailing: Text('${_g(lista[i].gramos)} g',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w900, fontSize: 16)),
+                          '${lista[i].estado.etiqueta.isEmpty ? '' : 'Peso ${lista[i].estado.etiqueta} · '}'
+                          '${_g(lista[i].nutrientes.kcal)} kcal · '
+                          'P ${_g(lista[i].nutrientes.proteinaG)} · '
+                          'HC ${_g(lista[i].nutrientes.carbohidratosG)} · '
+                          'G ${_g(lista[i].nutrientes.grasaG)}',
+                        ),
+                        trailing: Text(
+                          '${_g(lista[i].gramos)} g',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                          ),
+                        ),
                         onTap: () => Navigator.pop(context, lista[i]),
                       ),
                     ),
@@ -535,24 +637,33 @@ class _TarjetaPersonalizacion extends StatelessWidget {
             colors: [Color(0xFF2F46D6), Color(0xFF7B2FF7)],
           ),
         ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('🧠 DIETA PERSONALIZADA CON TUS INFORMES CLÍNICOS',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              '🧠 DIETA PERSONALIZADA CON TUS INFORMES CLÍNICOS',
               style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 14)),
-          const SizedBox(height: 8),
-          for (final a in ajustes)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Text('✔️ $a',
-                  style: const TextStyle(color: Colors.white, height: 1.3)),
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 14,
+              ),
             ),
-          const SizedBox(height: 4),
-          const Text(
+            const SizedBox(height: 8),
+            for (final a in ajustes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(
+                  '✔️ $a',
+                  style: const TextStyle(color: Colors.white, height: 1.3),
+                ),
+              ),
+            const SizedBox(height: 4),
+            const Text(
               'Gemma 4 extrajo los datos; el motor nutricional los validó y '
               'calculó el plan.',
-              style: TextStyle(color: Colors.white70, fontSize: 11)),
-        ]),
+              style: TextStyle(color: Colors.white70, fontSize: 11),
+            ),
+          ],
+        ),
       );
 }

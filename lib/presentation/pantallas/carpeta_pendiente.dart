@@ -17,34 +17,70 @@ class PantallaCarpetaPendiente extends StatelessWidget {
 
   List<(IconData, String, String)> get _funciones => switch (carpeta) {
         Carpeta.informes => const [
-            (Icons.upload_file_rounded, 'Adjunta tus documentos',
-                'PDF, Word e imágenes de analíticas e informes, de cualquier tamaño.'),
-            (Icons.memory_rounded, 'IA local en el dispositivo',
-                'Gemma 4 analiza por bloques documentos de 300–400 páginas sin enviarlos a internet.'),
-            (Icons.fact_check_rounded, 'Valores con su fuente',
-                'Cada dato extraído indica documento, fecha, página y unidad.'),
-            (Icons.summarize_rounded, 'Síntesis clínica',
-                'Resumen para tu perfil, la dieta y el informe completo.'),
+            (
+              Icons.upload_file_rounded,
+              'Adjunta tus documentos',
+              'PDF, Word e imágenes de analíticas e informes, de cualquier tamaño.',
+            ),
+            (
+              Icons.memory_rounded,
+              'IA local en el dispositivo',
+              'Gemma 4 analiza por bloques documentos de 300–400 páginas sin enviarlos a internet.',
+            ),
+            (
+              Icons.fact_check_rounded,
+              'Valores con su fuente',
+              'Cada dato extraído indica documento, fecha, página y unidad.',
+            ),
+            (
+              Icons.summarize_rounded,
+              'Síntesis clínica',
+              'Resumen para tu perfil, la dieta y el informe completo.',
+            ),
           ],
         Carpeta.suplementacion => const [
-            (Icons.menu_book_rounded, 'Fichas con evidencia',
-                'Creatina, proteína, omega 3, vitaminas, minerales y electrolitos.'),
-            (Icons.event_repeat_rounded, 'Evaluación mensual',
-                'Vinculada a tu dieta vigente, analíticas y evolución.'),
-            (Icons.warning_amber_rounded, 'Interacciones y precauciones',
-                'Contraindicaciones y necesidad de supervisión profesional.'),
-            (Icons.block_rounded, 'Sin recomendaciones automáticas',
-                'Si no está indicada, se indica que no se recomienda suplementar.'),
+            (
+              Icons.menu_book_rounded,
+              'Fichas con evidencia',
+              'Creatina, proteína, omega 3, vitaminas, minerales y electrolitos.',
+            ),
+            (
+              Icons.event_repeat_rounded,
+              'Evaluación mensual',
+              'Vinculada a tu dieta vigente, analíticas y evolución.',
+            ),
+            (
+              Icons.warning_amber_rounded,
+              'Interacciones y precauciones',
+              'Contraindicaciones y necesidad de supervisión profesional.',
+            ),
+            (
+              Icons.block_rounded,
+              'Sin recomendaciones automáticas',
+              'Si no está indicada, se indica que no se recomienda suplementar.',
+            ),
           ],
         Carpeta.evolucion => const [
-            (Icons.monitor_weight_rounded, 'Peso y medidas',
-                'Registro con fecha, unidad, método y procedencia.'),
-            (Icons.show_chart_rounded, 'Gráficas de tendencia',
-                'Peso, perímetros y composición corporal mes a mes.'),
-            (Icons.upload_rounded, 'Importar básculas e informes',
-                'Datos de bioimpedancia con advertencias sobre estimaciones.'),
-            (Icons.timeline_rounded, 'Proyecciones orientativas',
-                'Sin garantizar resultados ni presentar estimaciones como certezas.'),
+            (
+              Icons.monitor_weight_rounded,
+              'Peso y medidas',
+              'Registro con fecha, unidad, método y procedencia.',
+            ),
+            (
+              Icons.show_chart_rounded,
+              'Gráficas de tendencia',
+              'Peso, perímetros y composición corporal mes a mes.',
+            ),
+            (
+              Icons.upload_rounded,
+              'Importar básculas e informes',
+              'Datos de bioimpedancia con advertencias sobre estimaciones.',
+            ),
+            (
+              Icons.timeline_rounded,
+              'Proyecciones orientativas',
+              'Sin garantizar resultados ni presentar estimaciones como certezas.',
+            ),
           ],
         _ => const [],
       };
@@ -60,9 +96,10 @@ class PantallaCarpetaPendiente extends StatelessWidget {
           child: CabeceraCarpeta(
             carpeta: carpeta,
             pie: ChipCabecera(
-                icono: Icons.construction_rounded,
-                texto: 'En desarrollo: $fase',
-                carpeta: carpeta),
+              icono: Icons.construction_rounded,
+              texto: 'En desarrollo: $fase',
+              carpeta: carpeta,
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -73,12 +110,16 @@ class PantallaCarpetaPendiente extends StatelessWidget {
               color: Colors.white,
               margin: const EdgeInsets.only(bottom: 10),
               shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  side: BorderSide(
-                      color: carpeta.colorClaro.withValues(alpha: 0.5))),
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(
+                  color: carpeta.colorClaro.withValues(alpha: 0.5),
+                ),
+              ),
               child: ListTile(
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
                 leading: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
@@ -86,15 +127,18 @@ class PantallaCarpetaPendiente extends StatelessWidget {
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: [
                       BoxShadow(
-                          color: carpeta.colorOscuro.withValues(alpha: 0.30),
-                          blurRadius: 8,
-                          offset: const Offset(0, 4)),
+                        color: carpeta.colorOscuro.withValues(alpha: 0.30),
+                        blurRadius: 8,
+                        offset: const Offset(0, 4),
+                      ),
                     ],
                   ),
                   child: Icon(f[i].$1, color: carpeta.textoSobreColor),
                 ),
-                title: Text(f[i].$2,
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                title: Text(
+                  f[i].$2,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
                 subtitle: Text(f[i].$3),
               ),
             ),

@@ -19,11 +19,12 @@ Future<void> main() async {
       final motor = crearMotorIa();
       debugPrint('NUTRIAPP_E2E_MODELO: descarga automática al abrir');
       motor.instalar().listen(
-        (progreso) => debugPrint('NUTRIAPP_E2E_MODELO: progreso=$progreso'),
-        onError: (Object error, StackTrace stack) =>
-            debugPrint('NUTRIAPP_E2E_MODELO: error=$error'),
-        onDone: () => debugPrint('NUTRIAPP_E2E_MODELO: flujo de descarga finalizado'),
-      );
+            (progreso) => debugPrint('NUTRIAPP_E2E_MODELO: progreso=$progreso'),
+            onError: (Object error, StackTrace stack) =>
+                debugPrint('NUTRIAPP_E2E_MODELO: error=$error'),
+            onDone: () =>
+                debugPrint('NUTRIAPP_E2E_MODELO: flujo de descarga finalizado'),
+          );
     });
     return;
   }
