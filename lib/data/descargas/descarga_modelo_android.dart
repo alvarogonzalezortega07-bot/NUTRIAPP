@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 
+import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
 
 import 'descarga_verificada.dart';
+import 'marca_modelo.dart';
 
 /// Descarga del modelo hecha por Android en un servicio en primer plano
 /// (DescargaModelo.kt): sigue con la app cerrada o la pantalla apagada, por
@@ -52,11 +55,59 @@ class DescargaModeloAndroid implements Descarga {
   static int? bytesTotales;
 
   @override
-  Future<bool> listo() async =>
-      await destino.exists() &&
-      await destino.length() == tamano &&
-      await _marca.exists() &&
-      (await _marca.readAsString()).trim() == sha256;
+  Future<bool> listo() async {
+    if (!await destino.exists() || await destino.length() != tamano) {
+      return false;
+    }
+    if (!await _marca.exists()) return false;
+    final marca = MarcaModelo.parsear(await _marca.readAsString());
+    if (marca == null || marca.sha256 != sha256.toLowerCase()) return false;
+    final mtime = (await destino.lastModified()).millisecondsSinceEpoch;
+    if (marca.coincideSinRehash(
+      shaEsperado: sha256,
+      tamanoArchivo: tamano,
+      mtimeArchivoMs: mtime,
+    )) {
+      if (marca.esLegado) {
+        await _marca.writeAsString(
+          MarcaModelo(sha256: sha256, tamano: tamano, mtimeMs: mtime)
+              .serializar(),
+          flush: true,
+        );
+      }
+      return true;
+    }
+    if (!marca.requiereRehash(tamanoArchivo: tamano, mtimeArchivoMs: mtime)) {
+      return false;
+    }
+    return _revalidar();
+  }
+
+  Future<bool> _revalidar() async {
+    if (!await destino.exists() || await destino.length() != tamano) {
+      return false;
+    }
+    final ruta = destino.path;
+    final huella = await Isolate.run(() async {
+      final sink = Sha256().newHashSink();
+      await for (final b in File(ruta).openRead()) {
+        sink.add(b);
+      }
+      sink.close();
+      final h = await sink.hash();
+      return h.bytes.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+    });
+    if (huella != sha256) {
+      if (await _marca.exists()) await _marca.delete();
+      return false;
+    }
+    final mtime = (await destino.lastModified()).millisecondsSinceEpoch;
+    await _marca.writeAsString(
+      MarcaModelo(sha256: sha256, tamano: tamano, mtimeMs: mtime).serializar(),
+      flush: true,
+    );
+    return true;
+  }
 
   Future<Map<Object?, Object?>> _estado() async =>
       await canal.invokeMapMethod<Object?, Object?>('estado') ?? const {};

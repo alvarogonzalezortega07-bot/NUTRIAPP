@@ -73,7 +73,7 @@ Map<String, Object?>? _objeto(String r) {
   try {
     final v = jsonDecode(r.substring(i, f + 1));
     return v is Map ? v.cast<String, Object?>() : null;
-  } on FormatException {
+  } on Object {
     return null;
   }
 }
@@ -140,7 +140,16 @@ Set<Alergeno> alergenosEnTexto(String texto) {
 }
 
 /// Interpreta la respuesta de la IA para una página. null si no es JSON.
+/// Nunca lanza: una respuesta vacía, basura o UTF-8 raro se descarta.
 AnalisisPagina? interpretarPagina(String respuesta, int pagina) {
+  try {
+    return _interpretarPagina(respuesta, pagina);
+  } on Object {
+    return null;
+  }
+}
+
+AnalisisPagina? _interpretarPagina(String respuesta, int pagina) {
   final j = _objeto(respuesta);
   if (j == null) return null;
   const listas = [

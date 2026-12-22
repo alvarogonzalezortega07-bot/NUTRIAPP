@@ -30,4 +30,10 @@ class LectorTextoMlKit implements LectorTexto {
       if (await f.exists()) await f.delete();
     }
   }
+
+  Future<void> cerrar() async {
+    final r = _reconocedor;
+    _reconocedor = null;
+    if (r != null) await r.close();
+  }
 }

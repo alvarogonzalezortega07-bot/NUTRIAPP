@@ -1,0 +1,63 @@
+/// Marca de modelo verificado: SHA-256 + tamaño + mtime.
+///
+/// El formato legado (solo la huella en una línea) se sigue aceptando para no
+/// re-hashear ni redescargar un modelo ya comprobado en el dispositivo.
+class MarcaModelo {
+  const MarcaModelo({
+    required this.sha256,
+    this.tamano,
+    this.mtimeMs,
+  });
+
+  final String sha256;
+  final int? tamano;
+  final int? mtimeMs;
+
+  bool get esLegado => tamano == null && mtimeMs == null;
+
+  String serializar() {
+    if (tamano == null || mtimeMs == null) return sha256;
+    return '$sha256|$tamano|$mtimeMs';
+  }
+
+  static MarcaModelo? parsear(String texto) {
+    final t = texto.trim();
+    if (t.isEmpty) return null;
+    final partes = t.split('|');
+    if (partes.length == 1) {
+      return MarcaModelo(sha256: partes[0].toLowerCase());
+    }
+    if (partes.length != 3) return null;
+    final tam = int.tryParse(partes[1]);
+    final mtime = int.tryParse(partes[2]);
+    if (tam == null || mtime == null) return null;
+    return MarcaModelo(
+      sha256: partes[0].toLowerCase(),
+      tamano: tam,
+      mtimeMs: mtime,
+    );
+  }
+
+  /// Coincide con el archivo actual sin re-hashear: misma huella esperada,
+  /// mismo tamaño y, si la marca guarda mtime, el mismo mtime.
+  bool coincideSinRehash({
+    required String shaEsperado,
+    required int tamanoArchivo,
+    required int mtimeArchivoMs,
+  }) {
+    if (sha256 != shaEsperado.toLowerCase()) return false;
+    if (tamano != null && tamano != tamanoArchivo) return false;
+    if (mtimeMs != null && mtimeMs != mtimeArchivoMs) return false;
+    return true;
+  }
+
+  /// El archivo cambió de tamaño o de fecha: hay que volver a calcular SHA-256.
+  bool requiereRehash({
+    required int tamanoArchivo,
+    required int mtimeArchivoMs,
+  }) {
+    if (tamano != null && tamano != tamanoArchivo) return true;
+    if (mtimeMs != null && mtimeMs != mtimeArchivoMs) return true;
+    return false;
+  }
+}

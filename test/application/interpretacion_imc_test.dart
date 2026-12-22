@@ -37,6 +37,9 @@ class _Ia implements MotorAnalisis {
   Future<void> reanudarDescarga() async {}
   @override
   Future<void> liberarMemoria() async {}
+
+  @override
+  Future<void> cancelarFondo() async {}
   @override
   Future<String> redactar(String instruccion) async {
     instrucciones.add(instruccion);

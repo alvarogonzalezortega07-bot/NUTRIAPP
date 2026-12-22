@@ -152,6 +152,10 @@ abstract interface class MotorAnalisis {
 
   /// Libera la RAM del modelo y conserva el archivo en disco.
   Future<void> liberarMemoria();
+
+  /// Cancela inferencias de fondo aún en cola (el análisis documental).
+  /// Las peticiones interactivas no se descartan.
+  Future<void> cancelarFondo() async {}
 }
 
 /// Sin IA local (web y pruebas sin modelo): los documentos se guardan y se
@@ -190,4 +194,7 @@ class MotorAnalisisNoDisponible implements MotorAnalisis {
 
   @override
   Future<void> liberarMemoria() async {}
+
+  @override
+  Future<void> cancelarFondo() async {}
 }

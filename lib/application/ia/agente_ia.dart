@@ -32,6 +32,8 @@ class AgenteIa {
   bool _pausadoPorUsuario = false;
   Future<void>? _ciclo;
   Timer? _reintento;
+  StreamSubscription<void>? _subClinico;
+  VoidCallback? _alRed;
   EstadoAgente _estado = const EstadoAgente(FaseAgente.descargando);
 
   EstadoAgente get estado => _estado;
@@ -45,8 +47,9 @@ class AgenteIa {
   Future<void> arrancar() {
     if (_arrancado) return _ciclo ?? Future<void>.value();
     _arrancado = true;
-    clinico.cambios.listen((_) => unawaited(refrescar()));
-    red?.addListener(() => unawaited(_siHayRedReanudar()));
+    _subClinico = clinico.cambios.listen((_) => unawaited(refrescar()));
+    _alRed = () => unawaited(_siHayRedReanudar());
+    red?.addListener(_alRed!);
     return _ciclo = _ejecutarCiclo();
   }
 
@@ -74,7 +77,10 @@ class AgenteIa {
     await _ciclo;
   }
 
-  Future<void> cancelarAnalisis() => clinico.cancelarAnalisis();
+  Future<void> cancelarAnalisis() async {
+    await clinico.cancelarAnalisis();
+    await ia.cancelarFondo();
+  }
 
   Future<void> precargarInformes() async {
     telemetria.contarPrecarga();
@@ -132,6 +138,23 @@ class AgenteIa {
         await clinico.reanudarPendientes();
         await clinico.esperar();
         await refrescar();
+        final docsTrasAnalisis = await clinico.documentos();
+        final quedan = docsTrasAnalisis.any(
+          (d) =>
+              d.estado != EstadoAnalisis.analizado &&
+              d.estado != EstadoAnalisis.error,
+        );
+        final pausaRecuperable = clinico.avisos.any(
+          (a) =>
+              a.contains('temperatura') ||
+              a.contains('Batería') ||
+              a.contains('memoria'),
+        );
+        if (quedan && pausaRecuperable && !_pausadoPorUsuario) {
+          // Pausa térmica o de recursos: reintentar cuando el dispositivo
+          // se enfríe, sin martillear la cola.
+          _programarReintento();
+        }
       });
     } on Object {
       await refrescar();
@@ -202,6 +225,14 @@ class AgenteIa {
       bytesTotales: info.bytesTotales,
       restante: info.restante,
       detalle: info.detalle ??
+          clinico.avisos
+              .where(
+                (a) =>
+                    a.contains('temperatura') ||
+                    a.contains('Batería') ||
+                    a.contains('memoria'),
+              )
+              .lastOrNull ??
           (movil && fase == FaseAgente.descargando
               ? 'Estás usando datos móviles: la descarga ocupa ${info.tamanoGb?.toStringAsFixed(2) ?? '3,66'} GB.'
               : null),
@@ -213,6 +244,12 @@ class AgenteIa {
 
   Future<void> dispose() async {
     _reintento?.cancel();
+    _reintento = null;
+    await _subClinico?.cancel();
+    _subClinico = null;
+    final alRed = _alRed;
+    if (alRed != null) red?.removeListener(alRed);
+    _alRed = null;
     await _cambios.close();
   }
 }

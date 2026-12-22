@@ -4,6 +4,8 @@ import 'dart:isolate';
 
 import 'package:cryptography/cryptography.dart';
 
+import 'marca_modelo.dart';
+
 /// Descarga resistente (modelo de IA y actualizaciones de la app): reanuda donde se quedó (cabecera Range)
 /// tras cortes de red, cierres de la app o reinicios, reintenta con espera
 /// creciente y verifica la huella SHA-256 publicada en el catálogo antes de
@@ -34,12 +36,55 @@ class DescargaVerificada implements Descarga {
   File get _verificado => File('${destino.path}.ok');
 
   /// true si el modelo completo y verificado ya está en el dispositivo.
+  /// Si tamaño + mtime + marca coinciden, no se re-hashean los 3,66 GB.
+  /// Si el tamaño o el mtime cambiaron, se re-verifica SHA-256 en un aislado.
   @override
-  Future<bool> listo() async =>
-      await destino.exists() &&
-      await destino.length() == tamano &&
-      await _verificado.exists() &&
-      (await _verificado.readAsString()).trim() == sha256;
+  Future<bool> listo() async {
+    if (!await destino.exists() || await destino.length() != tamano) {
+      return false;
+    }
+    if (!await _verificado.exists()) return false;
+    final marca = MarcaModelo.parsear(await _verificado.readAsString());
+    if (marca == null || marca.sha256 != sha256.toLowerCase()) return false;
+    final mtime = (await destino.lastModified()).millisecondsSinceEpoch;
+    if (marca.coincideSinRehash(
+      shaEsperado: sha256,
+      tamanoArchivo: tamano,
+      mtimeArchivoMs: mtime,
+    )) {
+      if (marca.esLegado) {
+        await _escribirMarca(mtime);
+      }
+      return true;
+    }
+    if (!marca.requiereRehash(tamanoArchivo: tamano, mtimeArchivoMs: mtime)) {
+      return false;
+    }
+    return revalidar();
+  }
+
+  /// Recalcula SHA-256 del archivo ya presente (tamaño correcto) y actualiza
+  /// la marca. No descarga de nuevo.
+  Future<bool> revalidar() async {
+    if (!await destino.exists() || await destino.length() != tamano) {
+      return false;
+    }
+    final huella = await _calcularHuella(destino.path);
+    if (huella != sha256) {
+      if (await _verificado.exists()) await _verificado.delete();
+      return false;
+    }
+    await _escribirMarca(
+      (await destino.lastModified()).millisecondsSinceEpoch,
+    );
+    return true;
+  }
+
+  Future<void> _escribirMarca(int mtimeMs) => _verificado.writeAsString(
+        MarcaModelo(sha256: sha256, tamano: tamano, mtimeMs: mtimeMs)
+            .serializar(),
+        flush: true,
+      );
 
   /// Bytes ya descargados (para mostrar el progreso al reabrir la app).
   @override
@@ -80,7 +125,9 @@ class DescargaVerificada implements Descarga {
     }
     if (await destino.exists()) await destino.delete();
     await _parte.rename(destino.path);
-    await _verificado.writeAsString(sha256, flush: true);
+    await _escribirMarca(
+      (await destino.lastModified()).millisecondsSinceEpoch,
+    );
     progreso(100);
   }
 

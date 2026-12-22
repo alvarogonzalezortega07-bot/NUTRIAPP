@@ -242,7 +242,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
       );
     }
     if (estado == AppLifecycleState.paused ||
-        estado == AppLifecycleState.hidden) {
+        estado == AppLifecycleState.hidden ||
+        estado == AppLifecycleState.detached) {
       unawaited(widget.dependencias.clinico.ia.liberarMemoria());
     }
   }

@@ -126,4 +126,7 @@ class _MotorContador implements MotorAnalisis {
 
   @override
   Future<void> liberarMemoria() async {}
+
+  @override
+  Future<void> cancelarFondo() async {}
 }

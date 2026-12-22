@@ -88,8 +88,51 @@ object DescargaModelo {
     fun solicitada(c: Context) = prefs(c).getBoolean(CLAVE_SOLICITADA, false)
     fun pausada(c: Context) = prefs(c).getBoolean(CLAVE_PAUSADA, false)
 
-    fun listo(s: Spec) = s.destino.exists() && s.destino.length() == s.tamano &&
-        s.marca.exists() && s.marca.readText().trim() == s.sha
+    /**
+     * Comprobación barata (tamaño + SHA de la marca). Nunca re-hashea: [listo]
+     * se llama desde el hilo principal. Si el mtime cambió, Dart re-verifica
+     * en un aislado y [ejecutar] re-hashea en el hilo de fondo.
+     */
+    fun listo(s: Spec): Boolean {
+        if (!s.destino.exists() || s.destino.length() != s.tamano) return false
+        val marca = MarcaModelo.leer(s.marca) ?: return false
+        if (!marca.sha256.equals(s.sha, ignoreCase = true)) return false
+        if (marca.tamano != null && marca.tamano != s.tamano) return false
+        if (marca.mtimeMs == null) {
+            try {
+                MarcaModelo.escribir(s.marca, s.sha, s.tamano, s.destino.lastModified())
+            } catch (_: Exception) {
+            }
+        }
+        return true
+    }
+
+    /** Re-hashea el archivo ya presente si tamaño/mtime no coinciden con la marca. */
+    private fun revalidarSiHaceFalta(s: Spec): Boolean {
+        if (!s.destino.exists() || s.destino.length() != s.tamano) return false
+        val marca = MarcaModelo.leer(s.marca)
+        if (marca != null && marca.coincideSinRehash(s.sha, s.tamano, s.destino.lastModified())) {
+            return true
+        }
+        if (marca != null && !marca.sha256.equals(s.sha, ignoreCase = true) &&
+            !marca.requiereRehash(s.tamano, s.destino.lastModified())
+        ) {
+            return false
+        }
+        verificando = true
+        return try {
+            val hex = huella(s.destino)
+            if (hex != s.sha) {
+                s.marca.delete()
+                false
+            } else {
+                MarcaModelo.escribir(s.marca, s.sha, s.tamano, s.destino.lastModified())
+                true
+            }
+        } finally {
+            verificando = false
+        }
+    }
 
     /** Guarda qué descargar y la inicia (idempotente). */
     fun iniciar(c: Context, url: String, destino: String, tamano: Long, sha: String) {
@@ -266,6 +309,10 @@ object DescargaModelo {
             completar(c)
             return true
         }
+        if (revalidarSiHaceFalta(s)) {
+            completar(c)
+            return true
+        }
         if (!enCurso.compareAndSet(false, true)) return false
         cancelar = false
         val pm = c.getSystemService(PowerManager::class.java)
@@ -321,7 +368,7 @@ object DescargaModelo {
             }
             s.destino.delete()
             if (!s.parte.renameTo(s.destino)) throw IllegalStateException("no se pudo mover el modelo")
-            s.marca.writeText(s.sha)
+            MarcaModelo.escribir(s.marca, s.sha, s.tamano, s.destino.lastModified())
             completar(c)
             informe(c)
             // Modelos anteriores (otra versión o variante): fuera.

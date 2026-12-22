@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import '../../ai/motor_analisis.dart';
+import '../../ai/prioridad_inferencia.dart';
 import '../../domain/clinico/analitos.dart';
 import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
@@ -142,6 +143,10 @@ class ServicioClinico {
   static const maxCaracteresBloque = 6000;
   static const maxFoliosBloque = 6;
 
+  /// Tope de un adjunto: por encima, se rechaza con aviso en español y no
+  /// se congela el pipeline ni se hashea un archivo enorme en la UI.
+  static const maxBytesAdjunto = 80 * 1024 * 1024;
+
   static List<String> _fragmentosTexto(String texto) =>
       fragmentarSinTruncar(texto, maximo: maxCaracteresBloque);
 
@@ -210,8 +215,12 @@ class ServicioClinico {
 
   bool get procesando => _procesando;
 
-  void _avisar() => _cambios.add(null);
+  void _avisar() {
+    if (!_cambios.isClosed) _cambios.add(null);
+  }
+
   void _avisarActividad() {
+    if (_actividad.isClosed) return;
     final ahora = DateTime.now();
     final ultima = _ultimaActividad;
     if (ultima == null ||
@@ -222,6 +231,7 @@ class ServicioClinico {
     }
     _timerActividad ??= Timer(const Duration(milliseconds: 250), () {
       _timerActividad = null;
+      if (_actividad.isClosed) return;
       _ultimaActividad = DateTime.now();
       _actividad.add(null);
     });
@@ -251,6 +261,7 @@ class ServicioClinico {
   /// Cancela el análisis en curso y conserva checkpoints y originales.
   Future<void> cancelarAnalisis() async {
     _cancelado = true;
+    await ia.cancelarFondo();
     _avisos.add('Análisis cancelado. Los folios ya guardados se conservan.');
     _avisar();
   }
@@ -337,7 +348,13 @@ class ServicioClinico {
           errores.add('«${a.nombre}»: el archivo está vacío.');
           continue;
         }
-        final huella = huellaSha256(a.bytes);
+        if (a.bytes.length > maxBytesAdjunto) {
+          errores.add(
+            '«${a.nombre}»: el archivo supera 80 MB. Reduce el tamaño o divide el documento.',
+          );
+          continue;
+        }
+        final huella = await huellaSha256Async(a.bytes);
         final existentes = await repositorio.listar();
         final duplicado = existentes.where(
           (d) =>
@@ -545,7 +562,7 @@ class ServicioClinico {
         throw StateError('No se encuentra el archivo original.');
       final abierto = await conversor.abrir(doc.nombre, bytes);
       final total = abierto.total;
-      final huella = doc.huellaArchivo ?? huellaSha256(bytes);
+      final huella = doc.huellaArchivo ?? await huellaSha256Async(bytes);
       final mismaVersion = (doc.versionPipeline ?? versionPipelineDocumental) ==
           versionPipelineDocumental;
       if (!mismaVersion) {
@@ -824,6 +841,19 @@ class ServicioClinico {
         ),
       );
       return true;
+    } on InferenciaCancelada {
+      final actual = (await repositorio.listar())
+              .where((x) => x.id == doc.id)
+              .firstOrNull ??
+          doc;
+      await repositorio.guardar(
+        actual.copiar(estado: EstadoAnalisis.pendiente),
+      );
+      _avisos.add(
+        '«${doc.nombre}»: análisis cancelado. Se conservan los folios ya guardados.',
+      );
+      _avisar();
+      return false;
     } on AnalisisPausadoPorTemperatura {
       final actual = (await repositorio.listar())
               .where((x) => x.id == doc.id)
@@ -894,7 +924,7 @@ class ServicioClinico {
     for (var intento = 0; intento < 2; intento++) {
       final previo = intento == 0 ? '' : _soloJson;
       final r = interpretarPagina(
-        await ia.redactar(previo + instruccion()),
+        await ZonaInferencia.fondo(() => ia.redactar(previo + instruccion())),
         pagina,
       );
       if (r != null) return r;
@@ -910,9 +940,11 @@ class ServicioClinico {
     for (var intento = 0; intento < 2; intento++) {
       final previo = intento == 0 ? '' : _soloJson;
       final r = interpretarPagina(
-        await ia.leerImagen(
-          imagen,
-          previo + instruccionParaPagina(pagina, total),
+        await ZonaInferencia.fondo(
+          () => ia.leerImagen(
+            imagen,
+            previo + instruccionParaPagina(pagina, total),
+          ),
         ),
         pagina,
       );
@@ -927,6 +959,13 @@ class ServicioClinico {
     unawaited(_actualizarNarrativa());
   }
 
+  Future<void> dispose() async {
+    _timerActividad?.cancel();
+    _timerActividad = null;
+    if (!_cambios.isClosed) await _cambios.close();
+    if (!_actividad.isClosed) await _actividad.close();
+  }
+
   /// Resumen redactado por la IA a partir de los datos ya validados por el
   /// motor (nunca de datos sin validar).
   Future<(String, DateTime)?> narrativa() => repositorio.narrativa();
@@ -935,7 +974,9 @@ class ServicioClinico {
     try {
       final p = await perfil();
       if (p.vacio || !(await ia.info()).modeloEnDispositivo) return;
-      final texto = (await ia.redactar(instruccionNarrativa(p))).trim();
+      final texto = (await ZonaInferencia.fondo(
+              () => ia.redactar(instruccionNarrativa(p))))
+          .trim();
       if (texto.isNotEmpty) {
         await repositorio.guardarNarrativa(texto, reloj());
         _avisar();

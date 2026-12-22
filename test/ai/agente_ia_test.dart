@@ -77,6 +77,9 @@ class MotorDescargaControlada implements MotorAnalisis {
 
   @override
   Future<void> liberarMemoria() async => liberaciones++;
+
+  @override
+  Future<void> cancelarFondo() async {}
 }
 
 void main() {
@@ -195,7 +198,7 @@ void main() {
     expect(xiaomi18Pro.nombre, 'Xiaomi 18 Pro');
     expect(xiaomi18Pro.ramGb, 12);
     expect(xiaomiPad6sPro.ramGb, 8);
-    expect(xiaomi18Pro.liberacionInactividad, const Duration(minutes: 3));
+    expect(xiaomi18Pro.liberacionInactividad, const Duration(seconds: 150));
     final t = TelemetriaIa();
     t.registrar(EtapaIa.inferencia, 10);
     t.registrar(EtapaIa.inferencia, 20);

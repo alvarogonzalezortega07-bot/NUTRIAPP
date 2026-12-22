@@ -3,11 +3,14 @@ package es.nutriapp.nutriapp
 import android.Manifest
 import android.content.Intent
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.util.concurrent.Executors
 
 /**
  * Puente con la actualización nativa (Actualizador.kt). La app no muestra
@@ -21,6 +24,23 @@ class MainActivity : FlutterActivity() {
         const val EXTRA_E2E_MODELO = "nutriapp.e2e.modelo"
     }
 
+    private val fondo = Executors.newSingleThreadExecutor()
+    private val principal = Handler(Looper.getMainLooper())
+
+    private fun enFondo(result: MethodChannel.Result, trabajo: () -> Any?) {
+        val r = ResultadoCanal(result)
+        fondo.execute {
+            try {
+                val valor = trabajo()
+                principal.post { r.success(valor) }
+            } catch (e: Exception) {
+                principal.post { r.error("NATIVO", e.message, null) }
+            } catch (e: OutOfMemoryError) {
+                principal.post { r.error("MEMORIA", e.message, null) }
+            }
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         canalesNuevos(flutterEngine)
@@ -30,72 +50,95 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/rendimiento")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "estadoTermico" -> result.success(EstadoTermicoAndroid.leer(this))
-                    "estadoRecursos" -> result.success(EstadoRecursosAndroid.leer(this))
+                    "estadoTermico" -> enFondo(result) { EstadoTermicoAndroid.leer(this) }
+                    "estadoRecursos" -> enFondo(result) { EstadoRecursosAndroid.leer(this) }
+                    "adquirirInferencia" -> {
+                        val espera = (call.argument<Number>("timeoutMs") ?: 120_000).toLong()
+                        // tryAcquire puede esperar: nunca en el hilo de UI.
+                        enFondo(result) { MutexInferenciaGemma.adquirir(espera) }
+                    }
+                    "liberarInferencia" -> {
+                        val r = ResultadoCanal(result)
+                        try {
+                            MutexInferenciaGemma.liberar()
+                            r.success(null)
+                        } catch (e: Exception) {
+                            r.error("MUTEX", e.message, null)
+                        }
+                    }
+                    "estadoInferencia" -> {
+                        val r = ResultadoCanal(result)
+                        r.success(MutexInferenciaGemma.estado())
+                    }
                     else -> result.notImplemented()
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/actualizador")
             .setMethodCallHandler { call, result ->
+                val r = ResultadoCanal(result)
                 try {
                     when (call.method) {
                         "comprobar" -> {
                             Actualizador.comprobarYa(this)
-                            result.success(null)
+                            r.success(null)
                         }
-                        "diagnostico" -> result.success(Actualizador.diagnostico(this))
-                        "permiso" -> result.success(Actualizador.permisoConcedido(this))
+                        "diagnostico" -> r.success(Actualizador.diagnostico(this))
+                        "permiso" -> r.success(Actualizador.permisoConcedido(this))
                         "pedirPermiso" -> {
                             Actualizador.abrirAjustePermiso(this)
-                            result.success(null)
+                            r.success(null)
                         }
-                        else -> result.notImplemented()
+                        else -> r.notImplemented()
                     }
                 } catch (e: Exception) {
-                    result.error("ACTUALIZADOR", e.message, null)
+                    r.error("ACTUALIZADOR", e.message, null)
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/sistema")
             .setMethodCallHandler { call, result ->
+                val r = ResultadoCanal(result)
                 try {
                     when (call.method) {
-                        "estado" -> result.success(Sistema.estado(this))
-                        "pedirInstalar" -> { Actualizador.abrirAjustePermiso(this); result.success(null) }
-                        "pedirBateria" -> { Sistema.pedirBateria(this); result.success(null) }
-                        "inicioAutomatico" -> { Sistema.abrirInicioAutomatico(this); result.success(null) }
-                        else -> result.notImplemented()
+                        "estado" -> r.success(Sistema.estado(this))
+                        "pedirInstalar" -> { Actualizador.abrirAjustePermiso(this); r.success(null) }
+                        "pedirBateria" -> { Sistema.pedirBateria(this); r.success(null) }
+                        "inicioAutomatico" -> { Sistema.abrirInicioAutomatico(this); r.success(null) }
+                        else -> r.notImplemented()
                     }
                 } catch (e: Exception) {
-                    result.error("SISTEMA", e.message, null)
+                    r.error("SISTEMA", e.message, null)
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/modelo")
             .setMethodCallHandler { call, result ->
+                val r = ResultadoCanal(result)
                 try {
                     when (call.method) {
                         "iniciar" -> {
-                            DescargaModelo.iniciar(
-                                this,
-                                call.argument<String>("url")!!,
-                                call.argument<String>("destino")!!,
-                                (call.argument<Number>("tamano")!!).toLong(),
-                                call.argument<String>("sha256")!!,
-                            )
-                            result.success(null)
+                            val url = call.argument<String>("url")
+                            val destino = call.argument<String>("destino")
+                            val tamano = call.argument<Number>("tamano")
+                            val sha = call.argument<String>("sha256")
+                            if (url.isNullOrBlank() || destino.isNullOrBlank() || tamano == null || sha.isNullOrBlank()) {
+                                r.error("MODELO", "Faltan url, destino, tamaño o SHA-256.", null)
+                            } else {
+                                DescargaModelo.iniciar(this, url, destino, tamano.toLong(), sha)
+                                r.success(null)
+                            }
                         }
                         "pausar" -> {
                             DescargaModelo.pausar(this)
-                            result.success(null)
+                            r.success(null)
                         }
                         "reanudar" -> {
                             DescargaModelo.reanudarUsuario(this)
-                            result.success(null)
+                            r.success(null)
                         }
-                        "estado" -> result.success(DescargaModelo.estado(this))
-                        else -> result.notImplemented()
+                        "estado" -> r.success(DescargaModelo.estado(this))
+                        else -> r.notImplemented()
                     }
                 } catch (e: Exception) {
-                    result.error("MODELO", e.message, null)
+                    r.error("MODELO", e.message, null)
                 }
             }
     }
@@ -106,47 +149,53 @@ class MainActivity : FlutterActivity() {
     private fun canalesNuevos(flutterEngine: FlutterEngine) {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/avisos")
             .setMethodCallHandler { call, result ->
+                val r = ResultadoCanal(result)
                 try {
                     when (call.method) {
-                        "permiso" -> result.success(Avisos.permiso(this))
+                        "permiso" -> r.success(Avisos.permiso(this))
                         "pedirPermiso" -> {
                             if (Avisos.permiso(this)) {
-                                result.success(true)
+                                r.success(true)
                             } else if (Build.VERSION.SDK_INT >= 33 &&
                                 checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
                                 (permisoAvisos == null)
                             ) {
-                                permisoAvisos = result
+                                permisoAvisos = r
                                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4712)
                             } else {
                                 // Desactivadas en Ajustes de Android: se abre su pantalla.
                                 Avisos.abrirAjustesNotificaciones(this)
-                                result.success(false)
+                                r.success(false)
                             }
                         }
                         "programar" -> {
-                            Avisos.programar(this, call.argument<String>("lista")!!)
-                            result.success(Avisos.programados(this))
+                            val lista = call.argument<String>("lista") ?: "[]"
+                            Avisos.programar(this, lista)
+                            r.success(Avisos.programados(this))
                         }
-                        else -> result.notImplemented()
+                        else -> r.notImplemented()
                     }
                 } catch (e: Exception) {
-                    result.error("AVISOS", e.message, null)
+                    r.error("AVISOS", e.message, null)
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/salud")
             .setMethodCallHandler { call, result ->
+                val r = ResultadoCanal(result)
                 try {
                     when (call.method) {
-                        "estado" -> Salud.estado(this, result)
-                        "pedirPermisos" -> Salud.pedirPermisos(this, result)
-                        "leer" -> Salud.leer(this, (call.argument<Number>("desde")!!).toLong(), result)
-                        "instalar" -> { Salud.instalar(this); result.success(null) }
-                        "abrirAjustes" -> { Salud.abrirAjustes(this); result.success(null) }
-                        else -> result.notImplemented()
+                        "estado" -> Salud.estado(this, r)
+                        "pedirPermisos" -> Salud.pedirPermisos(this, r)
+                        "leer" -> {
+                            val desde = call.argument<Number>("desde")?.toLong() ?: 0L
+                            Salud.leer(this, desde, r)
+                        }
+                        "instalar" -> { Salud.instalar(this); r.success(null) }
+                        "abrirAjustes" -> { Salud.abrirAjustes(this); r.success(null) }
+                        else -> r.notImplemented()
                     }
                 } catch (e: Exception) {
-                    result.error("SALUD", e.message, null)
+                    r.error("SALUD", e.message, null)
                 }
             }
     }
@@ -162,7 +211,10 @@ class MainActivity : FlutterActivity() {
         if (requestCode == 4712) {
             val r = permisoAvisos
             permisoAvisos = null
-            r?.success(Avisos.permiso(this))
+            try {
+                r?.success(Avisos.permiso(this))
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -194,5 +246,10 @@ class MainActivity : FlutterActivity() {
         if (esE2EModelo()) return
         Actualizador.enPrimerPlano = false
         Actualizador.alSalir(this)
+    }
+
+    override fun onDestroy() {
+        fondo.shutdownNow()
+        super.onDestroy()
     }
 }

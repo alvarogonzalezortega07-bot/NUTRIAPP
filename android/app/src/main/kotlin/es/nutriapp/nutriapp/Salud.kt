@@ -83,7 +83,10 @@ object Salud {
         val r = pendiente ?: return
         pendiente = null
         val concedidos = PermissionController.createRequestPermissionResultContract().parseResult(codigo, datos)
-        r.success(concedidos.intersect(permisos).toList())
+        try {
+            r.success(concedidos.intersect(permisos).toList())
+        } catch (_: Exception) {
+        }
     }
 
     private suspend fun <T : Record> todos(c: HealthConnectClient, tipo: KClass<T>, desde: Instant): List<T> {
