@@ -1,0 +1,6 @@
+GET range=none
+GET disconnected start=0 sent=16711680
+GET range=bytes=16580608-
+GET range=bytes=27066368-
+GET disconnected start=16580608 sent=13762560
+GET complete start=27066368 sent=6488064
