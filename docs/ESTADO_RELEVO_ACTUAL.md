@@ -1,5 +1,15 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Contexto Gemma 4 E4B y auditoría de inferencias — 22 de diciembre de 2026
+
+- Rama: `grok/fix-gemma-context-y-auditoria-ia`. Base: `main` `1ef28f95b56a04fb8dbb423a856171171144e77a`.
+- Fallo real (Xiaomi 18 Pro, v0.1.362): un PDF de microbiota de 21 folios se detenía en el folio 4/21 con `ContextLimitException` / `RESOURCE_EXHAUSTED: 6292 >= 4096`.
+- Causa: los bloques de 6 000 caracteres (pensados a ~3 caracteres/token) más el esquema JSON superaban la ventana de 4 096 en texto clínico denso (~2 caracteres/token). El aviso nativo en inglés llegaba a INFORMES. Cada `redactar`/`leerImagen` ya abría sesión, pero no había presupuesto ni recuperación por partición.
+- Corrección: sesión LiteRT-LM nueva por inferencia independiente (sin recargar los 3,66 GB); presupuesto al 85 % de 4 096; fragmentos de 2 800 caracteres; partición recursiva si aún desborda; síntesis/dieta/IMC/asistente acotados; errores solo en español; subtítulo de INFORMES alineado con «ANALIZAR DOCUMENTOS PENDIENTES». Se conservan térmica, mutex nativo, isolate de PDF/SHA-256, liberación a 150 s y segundo plano.
+- Verificación local: formato limpio; `flutter analyze --no-fatal-infos` 0 errores y 0 warnings; `flutter test` **436/436** sin y con `google-services.json` dummy (borrado después).
+- No se publica APK. El commit lleva `[e2e]`, nunca `[apk]`.
+- Pendiente físico: repetir el PDF real de 21 folios en el Xiaomi 18 Pro.
+
 ## Optimización del agente Gemma 4 E4B — 22 de diciembre de 2026
 
 - Rama: `grok/optimizacion-agente-ia-gemma`. Base: `main` `0703bbb0a647d1d6f1758f993275729219c3b898`.

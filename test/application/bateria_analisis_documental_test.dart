@@ -80,6 +80,9 @@ class _IaContadora implements MotorAnalisis {
   @override
   Future<void> cancelarFondo() async {}
 
+  @override
+  Future<void> reiniciarSesion() async {}
+
   String _json(String instruccion) {
     final glu = RegExp(r'[Gg]lucosa\s+(\d+)').firstMatch(instruccion);
     final resultados = <Map<String, Object?>>[
@@ -196,12 +199,21 @@ void main() {
 
   test('el troceo no supera el tope de caracteres ni recorta en silencio', () {
     final largo = List.filled(40, 'Linea clinica de analitica. ').join();
-    final partes = fragmentarSinTruncar(largo * 20, maximo: 6000);
+    final partes = fragmentarSinTruncar(
+      largo * 20,
+      maximo: maxCaracteresFragmento,
+    );
     expect(partes, isNotEmpty);
-    expect(partes.every((p) => p.length <= 6000), isTrue);
-    expect(partes.join().replaceAll('\n', '').length, greaterThan(6000));
-    expect(ServicioClinico.maxCaracteresBloque, 6000);
-    expect(ServicioClinico.maxFoliosBloque, 6);
+    expect(
+      partes.every((p) => p.length <= maxCaracteresFragmento),
+      isTrue,
+    );
+    expect(
+      partes.join().replaceAll('\n', '').length,
+      greaterThan(maxCaracteresFragmento),
+    );
+    expect(ServicioClinico.maxCaracteresBloque, maxCaracteresFragmento);
+    expect(ServicioClinico.maxFoliosBloque, 4);
   });
 
   test('archivo malformado o vacío falla en español y no congela la cola',

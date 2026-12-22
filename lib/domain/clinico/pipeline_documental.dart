@@ -8,11 +8,13 @@ import 'analitos.dart';
 
 /// Versión del pipeline. Si cambia, un documento ya analizado se vuelve a
 /// leer: el checkpoint se indexa por huella del archivo + esta versión.
-const versionPipelineDocumental = 'ia01-2026.12.1';
+const versionPipelineDocumental = 'ia01-2026.12.2';
 
-/// Límite de caracteres por fragmento (~2 000 tokens; el contexto de Gemma
-/// es 4 096). Nunca se recorta en silencio: el resto va al fragmento siguiente.
-const maxCaracteresFragmento = 6000;
+/// Límite de caracteres por fragmento. El español clínico denso tokeniza a
+/// ~2 caracteres/token; 2 800 caracteres más el esquema JSON caben en el
+/// 85 % de la ventana de 4 096. Nunca se recorta en silencio: el resto va
+/// al fragmento siguiente.
+const maxCaracteresFragmento = 2800;
 
 enum OrigenUnidad { textoDirecto, ocr, imagen, mixto, vacio, error }
 
@@ -206,15 +208,37 @@ List<String> fragmentarSinTruncar(
     }
     final salto = texto.lastIndexOf('\n', limite - 1);
     final espacio = texto.lastIndexOf(' ', limite - 1);
-    final preferido = salto > inicio + maximo ~/ 2
+    var preferido = salto > inicio + maximo ~/ 2
         ? salto + 1
         : (espacio > inicio + maximo ~/ 2 ? espacio + 1 : limite);
+    preferido = _corteSinPartirNumero(texto, inicio, preferido);
+    if (preferido <= inicio) preferido = limite;
     partes.add(texto.substring(inicio, preferido));
     inicio = preferido;
   }
   // Comprobación: concatenar reconstruye el original (nada se pierde).
   assert(partes.join() == texto);
   return partes;
+}
+
+/// Evita cortar «12.5», «1,80» o una racha de cifras a mitad.
+int _corteSinPartirNumero(String texto, int inicio, int corte) {
+  var i = corte;
+  while (i > inicio + 1 && i < texto.length && !_fronteraNumero(texto, i)) {
+    i--;
+  }
+  return i;
+}
+
+bool _fronteraNumero(String texto, int i) {
+  if (i <= 0 || i >= texto.length) return true;
+  final a = texto.codeUnitAt(i - 1);
+  final b = texto.codeUnitAt(i);
+  bool digito(int c) => c >= 48 && c <= 57;
+  if (digito(a) && digito(b)) return false;
+  if (digito(a) && (b == 46 || b == 44)) return false;
+  if ((a == 46 || a == 44) && digito(b)) return false;
+  return true;
 }
 
 const _marcadorInicio = '<<<DOCUMENTO_CLINICO_NO_CONFIABLE>>>';

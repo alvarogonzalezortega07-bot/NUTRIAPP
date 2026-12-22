@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import '../../ai/motor_analisis.dart';
+import '../../ai/presupuesto_tokens.dart';
 import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
 import '../../domain/dieta/plan.dart';
@@ -203,8 +204,12 @@ class ServicioInterpretacionImc {
     final (p, m, pc) = await _datos();
     for (var intento = 0; intento < 2; intento++) {
       try {
+        await ia.reiniciarSesion();
         final texto = (await ia.redactar(
-          instruccionImc(r, p, m, pc, estricta: intento > 0),
+          ajustarPromptAlPresupuesto(
+            instruccionImc(r, p, m, pc, estricta: intento > 0),
+            salida: tokensSalidaRedaccion,
+          ),
         ))
             .trim();
         if (texto.isNotEmpty && respetaImc(texto, r.valor)) {
@@ -296,7 +301,7 @@ String instruccionImc(
   }
   if (pc != null && !pc.vacio) {
     b.writeln('Resultados clínicos validados por el motor:');
-    for (final x in pc.resultados.take(20)) {
+    for (final x in pc.resultados.take(12)) {
       b.writeln(
         '- ${x.analito.nombre}: ${x.mensaje} (${x.nivel.etiqueta}; ${x.documento}, pág. ${x.pagina})',
       );

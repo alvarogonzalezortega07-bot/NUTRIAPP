@@ -93,6 +93,9 @@ class MotorIaFalso implements MotorAnalisis {
   Future<void> cancelarFondo() async {}
 
   @override
+  Future<void> reiniciarSesion() async {}
+
+  @override
   Future<String> redactar(String instruccion) async {
     if (instruccion.startsWith('Redacta')) return narrativa;
     textos.add(instruccion);
