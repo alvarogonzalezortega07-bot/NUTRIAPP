@@ -1,0 +1,85 @@
+[    2.599668] systemd[1]: systemd-pcrproduct.service - TPM NvPCR Product ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
+[    2.614532] systemd[1]: Starting systemd-udev-load-credentials.service - Load udev Rules from Credentials...
+[    2.621786] systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+[    2.622933] i2c_dev: i2c /dev entries driver
+[    2.632733] systemd[1]: Started systemd-journald.service - Journal Service.
+[    2.751394] EXT4-fs (sda1): re-mounted fb1368d1-1ef7-4756-a6e1-71d2301462ee r/w.
+[    2.779796] systemd-journald[166]: Received client request to flush runtime journal.
+[    3.186679] hv_vmbus: registering driver hyperv_drm
+[    3.189470] hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] Synthvid Version major 3, minor 5
+[    3.195696] hid: raw HID events driver (C) Jiri Kosina
+[    3.219964] Console: switching to colour dummy device 80x25
+[    3.221861] hv_vmbus: registering driver hyperv_keyboard
+[    3.222347] hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] Registered 1 planes with drm panic
+[    3.223650] [drm] Initialized hyperv_drm 1.0.0 for 5620e0c7-8062-4dce-aeb7-520c7ef76171 on minor 1
+[    3.225733] input: AT Translated Set 2 keyboard as /devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/d34b2567-b9b6-42b9-8778-0a4ec0b955bf/serio0/input/input0
+[    3.327414] RAPL PMU: API unit is 2^-32 Joules, 0 fixed counters, 10737418240 ms ovfl timer
+[    3.397117] Console: switching to colour frame buffer device 128x48
+[    3.547484] hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] fb0: hyperv_drmdrmfb frame buffer device
+[    3.551890] hv_vmbus: registering driver hid_hyperv
+[    3.555430] input: Microsoft Vmbus HID-compliant Mouse as /devices/0006:045E:0621.0001/input/input1
+[    3.560660] hid-hyperv 0006:045E:0621.0001: input: VIRTUAL HID v0.01 Mouse [Microsoft Vmbus HID-compliant Mouse] on 
+[    3.878505] mlx5_core 4425:00:02.0: enabling device (0000 -> 0002)
+[    3.881534] mlx5_core 4425:00:02.0: firmware version: 16.30.5026
+[    3.930408] kvm_intel: Using Hyper-V Enlightened VMCS
+[    4.013452] mlx5_core 4425:00:02.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+[    4.080880] hv_netvsc e4fade55-67ff-e4fa-de55-67ffe4fade55 eth0: VF registering: eth1
+[    4.080913] mlx5_core 4425:00:02.0 eth1: joined to eth0
+[    4.085827] mlx5_core 4425:00:02.0: MLX5E: StrdRq(1) RqSz(8) StrdSz(256) RxCqeCmprss(0 basic)
+[    4.096930] mlx5_core 4425:00:02.0 enP17445s1: renamed from eth1
+[    4.127929] MACsec IEEE 802.1AE
+[    4.540615] workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 4 times, consider switching to WQ_UNBOUND
+[    4.857616] workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 5 times, consider switching to WQ_UNBOUND
+[    5.490619] workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 7 times, consider switching to WQ_UNBOUND
+[    5.508929] hv_utils: KVP IC version 4.0
+[    5.526776] EXT4-fs (sda13): mounted filesystem 6d3e3f86-10e7-45c6-88ba-6793d08183b0 r/w with ordered data mode. Quota mode: none.
+[    5.631491] audit: type=1400 audit(1797943262.332:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=481 comm="apparmor_parser"
+[    5.631796] audit: type=1400 audit(1797943262.333:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=483 comm="apparmor_parser"
+[    5.631864] audit: type=1400 audit(1797943262.333:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=480 comm="apparmor_parser"
+[    5.632028] audit: type=1400 audit(1797943262.333:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=484 comm="apparmor_parser"
+[    5.638055] audit: type=1400 audit(1797943262.339:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=489 comm="apparmor_parser"
+[    5.640508] audit: type=1400 audit(1797943262.341:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="babeld" pid=488 comm="apparmor_parser"
+[    5.641980] audit: type=1400 audit(1797943262.343:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="alsamixer" pid=487 comm="apparmor_parser"
+[    5.644080] audit: type=1400 audit(1797943262.345:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="brave" pid=492 comm="apparmor_parser"
+[    5.644816] audit: type=1400 audit(1797943262.346:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="bfdd" pid=490 comm="apparmor_parser"
+[    5.644989] audit: type=1400 audit(1797943262.346:11): apparmor="STATUS" operation="profile_load" profile="unconfined" name="bgpd" pid=491 comm="apparmor_parser"
+[    5.864453] /dev/sr0: Can't lookup blockdev
+[    5.957034] mlx5_core 4425:00:02.0 enP17445s1: Link up
+[    5.992798] hv_netvsc e4fade55-67ff-e4fa-de55-67ffe4fade55 eth0: Data path switched to VF: enP17445s1
+[    5.993423] mlx5_core 4425:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+[    6.011710] 8021q: 802.1Q VLAN Support v1.8
+[    6.065763] cfg80211: Loading compiled-in X.509 certificates for regulatory database
+[    6.066058] Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+[    6.066250] Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+[    6.066308] faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+[    6.066312] cfg80211: failed to load regulatory.db
+[    7.065879] hv_netvsc e4fade55-67ff-e4fa-de55-67ffe4fade55 eth0: Data path switched from VF: enP17445s1
+[    7.091071] mlx5_core 4425:00:02.0 mlx5_0: Port: 1 Link DOWN
+[    7.678071] mlx5_core 4425:00:02.0 enP17445s1: Link up
+[    7.698034] hv_netvsc e4fade55-67ff-e4fa-de55-67ffe4fade55 eth0: Data path switched to VF: enP17445s1
+[    7.698893] mlx5_core 4425:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+[    8.322776] EXT4-fs (sda1): resizing filesystem from 19370235 to 39031035 blocks
+[    9.267503] EXT4-fs (sda1): resized filesystem to 39031035
+[    9.292191] ephemeral0: Can't lookup blockdev
+[    9.351770] systemd-fstab-generator[1075]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   10.214813] ephemeral0: Can't lookup blockdev
+[   10.690547] loop0: detected capacity change from 0 to 8
+[   10.769188] NET: Registered PF_QIPCRTR protocol family
+[   10.947767] kauditd_printk_skb: 178 callbacks suppressed
+[   10.947771] audit: type=1400 audit(1797943267.649:190): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1501 comm="apparmor_parser"
+[   11.344501] audit: type=1400 audit(1797943268.045:191): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1657 comm="apparmor_parser"
+[   11.639133] Initializing XFRM netlink socket
+[   11.656074] bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+[   12.069189] systemd-fstab-generator[1994]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   12.313016] systemd-fstab-generator[2061]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   12.560239] systemd-fstab-generator[2143]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   12.827824] systemd-fstab-generator[2222]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   13.725099] systemd-fstab-generator[2546]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+[   14.019207] Adding 3145724k swap on /swapfile.  Priority:-1 extents:15 across:152854528k 
+[   48.973282] hv_balloon: Max. dynamic memory size: 16384 MB
+[  123.027723] kvm: kvm [3297]: vcpu0, guest rIP: 0xffffffff8f603a51 Unhandled WRMSR(0xc2) = 0xffff
+total 16
+drwxr--r--  4 runner runner 4096 Dec 22 12:42 .
+drwxrwxrwt 13 root   root   4096 Dec 22 12:42 ..
+drwx------  6 runner runner 4096 Dec 22 12:42 emu-crash-37.3.10.db
+drwxr-xr-x  2 runner runner 4096 Dec 22 12:45 netsimd
