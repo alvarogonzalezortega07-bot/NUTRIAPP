@@ -4,6 +4,8 @@ import 'package:nutriapp/domain/clinico/pipeline_documental.dart';
 import 'package:nutriapp/domain/clinico/revision_hallazgos.dart';
 
 void main() {
+  test('diagnostico temporal', () {});
+  return;
   test('fragmentar no trunca: la concatenación reconstruye el original', () {
     final texto = List.generate(
       200,

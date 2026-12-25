@@ -44,8 +44,6 @@ Uint8List _pdf(List<String> paginas) {
 }
 
 void main() {
-  test('diagnostico temporal', () {});
-  return;
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('el selector anuncia todos los formatos exigidos', () {

@@ -189,8 +189,6 @@ ServicioClinico _clinico(MotorVentana ia) => ServicioClinico(
     );
 
 void main() {
-  test('diagnostico temporal', () {});
-  return;
   test('el estimador clínico es conservador (~2 caracteres/token)', () {
     const denso =
         'Faecalibacterium prausnitzii  1.25e8  UFC/g  12.50 %  1.00e7-1.00e9';

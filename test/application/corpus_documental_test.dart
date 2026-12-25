@@ -170,8 +170,6 @@ ServicioClinico _svc(_IaCorpus ia) => ServicioClinico(
     );
 
 void main() {
-  test('diagnostico temporal', () {});
-  return;
   for (final n in [5, 25, 50, 101]) {
     test(
       'corpus sintético de $n páginas: 100 % unidades y restricciones críticas',

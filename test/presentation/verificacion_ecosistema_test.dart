@@ -116,8 +116,6 @@ Future<void> _desplazar(WidgetTester tester) async {
 }
 
 void main() {
-  test('diagnostico temporal', () {});
-  return;
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets(
