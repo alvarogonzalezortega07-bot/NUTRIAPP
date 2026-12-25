@@ -351,7 +351,7 @@ void main() {
       await s.adjuntar([
         ArchivoAdjunto(
           'informe.txt',
-          Uint8List.fromList(utf8.encode('Informe narrativo de control.')),
+          Uint8List.fromList(utf8.encode('Juicio clínico: hipertensión arterial en control.')),
         ),
       ]);
       await ia.enCurso.future;
