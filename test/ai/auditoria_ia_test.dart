@@ -15,8 +15,6 @@ import 'package:nutriapp/domain/clinico/pipeline_documental.dart';
 import '../apoyo.dart';
 
 void main() {
-  test('diagnostico temporal', () {});
-  return;
   test('cada EstadoIa tiene rótulo en español y modeloEnDispositivo coherente',
       () {
     for (final e in EstadoIa.values) {

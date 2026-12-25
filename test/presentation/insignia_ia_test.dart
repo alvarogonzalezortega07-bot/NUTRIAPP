@@ -6,8 +6,6 @@ import 'package:nutriapp/presentation/widgets/insignia_ia.dart';
 import '../apoyo.dart';
 
 void main() {
-  test('diagnostico temporal', () {});
-  return;
   testWidgets('la insignia no marca IA lista antes de la inferencia de humo', (
     tester,
   ) async {

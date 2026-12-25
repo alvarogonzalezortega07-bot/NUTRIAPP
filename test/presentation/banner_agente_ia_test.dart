@@ -50,8 +50,6 @@ class _IaDescarga implements MotorAnalisis {
 }
 
 void main() {
-  test('diagnostico temporal', () {});
-  return;
   testWidgets('el banner muestra progreso, pausa y aviso de datos móviles', (
     tester,
   ) async {
