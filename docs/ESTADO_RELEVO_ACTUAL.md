@@ -1,5 +1,17 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Fase 0 · Release segura y gobierno Cachorro — 25 de diciembre de 2026
+
+- Rama: `cachorro/fase0-release-segura`. Base: `main` `6dff99e20a2d778c0d8ad3c47ee8fc07e4bc4e1b` (producción **0.1.363**, build 363; manifiesto y huella verificados el 25 dic).
+- Autorización: Álvaro autorizó corregir por completo los 146 hallazgos de la auditoría del 25 dic, por fases y con el flujo del repositorio. Esta fase cierra QA-01, QA-02, QA-03, QA-04 y SEG-03.
+- Gobierno: prefijo `cachorro/**` añadido a `AGENTS.md`, `CLAUDE.md`, coordinación, `ci-pr.yml`, `validate-branches.yml` y `e2e.yml`.
+- Secretos: keystore/contraseña/token/`google-services.json` solo se inyectan en `main` (`ci.yml`). Ramas y PR compilan en modo local sin secretos. E2E genera una clave de laboratorio en CI (`clave-laboratorio`) y firma con ella; una APK E2E ya no puede instalarse como actualización real. Permisos E2E reducidos: solo los trabajos de resultado escriben.
+- Publicación: `cancel-in-progress: false`; si falta un secreto de firma el run falla antes de compilar (nunca firma debug); huella del certificado comparada con la esperada `265fc82d…818c` y fallo si difiere; release inmutable `v0.1.N` creada antes que `actual` y nunca sobrescrita; manifiesto subido al final; verificación posterior descargando manifiesto y APK de ambas releases (versión, build, commit, tamaño, SHA-256 y firma). Procedimiento y rollback como build nuevo en `docs/PUBLICACION_Y_ROLLBACK.md`.
+- Pruebas: `test/ci/publicacion_segura_test.dart` fija estas invariantes; `google_services_ci_test.dart` actualizado. YAML de workflows validado localmente. Flutter/Dart no están en la VM de Cachorro: la batería autoritativa es CI del PR (formato informativo, analyze, tests, APK debug).
+- No se publica APK en esta fase. Producción sigue en **0.1.363**.
+- PR #43 a `main`: checks `calidad` y `validar` en verde (push y PR; formato, analyze, tests con la guarda de regresión QA-01…04/SEG-03 y APK debug); E2E omitido al no llevar etiqueta de E2E el commit.
+- Pendientes: vigilar en directo la primera publicación con el nuevo procedimiento; valorar *environment* de GitHub protegido para los secretos (configuración fuera del repo); artefactos E2E antiguos firmados con la clave real se tratan como sensibles hasta caducar; siguiente fase: Fase 1 (privacidad y acceso, SEG-01/02/04…).
+
 ## Contexto Gemma 4 E4B y auditoría de inferencias — 22 de diciembre de 2026
 
 - Rama: `grok/fix-gemma-context-y-auditoria-ia`. Base: `main` `1ef28f95b56a04fb8dbb423a856171171144e77a`.

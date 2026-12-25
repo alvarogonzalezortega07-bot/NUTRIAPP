@@ -3,6 +3,27 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Fase 0: release segura — 25 de diciembre de 2026
+
+Producción vigente: **0.1.363** (build 363, `main` `6dff99e`). Esta fase
+no publica APK; endurece cómo se publicará la siguiente.
+
+### Corregido
+
+- **QA-01 / SEG-03.** El keystore de producción ya no está disponible en
+  ramas de trabajo ni en E2E. E2E firma con una clave de laboratorio
+  generada en CI; los secretos de producción solo se inyectan en `main`.
+- **QA-03.** Si faltan secretos de firma o la huella del certificado no es
+  la de producción, CI falla sin publicar; nunca firma en depuración.
+- **QA-02.** La publicación no se cancela en curso, el manifiesto se sube
+  al final y CI verifica lo publicado descargándolo y contrastando
+  versión, build, commit, tamaño, SHA-256 y firma.
+- **QA-04.** Cada versión deja además una release inmutable `v0.1.N` que
+  nunca se sobrescribe. Rollback documentado como build nuevo en
+  `docs/PUBLICACION_Y_ROLLBACK.md`.
+- **Gobierno.** Cachorro trabaja con ramas `cachorro/**`, reconocidas por
+  las instrucciones y por CI.
+
 ## [0.1.362] — candidata (build 362) — 21 de diciembre de 2026
 
 Candidata de integración sobre `main` `a7532641c1798845964848e1e8e1f87036e109b4`.

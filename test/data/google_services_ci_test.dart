@@ -58,9 +58,11 @@ void main() {
 
       final ci = File('.github/workflows/ci.yml').readAsStringSync();
       expect(ci, contains('GOOGLE_SERVICES_JSON_BASE64'));
+      // Fase 0 (QA-01): las ramas/PR ya no reciben el secreto; compilan en
+      // modo local. Solo main (ci.yml) lo inyecta.
       expect(
         File('.github/workflows/ci-pr.yml').readAsStringSync(),
-        contains('GOOGLE_SERVICES_JSON_BASE64'),
+        isNot(contains('GOOGLE_SERVICES_JSON_BASE64')),
       );
       expect(
         File('.github/scripts/inyectar_google_services.sh').readAsStringSync(),

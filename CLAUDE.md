@@ -1,6 +1,6 @@
 # NUTRIAPP — reglas del repositorio
 
-> **Relevo ChatGPT/Claude/Grok:** antes de editar, actualiza GitHub y lee `docs/ESTADO_RELEVO_ACTUAL.md`, `AGENTS.md` y `docs/COORDINACION_CHATGPT_CLAUDE.md`. GitHub es la fuente compartida; trabaja en tu rama (`chatgpt/`, `claude/` o `grok/`), lee la cabeza más reciente y deja rama + SHA + resumen + verificaciones para el siguiente agente. No publiques APK de producción desde ramas de trabajo.
+> **Relevo ChatGPT/Claude/Grok/Cachorro:** antes de editar, actualiza GitHub y lee `docs/ESTADO_RELEVO_ACTUAL.md`, `AGENTS.md` y `docs/COORDINACION_CHATGPT_CLAUDE.md`. GitHub es la fuente compartida; trabaja en tu rama (`chatgpt/`, `claude/`, `grok/` o `cachorro/`), lee la cabeza más reciente y deja rama + SHA + resumen + verificaciones para el siguiente agente. No publiques APK de producción desde ramas de trabajo.
 
 
 Fuente de requisitos: documento maestro NUTRIAPP v2.2 (módulos 01–28). Diseño de

@@ -5,11 +5,13 @@ name: E2E actualización automática
 # cerrada, trabajo en segundo plano), sin ningún toque.
 on:
   push:
-    branches: [main, 'chatgpt/**', 'claude/**', 'grok/**']
+    branches: [main, 'chatgpt/**', 'claude/**', 'grok/**', 'cachorro/**']
   workflow_dispatch:
 
+# Solo los trabajos que publican el resultado E2E escriben (ramas
+# e2e-status-*). Construir APK de laboratorio no necesita escritura.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -18,7 +20,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Clave de laboratorio E2E (QA-01/SEG-03): se genera en CI, no es la de
+  # producción y no tiene valor fuera de esta ejecución. Todas las APK del
+  # E2E comparten esta clave para que la actualización N->N+1 sea válida,
+  # pero Android jamás las aceptará como actualización de la app real.
+  clave-laboratorio:
+    if: contains(github.event.head_commit.message, '[e2e]') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Generar keystore de laboratorio
+        run: |
+          mkdir -p lab
+          keytool -genkeypair -v -keystore lab/nutriapp-lab.jks \
+            -alias nutriapp-lab -keyalg RSA -keysize 2048 -validity 3650 \
+            -storepass laboratorio-e2e -keypass laboratorio-e2e \
+            -dname "CN=NUTRIAPP E2E laboratorio, O=NUTRIAPP, C=ES"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-clave-laboratorio
+          path: lab
+          retention-days: 1
+
   construir:
+    needs: clave-laboratorio
     if: contains(github.event.head_commit.message, '[e2e]') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -42,20 +71,20 @@ jobs:
         with:
           channel: stable
           cache: true
+      # Sin secretos de producción (QA-01): ni keystore real ni
+      # google-services.json. Modo local + firma de laboratorio.
       - name: Plataformas y dependencias
-        env:
-          GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           flutter create --platforms=android --org es.nutriapp --project-name nutriapp .
-          bash .github/scripts/inyectar_google_services.sh
           flutter pub get
-      - name: Firma fija
-        env:
-          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: e2e-clave-laboratorio
+          path: lab
+      - name: Firma de laboratorio (nunca la de producción)
         run: |
-          echo "$KS" | base64 -d > android/app/nutriapp.jks
-          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=nutriapp\nstoreFile=nutriapp.jks\n' "$PW" "$PW" > android/key.properties
+          cp lab/nutriapp-lab.jks android/app/nutriapp-lab.jks
+          printf 'storePassword=laboratorio-e2e\nkeyPassword=laboratorio-e2e\nkeyAlias=nutriapp-lab\nstoreFile=nutriapp-lab.jks\n' > android/key.properties
       - name: Compilar ${{ matrix.version }}
         run: |
           mkdir -p e2e-apk
@@ -80,6 +109,8 @@ jobs:
 
   emulador:
     needs: construir
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
@@ -132,6 +163,8 @@ jobs:
 
   modelo:
     needs: construir
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:

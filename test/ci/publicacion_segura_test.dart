@@ -1,0 +1,95 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// Regresiones de la Fase 0 (QA-01, QA-02, QA-03, QA-04, SEG-03):
+/// los secretos de producción solo existen en `main`, E2E firma con clave
+/// de laboratorio, la publicación no se cancela ni acepta otra huella, y
+/// cada versión deja una release inmutable con rollback documentado.
+void main() {
+  String workflow(String nombre) =>
+      File('.github/workflows/$nombre').readAsStringSync();
+
+  const secretosProduccion = [
+    'ANDROID_KEYSTORE_BASE64',
+    'ANDROID_KEYSTORE_PASSWORD',
+    'ACTUALIZACIONES_TOKEN',
+    'GOOGLE_SERVICES_JSON_BASE64',
+    'FIREBASE_SERVICE_ACCOUNT',
+  ];
+
+  test('las ramas de trabajo no reciben secretos de producción', () {
+    for (final nombre in ['ci-pr.yml', 'validate-branches.yml', 'e2e.yml']) {
+      final contenido = workflow(nombre);
+      for (final secreto in secretosProduccion) {
+        expect(
+          contenido,
+          isNot(contains(secreto)),
+          reason: '$nombre no debe inyectar $secreto fuera de main',
+        );
+      }
+      expect(
+        contenido,
+        contains('cachorro/**'),
+        reason: '$nombre debe reconocer la rama de Cachorro',
+      );
+    }
+  });
+
+  test('E2E firma con clave de laboratorio generada en CI', () {
+    final e2e = workflow('e2e.yml');
+    expect(e2e, contains('clave-laboratorio'));
+    expect(e2e, contains('keytool -genkeypair'));
+    expect(e2e, contains('nutriapp-lab'));
+    // Solo los trabajos que publican el resultado escriben en el repo.
+    expect(e2e, contains('permissions:\n  contents: read'));
+  });
+
+  test('solo ci.yml en main toca secretos y la huella esperada', () {
+    final ci = workflow('ci.yml');
+    expect(ci, contains("if: github.ref == 'refs/heads/main'"));
+    expect(
+      ci,
+      contains(
+        '265fc82d6e136dbe128da033e7ad0d511e38cd1a5e8abaeb60d4e3d00ddd818c',
+      ),
+    );
+    // QA-03: sin secretos o con otra huella, falla sin publicar.
+    expect(ci, contains('publicación cancelada, no se firma en depuración'));
+    expect(ci, contains('Huella inesperada'));
+    expect(ci, contains('No se publica nada'));
+  });
+
+  test('la publicación no se cancela y el manifiesto va al final', () {
+    final ci = workflow('ci.yml');
+    expect(ci, contains('cancel-in-progress: false'));
+    final subidaApk = ci.indexOf(
+      'gh release upload actual -R "\$REPO" --clobber "\$APK"',
+    );
+    final subidaManifiesto = ci.indexOf(
+      'gh release upload actual -R "\$REPO" --clobber build/version.json',
+    );
+    expect(subidaApk, greaterThanOrEqualTo(0));
+    expect(subidaManifiesto, greaterThan(subidaApk));
+  });
+
+  test('release inmutable por versión y verificación posterior', () {
+    final ci = workflow('ci.yml');
+    expect(ci, contains('TAG_INMUTABLE="v0.1.\$N"'));
+    expect(ci, contains('no se sobrescribe'));
+    expect(ci, contains('verificar_remoto'));
+    expect(ci, contains('verificación posterior OK'));
+    // La inmutable se crea antes de tocar la fija «actual».
+    expect(
+      ci.indexOf('gh release create "\$TAG_INMUTABLE"'),
+      lessThan(ci.indexOf('gh release upload actual')),
+    );
+  });
+
+  test('rollback documentado como build nuevo', () {
+    final doc = File('docs/PUBLICACION_Y_ROLLBACK.md').readAsStringSync();
+    expect(doc, contains('build nuevo'));
+    expect(doc, contains('versionCode'));
+    expect(doc, contains('release inmutable'));
+  });
+}

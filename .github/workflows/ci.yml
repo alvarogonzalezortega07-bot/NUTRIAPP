@@ -10,12 +10,16 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # QA-02: nunca cancelar un run en curso. Cancelar entre la subida de la
+  # APK y la del manifiesto dejaba la release «actual» incoherente. Los
+  # runs nuevos esperan en cola (un run pendiente sustituido aún no ha
+  # publicado nada, así que no puede dejar estado a medias).
+  cancel-in-progress: false
 
 jobs:
   calidad:
     # Solo main puede compilar/publicar la release de producción «actual».
-    # Evita que workflow_dispatch desde chatgpt/*, claude/* o grok/* la sobrescriba.
+    # Evita que workflow_dispatch desde una rama de trabajo la sobrescriba.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     # La compilación del APK con el motor de IA tarda ~12 min; margen holgado.
@@ -23,6 +27,10 @@ jobs:
     # bash con pipefail: un fallo antes de «| tee» marca el paso como fallido.
     env:
       HAY_TOKEN_ACTUALIZACIONES: ${{ secrets.ACTUALIZACIONES_TOKEN != '' && 'si' || 'no' }}
+      # Huella SHA-256 del certificado de producción, verificada contra el
+      # manifiesto vigente 0.1.363 y el relevo histórico. QA-03: si la APK
+      # compilada no lleva exactamente esta huella, no se publica nada.
+      FIRMA_ESPERADA: 265fc82d6e136dbe128da033e7ad0d511e38cd1a5e8abaeb60d4e3d00ddd818c
     defaults:
       run:
         shell: bash
@@ -89,19 +97,23 @@ jobs:
           flutter build web --release --no-web-resources-cdn --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=NUTRIAPP_VERSION=0.1.${{ github.run_number }} 2>&1 | tail -n 60 | tee ci-logs/07-web.log
           rm -f build/web/flutter_service_worker.js
 
-      - name: Preparar firma fija
+      # QA-03: el keystore de producción solo se materializa cuando este
+      # run va a publicar, y si falta algún secreto el run FALLA aquí,
+      # antes de compilar. Nunca se publica una APK con firma debug.
+      - name: Preparar firma fija (solo al publicar; falla sin secretos)
         id: firma
+        if: contains(github.event.head_commit.message, '[apk]') || github.event_name == 'workflow_dispatch'
         env:
           KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KS" ] && [ -n "$PW" ]; then
-            echo "$KS" | base64 -d > android/app/nutriapp.jks
-            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=nutriapp\nstoreFile=nutriapp.jks\n' "$PW" "$PW" > android/key.properties
-            echo "fija" > ci-logs/08-firma.log
-          else
-            echo "depuracion (faltan secretos)" > ci-logs/08-firma.log
-          fi
+          set -euo pipefail
+          test -n "$KS" || { echo "Falta ANDROID_KEYSTORE_BASE64: publicación cancelada, no se firma en depuración."; exit 1; }
+          test -n "$PW" || { echo "Falta ANDROID_KEYSTORE_PASSWORD: publicación cancelada, no se firma en depuración."; exit 1; }
+          test "$HAY_TOKEN_ACTUALIZACIONES" = "si" || { echo "Falta ACTUALIZACIONES_TOKEN: publicación cancelada."; exit 1; }
+          echo "$KS" | base64 -d > android/app/nutriapp.jks
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=nutriapp\nstoreFile=nutriapp.jks\n' "$PW" "$PW" > android/key.properties
+          echo "fija" > ci-logs/08-firma.log
 
       # La versión del producto cuenta APKs publicadas, no ejecuciones de CI.
       # Así un análisis, un PR o una compilación fallida no consume el número.
@@ -127,11 +139,21 @@ jobs:
         if: contains(github.event.head_commit.message, '[apk]') || github.event_name == 'workflow_dispatch'
         run: flutter build apk --release --build-name=${{ steps.version.outputs.version }} --build-number=${{ steps.version.outputs.build }} --dart-define=NUTRIAPP_VERSION=${{ steps.version.outputs.version }} --dart-define=NUTRIAPP_RUNTIME_VERSION=${{ steps.runtime.outputs.version }} 2>&1 | tail -n 200 | tee ci-logs/06-build.log
 
-      - name: Huella del certificado de firma
+      - name: Huella del certificado de firma (debe ser la de producción)
+        id: huella
         if: steps.build.outcome == 'success'
         run: |
+          set -euo pipefail
           APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
           "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk 2>&1 | grep -E "SHA-256|DN" | tee ci-logs/09-certificado.log
+          FIRMA=$(grep -E 'certificate SHA-256 digest:' ci-logs/09-certificado.log | sed -E 's/.*certificate SHA-256 digest: //' | head -n 1 | tr -d ':[:space:]' | tr 'A-F' 'a-f')
+          test -n "$FIRMA" || { echo "No se pudo leer la huella del certificado."; exit 1; }
+          if [ "$FIRMA" != "$FIRMA_ESPERADA" ]; then
+            echo "Huella inesperada: $FIRMA (esperada: $FIRMA_ESPERADA). No se publica nada."
+            exit 1
+          fi
+          echo "firma=$FIRMA" >> "$GITHUB_OUTPUT"
+          echo "huella verificada: $FIRMA" | tee -a ci-logs/09-certificado.log
 
       - name: Subir APK
         if: steps.build.outcome == 'success'
@@ -152,34 +174,81 @@ jobs:
           N=${{ steps.version.outputs.build }}
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           TAM=$(stat -c%s "$APK")
-          FIRMA=$(grep -E 'certificate SHA-256 digest:' ci-logs/09-certificado.log | sed -E 's/.*certificate SHA-256 digest: //' | head -n 1 | tr -d ':[:space:]')
+          FIRMA=${{ steps.huella.outputs.firma }}
           REVISION=$(sed -n "s/^[[:space:]]*revision: '\([^']*\)'.*/\1/p" lib/ai/gemma/modelos_gemma.dart | head -n 1)
           RUNTIME=${{ steps.runtime.outputs.version }}
           URL="https://github.com/${{ github.repository_owner }}/NUTRIAPP-actualizaciones/releases/download/actual/app-release.apk"
+          URL_INMUTABLE="https://github.com/${{ github.repository_owner }}/NUTRIAPP-actualizaciones/releases/download/v0.1.$N/app-release.apk"
           test -n "$FIRMA" || { echo "No se pudo identificar la huella SHA-256 del certificado de firma."; exit 1; }
           test -n "$REVISION" || { echo "No se pudo identificar la revisión fija de Gemma."; exit 1; }
           test -n "$RUNTIME" || { echo "No se pudo identificar la versión de LiteRT-LM desde pubspec.lock."; exit 1; }
-          printf '{"version":"0.1.%s","build":%s,"apk":"%s","tamano":%s,"sha256":"%s","firma_sha256":"%s","commit":"%s","tag":"actual","run_id":%s,"run_number":%s,"fecha":"%s","modelo":"Gemma 4 E4B","revision_modelo":"%s","runtime":"flutter_edge_ai_litertlm@%s","esquema_datos":"sin_versionado_explicito","pruebas":"flutter analyze + flutter test + compilación APK + verificación firma"}\n' \
-            "$N" "$N" "$URL" "$TAM" "$SHA" "$FIRMA" "$GITHUB_SHA" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" \
+          printf '{"version":"0.1.%s","build":%s,"apk":"%s","apk_inmutable":"%s","tamano":%s,"sha256":"%s","firma_sha256":"%s","commit":"%s","tag":"actual","tag_inmutable":"v0.1.%s","run_id":%s,"run_number":%s,"fecha":"%s","modelo":"Gemma 4 E4B","revision_modelo":"%s","runtime":"flutter_edge_ai_litertlm@%s","esquema_datos":"sin_versionado_explicito","pruebas":"flutter analyze + flutter test + compilación APK + verificación firma"}\n' \
+            "$N" "$N" "$URL" "$URL_INMUTABLE" "$TAM" "$SHA" "$FIRMA" "$GITHUB_SHA" "$N" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" \
             "$(date -u +%FT%TZ)" "$REVISION" "$RUNTIME" > build/version.json
           cat build/version.json | tee ci-logs/10-actualizacion.log
 
-      # Una sola publicación fija («actual») cuyos archivos se reemplazan:
-      # GitHub no envía correos al sustituir archivos (sí al crear versiones).
+      # QA-02/QA-04: primero la release inmutable por versión (nunca se
+      # sobrescribe; si ya existe con otro contenido, el run falla), y
+      # después la fija «actual» con el manifiesto como ÚLTIMO archivo:
+      # el manifiesto es el punto de confirmación. La app instalada solo
+      # acepta la APK si su SHA-256 y firma coinciden con el manifiesto,
+      # así que un corte entre subidas deja, como mucho, una actualización
+      # rechazada y reintentable, nunca una instalación incoherente.
+      # Sin cancelación en curso (concurrency) y con verificación posterior
+      # descargando lo publicado. Rollback: docs/PUBLICACION_Y_ROLLBACK.md.
       - name: Publicar actualización para la app instalada
         id: actualizacion
         if: steps.manifiesto.outcome == 'success'
         env:
           GH_TOKEN: ${{ secrets.ACTUALIZACIONES_TOKEN }}
           REPO: ${{ github.repository_owner }}/NUTRIAPP-actualizaciones
+          N: ${{ steps.version.outputs.build }}
         run: |
+          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-release.apk
+          SHA_LOCAL=$(sha256sum "$APK" | cut -d' ' -f1)
+          TAM_LOCAL=$(stat -c%s "$APK")
+          TAG_INMUTABLE="v0.1.$N"
+          verificar_remoto() {
+            # $1 = tag. Descarga manifiesto y APK publicados y los contrasta.
+            local tag="$1" dir
+            dir=$(mktemp -d)
+            gh release download "$tag" -R "$REPO" -p version.json -p app-release.apk -D "$dir"
+            test "$(jq -er .build "$dir/version.json")" = "$N" || { echo "build remoto incoherente en $tag"; exit 1; }
+            test "$(jq -er .version "$dir/version.json")" = "0.1.$N" || { echo "versión remota incoherente en $tag"; exit 1; }
+            test "$(jq -er .sha256 "$dir/version.json")" = "$SHA_LOCAL" || { echo "sha256 del manifiesto incoherente en $tag"; exit 1; }
+            test "$(jq -er .tamano "$dir/version.json")" = "$TAM_LOCAL" || { echo "tamaño del manifiesto incoherente en $tag"; exit 1; }
+            test "$(jq -er .firma_sha256 "$dir/version.json")" = "$FIRMA_ESPERADA" || { echo "firma del manifiesto incoherente en $tag"; exit 1; }
+            test "$(jq -er .commit "$dir/version.json")" = "$GITHUB_SHA" || { echo "commit del manifiesto incoherente en $tag"; exit 1; }
+            test "$(sha256sum "$dir/app-release.apk" | cut -d' ' -f1)" = "$SHA_LOCAL" || { echo "APK publicada distinta de la compilada en $tag"; exit 1; }
+            test "$(stat -c%s "$dir/app-release.apk")" = "$TAM_LOCAL" || { echo "tamaño de APK publicada incoherente en $tag"; exit 1; }
+            local apksigner firma
+            apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+            firma=$("$apksigner" verify --print-certs "$dir/app-release.apk" | grep -E 'certificate SHA-256 digest:' | sed -E 's/.*certificate SHA-256 digest: //' | head -n 1 | tr -d ':[:space:]' | tr 'A-F' 'a-f')
+            test "$firma" = "$FIRMA_ESPERADA" || { echo "firma de la APK publicada inesperada en $tag: $firma"; exit 1; }
+            echo "verificación posterior OK en $tag (build $N, sha256 $SHA_LOCAL)"
+          }
+          # 1) Release inmutable por versión: crear o verificar, nunca clobber.
+          if gh release view "$TAG_INMUTABLE" -R "$REPO" >/dev/null 2>&1; then
+            echo "La release inmutable $TAG_INMUTABLE ya existe: se verifica, no se sobrescribe."
+            verificar_remoto "$TAG_INMUTABLE"
+          else
+            gh release create "$TAG_INMUTABLE" -R "$REPO" --latest=false \
+              --title "NUTRIAPP 0.1.$N" \
+              --notes "Artefacto inmutable de la versión 0.1.$N (commit $GITHUB_SHA). La app instalada se actualiza desde la release fija actual." \
+              "$APK" build/version.json
+            verificar_remoto "$TAG_INMUTABLE"
+          fi
+          # 2) Release fija «actual»: APK primero, manifiesto al final.
           if ! gh release view actual -R "$REPO" >/dev/null 2>&1; then
             gh release create actual -R "$REPO" --title "NUTRIAPP (versión vigente)" --notes "Se actualiza sola." --latest
           fi
-          gh release upload actual -R "$REPO" --clobber build/app/outputs/flutter-apk/app-release.apk
+          gh release upload actual -R "$REPO" --clobber "$APK"
           gh release upload actual -R "$REPO" --clobber build/version.json
           gh release edit actual -R "$REPO" --latest >/dev/null
-          echo "publicada ${{ steps.version.outputs.version }} en «actual»" | tee -a ci-logs/10-actualizacion.log
+          # 3) Verificación posterior de lo que verá la app instalada.
+          verificar_remoto actual
+          echo "publicada 0.1.$N en «actual» y en $TAG_INMUTABLE, verificada tras publicar" | tee -a ci-logs/10-actualizacion.log
 
       - name: Publicar estado en la rama ci-status
         if: always()
