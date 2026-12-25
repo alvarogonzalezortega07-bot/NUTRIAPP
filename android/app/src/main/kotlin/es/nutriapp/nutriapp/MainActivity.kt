@@ -54,13 +54,14 @@ class MainActivity : FlutterActivity() {
                     "estadoRecursos" -> enFondo(result) { EstadoRecursosAndroid.leer(this) }
                     "adquirirInferencia" -> {
                         val espera = (call.argument<Number>("timeoutMs") ?: 120_000).toLong()
+                        val propietario = call.argument<String>("propietario") ?: ""
                         // tryAcquire puede esperar: nunca en el hilo de UI.
-                        enFondo(result) { MutexInferenciaGemma.adquirir(espera) }
+                        enFondo(result) { MutexInferenciaGemma.adquirir(espera, propietario) }
                     }
                     "liberarInferencia" -> {
                         val r = ResultadoCanal(result)
                         try {
-                            MutexInferenciaGemma.liberar()
+                            MutexInferenciaGemma.liberar(call.argument<String>("propietario") ?: "")
                             r.success(null)
                         } catch (e: Exception) {
                             r.error("MUTEX", e.message, null)

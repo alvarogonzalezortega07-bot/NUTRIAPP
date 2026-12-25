@@ -14,7 +14,12 @@ object MutexInferenciaGemma {
     private val enCurso = AtomicInteger(0)
     private val maxObservado = AtomicInteger(0)
 
-    fun adquirir(timeoutMs: Long): Boolean {
+    // IA-18: propietario actual. Solo quien adquirió puede liberar; una
+    // liberación tardía o duplicada no suelta el mutex de otra inferencia.
+    @Volatile
+    private var propietario: String? = null
+
+    fun adquirir(timeoutMs: Long, propietario: String = ""): Boolean {
         val ok = try {
             semaforo.tryAcquire(timeoutMs.coerceAtLeast(1L), TimeUnit.MILLISECONDS)
         } catch (_: InterruptedException) {
@@ -22,16 +27,24 @@ object MutexInferenciaGemma {
             false
         }
         if (ok) {
+            this.propietario = propietario.ifEmpty { null }
             val n = enCurso.incrementAndGet()
             maxObservado.updateAndGet { prev -> if (n > prev) n else prev }
         }
         return ok
     }
 
-    fun liberar() {
-        val n = enCurso.get()
-        if (n > 0) enCurso.decrementAndGet()
+    /** Libera solo si [propietario] es el dueño (o no hay dueño registrado). */
+    fun liberar(propietario: String = ""): Boolean {
+        val actual = this.propietario
+        if (actual != null && propietario.isNotEmpty() && actual != propietario) {
+            return false
+        }
+        if (enCurso.get() <= 0) return false
+        this.propietario = null
+        enCurso.decrementAndGet()
         if (semaforo.availablePermits() == 0) semaforo.release()
+        return true
     }
 
     fun estado(): Map<String, Any> = mapOf(

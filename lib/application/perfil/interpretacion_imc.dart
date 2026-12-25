@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
+
+import 'package:cryptography/dart.dart';
 
 import '../../ai/motor_analisis.dart';
 import '../../ai/presupuesto_tokens.dart';
+import '../../ai/validacion_narrativa.dart';
 import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
 import '../../domain/dieta/plan.dart';
@@ -156,13 +160,14 @@ class ServicioInterpretacionImc {
           in pc?.documentos ?? const <DocumentoClinico>[])
         '${d.id}:${d.paginasAnalizadas}:${d.estado.name}',
     ].join('|');
-    // FNV-1a de 32 bits (determinista, sin dependencias).
-    var h = 0x811c9dc5;
-    for (final c in partes.codeUnits) {
-      h ^= c;
-      h = (h * 0x01000193) & 0xFFFFFFFF;
-    }
-    return h.toRadixString(16).padLeft(8, '0');
+    // IA-25: huella fuerte SHA-256 con versión de prompt/modelo de
+    // validación; sustituye al FNV-1a de 32 bits. Las interpretaciones
+    // guardadas con la huella antigua quedan marcadas desactualizadas.
+    return const DartSha256()
+        .hashSync(utf8.encode('ia25-2026.12.1|imc|$partes'))
+        .bytes
+        .map((x) => x.toRadixString(16).padLeft(2, '0'))
+        .join();
   }
 
   Future<EstadoInterpretacion> estado() async {
@@ -204,15 +209,25 @@ class ServicioInterpretacionImc {
     final (p, m, pc) = await _datos();
     for (var intento = 0; intento < 2; intento++) {
       try {
-        await ia.reiniciarSesion();
+        final instruccion = instruccionImc(
+          r,
+          p,
+          m,
+          pc,
+          estricta: intento > 0,
+        );
         final texto = (await ia.redactar(
           ajustarPromptAlPresupuesto(
-            instruccionImc(r, p, m, pc, estricta: intento > 0),
-            salida: tokensSalidaRedaccion,
+            instruccion,
+            salida: CasoUsoIa.redaccion.tokensSalida,
           ),
+          casoUso: CasoUsoIa.redaccion,
         ))
             .trim();
-        if (texto.isNotEmpty && respetaImc(texto, r.valor)) {
+        // IA-25: grounding completo además del IMC exacto.
+        if (texto.isNotEmpty &&
+            respetaImc(texto, r.valor) &&
+            narrativaValida(texto, fuente: instruccion)) {
           final i = InterpretacionImc(
             texto: texto,
             fecha: reloj(),

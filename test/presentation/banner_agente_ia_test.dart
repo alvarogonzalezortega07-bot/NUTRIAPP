@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nutriapp/ai/motor_analisis.dart';
+import 'package:nutriapp/ai/presupuesto_tokens.dart';
 import 'package:nutriapp/application/ia/agente_ia.dart';
 import 'package:nutriapp/application/sistema/estado_red.dart';
 import 'package:nutriapp/presentation/widgets/banner_agente_ia.dart';
@@ -28,9 +29,13 @@ class _IaDescarga implements MotorAnalisis {
   }
 
   @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) async => '';
+  Future<String> leerImagen(Uint8List imagen, String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.documento}) async =>
+      '';
   @override
-  Future<String> redactar(String instruccion) async => '';
+  Future<String> redactar(String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.redaccion}) async =>
+      '';
   @override
   Future<void> precalentar() async {}
   @override
@@ -44,9 +49,6 @@ class _IaDescarga implements MotorAnalisis {
 
   @override
   Future<void> cancelarFondo() async {}
-
-  @override
-  Future<void> reiniciarSesion() async {}
 }
 
 void main() {

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/ai/motor_analisis.dart';
+import 'package:nutriapp/ai/presupuesto_tokens.dart';
 import 'package:nutriapp/application/clinico/huella_archivo.dart';
 import 'package:nutriapp/application/clinico/lectura_rapida.dart';
 import 'package:nutriapp/application/clinico/servicio_clinico.dart';
@@ -80,9 +81,6 @@ class _IaContadora implements MotorAnalisis {
   @override
   Future<void> cancelarFondo() async {}
 
-  @override
-  Future<void> reiniciarSesion() async {}
-
   String _json(String instruccion) {
     final glu = RegExp(r'[Gg]lucosa\s+(\d+)').firstMatch(instruccion);
     final resultados = <Map<String, Object?>>[
@@ -111,7 +109,8 @@ class _IaContadora implements MotorAnalisis {
   }
 
   @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) async {
+  Future<String> leerImagen(Uint8List imagen, String instruccion,
+      {CasoUsoIa casoUso = CasoUsoIa.documento}) async {
     imagenes++;
     lecturas++;
     if (retraso > Duration.zero) await Future<void>.delayed(retraso);
@@ -121,7 +120,8 @@ class _IaContadora implements MotorAnalisis {
   }
 
   @override
-  Future<String> redactar(String instruccion) async {
+  Future<String> redactar(String instruccion,
+      {CasoUsoIa casoUso = CasoUsoIa.redaccion}) async {
     if (instruccion.startsWith('Redacta')) return 'Resumen.';
     lecturas++;
     if (retraso > Duration.zero) await Future<void>.delayed(retraso);

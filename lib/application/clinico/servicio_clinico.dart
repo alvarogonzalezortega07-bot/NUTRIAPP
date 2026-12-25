@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../../ai/cancelacion_ia.dart';
 import '../../ai/errores_ia.dart';
 import '../../ai/motor_analisis.dart';
 import '../../ai/presupuesto_tokens.dart';
 import '../../ai/prioridad_inferencia.dart';
+import '../../ai/validacion_narrativa.dart';
 import '../../domain/clinico/analitos.dart';
 import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
@@ -212,7 +214,11 @@ class ServicioClinico {
   int? _preparacionIa;
   bool _procesando = false;
   bool _iniciado = false;
-  bool _cancelado = false;
+
+  /// IA-21: token del análisis en curso; cancelar lo invalida y ningún
+  /// reintento o fragmento posterior del mismo bloque se ejecuta.
+  TokenCancelacion _tokenAnalisis = TokenCancelacion();
+  bool get _cancelado => _tokenAnalisis.cancelado;
   Future<void>? _preparacionEnCurso;
   bool _preparacionSolicitada = false;
   int _secuencia = 0;
@@ -292,7 +298,7 @@ class ServicioClinico {
 
   /// Cancela el análisis en curso y conserva checkpoints y originales.
   Future<void> cancelarAnalisis() async {
-    _cancelado = true;
+    _tokenAnalisis.cancelar();
     await ia.cancelarFondo();
     _avisos.add('Análisis cancelado. Los folios ya guardados se conservan.');
     _avisar();
@@ -536,23 +542,25 @@ class ServicioClinico {
     _invalidar(id);
     final d = (await repositorio.listar()).where((x) => x.id == id).firstOrNull;
     if (d == null) return;
-    await _conBloqueoDoc(id, () => repositorio.guardar(
-      DocumentoClinico(
-        id: d.id,
-        nombre: d.nombre,
-        subido: d.subido,
-        paginas: d.paginas,
-        estado: EstadoAnalisis.pendiente,
-        huellaArchivo: d.huellaArchivo,
-        versionPipeline: versionPipelineDocumental,
-        inventario: d.huellaArchivo == null
-            ? null
-            : inventarioPendiente(
-                huellaArchivo: d.huellaArchivo!,
-                total: d.paginas,
+    await _conBloqueoDoc(
+        id,
+        () => repositorio.guardar(
+              DocumentoClinico(
+                id: d.id,
+                nombre: d.nombre,
+                subido: d.subido,
+                paginas: d.paginas,
+                estado: EstadoAnalisis.pendiente,
+                huellaArchivo: d.huellaArchivo,
+                versionPipeline: versionPipelineDocumental,
+                inventario: d.huellaArchivo == null
+                    ? null
+                    : inventarioPendiente(
+                        huellaArchivo: d.huellaArchivo!,
+                        total: d.paginas,
+                      ),
               ),
-      ),
-    ));
+            ));
     _avisar();
     await _prepararIa();
   }
@@ -579,7 +587,7 @@ class ServicioClinico {
   Future<void> _procesar() async {
     if (_procesando) return;
     _procesando = true;
-    _cancelado = false;
+    _tokenAnalisis = TokenCancelacion();
     _avisos.clear();
     var hubo = false;
     try {
@@ -930,6 +938,7 @@ class ServicioClinico {
             final partes = _fragmentosTexto(texto);
             final respuestas = <AnalisisPagina>[];
             for (var k = 0; k < partes.length; k++) {
+              _tokenAnalisis.comprobar();
               final parte = partes[k];
               final resultado = await _consultarTexto(
                 '=== FOLIO $n · FRAGMENTO ${k + 1}/${partes.length} ===\n$parte',
@@ -1034,9 +1043,8 @@ class ServicioClinico {
       // dejar que la cola siga con el estado actual del repositorio.
       return true;
     } on InferenciaCancelada {
-      final actual = (await repositorio.listar())
-          .where((x) => x.id == doc.id)
-          .firstOrNull;
+      final actual =
+          (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull;
       if (actual != null) {
         await repositorio.guardar(
           actual.copiar(estado: EstadoAnalisis.pendiente),
@@ -1048,9 +1056,8 @@ class ServicioClinico {
       _avisar();
       return false;
     } on AnalisisPausadoPorTemperatura {
-      final actual = (await repositorio.listar())
-          .where((x) => x.id == doc.id)
-          .firstOrNull;
+      final actual =
+          (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull;
       if (actual != null) {
         await repositorio.guardar(
           actual.copiar(estado: EstadoAnalisis.pendiente),
@@ -1062,9 +1069,8 @@ class ServicioClinico {
       _avisar();
       return false;
     } on AnalisisPausadoPorRecursos catch (e) {
-      final actual = (await repositorio.listar())
-          .where((x) => x.id == doc.id)
-          .firstOrNull;
+      final actual =
+          (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull;
       if (actual != null) {
         await repositorio.guardar(
           actual.copiar(estado: EstadoAnalisis.pendiente),
@@ -1076,9 +1082,8 @@ class ServicioClinico {
       _avisar();
       return false;
     } on Object catch (e) {
-      final actual = (await repositorio.listar())
-          .where((x) => x.id == doc.id)
-          .firstOrNull;
+      final actual =
+          (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull;
       if (actual != null) {
         await repositorio.guardar(actual.copiar(estado: EstadoAnalisis.error));
       }
@@ -1163,27 +1168,36 @@ class ServicioClinico {
       'IMPORTANTE: responde SOLO con el objeto JSON, sin texto antes ni después.\n';
 
   /// Consulta de texto con un reintento si la respuesta no es JSON válido.
+  /// IA-17: sin reinicio de sesión externo; cada redactar abre la suya.
+  /// IA-21: el token se comprueba antes de cada reintento y tras esperar.
   Future<AnalisisPagina?> _consultar(
     String Function() instruccion,
     int desde,
     int hasta,
   ) async {
+    final token = _tokenAnalisis;
     for (var intento = 0; intento < 2; intento++) {
+      token.comprobar();
       final previo = intento == 0 ? '' : _soloJson;
       try {
-        await ia.reiniciarSesion();
+        final respuesta = await ZonaInferencia.fondo(
+          () => ia.redactar(
+            previo + instruccion(),
+            casoUso: CasoUsoIa.documento,
+          ),
+        );
+        token.comprobar();
         final r = interpretarPagina(
-          await ZonaInferencia.fondo(() => ia.redactar(previo + instruccion())),
+          respuesta,
           desde,
           desde: desde,
           hasta: hasta,
         );
         if (r != null) return r;
-      } on Object catch (e) {
-        if (esLimiteContexto(e)) {
-          await ia.reiniciarSesion();
-          rethrow;
-        }
+      } on InferenciaCancelada {
+        rethrow;
+      } on Object {
+        token.comprobar();
         rethrow;
       }
     }
@@ -1191,6 +1205,8 @@ class ServicioClinico {
   }
 
   /// Envía un bloque; si desborda la ventana, parte por la mitad y fusiona.
+  /// La recuperación ContextLimit de Fase 2 se conserva: cada mitad es una
+  /// inferencia nueva con sesión propia (IA-17).
   Future<AnalisisPagina?> _consultarTexto(
     String texto,
     int desde,
@@ -1198,6 +1214,8 @@ class ServicioClinico {
     int total, {
     int profundidad = 0,
   }) async {
+    final token = _tokenAnalisis;
+    token.comprobar();
     try {
       return await _consultar(
         () => instruccionBloque(
@@ -1210,13 +1228,14 @@ class ServicioClinico {
         hasta,
       );
     } on Object catch (e) {
+      token.comprobar();
       if (!esLimiteContexto(e)) rethrow;
-      await ia.reiniciarSesion();
       if (texto.length <= minCaracteresRecuperacion || profundidad >= 8) {
         throw const LimiteContextoIa();
       }
       final (izq, der) = partirPorMitad(texto);
       if (der.trim().isEmpty) throw const LimiteContextoIa();
+      token.comprobar();
       final a = await _consultarTexto(
         izq,
         desde,
@@ -1224,6 +1243,7 @@ class ServicioClinico {
         total,
         profundidad: profundidad + 1,
       );
+      token.comprobar();
       final b = await _consultarTexto(
         der,
         desde,
@@ -1231,6 +1251,7 @@ class ServicioClinico {
         total,
         profundidad: profundidad + 1,
       );
+      token.comprobar();
       if (a == null || b == null) return null;
       return _unirFragmentos([a, b]);
     }
@@ -1242,19 +1263,20 @@ class ServicioClinico {
     int total, {
     String? fuenteOcr,
   }) async {
+    final token = _tokenAnalisis;
     for (var intento = 0; intento < 2; intento++) {
+      token.comprobar();
       final previo = intento == 0 ? '' : _soloJson;
-      await ia.reiniciarSesion();
       try {
-        final r = interpretarPagina(
-          await ZonaInferencia.fondo(
-            () => ia.leerImagen(
-              imagen,
-              previo + instruccionParaPagina(pagina, total),
-            ),
+        final respuesta = await ZonaInferencia.fondo(
+          () => ia.leerImagen(
+            imagen,
+            previo + instruccionParaPagina(pagina, total),
+            casoUso: CasoUsoIa.documento,
           ),
-          pagina,
         );
+        token.comprobar();
+        final r = interpretarPagina(respuesta, pagina);
         if (r != null) {
           // IA-29: fundamentar contra OCR/texto digital si lo hay; si no,
           // todo queda pendiente de confirmación del usuario.
@@ -1266,11 +1288,11 @@ class ServicioClinico {
                 : hallazgosSinFuenteVerificable(r.hallazgos),
           );
         }
+      } on InferenciaCancelada {
+        rethrow;
       } on Object catch (e) {
-        if (esLimiteContexto(e)) {
-          await ia.reiniciarSesion();
-          throw const LimiteContextoIa();
-        }
+        token.comprobar();
+        if (esLimiteContexto(e)) throw const LimiteContextoIa();
         rethrow;
       }
     }
@@ -1300,17 +1322,19 @@ class ServicioClinico {
     try {
       final p = await perfil();
       if (p.vacio || !(await ia.info()).modeloEnDispositivo) return;
-      await ia.reiniciarSesion();
+      final instruccion = instruccionNarrativa(p);
       final texto = (await ZonaInferencia.fondo(
         () => ia.redactar(
           ajustarPromptAlPresupuesto(
-            instruccionNarrativa(p),
-            salida: tokensSalidaRedaccion,
+            instruccion,
+            salida: CasoUsoIa.redaccion.tokensSalida,
           ),
+          casoUso: CasoUsoIa.redaccion,
         ),
       ))
           .trim();
-      if (texto.isNotEmpty) {
+      // IA-25: narrativa sin grounding no se guarda ni se muestra.
+      if (texto.isNotEmpty && narrativaValida(texto, fuente: instruccion)) {
         await repositorio.guardarNarrativa(texto, reloj());
         _avisar();
       }

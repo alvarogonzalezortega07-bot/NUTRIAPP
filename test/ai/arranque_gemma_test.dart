@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/ai/estado_agente.dart';
+import 'package:nutriapp/ai/presupuesto_tokens.dart';
 import 'package:nutriapp/ai/motor_analisis.dart';
 import 'package:nutriapp/application/ia/agente_ia.dart';
 
@@ -41,13 +42,15 @@ class _MotorVerificado implements MotorAnalisis {
   Future<void> precargar() async => precargas++;
 
   @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) async {
+  Future<String> leerImagen(Uint8List imagen, String instruccion,
+      {CasoUsoIa casoUso = CasoUsoIa.documento}) async {
     inferencias++;
     return '{"tipo":"otro","fecha":null,"resumen":"ok","resultados":[],"diagnosticos":[],"medicacion":[],"alergias":[],"intolerancias":[],"recomendaciones":[]}';
   }
 
   @override
-  Future<String> redactar(String instruccion) =>
+  Future<String> redactar(String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.redaccion}) =>
       leerImagen(Uint8List(0), instruccion);
 
   @override
@@ -61,9 +64,6 @@ class _MotorVerificado implements MotorAnalisis {
 
   @override
   Future<void> cancelarFondo() async {}
-
-  @override
-  Future<void> reiniciarSesion() async {}
 }
 
 void main() {
@@ -141,11 +141,13 @@ class MotorDescargaLenta implements MotorAnalisis {
   Future<void> precargar() async {}
 
   @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) async =>
+  Future<String> leerImagen(Uint8List imagen, String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.documento}) async =>
       '{"tipo":"otro","fecha":null,"resumen":"ok","resultados":[],"diagnosticos":[],"medicacion":[],"alergias":[],"intolerancias":[],"recomendaciones":[]}';
 
   @override
-  Future<String> redactar(String instruccion) =>
+  Future<String> redactar(String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.redaccion}) =>
       leerImagen(Uint8List(0), instruccion);
 
   @override
@@ -159,7 +161,4 @@ class MotorDescargaLenta implements MotorAnalisis {
 
   @override
   Future<void> cancelarFondo() async {}
-
-  @override
-  Future<void> reiniciarSesion() async {}
 }

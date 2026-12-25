@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/ai/motor_analisis.dart';
+import 'package:nutriapp/ai/presupuesto_tokens.dart';
 import 'package:nutriapp/application/asistente/servicio_asistente.dart';
 
 import 'apoyo.dart';
@@ -37,10 +38,12 @@ class _Redactor implements MotorAnalisis {
   @override
   Stream<int> instalar() => base.instalar();
   @override
-  Future<String> leerImagen(imagen, instruccion) =>
+  Future<String> leerImagen(imagen, instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.documento}) =>
       base.leerImagen(imagen, instruccion);
   @override
-  Future<String> redactar(String instruccion) async =>
+  Future<String> redactar(String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.redaccion}) async =>
       'Comentario ${++llamadas}';
   @override
   Future<void> precalentar() async {}
@@ -55,7 +58,4 @@ class _Redactor implements MotorAnalisis {
 
   @override
   Future<void> cancelarFondo() async {}
-
-  @override
-  Future<void> reiniciarSesion() async {}
 }

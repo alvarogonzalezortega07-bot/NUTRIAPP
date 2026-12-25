@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nutriapp/ai/estado_agente.dart';
+import 'package:nutriapp/ai/presupuesto_tokens.dart';
 import 'package:nutriapp/ai/motor_analisis.dart';
 import 'package:nutriapp/application/clinico/servicio_clinico.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
@@ -68,7 +69,8 @@ class MotorEstado implements MotorAnalisis {
   }
 
   @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) async {
+  Future<String> leerImagen(Uint8List imagen, String instruccion,
+      {CasoUsoIa casoUso = CasoUsoIa.documento}) async {
     lecturas++;
     final b = bloqueoLectura;
     if (b != null) await b.future;
@@ -76,7 +78,8 @@ class MotorEstado implements MotorAnalisis {
   }
 
   @override
-  Future<String> redactar(String instruccion) =>
+  Future<String> redactar(String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.redaccion}) =>
       leerImagen(Uint8List(0), instruccion);
 
   @override
@@ -96,9 +99,6 @@ class MotorEstado implements MotorAnalisis {
 
   @override
   Future<void> cancelarFondo() async {}
-
-  @override
-  Future<void> reiniciarSesion() async {}
 }
 
 Future<void> _abrirBarra(WidgetTester tester, String clave) async {
@@ -529,13 +529,15 @@ class MotorDescargaEspera implements MotorAnalisis {
   }
 
   @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) async {
+  Future<String> leerImagen(Uint8List imagen, String instruccion,
+      {CasoUsoIa casoUso = CasoUsoIa.documento}) async {
     lecturas++;
     return _folioOk;
   }
 
   @override
-  Future<String> redactar(String instruccion) =>
+  Future<String> redactar(String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.redaccion}) =>
       leerImagen(Uint8List(0), instruccion);
 
   @override
@@ -555,7 +557,4 @@ class MotorDescargaEspera implements MotorAnalisis {
 
   @override
   Future<void> cancelarFondo() async {}
-
-  @override
-  Future<void> reiniciarSesion() async {}
 }

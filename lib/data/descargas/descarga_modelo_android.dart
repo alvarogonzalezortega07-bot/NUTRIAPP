@@ -14,6 +14,10 @@ import 'marca_modelo.dart';
 /// Wi-Fi o datos, reanuda tras cortes y verifica la huella SHA-256. Esta
 /// clase solo la pide y sigue su progreso. Usa la misma ruta y la misma
 /// marca «.ok» que [DescargaVerificada].
+///
+/// IA-01: la pausa del usuario es persistente en Android; [ejecutar] no la
+/// levanta (solo [reanudar] explícito) y termina con error de pausa en vez
+/// de esperar en bucle ocupando el ciclo del agente.
 class DescargaModeloAndroid implements Descarga {
   DescargaModeloAndroid({
     required this.url,
@@ -112,6 +116,14 @@ class DescargaModeloAndroid implements Descarga {
   Future<Map<Object?, Object?>> _estado() async =>
       await canal.invokeMapMethod<Object?, Object?>('estado') ?? const {};
 
+  Future<Map<Object?, Object?>?> _estadoSeguro() async {
+    try {
+      return await _estado();
+    } on Object {
+      return null;
+    }
+  }
+
   /// Estado persistente del servicio para reconstruir el progreso al volver
   /// de segundo plano o tras recrearse el proceso Flutter. No inicia trabajos.
   static Future<
@@ -198,6 +210,15 @@ class DescargaModeloAndroid implements Descarga {
       progreso(100);
       return;
     }
+    // IA-01: si la pausa persistida sigue activa no se invoca «iniciar»,
+    // que antes la limpiaba y reanudaba la descarga tras reiniciar la app.
+    final previo = await _estadoSeguro();
+    if (previo != null && previo['pausada'] == true) {
+      pausada = true;
+      codigo = 'pausada';
+      ultimoError = 'Descarga en pausa. Los bytes ya recibidos se conservan.';
+      throw StateError(ultimoError!);
+    }
     _logE2e('creacion de directorio destino');
     await destino.parent.create(recursive: true);
     _logE2e('invocando MethodChannel iniciar');
@@ -224,8 +245,9 @@ class DescargaModeloAndroid implements Descarga {
       verificando = e['verificando'] == true;
       pausada = e['pausada'] == true;
       if (pausada) {
-        await Future<void>.delayed(const Duration(seconds: 1));
-        continue;
+        codigo = 'pausada';
+        ultimoError = 'Descarga en pausa. Los bytes ya recibidos se conservan.';
+        throw StateError(ultimoError!);
       }
       if (e['codigo'] == 'sin_espacio' || e['codigo'] == 'sin_conexion') {
         throw StateError(

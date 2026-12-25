@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:collection';
 
+import 'cancelacion_ia.dart';
 import 'prioridad_inferencia.dart';
 
 /// Cola serializada de inferencias: como máximo UNA sesión a la vez.
@@ -34,6 +35,7 @@ class ColaInferencia {
   Future<T> ejecutar<T>(
     Future<T> Function() tarea, {
     PrioridadInferencia? prioridad,
+    TokenCancelacion? token,
   }) {
     final p = prioridad ?? ZonaInferencia.actual;
     final c = Completer<T>();
@@ -42,6 +44,7 @@ class ColaInferencia {
       completer: c,
       prioridad: p,
       generacionFondo: _generacionFondo,
+      token: token,
     );
     if (p == PrioridadInferencia.interactiva) {
       _interactiva.add(trabajo);
@@ -73,8 +76,10 @@ class ColaInferencia {
         ? _interactiva.removeFirst()
         : (_fondo.isNotEmpty ? _fondo.removeFirst() : null);
     if (siguiente == null) return;
-    if (siguiente.prioridad == PrioridadInferencia.fondo &&
-        siguiente.generacionFondo != _generacionFondo) {
+    // IA-21: un token cancelado mientras esperaba en cola no ejecuta.
+    if (siguiente.token?.cancelado == true ||
+        (siguiente.prioridad == PrioridadInferencia.fondo &&
+            siguiente.generacionFondo != _generacionFondo)) {
       if (!siguiente.completer.isCompleted) {
         siguiente.completer.completeError(const InferenciaCancelada());
       }
@@ -111,10 +116,12 @@ class _Trabajo<T> {
     required this.completer,
     required this.prioridad,
     required this.generacionFondo,
+    this.token,
   });
 
   final Future<T> Function() tarea;
   final Completer<T> completer;
   final PrioridadInferencia prioridad;
   final int generacionFondo;
+  final TokenCancelacion? token;
 }
