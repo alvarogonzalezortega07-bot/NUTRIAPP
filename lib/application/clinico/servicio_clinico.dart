@@ -11,6 +11,7 @@ import '../../domain/clinico/evaluacion_clinica.dart';
 import '../../domain/clinico/pipeline_documental.dart';
 import '../../domain/clinico/revision_hallazgos.dart';
 import 'extraccion.dart';
+import 'extraccion_formatos.dart' show maxPaginasDocumento;
 import 'huella_archivo.dart';
 import 'lectura_rapida.dart';
 
@@ -19,8 +20,17 @@ class PaginaDocumento {
   const PaginaDocumento.imagen(Uint8List this.imagen) : texto = null;
   const PaginaDocumento.texto(String this.texto) : imagen = null;
 
+  /// Folio mixto (IA-33): texto digital e imagen del mismo folio; ambos
+  /// se procesan, ninguno oculta al otro.
+  const PaginaDocumento.mixta(String this.texto, Uint8List this.imagen);
+
   final Uint8List? imagen;
   final String? texto;
+}
+
+/// IA-43: el documento se borró o se reanalizó durante el análisis.
+class _AnalisisObsoleto implements Exception {
+  const _AnalisisObsoleto();
 }
 
 class FormatoNoCompatible implements Exception {
@@ -208,6 +218,24 @@ class ServicioClinico {
   int _secuencia = 0;
   final List<String> _avisos = [];
 
+  /// IA-43: generación por documento. Borrar/reanalizar la incrementa y el
+  /// análisis en curso aborta sin guardar; confirmar/descartar se serializa
+  /// con los checkpoints y sus marcas se fusionan al guardar.
+  final Map<String, int> _generaciones = {};
+  final Map<String, Future<void>> _bloqueos = {};
+
+  int _generacion(String id) => _generaciones[id] ?? 0;
+
+  void _invalidar(String id) => _generaciones[id] = _generacion(id) + 1;
+
+  Future<T> _conBloqueoDoc<T>(String id, Future<T> Function() accion) {
+    final anterior = _bloqueos[id] ?? Future<void>.value();
+    late final Future<T> resultado;
+    resultado = anterior.then((_) => accion());
+    _bloqueos[id] = resultado.then<void>((_) {}, onError: (_) {});
+    return resultado;
+  }
+
   /// Documento que se está analizando ahora mismo (null si ninguno).
   ProgresoAnalisis? get progreso => _progreso;
 
@@ -344,8 +372,23 @@ class ServicioClinico {
 
   /// Guarda cada archivo cifrado y pone su análisis en cola. Devuelve los
   /// errores (formato no compatible, documento vacío…) por archivo.
+  static const maxArchivosAdjuntos = 20;
+  static const maxBytesLoteAdjuntos = 160 * 1024 * 1024;
+
   Future<List<String>> adjuntar(List<ArchivoAdjunto> archivos) async {
     final errores = <String>[];
+    if (archivos.length > maxArchivosAdjuntos) {
+      return [
+        'Demasiados archivos a la vez (máximo $maxArchivosAdjuntos). '
+            'Adjúntalos en lotes más pequeños.',
+      ];
+    }
+    final totalBytes = archivos.fold<int>(0, (s, a) => s + a.bytes.length);
+    if (totalBytes > maxBytesLoteAdjuntos) {
+      return [
+        'El lote supera 160 MB en total. Adjunta menos documentos cada vez.',
+      ];
+    }
     for (final a in archivos) {
       try {
         if (a.bytes.isEmpty) {
@@ -376,6 +419,13 @@ class ServicioClinico {
           continue;
         }
         final abierto = await conversor.abrir(a.nombre, a.bytes);
+        if (abierto.total > maxPaginasDocumento) {
+          errores.add(
+            '«${a.nombre}»: supera el máximo de $maxPaginasDocumento '
+            'folios. Divide el documento para analizarlo.',
+          );
+          continue;
+        }
         if (abierto.total == 0) {
           errores.add('«${a.nombre}»: no tiene páginas legibles.');
           continue;
@@ -420,27 +470,29 @@ class ServicioClinico {
     required String analitoClave,
     bool descartar = true,
   }) async {
-    final d = (await repositorio.listar())
-        .where((x) => x.id == documentoId)
-        .firstOrNull;
-    if (d == null) return;
-    var cambio = false;
-    final nuevos = [
-      for (final h in d.hallazgos)
-        if (h.tipo == TipoHallazgo.resultado &&
-            h.pagina == pagina &&
-            identificarAnalito(h.analito ?? h.texto)?.clave == analitoClave &&
-            h.descartado != descartar)
-          () {
-            cambio = true;
-            return h.conDescartado(descartar);
-          }()
-        else
-          h,
-    ];
-    if (!cambio) return;
-    await repositorio.guardar(d.copiar(hallazgos: nuevos));
-    _avisar();
+    await _conBloqueoDoc(documentoId, () async {
+      final d = (await repositorio.listar())
+          .where((x) => x.id == documentoId)
+          .firstOrNull;
+      if (d == null) return;
+      var cambio = false;
+      final nuevos = [
+        for (final h in d.hallazgos)
+          if (h.tipo == TipoHallazgo.resultado &&
+              h.pagina == pagina &&
+              identificarAnalito(h.analito ?? h.texto)?.clave == analitoClave &&
+              h.descartado != descartar)
+            () {
+              cambio = true;
+              return h.conDescartado(descartar);
+            }()
+          else
+            h,
+      ];
+      if (!cambio) return;
+      await repositorio.guardar(d.copiar(hallazgos: nuevos));
+      _avisar();
+    });
   }
 
   /// El usuario confirma un dato crítico, dudoso o contradictorio. Hasta
@@ -450,24 +502,26 @@ class ServicioClinico {
     required int pagina,
     required String texto,
   }) async {
-    final d = (await repositorio.listar())
-        .where((x) => x.id == documentoId)
-        .firstOrNull;
-    if (d == null) return;
-    var cambio = false;
-    final nuevos = [
-      for (final h in d.hallazgos)
-        if (h.pagina == pagina && h.texto == texto && h.pendienteRevision)
-          () {
-            cambio = true;
-            return h.conConfirmado(true);
-          }()
-        else
-          h,
-    ];
-    if (!cambio) return;
-    await repositorio.guardar(d.copiar(hallazgos: nuevos));
-    _avisar();
+    await _conBloqueoDoc(documentoId, () async {
+      final d = (await repositorio.listar())
+          .where((x) => x.id == documentoId)
+          .firstOrNull;
+      if (d == null) return;
+      var cambio = false;
+      final nuevos = [
+        for (final h in d.hallazgos)
+          if (h.pagina == pagina && h.texto == texto && h.pendienteRevision)
+            () {
+              cambio = true;
+              return h.conConfirmado(true);
+            }()
+          else
+            h,
+      ];
+      if (!cambio) return;
+      await repositorio.guardar(d.copiar(hallazgos: nuevos));
+      _avisar();
+    });
   }
 
   /// Documentos cuyo análisis no ha terminado (la dieta no debe ignorarlos).
@@ -478,9 +532,11 @@ class ServicioClinico {
 
   /// Vuelve a analizar un documento desde el primer folio.
   Future<void> reanalizar(String id) async {
+    // IA-43: el análisis en curso de este documento queda obsoleto.
+    _invalidar(id);
     final d = (await repositorio.listar()).where((x) => x.id == id).firstOrNull;
     if (d == null) return;
-    await repositorio.guardar(
+    await _conBloqueoDoc(id, () => repositorio.guardar(
       DocumentoClinico(
         id: d.id,
         nombre: d.nombre,
@@ -496,7 +552,7 @@ class ServicioClinico {
                 total: d.paginas,
               ),
       ),
-    );
+    ));
     _avisar();
     await _prepararIa();
   }
@@ -562,13 +618,37 @@ class ServicioClinico {
   }
 
   Future<bool> _analizar(DocumentoClinico doc, String modelo) async {
+    final generacion = _generacion(doc.id);
     try {
       final bytes = await repositorio.original(doc.id);
       if (bytes == null)
         throw StateError('No se encuentra el archivo original.');
       final abierto = await conversor.abrir(doc.nombre, bytes);
       final total = abierto.total;
-      final huella = doc.huellaArchivo ?? await huellaSha256Async(bytes);
+      if (total > maxPaginasDocumento) {
+        throw StateError(
+          'El documento supera el máximo de $maxPaginasDocumento folios.',
+        );
+      }
+      // IA-40: la huella se recalcula siempre; si el original cambió o se
+      // corrompió, el checkpoint anterior no se mezcla con folios nuevos.
+      final huella = await huellaSha256Async(bytes);
+      if (doc.huellaArchivo != null && doc.huellaArchivo != huella) {
+        _avisos.add(
+          '«${doc.nombre}»: el archivo original no coincide con el '
+          'analizado; se reinicia el análisis desde el primer folio.',
+        );
+        doc = DocumentoClinico(
+          id: doc.id,
+          nombre: doc.nombre,
+          subido: doc.subido,
+          paginas: total,
+          estado: EstadoAnalisis.pendiente,
+          huellaArchivo: huella,
+          versionPipeline: versionPipelineDocumental,
+          inventario: inventarioPendiente(huellaArchivo: huella, total: total),
+        );
+      }
       final mismaVersion = (doc.versionPipeline ?? versionPipelineDocumental) ==
           versionPipelineDocumental;
       if (!mismaVersion) {
@@ -590,6 +670,33 @@ class ServicioClinico {
       var fecha = doc.fecha;
       var inventario = doc.inventario ??
           inventarioPendiente(huellaArchivo: huella, total: total);
+      // IA-41: inventario que no coincide con huella/total/versión no vale
+      // como checkpoint; se reconstruye y se reinicia la paginación.
+      if (!inventario.coincideCon(huella: huella, total: total)) {
+        final reutilizable = inventario.huellaArchivo == huella &&
+            inventario.versionPipeline == versionPipelineDocumental &&
+            inventario.unidades.length == total &&
+            inventario.todasContabilizadas;
+        inventario = reutilizable
+            ? InventarioDocumento(
+                huellaArchivo: huella,
+                versionPipeline: versionPipelineDocumental,
+                totalEsperado: total,
+                unidades: inventario.unidades,
+              )
+            : inventarioPendiente(huellaArchivo: huella, total: total);
+        if (!reutilizable && doc.paginasAnalizadas > 0) {
+          doc = doc.copiar(
+            paginasAnalizadas: 0,
+            hallazgos: const [],
+            resumen: '',
+          );
+          hallazgos.clear();
+          resumenes.clear();
+          tipos.clear();
+          fecha = null;
+        }
+      }
       var d = doc.copiar(
         estado: EstadoAnalisis.pendiente,
         motor: modelo,
@@ -600,6 +707,9 @@ class ServicioClinico {
       );
 
       Future<void> registrar(AnalisisPagina r, int desde, int hasta) async {
+        if (_generacion(doc.id) != generacion) {
+          throw const _AnalisisObsoleto();
+        }
         final etiqueta =
             desde == hasta ? 'Folio $desde' : 'Folios $desde–$hasta';
         tipos.add(r.tipo);
@@ -611,6 +721,7 @@ class ServicioClinico {
         inventario = InventarioDocumento(
           huellaArchivo: huella,
           versionPipeline: versionPipelineDocumental,
+          totalEsperado: total,
           unidades: [
             for (final u in inventario.unidades)
               if (u.indice >= desde && u.indice <= hasta)
@@ -637,7 +748,24 @@ class ServicioClinico {
               : EstadoAnalisis.pendiente,
         );
         // Se guarda tras cada bloque: si la app se cierra, sigue desde aquí.
-        await repositorio.guardar(d);
+        // IA-43: serializado con confirmar/descartar/borrar; las marcas del
+        // usuario se fusionan y un documento borrado no resucita.
+        await _conBloqueoDoc(doc.id, () async {
+          if (_generacion(doc.id) != generacion) {
+            throw const _AnalisisObsoleto();
+          }
+          final actual = (await repositorio.listar())
+              .where((x) => x.id == doc.id)
+              .firstOrNull;
+          if (actual == null) throw const _AnalisisObsoleto();
+          d = d.copiar(
+            hallazgos: _fusionarMarcasUsuario(d.hallazgos, actual.hallazgos),
+          );
+          hallazgos
+            ..clear()
+            ..addAll(d.hallazgos);
+          await repositorio.guardar(d);
+        });
         _progreso = ProgresoAnalisis(doc.nombre, hasta, total);
         _avisarActividad();
       }
@@ -648,6 +776,7 @@ class ServicioClinico {
       var bloqueHasta = 0;
       // Resultados que la lectura rápida del motor ya leyó en esos folios.
       final rapidos = <Hallazgo>[];
+      final bloqueFuentes = <int, String>{};
       bool cabeBloque(String texto, int desde, int hasta) {
         final prompt = instruccionBloque(
           envolverContenidoNoConfiable(texto),
@@ -665,8 +794,10 @@ class ServicioClinico {
         final desde = bloqueDesde;
         final hasta = bloqueHasta;
         final leidos = List.of(rapidos);
+        final fuentes = Map<int, String>.of(bloqueFuentes);
         bloque.clear();
         rapidos.clear();
+        bloqueFuentes.clear();
         bloqueDesde = 0;
         final r = await _consultarTexto(texto, desde, hasta, total);
         if (r == null) {
@@ -674,7 +805,12 @@ class ServicioClinico {
             'Gemma devolvió una respuesta incompleta en los folios $desde–$hasta. No se marcaron como analizados.',
           );
         }
-        await registrar(_combinar(r, leidos)!, desde, hasta);
+        // IA-29/IA-28/IA-30: fundamentar contra el texto de cada folio.
+        final fundamentado = _conHallazgos(
+          r,
+          fundamentarHallazgos(r.hallazgos, fuentes),
+        );
+        await registrar(_combinar(fundamentado, leidos)!, desde, hasta);
       }
 
       for (var i = d.paginasAnalizadas; i < total; i++) {
@@ -695,6 +831,7 @@ class ServicioClinico {
         inventario = InventarioDocumento(
           huellaArchivo: huella,
           versionPipeline: versionPipelineDocumental,
+          totalEsperado: total,
           unidades: [
             for (final u in inventario.unidades)
               if (u.indice == n)
@@ -718,17 +855,38 @@ class ServicioClinico {
             'El folio $n no contiene texto ni una imagen que se pueda analizar.',
           );
         }
-        if (texto == null && imagen != null && ocr != null) {
+        var forzarVision = false;
+        var fuenteVision = texto ?? '';
+        if (imagen != null && ocr != null) {
+          String? ocrTexto;
           try {
-            texto = (await ocr!.leer(imagen)).trim();
+            ocrTexto = (await ocr!.leer(imagen)).trim();
           } on Object {
-            texto = null; // si falla la lectura rápida, la IA mira la imagen
+            ocrTexto = null; // si falla el OCR, la IA mira la imagen
           }
+          if (texto == null) {
+            texto = ocrTexto;
+            fuenteVision = ocrTexto ?? '';
+          } else if (ocrTexto != null && ocrTexto.length >= 40) {
+            // IA-33: texto digital + OCR de la imagen del mismo folio.
+            texto = _combinarLineas(texto, ocrTexto);
+            fuenteVision = texto;
+          } else {
+            // La imagen no quedó cubierta por OCR: visión obligatoria,
+            // fundamentando contra texto digital + OCR parcial.
+            forzarVision = true;
+            fuenteVision = '$texto\n${ocrTexto ?? ''}';
+          }
+        } else if (texto != null && imagen != null) {
+          forzarVision = true;
+          fuenteVision = texto;
         }
         // OCR vacío o muy corto no demuestra que la página esté en blanco:
         // puede ser una tabla, gráfico o escaneo tenue. En ese caso se usa
         // Gemma con imagen para evitar dar por analizado contenido omitido.
-        if (texto != null && (texto.length >= 40 || imagen == null)) {
+        if (!forzarVision &&
+            texto != null &&
+            (texto.length >= 40 || imagen == null)) {
           // Lectura rápida del motor: si el folio solo trae analítica bien
           // alineada (o nada útil para la dieta), no hace falta la IA.
           final rapida = lecturaRapida(texto, n);
@@ -740,6 +898,7 @@ class ServicioClinico {
               cabeBloque(texto, n, n)) {
             if (bloqueDesde != 0) {
               rapidos.addAll(rapida.resultados);
+              bloqueFuentes[n] = texto;
               bloqueHasta = n;
             } else {
               await registrar(
@@ -783,7 +942,12 @@ class ServicioClinico {
                   'Gemma devolvió una respuesta incompleta en el folio $n, fragmento ${k + 1}/${partes.length}.',
                 );
               }
-              respuestas.add(resultado);
+              respuestas.add(
+                _conHallazgos(
+                  resultado,
+                  fundamentarHallazgos(resultado.hallazgos, {n: texto}),
+                ),
+              );
             }
             await registrar(
               _combinar(_unirFragmentos(respuestas), rapida.resultados)!,
@@ -793,6 +957,7 @@ class ServicioClinico {
             continue;
           }
           rapidos.addAll(rapida.resultados);
+          bloqueFuentes[n] = texto;
           if (bloqueDesde == 0) bloqueDesde = n;
           bloqueHasta = n;
           bloque
@@ -802,7 +967,12 @@ class ServicioClinico {
         }
         // Poco texto reconocible (foto, gráfico): la IA mira la imagen.
         await enviarBloque();
-        final r = await _consultarImagen(imagen!, n, total);
+        final r = await _consultarImagen(
+          imagen!,
+          n,
+          total,
+          fuenteOcr: fuenteVision.isNotEmpty ? fuenteVision : texto,
+        );
         if (r == null) {
           throw StateError(
             'Gemma no pudo interpretar el folio $n. No se marcará como analizado.',
@@ -815,6 +985,7 @@ class ServicioClinico {
       inventario = InventarioDocumento(
         huellaArchivo: huella,
         versionPipeline: versionPipelineDocumental,
+        totalEsperado: total,
         unidades: [
           for (final u in inventario.unidades)
             u.estado == EstadoUnidad.pendiente
@@ -835,28 +1006,42 @@ class ServicioClinico {
                   ),
         ],
       );
-      if (!inventario.todasContabilizadas) {
+      if (!inventario.coincideCon(huella: huella, total: total)) {
         throw StateError(
-          'El inventario no contabiliza todas las páginas del documento.',
+          'El inventario no coincide con el documento analizado.',
         );
       }
-      await repositorio.guardar(
-        d.copiar(
-          estado: EstadoAnalisis.analizado,
-          paginasAnalizadas: total,
-          hallazgos: revisados,
-          inventario: inventario,
-        ),
-      );
+      await _conBloqueoDoc(doc.id, () async {
+        if (_generacion(doc.id) != generacion) {
+          throw const _AnalisisObsoleto();
+        }
+        final actual = (await repositorio.listar())
+            .where((x) => x.id == doc.id)
+            .firstOrNull;
+        if (actual == null) throw const _AnalisisObsoleto();
+        await repositorio.guardar(
+          d.copiar(
+            estado: EstadoAnalisis.analizado,
+            paginasAnalizadas: total,
+            hallazgos: _fusionarMarcasUsuario(revisados, actual.hallazgos),
+            inventario: inventario,
+          ),
+        );
+      });
+      return true;
+    } on _AnalisisObsoleto {
+      // IA-43: borrado/reanalizado durante el análisis; no guardar nada y
+      // dejar que la cola siga con el estado actual del repositorio.
       return true;
     } on InferenciaCancelada {
       final actual = (await repositorio.listar())
-              .where((x) => x.id == doc.id)
-              .firstOrNull ??
-          doc;
-      await repositorio.guardar(
-        actual.copiar(estado: EstadoAnalisis.pendiente),
-      );
+          .where((x) => x.id == doc.id)
+          .firstOrNull;
+      if (actual != null) {
+        await repositorio.guardar(
+          actual.copiar(estado: EstadoAnalisis.pendiente),
+        );
+      }
       _avisos.add(
         '«${doc.nombre}»: análisis cancelado. Se conservan los folios ya guardados.',
       );
@@ -864,12 +1049,13 @@ class ServicioClinico {
       return false;
     } on AnalisisPausadoPorTemperatura {
       final actual = (await repositorio.listar())
-              .where((x) => x.id == doc.id)
-              .firstOrNull ??
-          doc;
-      await repositorio.guardar(
-        actual.copiar(estado: EstadoAnalisis.pendiente),
-      );
+          .where((x) => x.id == doc.id)
+          .firstOrNull;
+      if (actual != null) {
+        await repositorio.guardar(
+          actual.copiar(estado: EstadoAnalisis.pendiente),
+        );
+      }
       _avisos.add(
         '«${doc.nombre}»: Gemma se pausó por temperatura. El análisis se reanudará desde el último folio guardado cuando el dispositivo se enfríe.',
       );
@@ -877,12 +1063,13 @@ class ServicioClinico {
       return false;
     } on AnalisisPausadoPorRecursos catch (e) {
       final actual = (await repositorio.listar())
-              .where((x) => x.id == doc.id)
-              .firstOrNull ??
-          doc;
-      await repositorio.guardar(
-        actual.copiar(estado: EstadoAnalisis.pendiente),
-      );
+          .where((x) => x.id == doc.id)
+          .firstOrNull;
+      if (actual != null) {
+        await repositorio.guardar(
+          actual.copiar(estado: EstadoAnalisis.pendiente),
+        );
+      }
       _avisos.add(
         '«${doc.nombre}»: ${e.motivo} El análisis se reanudará desde el último folio guardado.',
       );
@@ -890,10 +1077,11 @@ class ServicioClinico {
       return false;
     } on Object catch (e) {
       final actual = (await repositorio.listar())
-              .where((x) => x.id == doc.id)
-              .firstOrNull ??
-          doc;
-      await repositorio.guardar(actual.copiar(estado: EstadoAnalisis.error));
+          .where((x) => x.id == doc.id)
+          .firstOrNull;
+      if (actual != null) {
+        await repositorio.guardar(actual.copiar(estado: EstadoAnalisis.error));
+      }
       _avisos.add(
         '«${doc.nombre}»: el análisis se detuvo (${mensajeIaParaUsuario(e)}). Pulsa ANALIZAR DOCUMENTOS PENDIENTES para continuar desde el último folio guardado.',
       );
@@ -921,13 +1109,64 @@ class ServicioClinico {
     );
   }
 
+  static AnalisisPagina _conHallazgos(
+    AnalisisPagina r,
+    List<Hallazgo> hallazgos,
+  ) =>
+      AnalisisPagina(
+        tipo: r.tipo,
+        fecha: r.fecha,
+        resumen: r.resumen,
+        hallazgos: hallazgos,
+      );
+
+  /// IA-43: conserva confirmado/descartado que el usuario marcó mientras
+  /// el análisis guardaba checkpoints.
+  static List<Hallazgo> _fusionarMarcasUsuario(
+    List<Hallazgo> nuevos,
+    List<Hallazgo> guardados,
+  ) {
+    String clave(Hallazgo h) => '${h.tipo.name}|${h.texto}|${h.pagina}';
+    final marcas = {
+      for (final h in guardados)
+        if (h.confirmado || h.descartado) clave(h): h,
+    };
+    if (marcas.isEmpty) return nuevos;
+    return [
+      for (final h in nuevos)
+        if (marcas[clave(h)] case final marca?)
+          h.copiar(
+            confirmado: marca.confirmado,
+            descartado: marca.descartado,
+            pendienteRevision: marca.confirmado || marca.descartado
+                ? false
+                : h.pendienteRevision,
+          )
+        else
+          h,
+    ];
+  }
+
+  /// Une texto digital y OCR sin duplicar líneas (IA-33).
+  static String _combinarLineas(String digital, String ocr) {
+    final vistas = {
+      for (final l in digital.split('\n')) l.trim().toLowerCase(),
+    };
+    final extra = [
+      for (final l in ocr.split('\n'))
+        if (l.trim().isNotEmpty && !vistas.contains(l.trim().toLowerCase())) l,
+    ];
+    return extra.isEmpty ? digital : '$digital\n${extra.join('\n')}';
+  }
+
   static const _soloJson =
       'IMPORTANTE: responde SOLO con el objeto JSON, sin texto antes ni después.\n';
 
   /// Consulta de texto con un reintento si la respuesta no es JSON válido.
   Future<AnalisisPagina?> _consultar(
     String Function() instruccion,
-    int pagina,
+    int desde,
+    int hasta,
   ) async {
     for (var intento = 0; intento < 2; intento++) {
       final previo = intento == 0 ? '' : _soloJson;
@@ -935,7 +1174,9 @@ class ServicioClinico {
         await ia.reiniciarSesion();
         final r = interpretarPagina(
           await ZonaInferencia.fondo(() => ia.redactar(previo + instruccion())),
-          pagina,
+          desde,
+          desde: desde,
+          hasta: hasta,
         );
         if (r != null) return r;
       } on Object catch (e) {
@@ -966,6 +1207,7 @@ class ServicioClinico {
           total,
         ),
         desde,
+        hasta,
       );
     } on Object catch (e) {
       if (!esLimiteContexto(e)) rethrow;
@@ -997,8 +1239,9 @@ class ServicioClinico {
   Future<AnalisisPagina?> _consultarImagen(
     Uint8List imagen,
     int pagina,
-    int total,
-  ) async {
+    int total, {
+    String? fuenteOcr,
+  }) async {
     for (var intento = 0; intento < 2; intento++) {
       final previo = intento == 0 ? '' : _soloJson;
       await ia.reiniciarSesion();
@@ -1012,7 +1255,17 @@ class ServicioClinico {
           ),
           pagina,
         );
-        if (r != null) return r;
+        if (r != null) {
+          // IA-29: fundamentar contra OCR/texto digital si lo hay; si no,
+          // todo queda pendiente de confirmación del usuario.
+          final fuente = fuenteOcr?.trim() ?? '';
+          return _conHallazgos(
+            r,
+            fuente.length >= 10
+                ? fundamentarHallazgos(r.hallazgos, {pagina: fuente})
+                : hallazgosSinFuenteVerificable(r.hallazgos),
+          );
+        }
       } on Object catch (e) {
         if (esLimiteContexto(e)) {
           await ia.reiniciarSesion();
@@ -1025,7 +1278,9 @@ class ServicioClinico {
   }
 
   Future<void> borrar(String id) async {
-    await repositorio.borrar(id);
+    // IA-43: ningún checkpoint en curso puede resucitar la ficha.
+    _invalidar(id);
+    await _conBloqueoDoc(id, () => repositorio.borrar(id));
     _avisar();
     unawaited(_actualizarNarrativa());
   }

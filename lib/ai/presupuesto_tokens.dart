@@ -40,8 +40,11 @@ const tokensSalidaHumo = 8;
 /// ~2 800 caracteres × 0,5 token/carácter ≈ 1 400 tokens, más el esquema.
 const maxCaracteresFragmentoSeguro = 2800;
 
-/// Mínimo al partir un fragmento que aún desborda el contexto.
-const minCaracteresRecuperacion = 600;
+/// Mínimo al partir un fragmento que aún desborda el contexto. Debe ser
+/// pequeño: la instrucción (prompt + delimitadores) ya ocupa ~1 100
+/// caracteres, y con un suelo alto la recuperación se rendía antes de que
+/// el fragmento cupiera en la ventana.
+const minCaracteresRecuperacion = 150;
 
 /// Estimación conservadora (nunca por debajo de longitud/2,2).
 int estimarTokens(String texto) {

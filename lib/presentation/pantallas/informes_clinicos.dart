@@ -88,7 +88,14 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
   Future<void> _adjuntar() async {
     final sel = _s.selector;
     if (sel == null) return;
-    final archivos = await sel.elegir();
+    List<ArchivoAdjunto> archivos;
+    try {
+      archivos = await sel.elegir();
+    } on FormatoNoCompatible catch (e) {
+      if (!mounted) return;
+      setState(() => _errores = [e.mensaje]);
+      return;
+    }
     if (archivos.isEmpty || !mounted) return;
     setState(() {
       _guardando = true;

@@ -8,7 +8,7 @@ import 'analitos.dart';
 
 /// Versión del pipeline. Si cambia, un documento ya analizado se vuelve a
 /// leer: el checkpoint se indexa por huella del archivo + esta versión.
-const versionPipelineDocumental = 'ia01-2026.12.2';
+const versionPipelineDocumental = 'ia02-2026.12.3';
 
 /// Límite de caracteres por fragmento. El español clínico denso tokeniza a
 /// ~2 caracteres/token; 2 800 caracteres más el esquema JSON caben en el
@@ -114,17 +114,25 @@ class InventarioDocumento {
     required this.huellaArchivo,
     required this.versionPipeline,
     required this.unidades,
+    this.totalEsperado,
   });
 
   final String huellaArchivo;
   final String versionPipeline;
   final List<UnidadInventario> unidades;
 
+  /// Total de folios del documento abierto (IA-41). Sin este dato, el
+  /// inventario solo se comparaba consigo mismo y no demostraba nada.
+  final int? totalEsperado;
+
   int get total => unidades.length;
 
   /// 100 % de unidades contabilizadas: índices 1…n sin huecos ni duplicados.
   bool get todasContabilizadas {
     if (unidades.isEmpty) return false;
+    if (totalEsperado != null && unidades.length != totalEsperado) {
+      return false;
+    }
     final vistos = <int>{};
     for (final u in unidades) {
       if (u.indice < 1 || u.indice > unidades.length) return false;
@@ -132,6 +140,19 @@ class InventarioDocumento {
     }
     return vistos.length == unidades.length;
   }
+
+  /// IA-40/IA-41: el checkpoint solo vale para este archivo, esta
+  /// paginación y esta versión del pipeline.
+  bool coincideCon({
+    required String huella,
+    required int total,
+    String version = versionPipelineDocumental,
+  }) =>
+      huellaArchivo == huella &&
+      versionPipeline == version &&
+      totalEsperado == total &&
+      unidades.length == total &&
+      todasContabilizadas;
 
   bool get hayErrores => unidades.any((u) => u.estado == EstadoUnidad.error);
 
@@ -150,6 +171,7 @@ class InventarioDocumento {
   Map<String, Object?> aJson() => {
         'huella': huellaArchivo,
         'pipeline': versionPipeline,
+        if (totalEsperado != null) 'total': totalEsperado,
         'unidades': [for (final u in unidades) u.aJson()],
       };
 
@@ -157,6 +179,7 @@ class InventarioDocumento {
       InventarioDocumento(
         huellaArchivo: j['huella'] as String? ?? '',
         versionPipeline: j['pipeline'] as String? ?? '',
+        totalEsperado: (j['total'] as num?)?.toInt(),
         unidades: [
           for (final u in (j['unidades'] as List? ?? const []))
             UnidadInventario.deJson((u as Map).cast<String, Object?>()),
@@ -179,6 +202,7 @@ InventarioDocumento inventarioPendiente({
     InventarioDocumento(
       huellaArchivo: huellaArchivo,
       versionPipeline: version,
+      totalEsperado: total,
       unidades: [
         for (var i = 1; i <= total; i++)
           UnidadInventario(
@@ -283,6 +307,22 @@ const _negaciones = [
   'no diabet',
   'no hipertens',
   'no celiac',
+  'sin alergias',
+  'alergias ninguna',
+  'alergias no conocidas',
+  'no conocidas',
+  'sin intolerancias',
+  'intolerancias ninguna',
+  'no consta',
+  'no se objetiva',
+  'se descarta',
+  'queda descartad',
+  'resultado negativo',
+  'prueba negativa',
+  'cultivo negativo',
+  'no se detecta',
+  'no detectad',
+  'ausente',
 ];
 
 /// Verdadero si el hallazgo aparece negado en su frase (no dispara exclusión).

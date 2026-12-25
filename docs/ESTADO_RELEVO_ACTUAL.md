@@ -1,5 +1,13 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Fase 2 · Seguridad clínica documental e IA — 25 de diciembre de 2026
+
+- Rama: `cachorro/fase2-clinica-documental`. Base: `main` `6c908978c3f84958198b9468f45d60632444b6c0` (Fase 1, PR #44; producción **0.1.363** intacta, sin publicar APK).
+- Alcance cerrado: IA-32 e IA-29 (críticos), IA-28, IA-30, IA-33, IA-34, IA-35, IA-37, IA-40, IA-41 e IA-43, cada uno con guarda de regresión identificada en `test/application/fase2_clinica_documental_test.dart`.
+- Decisiones: sin dependencia PDF nueva (evaluada la alternativa; se implementa árbol de páginas + ToUnicode propio y degradación explícita a rasterizado/OCR/visión cuando la correspondencia no es demostrable, para no añadir peso/licencia ni romper el lock). Grounding contra texto digital/OCR; visión sin fuente verificable queda pendiente de confirmación. Pipeline `ia02-2026.12.3`: relectura de documentos ya analizados.
+- Pendientes exactos: validación física con corpus real anonimizado (PDF mixto/escaneado/>100 folios, HEIC, tablas densas) en Xiaomi 18 Pro / Pad 6S Pro; IA-31/36/38/39/42/45-50 quedan para fases posteriores según el plan.
+- Verificación: PR #45, checks `calidad` y `validar` en verde en push y PR (formato, analyze, tests y APK debug); E2E omitido al no llevar etiqueta. El test de recuperación ante `ContextLimitException` falló primero (465/466) porque el prompt con cita literal creció y el suelo de partición de 600 caracteres impedía que el fragmento cupiera; corregido con prompt compacto y suelo de 150, sin debilitar guardas. Flutter no está en la VM de Cachorro.
+
 ## Fase 1 · Privacidad, claves, Drive, acceso y borrado — 25 de diciembre de 2026
 
 - Rama: `cachorro/fase1-privacidad-acceso`. Base: `main` `2f76206ea6f7b6fcdd97c12c7371a24aa24cd860` (Fase 0, PR #43; producción **0.1.363** intacta, sin publicar APK).
