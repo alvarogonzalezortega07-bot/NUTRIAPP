@@ -190,22 +190,19 @@ class _CabeceraInterior extends StatelessWidget {
                                   // NUTRICIONAL» en la referencia).
                                   child: Align(
                                     alignment: Alignment.centerLeft,
-                                    child: MediaQuery.withNoTextScaling(
-                                      child: Text(
-                                        c.titulo,
-                                        key: const Key('titulo_cabecera'),
-                                        maxLines: 3,
-                                        overflow: TextOverflow.ellipsis,
-                                        style:
-                                            estiloTituloCabecera(tam).copyWith(
-                                          color: Colors.white,
-                                          shadows: const [
-                                            Shadow(
-                                              color: Color(0x88000000),
-                                              blurRadius: 4,
-                                            ),
-                                          ],
-                                        ),
+                                    child: Text(
+                                      c.titulo,
+                                      key: const Key('titulo_cabecera'),
+                                      maxLines: 3,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: estiloTituloCabecera(tam).copyWith(
+                                        color: Colors.white,
+                                        shadows: const [
+                                          Shadow(
+                                            color: Color(0x88000000),
+                                            blurRadius: 4,
+                                          ),
+                                        ],
                                       ),
                                     ),
                                   ),

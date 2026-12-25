@@ -98,7 +98,7 @@ class CabeceraCarpeta extends StatelessWidget {
               colors: [
                 Color.lerp(carpeta.colorOscuro, const Color(0xFF071A3A), 0.30)!,
                 carpeta.colorOscuro,
-                Color.lerp(carpeta.colorOscuro, carpeta.colorClaro, 0.45)!,
+                Color.lerp(carpeta.colorClaro, Colors.black, 0.52)!,
               ],
             ),
             border: Border.all(color: carpeta.colorClaro, width: 1.6),

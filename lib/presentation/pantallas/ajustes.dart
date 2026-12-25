@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../widgets/errores_usuario.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
@@ -328,7 +329,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       );
       await _cargar();
     } on Exception catch (e) {
-      m.showSnackBar(SnackBar(content: Text('No se pudo crear la copia: $e')));
+      m.showSnackBar(SnackBar(
+          content: Text(mensajeErrorUsuario(e, 'No se pudo crear la copia'))));
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -1129,7 +1131,9 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       );
     } on Object catch (e) {
       m.showSnackBar(
-        SnackBar(content: Text('No se pudo entrar con Google: $e')),
+        SnackBar(
+            content:
+                Text(mensajeErrorUsuario(e, 'No se pudo entrar con Google'))),
       );
     } finally {
       if (mounted) setState(() => _ocupado = false);
@@ -1203,7 +1207,9 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       await _cargar();
     } on Object catch (e) {
       m.showSnackBar(
-        SnackBar(content: Text('No se pudo cambiar la contraseña: $e')),
+        SnackBar(
+            content: Text(
+                mensajeErrorUsuario(e, 'No se pudo cambiar la contraseña'))),
       );
     }
   }
@@ -1600,7 +1606,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     } on Object catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo borrar: $e')),
+          SnackBar(content: Text(mensajeErrorUsuario(e, 'No se pudo borrar'))),
         );
       }
     } finally {
@@ -1641,8 +1647,9 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'No se pudo completar la eliminación: $e. Si Google pide '
-              'reautenticación, cierra sesión, vuelve a entrar y repite.',
+              '${mensajeErrorUsuario(e, 'No se pudo completar la eliminación')} '
+              'Si Google pide reautenticación, cierra sesión, vuelve a '
+              'entrar y repite.',
             ),
           ),
         );

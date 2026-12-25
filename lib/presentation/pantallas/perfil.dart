@@ -1,4 +1,6 @@
 import 'dart:async';
+import '../widgets/estado_async.dart';
+import '../widgets/errores_usuario.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -210,12 +212,12 @@ class _PantallaPerfilState extends State<PantallaPerfil>
         _mlg.text = _texto(_perfil.masaLibreGrasaKg);
         _cargando = false;
       });
-    } on Object catch (e) {
+    } on Object {
       if (!mounted) return;
       setState(() {
         _cargaFallida = true;
         _errorCarga =
-            'No se pudo leer tu perfil guardado ($e). Tus datos NO se han borrado: '
+            'No se pudo leer tu perfil guardado. Tus datos NO se han borrado: '
             'pulsa «Reintentar». Mientras tanto no se guarda nada para no sobrescribirlos.';
         _cargando = false;
       });
@@ -310,7 +312,9 @@ class _PantallaPerfilState extends State<PantallaPerfil>
       );
     } on Exception catch (e) {
       mensajero.showSnackBar(
-        SnackBar(content: Text('No se pudo guardar el perfil: $e')),
+        SnackBar(
+            content:
+                Text(mensajeErrorUsuario(e, 'No se pudo guardar el perfil'))),
       );
     }
   }
@@ -333,7 +337,9 @@ class _PantallaPerfilState extends State<PantallaPerfil>
       );
     } on Exception catch (e) {
       mensajero.showSnackBar(
-        SnackBar(content: Text('No se pudo preparar el informe: $e')),
+        SnackBar(
+            content:
+                Text(mensajeErrorUsuario(e, 'No se pudo preparar el informe'))),
       );
     } finally {
       if (mounted) setState(() => _generandoInforme = false);
@@ -356,7 +362,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
   @override
   Widget build(BuildContext context) {
     if (_cargando) {
-      return const Center(child: CircularProgressIndicator());
+      return const EstadoCarga(mensaje: 'Cargando tu perfil…');
     }
     final error = _errorCarga;
     return Column(

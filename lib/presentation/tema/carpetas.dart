@@ -97,8 +97,19 @@ enum Carpeta {
         colors: [colorClaro, colorOscuro],
       );
 
-  /// Color del texto sobre el degradado de la carpeta (contraste accesible).
+  /// Color del texto sobre el degradado accesible (UX-03).
   Color get textoSobreColor => Colors.white;
+
+  /// Degradado interior oscurecido: blanco ≥4,5:1 en ambos extremos
+  /// (AA). La portada conserva su degradado de diseño intacto.
+  LinearGradient get degradadoAccesible => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color.lerp(colorClaro, Colors.black, 0.52)!,
+          Color.lerp(colorOscuro, Colors.black, 0.30)!,
+        ],
+      );
 
   /// Nombre en la portada y en la barra inferior (como en el diseño).
   String get tituloPortada => switch (this) {
@@ -163,6 +174,15 @@ enum Carpeta {
         ],
         stops: const [0.0, 0.35, 1.0],
       );
+}
+
+/// Razón de contraste WCAG entre dos colores (UX-03, verificable en test).
+double contrasteWcag(Color a, Color b) {
+  final la = a.computeLuminance();
+  final lb = b.computeLuminance();
+  final mayor = la > lb ? la : lb;
+  final menor = la > lb ? lb : la;
+  return (mayor + 0.05) / (menor + 0.05);
 }
 
 class ColoresApp {

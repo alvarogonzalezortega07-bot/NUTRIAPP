@@ -123,7 +123,7 @@ class PantallaCarpetaPendiente extends StatelessWidget {
                 leading: Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    gradient: carpeta.degradado,
+                    gradient: carpeta.degradadoAccesible,
                     borderRadius: BorderRadius.circular(14),
                     boxShadow: [
                       BoxShadow(

@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import '../widgets/estado_async.dart';
+import '../widgets/errores_usuario.dart';
 
 import '../../domain/alimentos/base_completa.dart';
 import '../../domain/alimentos/buscador.dart';
@@ -28,20 +30,27 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
   @override
   void initState() {
     super.initState();
-    widget.cargarBase().then(
-      (b) {
-        if (mounted) setState(() => _buscador = BuscadorAlimentos(b));
-      },
-      onError: (Object e) {
-        if (mounted) setState(() => _error = 'No se pudo cargar la base: $e');
-      },
-    );
+    _cargar();
   }
 
   @override
   void dispose() {
     _consulta.dispose();
     super.dispose();
+  }
+
+  Future<void> _cargar() async {
+    setState(() => _error = null);
+    try {
+      final b = await widget.cargarBase();
+      if (mounted) setState(() => _buscador = BuscadorAlimentos(b));
+    } on Object catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = mensajeErrorUsuario(e, 'No se pudo cargar la base'),
+        );
+      }
+    }
   }
 
   void _buscar(String q) {
@@ -85,9 +94,17 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
             ),
           ),
           if (_error != null)
-            Padding(padding: const EdgeInsets.all(16), child: Text(_error!)),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: EstadoError(
+                accion: 'No se pudo cargar la base',
+                error: _error,
+                alReintentar: _cargar,
+              ),
+            ),
           if (b == null && _error == null)
-            const Expanded(child: Center(child: CircularProgressIndicator())),
+            const Expanded(
+                child: EstadoCarga(mensaje: 'Cargando la base de alimentos…')),
           if (b != null)
             Expanded(
               child: _consulta.text.trim().length < 2

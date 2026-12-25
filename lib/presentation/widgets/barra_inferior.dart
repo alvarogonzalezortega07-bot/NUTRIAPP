@@ -219,7 +219,7 @@ class _Elemento extends StatelessWidget {
                     maxLines: alto < 60 ? 1 : 2,
                     style: TextStyle(
                       fontFamily: 'Montserrat',
-                      fontSize: (alto * 0.118).clamp(8.0, 11.5),
+                      fontSize: (alto * 0.118).clamp(10.0, 12.5),
                       height: 1.05,
                       color: tituloBarra,
                       fontWeight: FontWeight.w900,
@@ -317,7 +317,7 @@ class _BotonInicio extends StatelessWidget {
                         style: TextStyle(
                           fontFamily: 'Montserrat',
                           color: Colors.white,
-                          fontSize: (alto * 0.14).clamp(9.0, 12.5),
+                          fontSize: (alto * 0.14).clamp(11.0, 13.5),
                           fontWeight: FontWeight.w900,
                           letterSpacing: 1.0,
                           shadows: const [

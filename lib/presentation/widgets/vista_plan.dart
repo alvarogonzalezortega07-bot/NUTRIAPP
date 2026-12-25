@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'errores_usuario.dart';
 
 import '../../application/informes/contenido_plan.dart';
 import '../../application/informes/servicio_informes.dart';
@@ -405,7 +406,9 @@ class _BotonesPdfState extends State<BotonesPdf> {
       await accion();
     } on Exception catch (e) {
       mensajero.showSnackBar(
-        SnackBar(content: Text('No se pudo preparar el PDF: $e')),
+        SnackBar(
+            content:
+                Text(mensajeErrorUsuario(e, 'No se pudo preparar el PDF'))),
       );
     } finally {
       if (mounted) setState(() => _ocupado = false);

@@ -16,6 +16,36 @@ import '../../domain/perfil/perfil.dart';
 import '../perfil/repositorio_perfil.dart';
 import 'repositorio_planes.dart';
 
+/// UX-11: fases visibles de la generación del plan.
+enum FaseGeneracion {
+  contexto('Comprobando tu perfil e informes…'),
+  preferencias('Interpretando tus preferencias…'),
+  calculo('Calculando menús y raciones…'),
+  validacion('Validando macros y restricciones…'),
+  guardado('Guardando tu plan…');
+
+  const FaseGeneracion(this.etiqueta);
+  final String etiqueta;
+}
+
+/// UX-11: ítem tri-estado del checklist de preparación.
+enum EstadoPreparacionItem { correcto, bloqueante, informativo }
+
+class ItemPreparacion {
+  const ItemPreparacion(this.texto, this.estado, [this.detalle]);
+  final String texto;
+  final EstadoPreparacionItem estado;
+  final String? detalle;
+}
+
+class EstadoPreparacionDieta {
+  const EstadoPreparacionDieta(this.items);
+  final List<ItemPreparacion> items;
+  bool get listo => items.every(
+        (i) => i.estado != EstadoPreparacionItem.bloqueante,
+      );
+}
+
 /// Casos de uso de DIETA ACTUAL y MIS DIETAS.
 class ServicioDietas {
   ServicioDietas({
@@ -112,6 +142,70 @@ class ServicioDietas {
     return faltan;
   }
 
+  /// UX-11: checklist real, acoplado a las mismas puertas que bloquean
+  /// la generación (perfil, informes, revisiones, alérgenos, base, IA).
+  Future<EstadoPreparacionDieta> estadoPreparacion() async {
+    final perfil = await perfiles.cargar();
+    final pendientes = await datosPendientes();
+    final base = await _obtenerBase();
+    final ctx = perfil == null ? null : await contextoActual();
+    final ia = iaLista == null ? null : await iaLista!();
+    final desconocidos = perfil?.alergenosDesconocidos ?? const <String>[];
+    final restricciones =
+        perfil == null ? const <Alergeno>{} : await restriccionesActivas();
+    return EstadoPreparacionDieta([
+      ItemPreparacion(
+        pendientes.isEmpty
+            ? 'Perfil con datos esenciales'
+            : 'Perfil incompleto',
+        pendientes.isEmpty
+            ? EstadoPreparacionItem.correcto
+            : EstadoPreparacionItem.bloqueante,
+        pendientes.isEmpty ? null : 'Falta: ${pendientes.join(', ')}',
+      ),
+      ItemPreparacion(
+        'Alergias e intolerancias',
+        desconocidos.isEmpty
+            ? EstadoPreparacionItem.correcto
+            : EstadoPreparacionItem.bloqueante,
+        desconocidos.isNotEmpty
+            ? 'Hay alérgenos no reconocidos: ${desconocidos.join(', ')}. '
+                'Revísalos en PERFIL antes de generar.'
+            : restricciones.isEmpty
+                ? 'Ninguna registrada'
+                : 'Se excluirán: '
+                    '${restricciones.map((a) => a.etiqueta).join(', ')}',
+      ),
+      ItemPreparacion(
+        'Informes clínicos',
+        (ctx?.informesPendientes.isNotEmpty ?? false) ||
+                (ctx?.revisionesPendientes.isNotEmpty ?? false)
+            ? EstadoPreparacionItem.bloqueante
+            : EstadoPreparacionItem.informativo,
+        ctx == null || ctx.documentosUsados.isEmpty
+            ? (ctx?.informesPendientes.isNotEmpty ?? false)
+                ? 'Sin terminar: ${ctx!.informesPendientes.join(', ')}. '
+                    'Termina el análisis en INFORMES.'
+                : 'Sin informes: la dieta se genera con tu perfil.'
+            : 'Se tendrán en cuenta: ${ctx.documentosUsados.join(', ')}'
+                '${ctx.revisionesPendientes.isEmpty ? '' : '. Revisa los datos pendientes en INFORMES.'}',
+      ),
+      ItemPreparacion(
+        'Base de alimentos (${base.alimentos.length} alimentos)',
+        EstadoPreparacionItem.correcto,
+      ),
+      ItemPreparacion(
+        'IA local para tus preferencias',
+        EstadoPreparacionItem.informativo,
+        ia == null
+            ? 'Modo local determinista.'
+            : ia
+                ? 'Lista.'
+                : 'Aún preparándose: se usará el modo local si generas ahora.',
+      ),
+    ]);
+  }
+
   /// Genera y archiva una nueva versión del plan del mes (solo al pulsar
   /// GENERAR DIETA; nunca automáticamente).
   Future<ContextoDieta?> contextoActual() async {
@@ -146,10 +240,17 @@ class ServicioDietas {
     return plan.huellaContexto != ctx.huella;
   }
 
-  Future<Resultado<PlanMensual>> generar(DateTime ahora) =>
-      _serializar(() => _generar(ahora));
+  Future<Resultado<PlanMensual>> generar(
+    DateTime ahora, {
+    void Function(FaseGeneracion fase)? onFase,
+  }) =>
+      _serializar(() => _generar(ahora, onFase: onFase));
 
-  Future<Resultado<PlanMensual>> _generar(DateTime ahora) async {
+  Future<Resultado<PlanMensual>> _generar(
+    DateTime ahora, {
+    void Function(FaseGeneracion fase)? onFase,
+  }) async {
+    onFase?.call(FaseGeneracion.contexto);
     final perfil = await perfiles.cargar();
     if (perfil == null) {
       return const Resultado.error([
@@ -222,6 +323,7 @@ class ServicioDietas {
       ]);
     }
     var modoLocal = false;
+    onFase?.call(FaseGeneracion.preferencias);
     final preferencias = await _preferencias(
       perfil,
       pc,
@@ -272,7 +374,9 @@ class ServicioDietas {
       ahora,
       (previo?.version ?? 0) + 1,
     );
+    onFase?.call(FaseGeneracion.calculo);
     final generado = await _ejecutar(trabajo);
+    onFase?.call(FaseGeneracion.validacion);
     final validado = aceptarPlanSiValido(
       generado,
       base,
@@ -298,6 +402,7 @@ class ServicioDietas {
         'Contexto v${contexto.version}: ${contexto.datos.length} datos con procedencia.',
       ],
     );
+    onFase?.call(FaseGeneracion.guardado);
     await planes.guardar(conMeta);
     return Resultado.ok(conMeta);
   }

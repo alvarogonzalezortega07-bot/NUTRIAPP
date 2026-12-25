@@ -1,17 +1,18 @@
 import 'dart:async';
+import '../widgets/errores_usuario.dart';
 
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/dieta/servicio_dietas.dart';
 import '../../application/hidratacion/servicio_hidratacion.dart';
 import '../../application/informes/servicio_informes.dart';
-import '../../domain/alimentos/alimento.dart';
 import '../../domain/dieta/plan.dart';
 import '../../domain/micronutrientes/cobertura.dart';
 import '../../domain/dieta/sustitucion.dart';
 import '../tema/carpetas.dart';
 import '../../application/asistente/instrucciones.dart';
 import '../widgets/comentario_ia.dart';
+import '../widgets/estado_async.dart';
 import '../widgets/cabecera_carpeta.dart';
 import '../widgets/panel_micronutrientes.dart';
 import '../widgets/tarjeta_hidratacion.dart';
@@ -60,10 +61,11 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
   bool _generando = false;
   PlanMensual? _plan;
   List<String> _pendientes = const [];
-  Set<Alergeno> _restricciones = const {};
   String? _error;
   bool _desactualizada = false;
   List<String> _contextoUsado = const [];
+  EstadoPreparacionDieta? _preparacion;
+  FaseGeneracion? _fase;
 
   @override
   void initState() {
@@ -81,7 +83,7 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
     try {
       final plan = await widget.servicio.planDelMes(widget.reloj());
       final pendientes = await widget.servicio.datosPendientes();
-      final restricciones = await widget.servicio.restriccionesActivas();
+      final preparacion = await widget.servicio.estadoPreparacion();
       final desactualizada = await widget.servicio.dietaDesactualizada(
         widget.reloj(),
       );
@@ -89,15 +91,15 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
       setState(() {
         _plan = plan;
         _pendientes = pendientes;
-        _restricciones = restricciones;
         _desactualizada = desactualizada;
         _contextoUsado = plan?.contextoUsado ?? const [];
+        _preparacion = preparacion;
         _cargando = false;
       });
     } on Exception catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo leer el archivo de dietas: $e';
+        _error = mensajeErrorUsuario(e, 'No se pudo leer el archivo de dietas');
         _cargando = false;
       });
     }
@@ -131,10 +133,16 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
       _error = null;
     });
     try {
-      final r = await widget.servicio.generar(widget.reloj());
+      final r = await widget.servicio.generar(
+        widget.reloj(),
+        onFase: (f) {
+          if (mounted) setState(() => _fase = f);
+        },
+      );
       if (!mounted) return;
       setState(() {
         _generando = false;
+        _fase = null;
         if (r.esValido) {
           _plan = r.valor;
         } else {
@@ -145,7 +153,8 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
       if (!mounted) return;
       setState(() {
         _generando = false;
-        _error = 'No se pudo generar el plan: $e';
+        _fase = null;
+        _error = mensajeErrorUsuario(e, 'No se pudo generar el plan');
       });
     }
   }
@@ -191,7 +200,7 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
 
   @override
   Widget build(BuildContext context) {
-    if (_cargando) return const Center(child: CircularProgressIndicator());
+    if (_cargando) return const EstadoCarga(mensaje: 'Cargando tu dieta…');
     final plan = _plan;
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -237,11 +246,29 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
           const SizedBox(height: 14),
         ],
         if (_error != null) ...[
-          Card(
-            color: const Color(0xFFFDE7EE),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(_error!, key: const Key('error_dieta')),
+          Semantics(
+            liveRegion: true,
+            child: Card(
+              color: const Color(0xFFFDE7EE),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(_error!, key: const Key('error_dieta')),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      key: const Key('reintentar_dieta'),
+                      onPressed: _cargar,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      icon: const Icon(Icons.refresh_rounded),
+                      label: const Text('Reintentar'),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 10),
@@ -339,7 +366,7 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
   }
 
   List<Widget> _sinPlan() {
-    final listo = _pendientes.isEmpty;
+    final listo = _preparacion?.listo ?? _pendientes.isEmpty;
     final mes = widget.reloj();
     return [
       Card(
@@ -374,28 +401,9 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
                 ),
               ),
               const SizedBox(height: 6),
-              _Comprobacion(
-                listo ? 'Perfil con datos esenciales' : 'Perfil incompleto',
-                listo,
-                listo ? null : 'Falta: ${_pendientes.join(', ')}',
-              ),
-              _Comprobacion(
-                'Alergias e intolerancias',
-                true,
-                _restricciones.isEmpty
-                    ? 'Ninguna registrada'
-                    : 'Se excluirán: ${_restricciones.map((a) => a.etiqueta).join(', ')}',
-              ),
-              const _Comprobacion(
-                'Informes clínicos',
-                false,
-                'Opcional en modo autónomo (IA en la Fase 2)',
-              ),
-              const _Comprobacion(
-                'Base de alimentos USDA (39 alimentos)',
-                true,
-                null,
-              ),
+              for (final item
+                  in _preparacion?.items ?? const <ItemPreparacion>[])
+                _Comprobacion(item.texto, item.estado, item.detalle),
             ],
           ),
         ),
@@ -406,6 +414,17 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
         generando: _generando,
         alPulsar: () => _generar(),
       ),
+      if (_generando && _fase != null) ...[
+        const SizedBox(height: 10),
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            _fase!.etiqueta,
+            key: const Key('fase_generacion'),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      ],
       const SizedBox(height: 10),
       const Text(
         'El motor calcula la energía con tus datos y valida cada comida antes de guardar el plan. Nunca se genera automáticamente.',
@@ -417,45 +436,60 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
 }
 
 class _Comprobacion extends StatelessWidget {
-  const _Comprobacion(this.texto, this.ok, this.detalle);
+  const _Comprobacion(this.texto, this.estado, this.detalle);
 
   final String texto;
-  final bool ok;
+  final EstadoPreparacionItem estado;
   final String? detalle;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            ok ? Icons.check_circle_rounded : Icons.error_outline_rounded,
-            color: ok ? Carpeta.perfil.colorOscuro : const Color(0xFFB26A00),
-            size: 20,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  texto,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                if (detalle != null)
-                  Text(
-                    detalle!,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: ColoresApp.textoSecundario,
-                    ),
-                  ),
-              ],
+    return Semantics(
+      label: '$texto: ${switch (estado) {
+        EstadoPreparacionItem.correcto => 'correcto',
+        EstadoPreparacionItem.bloqueante => 'bloqueante',
+        EstadoPreparacionItem.informativo => 'informativo'
+      }}${detalle == null ? '' : '. $detalle'}',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              switch (estado) {
+                EstadoPreparacionItem.correcto => Icons.check_circle_rounded,
+                EstadoPreparacionItem.bloqueante => Icons.error_outline_rounded,
+                EstadoPreparacionItem.informativo => Icons.info_outline_rounded,
+              },
+              color: switch (estado) {
+                EstadoPreparacionItem.correcto => Carpeta.perfil.colorOscuro,
+                EstadoPreparacionItem.bloqueante => const Color(0xFFB26A00),
+                EstadoPreparacionItem.informativo => ColoresApp.textoSecundario,
+              },
+              size: 20,
             ),
-          ),
-        ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    texto,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  if (detalle != null)
+                    Text(
+                      detalle!,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: ColoresApp.textoSecundario,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import '../widgets/estado_async.dart';
+import '../widgets/errores_usuario.dart';
 
 import '../../application/compra/servicio_compra.dart';
 import '../../domain/alimentos/alimento.dart';
@@ -47,7 +49,7 @@ class _PantallaCompraState extends State<PantallaCompra> {
     } on Exception catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = 'No se pudo calcular la lista: $e';
+        _error = mensajeErrorUsuario(e, 'No se pudo calcular la lista');
         _cargando = false;
       });
     }
@@ -63,9 +65,15 @@ class _PantallaCompraState extends State<PantallaCompra> {
   @override
   Widget build(BuildContext context) {
     if (_cargando && _lista == null) {
-      return const Center(child: CircularProgressIndicator());
+      return const EstadoCarga(mensaje: 'Calculando tu lista de la compra…');
     }
-    if (_error != null) return Center(child: Text(_error!));
+    if (_error != null) {
+      return EstadoError(
+        accion: 'No se pudo calcular la lista',
+        error: _error,
+        alReintentar: _cargar,
+      );
+    }
     final l = _lista;
     if (l == null) {
       final f = widget.reloj();
@@ -168,7 +176,7 @@ class _Cesta extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: c.degradadoVivo,
+        gradient: c.degradadoAccesible,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
@@ -368,68 +376,75 @@ class _Ficha extends StatelessWidget {
           color:
               hecho ? color.withValues(alpha: 0.08) : const Color(0xFFF8F8F6),
           borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            key: Key('compra_${a.alimentoId}'),
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => alMarcar(a.alimentoId, !hecho),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                child: Row(
-                  children: [
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        color: hecho ? color : Colors.white,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: color, width: 2),
+          child: Semantics(
+            checked: hecho,
+            button: true,
+            label:
+                '${a.nombre}, ${a.cantidadCompra}, ${hecho ? 'comprado' : 'pendiente de comprar'}',
+            child: InkWell(
+              key: Key('compra_${a.alimentoId}'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => alMarcar(a.alimentoId, !hecho),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  child: Row(
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: hecho ? color : Colors.white,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: color, width: 2),
+                        ),
+                        child: hecho
+                            ? Icon(
+                                Icons.check_rounded,
+                                key: Key('marcado_${a.alimentoId}'),
+                                size: 18,
+                                color: Colors.white,
+                              )
+                            : null,
                       ),
-                      child: hecho
-                          ? Icon(
-                              Icons.check_rounded,
-                              key: Key('marcado_${a.alimentoId}'),
-                              size: 18,
-                              color: Colors.white,
-                            )
-                          : null,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        '${a.nombre}${a.perecedero ? ' 🧊' : ''}${a.pesoCocinado ? ' 🍳' : ''}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          decoration: hecho ? TextDecoration.lineThrough : null,
-                          color: hecho
-                              ? ColoresApp.textoSecundario
-                              : ColoresApp.texto,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${a.nombre}${a.perecedero ? ' 🧊' : ''}${a.pesoCocinado ? ' 🍳' : ''}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w600,
+                            decoration:
+                                hecho ? TextDecoration.lineThrough : null,
+                            color: hecho
+                                ? ColoresApp.textoSecundario
+                                : ColoresApp.texto,
+                          ),
                         ),
                       ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Text(
-                        a.cantidadCompra,
-                        key: Key('cantidad_${a.alimentoId}'),
-                        style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          color: color,
-                          fontSize: 12.5,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: color.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          a.cantidadCompra,
+                          key: Key('cantidad_${a.alimentoId}'),
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: color,
+                            fontSize: 12.5,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),

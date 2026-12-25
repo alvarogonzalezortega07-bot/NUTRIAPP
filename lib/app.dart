@@ -46,6 +46,10 @@ class NutriApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'NUTRIAPP',
+      // UX-01: Material, menús de texto y TalkBack siempre en español.
+      locale: const Locale('es', 'ES'),
+      supportedLocales: const [Locale('es', 'ES')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       theme: temaClaro(),
       darkTheme: temaOscuro(),
@@ -61,7 +65,12 @@ class NutriApp extends StatelessWidget {
             estiloActual = visual;
             return MediaQuery(
               data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(escala),
+                // UX-02: escala del sistema combinada con el ajuste
+                // interno, nunca sustituida; tope para no desbordar.
+                textScaler: TextScaler.linear(
+                  (MediaQuery.textScalerOf(context).scale(10) / 10 * escala)
+                      .clamp(0.85, 2.2),
+                ),
                 disableAnimations: !visual.animaciones ||
                     MediaQuery.of(context).disableAnimations,
                 highContrast:

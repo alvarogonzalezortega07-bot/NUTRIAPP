@@ -31,18 +31,30 @@ bool esLimiteContexto(Object error) {
       t.contains('maximum number of tokens allowed');
 }
 
-/// Mensaje apto para la interfaz: español, sin jerga nativa en inglés.
+/// Mensaje apto para la interfaz (IA-47): mapa cerrado a español.
+/// Solo pasan mensajes propios en español sin jerga; todo lo demás
+/// (inglés nativo, excepciones, códigos) se sustituye por el genérico.
 String mensajeIaParaUsuario(Object error) {
   if (error is LimiteContextoIa) return error.toString();
   if (esLimiteContexto(error)) return const LimiteContextoIa().toString();
   final bruto = error.toString().trim();
-  if (bruto.isEmpty) {
-    return 'La IA local no pudo completar esta consulta. Puedes reintentarlo.';
-  }
-  if (_nativoIngles.hasMatch(bruto)) {
-    return 'La IA local no pudo completar esta consulta. Puedes reintentarlo.';
-  }
-  return bruto;
+  final limpio = bruto.replaceFirst(
+      RegExp(r'^(Exception|StateError|Error|Bad state):\s*'), '');
+  final propio = limpio.isNotEmpty &&
+      limpio.length <= 220 &&
+      !_nativoIngles.hasMatch(limpio) &&
+      !RegExp(
+        r'Exception|StackTrace|RESOURCE|token|inference|model|download|'
+        r'failed|unable|invalid|permission|not found|timeout',
+        caseSensitive: false,
+      ).hasMatch(limpio) &&
+      RegExp(
+        r'[áéíóúñ¿¡]|\b(la|el|no|tu|puedes|vuelve|inténtalo|preparando|'
+        r'consulta|documento|folio|red|conexión)\b',
+        caseSensitive: false,
+      ).hasMatch(limpio);
+  if (propio) return limpio;
+  return 'La IA local no pudo completar esta consulta. Puedes reintentarlo.';
 }
 
 /// Verdadero si [texto] filtraría jerga nativa a la interfaz.

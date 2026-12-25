@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../widgets/estado_async.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -113,7 +114,7 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
   @override
   Widget build(BuildContext context) {
     final p = _perfil;
-    if (p == null) return const Center(child: CircularProgressIndicator());
+    if (p == null) return const EstadoCarga(mensaje: 'Cargando tus informes…');
     final ia = _ia;
     final preparando = _s.preparacionIa;
     final progreso = _s.progreso;
@@ -163,6 +164,23 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
             alReanudar: (d) => _s.reanudarError(d.id),
           ),
         ],
+        if (pendientes > 0) ...[
+          const SizedBox(height: 8),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              '$pendientes ${pendientes == 1 ? 'documento pendiente' : 'documentos pendientes'} de analizar',
+              key: const Key('pendientes_informes'),
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+          if (ia?.estado == EstadoIa.noDisponible)
+            const Text(
+              'La IA local no está disponible ahora: los documentos quedan '
+              'guardados y se analizarán cuando vuelva.',
+              style: TextStyle(fontSize: 12),
+            ),
+        ],
         if (pendientes > 0 &&
             ia?.estado != EstadoIa.noDisponible &&
             progreso == null &&
@@ -185,14 +203,15 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
             label: const Text('ANALIZAR DOCUMENTOS PENDIENTES'),
           ),
         ],
-        for (final a in avisos) ...[
+        for (var i = 0; i < avisos.length; i++) ...[
           const SizedBox(height: 6),
           Text(
-            a,
-            key: const Key('aviso_informes'),
+            avisos[i],
+            key: Key('aviso_informes_$i'),
             style: const TextStyle(fontSize: 11.5, color: Color(0xFFB45F00)),
           ),
         ],
+        ..._pendientesRevision(p.documentos),
         const SizedBox(height: 16),
         if (p.resultados.isEmpty && p.ajustes.isEmpty && p.diagnosticos.isEmpty)
           ResumenClinicoVacio(
@@ -213,42 +232,65 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
             ),
           ),
         ..._descartados(p.documentos),
-        ..._pendientesRevision(p.documentos),
       ],
     );
   }
 
   List<Widget> _pendientesRevision(List<DocumentoClinico> docs) {
     final filas = <Widget>[];
+    final inventarios = <Widget>[];
+    var indice = 0;
     for (final d in docs) {
       for (final h in d.hallazgos) {
         if (!h.pendienteRevision || h.confirmado || h.descartado) continue;
+        final i = indice++;
         filas.add(
           ListTile(
-            key: Key('revision_${d.id}_${h.pagina}_${h.texto.hashCode}'),
+            key: Key('revision_${d.id}_$i'),
             dense: true,
             contentPadding: EdgeInsets.zero,
             leading: const IconoTono(Icons.rate_review_rounded, tam: 22),
             title: Text(h.texto),
             subtitle: Text(
               '«${d.nombre}» · folio ${h.pagina}'
-              '${h.motivoRevision == null ? '' : ' · ${h.motivoRevision}'}',
+              '${h.motivoRevision == null ? '' : ' · ${h.motivoRevision}'}'
+              '${h.cita == null ? '' : '\nCita: «${h.cita}»'}',
             ),
-            trailing: TextButton(
-              key: Key('confirmar_${d.id}_${h.pagina}'),
-              onPressed: () => _s.confirmarDato(
-                documentoId: d.id,
-                pagina: h.pagina,
-                texto: h.texto,
-              ),
-              child: const Text('Confirmar'),
+            trailing: Wrap(
+              spacing: 4,
+              children: [
+                TextButton(
+                  key: Key('confirmar_${d.id}_$i'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: () => _s.confirmarDato(
+                    documentoId: d.id,
+                    pagina: h.pagina,
+                    texto: h.texto,
+                  ),
+                  child: const Text('Confirmar'),
+                ),
+                TextButton(
+                  key: Key('descartar_revision_${d.id}_$i'),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: () => _s.descartarHallazgo(
+                    documentoId: d.id,
+                    pagina: h.pagina,
+                    texto: h.texto,
+                  ),
+                  child: const Text('Descartar'),
+                ),
+              ],
             ),
           ),
         );
       }
       final inv = d.inventario;
       if (inv != null) {
-        filas.add(
+        inventarios.add(
           Text(
             'Inventario «${d.nombre}»: ${inv.leidas}/${inv.total} unidades'
             '${inv.todasContabilizadas ? '' : ' · FALTAN UNIDADES'}',
@@ -261,14 +303,33 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
         );
       }
     }
-    if (filas.isEmpty) return const [];
+    if (filas.isEmpty && inventarios.isEmpty) return const [];
     return [
-      const SizedBox(height: 12),
-      const Text(
-        'REVISIÓN PENDIENTE',
-        style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF092A43)),
-      ),
-      ...filas,
+      if (filas.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        Semantics(
+          header: true,
+          liveRegion: true,
+          child: Text(
+            'REVISIÓN PENDIENTE (${filas.length})',
+            key: const Key('revision_pendiente_titulo'),
+            style: const TextStyle(
+              fontWeight: FontWeight.w900,
+              color: Color(0xFF092A43),
+            ),
+          ),
+        ),
+        const Text(
+          'Estos datos no entran en tu dieta hasta que los confirmes. '
+          'Si están mal leídos, descártalos.',
+          style: TextStyle(fontSize: 12),
+        ),
+        ...filas,
+      ],
+      if (inventarios.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        ...inventarios,
+      ],
     ];
   }
 
@@ -334,7 +395,7 @@ class _BotonAdjuntar extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Ink(
         decoration: BoxDecoration(
-          gradient: c.degradadoVivo,
+          gradient: c.degradadoAccesible,
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
@@ -606,6 +667,27 @@ class _Documentos extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11,
                             color: Color(0xFFB45F00),
+                          ),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Chip(
+                            key: Key('estado_doc_${d.id}'),
+                            visualDensity: VisualDensity.compact,
+                            avatar: const Icon(
+                              Icons.schedule_rounded,
+                              size: 16,
+                            ),
+                            label: Text(
+                              d.estado == EstadoAnalisis.sinIa
+                                  ? 'En cola · esperando a Gemma'
+                                  : 'En cola · pendiente de analizar',
+                              style: const TextStyle(fontSize: 11),
+                            ),
                           ),
                         ),
                       ),

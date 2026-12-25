@@ -415,12 +415,12 @@ class MotorGemma implements MotorAnalisis {
         _trazaE2e('error de sistema de archivos: $_error');
         if (!c.isClosed) c.addError(StateError(_error!));
       } on SocketException catch (e) {
-        _error = 'Sin conexión: vuelve a intentarlo cuando haya red ($e).';
+        _error = 'Sin conexión: vuelve a intentarlo cuando haya red.';
         _estadoError = EstadoIa.sinConexion;
         _trazaE2e('error de red: $e');
         if (!c.isClosed) c.addError(e);
       } on Object catch (e) {
-        _error = 'La preparación de la IA se puede reintentar ($e).';
+        _error = 'La preparación de la IA se puede reintentar.';
         _estadoError = EstadoIa.error;
         _trazaE2e('error de preparacion: $e');
         if (!c.isClosed) c.addError(e);

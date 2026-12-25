@@ -405,8 +405,14 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await tester.pumpAndSettle();
-      expect(find.byKey(const Key('resumen_clinico')), findsOneWidget);
       expect(find.text('Analizado ✅'), findsOneWidget); // aviso persistente
+      // UX-10: la revisión pendiente va antes del resumen; se desplaza.
+      await tester.dragUntilVisible(
+        find.byKey(const Key('resumen_clinico')),
+        find.byType(ListView).first,
+        const Offset(0, -300),
+      );
+      expect(find.byKey(const Key('resumen_clinico')), findsOneWidget);
       expect(find.byKey(const Key('progreso_analisis')), findsNothing);
       expect(find.byKey(const Key('resultado_glucosa')), findsOneWidget);
       expect(find.byKey(const Key('resultado_ferritina')), findsOneWidget);

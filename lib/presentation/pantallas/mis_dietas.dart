@@ -5,6 +5,7 @@ import '../../application/informes/servicio_informes.dart';
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
 import '../widgets/cabecera_carpeta.dart';
+import '../widgets/estado_async.dart';
 import '../widgets/icono_carpeta.dart';
 import '../widgets/vista_plan.dart';
 
@@ -25,7 +26,9 @@ class PantallaMisDietas extends StatefulWidget {
 }
 
 class _PantallaMisDietasState extends State<PantallaMisDietas> {
-  late final Future<List<PlanMensual>> _archivo = widget.servicio.archivo();
+  late Future<List<PlanMensual>> _archivo = widget.servicio.archivo();
+
+  void _reintentar() => setState(() => _archivo = widget.servicio.archivo());
 
   @override
   Widget build(BuildContext context) {
@@ -33,11 +36,13 @@ class _PantallaMisDietasState extends State<PantallaMisDietas> {
       future: _archivo,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+          return const EstadoCarga(mensaje: 'Cargando tu archivo de dietas…');
         }
         if (snap.hasError) {
-          return Center(
-            child: Text('No se pudo leer el archivo: ${snap.error}'),
+          return EstadoError(
+            accion: 'No se pudo leer el archivo',
+            error: snap.error,
+            alReintentar: _reintentar,
           );
         }
         final planes = snap.data ?? const [];
