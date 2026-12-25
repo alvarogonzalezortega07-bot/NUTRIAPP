@@ -6,7 +6,7 @@
 - Alcance cerrado: UX-01, UX-02, UX-03, UX-04, UX-05, UX-10, UX-11, UX-19 e IA-47, con guardas en `test/presentation/fase5_ux_accesibilidad_test.dart`.
 - Decisiones: Material localizado a es_ES con delegados de material_ui (sin dependencia nueva); escala del sistema combinada con el ajuste interno (tope 2,2) y cabecera sin `withNoTextScaling` (portada intacta, diseño cerrado); degradado interior accesible AA verificado por test y nocturno con texto claro; estados carga/error/vacío con reintento y liveRegion; errores humanos con mapa cerrado sin `$e` en flujos (detalle solo en diagnóstico); informes con chip de cola, contador de pendientes y revisión accionable confirmar/descartar con claves únicas; dieta con checklist tri-estado acoplado a las puertas reales y fases de generación visibles; semántica checked en compra, resumen de gráficas y liveRegion en banner IA.
 - Pendiente exacto: validación física TalkBack/teclado/escala grande/nocturno en Xiaomi 18 Pro / Pad 6S Pro; `esquema_datos` del workflow sigue pendiente de Fase 6. Siguiente fase: Fase 6 (calidad/CI/deuda y resto).
-- Verificación: formato, analyze sin errores/warnings nuevos y suite local; CI autoritativa del PR (`calidad` + `validar`, APK debug), E2E omitido al no llevar etiqueta.
+- Verificación: formato, analyze sin errores/warnings nuevos y suite local; PR #48, checks `calidad` y `validar` en verde en push y PR (formato, analyze, tests y APK debug); E2E omitido al no llevar etiqueta.
 
 ## Fase 4 · IA local robusta, concurrencia y cancelación — 25 de diciembre de 2026
 
