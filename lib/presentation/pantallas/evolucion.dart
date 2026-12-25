@@ -10,6 +10,7 @@ import '../../domain/motor/imc.dart';
 import '../tema/carpetas.dart';
 import '../../application/asistente/instrucciones.dart';
 import '../widgets/comentario_ia.dart';
+import '../widgets/estado_async.dart';
 import '../widgets/cabecera_carpeta.dart';
 
 String _n(double v, [int d = 1]) => v.toStringAsFixed(d).replaceAll('.', ',');
@@ -35,6 +36,7 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
   List<Medicion>? _m;
   ResumenEvolucion? _r;
   Sexo? _sexo;
+  Object? _errorCarga;
 
   @override
   void initState() {
@@ -43,14 +45,19 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
   }
 
   Future<void> _cargar() async {
-    final m = await widget.servicio.listar();
-    final (r, sexo) = await widget.servicio.resumen();
-    if (mounted) {
-      setState(() {
-        _m = m;
-        _r = r;
-        _sexo = sexo;
-      });
+    try {
+      final m = await widget.servicio.listar();
+      final (r, sexo) = await widget.servicio.resumen();
+      if (mounted) {
+        setState(() {
+          _m = m;
+          _r = r;
+          _sexo = sexo;
+          _errorCarga = null;
+        });
+      }
+    } on Object catch (e) {
+      if (mounted) setState(() => _errorCarga = e);
     }
   }
 
@@ -94,7 +101,16 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
   Widget build(BuildContext context) {
     const c = Carpeta.evolucion;
     final m = _m;
-    if (m == null) return const Center(child: CircularProgressIndicator());
+    if (_errorCarga != null && m == null) {
+      return EstadoError(
+        accion: 'No se pudo cargar tu evolución',
+        error: _errorCarga,
+        alReintentar: _cargar,
+      );
+    }
+    if (m == null) {
+      return const EstadoCarga(mensaje: 'Cargando tu evolución…');
+    }
     final r = _r;
     return ListView(
       padding: const EdgeInsets.all(16),
@@ -632,15 +648,24 @@ class _Grafica extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 8),
-            SizedBox(
-              height: 170,
-              child: TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0, end: 1),
-                duration: const Duration(milliseconds: 700),
-                curve: Curves.easeOutCubic,
-                builder: (context, t, _) => CustomPaint(
-                  painter: _PintorPeso(m, t),
-                  size: Size.infinite,
+            Semantics(
+              label: m.isEmpty
+                  ? 'Gráfica de peso sin mediciones'
+                  : 'Gráfica de peso: ${m.length} mediciones, de '
+                      '${_n(m.first.pesoKg)} kg el ${_f(m.first.fecha)} a '
+                      '${_n(m.last.pesoKg)} kg el ${_f(m.last.fecha)}',
+              child: ExcludeSemantics(
+                child: SizedBox(
+                  height: 170,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 700),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, t, _) => CustomPaint(
+                      painter: _PintorPeso(m, t),
+                      size: Size.infinite,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -918,9 +943,14 @@ class _SerieImc extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          SizedBox(
-            height: 44,
-            child: CustomPaint(painter: _PintorSerieImc(puntos)),
+          Semantics(
+            label: 'Gráfica de evolución del IMC: de ${_n(p)} a ${_n(u)}',
+            child: ExcludeSemantics(
+              child: SizedBox(
+                height: 44,
+                child: CustomPaint(painter: _PintorSerieImc(puntos)),
+              ),
+            ),
           ),
         ],
       ),

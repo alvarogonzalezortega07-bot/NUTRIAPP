@@ -18,6 +18,14 @@ const Color azulNoche = Color(0xFF071A3A);
 /// reconstruye al cambiarlas.
 PreferenciasVisuales estiloActual = const PreferenciasVisuales();
 
+/// UX-03: texto legible sobre paneles según modo (nocturno = claro).
+Color get colorTextoPanel => estiloActual.modo == ModoVisual.nocturno
+    ? const Color(0xFFEAF6FF)
+    : const Color(0xFF092A43);
+Color get colorTextoPanelSecundario => estiloActual.modo == ModoVisual.nocturno
+    ? const Color(0xFFB9D9EE)
+    : const Color(0xFF28536A);
+
 double get _brillo =>
     estiloActual.resplandor ? 0.35 + 0.65 * estiloActual.intensidad : 0.0;
 
@@ -282,7 +290,7 @@ class BotonNeon extends StatelessWidget {
                   ),
                   child: Icon(
                     icono,
-                    color: sobreOscuro ? Colors.white : const Color(0xFF092A43),
+                    color: sobreOscuro ? Colors.white : colorTextoPanel,
                     size: tam * 0.52,
                     shadows: [Shadow(color: color, blurRadius: 8)],
                   ),
@@ -714,19 +722,19 @@ class PanelConfort extends StatelessWidget {
                       header: true,
                       child: Text(
                         titulo.toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Montserrat',
                           fontWeight: FontWeight.w800,
                           fontSize: 14.5,
                           letterSpacing: 0.2,
-                          color: Color(0xFF092A43),
+                          color: colorTextoPanel,
                         ),
                       ),
                     ),
                     if (subtitulo != null)
                       Text(
                         subtitulo!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
                           color: Color(0xFF28536A),
                         ),
@@ -857,7 +865,7 @@ class FichaDato extends StatelessWidget {
                   etiqueta,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF2B3F5C),
@@ -876,10 +884,10 @@ class FichaDato extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Text(
                 valor,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
-                  color: Color(0xFF092A43),
+                  color: colorTextoPanel,
                 ),
               ),
             ),
@@ -916,7 +924,7 @@ class FichaDato extends StatelessWidget {
               ),
               child: Text(
                 estado!,
-                style: const TextStyle(
+                style: TextStyle(
                   color: Colors.white,
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
@@ -1115,7 +1123,7 @@ class _Pestana extends StatelessWidget {
                         fontSize: 14,
                         fontWeight: FontWeight.w800,
                         letterSpacing: 0.2,
-                        color: activa ? Colors.white : const Color(0xFF092A43),
+                        color: activa ? Colors.white : colorTextoPanel,
                       ),
                     ),
                   ),
@@ -1243,7 +1251,7 @@ class DisposicionApartado extends StatelessWidget {
                                         fontSize: 13.5,
                                         color: i == seleccion
                                             ? Colors.white
-                                            : const Color(0xFF092A43),
+                                            : colorTextoPanel,
                                       ),
                                     ),
                                   ),
@@ -1398,7 +1406,7 @@ class MarcoApartado extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     c.etiquetaCorta.toUpperCase(),
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'Montserrat',
                                       fontWeight: FontWeight.w800,
                                       fontSize: 13,
@@ -1412,7 +1420,7 @@ class MarcoApartado extends StatelessWidget {
                           const SizedBox(height: 10),
                           Text(
                             c.descripcion,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
                               color: Color(0xFF28536A),
                             ),
@@ -1502,12 +1510,12 @@ class PanelInterior extends StatelessWidget {
                       header: true,
                       child: Text(
                         tituloDe(carpeta).toUpperCase(),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Montserrat',
                           fontWeight: FontWeight.w800,
                           fontSize: 14.5,
                           letterSpacing: 0.2,
-                          color: Color(0xFF092A43),
+                          color: colorTextoPanel,
                         ),
                       ),
                     ),
@@ -1551,10 +1559,10 @@ class FilaAjuste extends StatelessWidget {
         Flexible(
           child: Text(
             etiqueta,
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w700,
               fontSize: 14,
-              color: Color(0xFF092A43),
+              color: colorTextoPanel,
             ),
           ),
         ),
@@ -1595,7 +1603,7 @@ class FilaAjuste extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     nota!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
                       color: Color(0xFF28536A),
                     ),

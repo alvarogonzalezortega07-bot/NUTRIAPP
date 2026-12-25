@@ -516,10 +516,45 @@ class ServicioClinico {
       var cambio = false;
       final nuevos = [
         for (final h in d.hallazgos)
-          if (h.pagina == pagina && h.texto == texto && h.pendienteRevision)
+          if (!cambio &&
+              h.pagina == pagina &&
+              h.texto == texto &&
+              h.pendienteRevision)
             () {
               cambio = true;
               return h.conConfirmado(true);
+            }()
+          else
+            h,
+      ];
+      if (!cambio) return;
+      await repositorio.guardar(d.copiar(hallazgos: nuevos));
+      _avisar();
+    });
+  }
+
+  /// UX-10: descarta un hallazgo pendiente de revisión (cualquier tipo),
+  /// solo la primera coincidencia exacta folio+texto.
+  Future<void> descartarHallazgo({
+    required String documentoId,
+    required int pagina,
+    required String texto,
+  }) async {
+    await _conBloqueoDoc(documentoId, () async {
+      final d = (await repositorio.listar())
+          .where((x) => x.id == documentoId)
+          .firstOrNull;
+      if (d == null) return;
+      var cambio = false;
+      final nuevos = [
+        for (final h in d.hallazgos)
+          if (!cambio &&
+              h.pagina == pagina &&
+              h.texto == texto &&
+              h.pendienteRevision)
+            () {
+              cambio = true;
+              return h.conDescartado(true);
             }()
           else
             h,

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../widgets/estado_async.dart';
 
 import '../../application/sistema/servicio_sistema.dart';
 import '../tema/carpetas.dart';
@@ -117,7 +118,7 @@ class _PantallaPreparacionState extends State<PantallaPreparacion>
     return Scaffold(
       appBar: AppBar(title: const Text('ACTUALIZACIONES AUTOMÁTICAS')),
       body: e == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const EstadoCarga(mensaje: 'Comprobando permisos…')
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [

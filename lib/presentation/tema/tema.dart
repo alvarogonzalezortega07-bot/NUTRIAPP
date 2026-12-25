@@ -89,12 +89,50 @@ ThemeData temaOscuro() {
     seedColor: Carpeta.perfil.colorOscuro,
     brightness: Brightness.dark,
   );
+  // UX-03: nocturno real — superficies oscuras con texto claro AA,
+  // nunca texto oscuro sobre panel oscuro.
+  const texto = Color(0xFFEAF6FF);
+  const texto2 = Color(0xFFB9D9EE);
   return ThemeData(
     useMaterial3: true,
-    colorScheme: base,
+    colorScheme: base.copyWith(
+      surface: const Color(0xFF0E2042),
+      onSurface: texto,
+      onSurfaceVariant: texto2,
+    ),
+    scaffoldBackgroundColor: const Color(0xFF071A3A),
+    textTheme: const TextTheme(
+      bodyLarge: TextStyle(color: texto),
+      bodyMedium: TextStyle(color: texto),
+      bodySmall: TextStyle(color: texto2),
+      titleLarge: TextStyle(color: texto),
+      titleMedium: TextStyle(color: texto),
+      labelLarge: TextStyle(color: texto),
+    ),
+    cardTheme: CardThemeData(
+      color: const Color(0xFF142A52),
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: const BorderSide(color: Color(0xFF2E5A8C)),
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
+      fillColor: const Color(0xFF0E2042),
+      labelStyle: const TextStyle(color: texto2),
+      floatingLabelStyle: const TextStyle(color: texto),
+      prefixIconColor: const Color(0xFF7FD8FF),
+      suffixIconColor: texto,
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFF2E5A8C)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFF17DFFF), width: 2),
+      ),
     ),
   );
 }

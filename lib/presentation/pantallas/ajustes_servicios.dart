@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../widgets/errores_usuario.dart';
 
 import '../../application/ajustes/servicio_ajustes.dart';
 import '../../application/avisos/servicio_avisos.dart';
@@ -112,7 +113,9 @@ class _PanelInstantaneasState extends State<PanelInstantaneas> {
       );
     } on Object catch (e) {
       m.showSnackBar(
-        SnackBar(content: Text('No se pudo completar la copia: $e')),
+        SnackBar(
+            content:
+                Text(mensajeErrorUsuario(e, 'No se pudo completar la copia'))),
       );
     } finally {
       if (mounted) setState(() => _ocupado = false);
@@ -171,7 +174,8 @@ class _PanelInstantaneasState extends State<PanelInstantaneas> {
       );
       widget.alRestaurado?.call();
     } on Object catch (e) {
-      m.showSnackBar(SnackBar(content: Text('No se pudo restaurar: $e')));
+      m.showSnackBar(SnackBar(
+          content: Text(mensajeErrorUsuario(e, 'No se pudo restaurar'))));
     } finally {
       if (mounted) setState(() => _ocupado = false);
       await _cargar();
@@ -434,7 +438,8 @@ class _PanelSaludState extends State<PanelSalud> {
       }
     } on Object catch (e) {
       if (mounted)
-        setState(() => _resultado = 'No se pudo leer Health Connect: $e');
+        setState(() => _resultado =
+            mensajeErrorUsuario(e, 'No se pudo leer Health Connect'));
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }

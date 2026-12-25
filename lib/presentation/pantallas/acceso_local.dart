@@ -1,4 +1,6 @@
 import 'package:material_ui/material_ui.dart';
+import '../widgets/estado_async.dart';
+import '../widgets/errores_usuario.dart';
 
 import '../../application/identidad/servicio_acceso_local.dart';
 import '../../application/identidad/servicio_cuenta.dart';
@@ -99,9 +101,10 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
       _contrasena.clear();
       widget.alEntrar();
     } on ArgumentError catch (e) {
-      setState(() => _error = e.message?.toString() ?? 'Datos no válidos.');
+      setState(() => _error = mensajeErrorUsuario(e, 'Datos no válidos'));
     } on Object catch (e) {
-      setState(() => _error = '$e');
+      setState(() =>
+          _error = mensajeErrorUsuario(e, 'No se pudo completar el acceso'));
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -153,7 +156,8 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
       await cuenta.continuarConGoogle();
       widget.alEntrar();
     } on Object catch (e) {
-      setState(() => _error = '$e');
+      setState(() =>
+          _error = mensajeErrorUsuario(e, 'No se pudo completar el acceso'));
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -355,7 +359,7 @@ class _PuertaAccesoState extends State<PuertaAcceso>
     } on Object catch (e) {
       if (mounted) {
         setState(() {
-          _error = '$e';
+          _error = mensajeErrorUsuario(e, 'No se pudo completar el acceso');
           _cargando = false;
           _listo = false;
         });
@@ -441,7 +445,8 @@ class _PuertaAccesoState extends State<PuertaAcceso>
       );
     }
     if (_cargando || acceso == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(
+          body: EstadoCarga(mensaje: 'Comprobando tu acceso…'));
     }
     return PantallaAccesoLocal(
       acceso: acceso,

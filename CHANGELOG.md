@@ -3,6 +3,28 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Fase 5: UX, accesibilidad y errores — 25 de diciembre de 2026
+
+Producción vigente: **0.1.363**. Esta fase no publica APK.
+
+### Corregido
+
+- **UX-01.** Material, menús de texto y TalkBack en español (es_ES).
+- **UX-02.** Escala de texto del sistema respetada y combinada con el
+  ajuste interno; cabecera sin bloquear la escala.
+- **UX-03.** Degradados interiores con contraste AA verificado por test
+  y modo nocturno con texto claro legible.
+- **UX-04.** Ningún spinner sin salida: carga anunciada, error con
+  reintento y vacío con acción siguiente en los flujos principales.
+- **UX-05/IA-47.** Errores humanos en español con mapa cerrado; sin
+  errores técnicos crudos en salud, copias ni IA.
+- **UX-10.** Informes pendientes visibles con contador y chip de cola;
+  revisión pendiente accionable (confirmar/descartar, cita visible).
+- **UX-11.** Checklist de dieta real tri-estado (sin textos obsoletos)
+  y fases de generación visibles.
+- **UX-19.** Semántica TalkBack: compra marcada, resumen de gráficas,
+  anuncios de estado y objetivos ≥48 dp.
+
 ## [Sin publicar] — Fase 4: IA local robusta, concurrencia y cancelación — 25 de diciembre de 2026
 
 Producción vigente: **0.1.363**. Esta fase no publica APK.

@@ -44,88 +44,92 @@ class _BannerAgenteIaState extends State<BannerAgenteIa> {
       return const SizedBox.shrink();
     }
     final pct = e.progreso;
-    return Container(
-      key: const Key('banner_agente_ia'),
-      width: double.infinity,
-      margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      decoration: BoxDecoration(
-        color: const Color(0xF2E8F6FF),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFF8CC8DA)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const Key('banner_agente_ia'),
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(12, 0, 12, 6),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+        decoration: BoxDecoration(
+          color: const Color(0xF2E8F6FF),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF8CC8DA)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    e.resumen,
+                    key: const Key('estado_agente_ia'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                      color: Color(0xFF092A43),
+                    ),
+                  ),
+                ),
+                if (e.fase == FaseAgente.descargando)
+                  TextButton(
+                    key: const Key('pausar_descarga_ia'),
+                    onPressed: () => unawaited(widget.agente.pausar()),
+                    child: const Text('Pausar'),
+                  ),
+                if (e.fase == FaseAgente.enPausa)
+                  TextButton(
+                    key: const Key('reanudar_descarga_ia'),
+                    onPressed: () => unawaited(widget.agente.reanudar()),
+                    child: const Text('Reanudar'),
+                  ),
+                if (e.fase == FaseAgente.analizando)
+                  TextButton(
+                    key: const Key('cancelar_analisis_ia'),
+                    onPressed: () =>
+                        unawaited(widget.agente.cancelarAnalisis()),
+                    child: const Text('Cancelar'),
+                  ),
+              ],
+            ),
+            if (pct != null &&
+                (e.fase == FaseAgente.descargando ||
+                    e.fase == FaseAgente.enPausa))
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: LinearProgressIndicator(
+                  value: pct / 100,
+                  minHeight: 6,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+              ),
+            if (e.datosMoviles && e.fase == FaseAgente.descargando)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
                 child: Text(
-                  e.resumen,
-                  key: const Key('estado_agente_ia'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12.5,
-                    color: Color(0xFF092A43),
+                  'Aviso: estás usando datos móviles. Gemma ocupa unos 3,66 GB.',
+                  key: Key('aviso_datos_moviles_ia'),
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFB45F00),
                   ),
                 ),
               ),
-              if (e.fase == FaseAgente.descargando)
-                TextButton(
-                  key: const Key('pausar_descarga_ia'),
-                  onPressed: () => unawaited(widget.agente.pausar()),
-                  child: const Text('Pausar'),
-                ),
-              if (e.fase == FaseAgente.enPausa)
-                TextButton(
-                  key: const Key('reanudar_descarga_ia'),
-                  onPressed: () => unawaited(widget.agente.reanudar()),
-                  child: const Text('Reanudar'),
-                ),
-              if (e.fase == FaseAgente.analizando)
-                TextButton(
-                  key: const Key('cancelar_analisis_ia'),
-                  onPressed: () => unawaited(widget.agente.cancelarAnalisis()),
-                  child: const Text('Cancelar'),
-                ),
-            ],
-          ),
-          if (pct != null &&
-              (e.fase == FaseAgente.descargando ||
-                  e.fase == FaseAgente.enPausa))
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: LinearProgressIndicator(
-                value: pct / 100,
-                minHeight: 6,
-                borderRadius: BorderRadius.circular(6),
-              ),
-            ),
-          if (e.datosMoviles && e.fase == FaseAgente.descargando)
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
-              child: Text(
-                'Aviso: estás usando datos móviles. Gemma ocupa unos 3,66 GB.',
-                key: Key('aviso_datos_moviles_ia'),
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFFB45F00),
+            if (e.detalle != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  e.detalle!,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    color: ColoresApp.textoSecundario,
+                  ),
                 ),
               ),
-            ),
-          if (e.detalle != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                e.detalle!,
-                style: const TextStyle(
-                  fontSize: 11,
-                  color: ColoresApp.textoSecundario,
-                ),
-              ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }

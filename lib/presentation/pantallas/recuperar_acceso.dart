@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../widgets/estado_async.dart';
 
 import '../../application/copias/gestor_clave.dart';
 import '../tema/carpetas.dart';
@@ -107,7 +108,7 @@ class _ArranqueState extends State<Arranque> {
         final e = s.data;
         if (e == null) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            body: EstadoCarga(mensaje: 'Comprobando tus datos protegidos…'),
           );
         }
         if (e == EstadoClave.lista ||

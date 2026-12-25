@@ -8,12 +8,13 @@ import '../../domain/suplementacion/suplementos.dart';
 import '../tema/carpetas.dart';
 import '../widgets/cabecera_carpeta.dart';
 import '../widgets/comentario_ia.dart';
+import '../widgets/estado_async.dart';
 import '../widgets/vista_plan.dart';
 
 /// Carpeta 4 — SUPLEMENTACIÓN, en formato visual: anillo resumen, tarjetas
 /// de color por suplemento (icono, estado, dato y barra) y el detalle
 /// completo al tocar cada una.
-class PantallaSuplementacion extends StatelessWidget {
+class PantallaSuplementacion extends StatefulWidget {
   const PantallaSuplementacion({
     super.key,
     required this.servicio,
@@ -22,6 +23,18 @@ class PantallaSuplementacion extends StatelessWidget {
 
   final ServicioSuplementacion servicio;
   final DateTime Function() reloj;
+
+  @override
+  State<PantallaSuplementacion> createState() => _PantallaSuplementacionState();
+}
+
+class _PantallaSuplementacionState extends State<PantallaSuplementacion> {
+  late Future<ResultadoSuplementacion> _futuro =
+      widget.servicio.evaluar(widget.reloj());
+
+  void _reintentar() => setState(
+        () => _futuro = widget.servicio.evaluar(widget.reloj()),
+      );
 
   static const _iconos = {
     'creatina': '💪',
@@ -36,10 +49,19 @@ class PantallaSuplementacion extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<ResultadoSuplementacion>(
-      future: servicio.evaluar(reloj()),
+      future: _futuro,
       builder: (context, s) {
+        if (s.hasError) {
+          return EstadoError(
+            accion: 'No se pudo evaluar tu suplementación',
+            error: s.error,
+            alReintentar: _reintentar,
+          );
+        }
         final r = s.data;
-        if (r == null) return const Center(child: CircularProgressIndicator());
+        if (r == null) {
+          return const EstadoCarga(mensaje: 'Evaluando tu suplementación…');
+        }
         final plan = r.plan;
         if (plan == null) {
           return const Center(
@@ -150,7 +172,7 @@ class _Resumen extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: c.degradadoVivo,
+        gradient: c.degradadoAccesible,
         borderRadius: BorderRadius.circular(24),
         boxShadow: [
           BoxShadow(
