@@ -585,7 +585,6 @@ class AlmacenCifrado
   }
 
   /// Nombres de todos los documentos guardados (para las copias).
-  @override
   Future<List<String>> _nombresInterno() async {
     await _recuperarRestauracionPendiente();
     final dir = await directorio();
@@ -675,7 +674,6 @@ class AlmacenCifrado
   }
 
   /// Últimos cambios registrados, del más reciente al más antiguo.
-  @override
   Future<List<Map<String, Object?>>> _registroCambiosInterno({int maximo = 100}) async {
     await _colaRegistro;
     final b = await _leerBinarioDeInterno(await _archivoRegistro());
@@ -791,7 +789,6 @@ class AlmacenCifrado
 
   /// Lee un documento; si el archivo está dañado, recupera
   /// automáticamente la versión válida más reciente del historial.
-  @override
   Future<Map<String, Object?>?> _leerInterno(String nombre) async {
     await _recuperarRestauracionPendiente();
     final archivo = await _archivo(nombre);
@@ -852,7 +849,6 @@ class AlmacenCifrado
     return _leerBinarioDeInterno(await _archivoBinario(nombre));
   }
 
-  @override
   Future<List<String>> _nombresAdjuntosInterno() async {
     await _recuperarRestauracionPendiente();
     final dir = Directory(
@@ -1021,7 +1017,6 @@ class AlmacenCifrado
         () => _restaurarAtomicoEnCola(documentos: documentos, adjuntos: adjuntos),
       );
 
-  @override
   Future<List<String>> nombres() => _enCola(_nombresInterno);
 
   @override
@@ -1032,7 +1027,6 @@ class AlmacenCifrado
   Future<Map<String, Object?>?> leer(String nombre) =>
       _enCola(() => _leerInterno(nombre));
 
-  @override
   Future<void> borrar(String nombre) => _enCola(() => _borrarInterno(nombre));
 
   @override
@@ -1230,10 +1224,8 @@ class AlmacenCifrado
     await clave.borrar();
   }
 
-  @override
   Future<EstadoClave> estado() => _enCola(_estadoInterno);
 
-  @override
   Future<bool> protegida() => _enCola(_protegidaInterno);
 
   @override
@@ -1244,7 +1236,6 @@ class AlmacenCifrado
   Future<bool> recuperar(String contrasena) =>
       _enCola(() => _recuperarInterno(contrasena));
 
-  @override
   Future<void> empezarDeCero() => _enCola(_empezarDeCeroInterno);
 
   @override
