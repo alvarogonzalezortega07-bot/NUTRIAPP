@@ -54,6 +54,7 @@ class Hallazgo {
     this.motivoRevision,
     this.documento,
     this.seccion,
+    this.cita,
   });
 
   final TipoHallazgo tipo;
@@ -87,6 +88,10 @@ class Hallazgo {
   final String? documento;
   final String? seccion;
 
+  /// Fragmento literal de la fuente que fundamenta el hallazgo (IA-29).
+  /// Sin cita verificable ni confirmación, no entra en perfil ni dieta.
+  final String? cita;
+
   Map<String, Object?> aJson() => {
         'tipo': tipo.name,
         'texto': texto,
@@ -105,9 +110,12 @@ class Hallazgo {
         if (motivoRevision != null) 'motivo_revision': motivoRevision,
         if (documento != null) 'documento': documento,
         if (seccion != null) 'seccion': seccion,
+        if (cita != null) 'cita': cita,
       };
 
   Hallazgo copiar({
+    int? pagina,
+    String? cita,
     bool? descartado,
     CertezaHallazgo? certeza,
     bool? pendienteRevision,
@@ -120,7 +128,7 @@ class Hallazgo {
       Hallazgo(
         tipo: tipo,
         texto: texto,
-        pagina: pagina,
+        pagina: pagina ?? this.pagina,
         analito: analito,
         valor: valor,
         unidad: unidad,
@@ -135,6 +143,7 @@ class Hallazgo {
         motivoRevision: motivoRevision ?? this.motivoRevision,
         documento: documento ?? this.documento,
         seccion: seccion ?? this.seccion,
+        cita: cita ?? this.cita,
       );
 
   Hallazgo conDescartado(bool d) =>
@@ -165,6 +174,7 @@ class Hallazgo {
         motivoRevision: j['motivo_revision'] as String?,
         documento: j['documento'] as String?,
         seccion: j['seccion'] as String?,
+        cita: j['cita'] as String?,
       );
 }
 

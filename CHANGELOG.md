@@ -3,6 +3,43 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Fase 2: seguridad clínica documental e IA — 25 de diciembre de 2026
+
+Producción vigente: **0.1.363**. Esta fase no publica APK. La versión del
+pipeline documental sube a `ia02-2026.12.3`: los documentos ya analizados
+se vuelven a leer con las nuevas guardas.
+
+### Corregido
+
+- **IA-32.** El extractor PDF sigue el árbol de páginas y los contenidos
+  por referencia (orden Kids, ToUnicode, cadenas hex/literal, TJ/Tj).
+  Sin correspondencia demostrable se rasteriza folio a folio; nunca se
+  asignan streams secuencialmente ni se pierde contenido en silencio.
+- **IA-33.** Folio mixto texto+imagen: ambos se procesan (texto digital
+  más OCR de la imagen, o visión si el OCR no cubre la imagen).
+- **IA-29 / IA-28 / IA-30.** Grounding determinista: ningún hallazgo de
+  Gemma entra en perfil/dieta sin aparecer en el texto del folio (nombre
+  y valor en resultados), con cita literal y reatribución al folio real;
+  las negaciones se toman de la frase de la fuente. Visión sin texto
+  verificable queda pendiente de confirmación del usuario.
+- **IA-34.** La lectura rápida solo cierra folios con cobertura completa
+  de líneas; microbiología, comentarios o líneas no contabilizadas van
+  a la IA.
+- **IA-35.** DOCX/ODT leen encabezados, pies, notas y comentarios, y las
+  imágenes incrustadas se procesan como folios; RTF lee `\uN`; el texto
+  detecta UTF-8/UTF-16/Windows-1252. Lo no procesado se declara.
+- **IA-37.** Límites anti-DoS: selector comprueba tamaño antes de cargar,
+  lote y número de archivos acotados, ZIP/PDF con topes de entradas,
+  descompresión, streams y folios (500).
+- **IA-40 / IA-41.** Al reanudar se recalcula la huella del original y el
+  inventario debe coincidir con huella, total y versión; si no, se
+  reinicia sin mezclar checkpoints.
+- **IA-43.** Borrar/reanalizar invalida el análisis en curso (no resucita
+  la ficha) y confirmar/descartar se serializa y fusiona con los
+  checkpoints.
+- Guardas de regresión por ID en
+  `test/application/fase2_clinica_documental_test.dart` (corpus sintético).
+
 ## [Sin publicar] — Fase 1: privacidad, claves, Drive, acceso y borrado — 25 de diciembre de 2026
 
 Producción vigente: **0.1.363**. Esta fase no publica APK.

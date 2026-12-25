@@ -38,6 +38,29 @@ class SelectorDocumentosSistema implements SelectorDocumentos {
   @override
   Future<List<ArchivoAdjunto>> elegir() async {
     final archivos = await openFiles(acceptedTypeGroups: const [_tipos]);
+    // IA-37: límites comprobados por tamaño declarado ANTES de cargar los
+    // bytes en memoria.
+    if (archivos.length > ServicioClinico.maxArchivosAdjuntos) {
+      throw const FormatoNoCompatible(
+        'Demasiados archivos a la vez. Adjúntalos en lotes más pequeños.',
+      );
+    }
+    var total = 0;
+    for (final f in archivos) {
+      final longitud = await f.length();
+      if (longitud > ServicioClinico.maxBytesAdjunto) {
+        throw FormatoNoCompatible(
+          '«${f.name}»: el archivo supera 80 MB. '
+          'Reduce el tamaño o divide el documento.',
+        );
+      }
+      total += longitud;
+      if (total > ServicioClinico.maxBytesLoteAdjuntos) {
+        throw const FormatoNoCompatible(
+          'El lote supera 160 MB en total. Adjunta menos documentos.',
+        );
+      }
+    }
     return [
       for (final f in archivos) ArchivoAdjunto(f.name, await f.readAsBytes()),
     ];

@@ -161,6 +161,26 @@ const _claves = [
   'prednisona',
   'hierro oral',
   'suplement',
+  // IA-34: contenido que el catálogo no cubre nunca se cierra sin IA.
+  'cultivo',
+  'antibiograma',
+  'microbiolog',
+  'genetic',
+  'variante',
+  'mutacion',
+  'secuenciacion',
+  'biopsia',
+  'anatomia patologica',
+  'citologia',
+  'comentario',
+  'observacion',
+  'conclusion',
+  'hallazgo',
+  'positivo para',
+  'se detecta',
+  'aislado',
+  'resistente',
+  'sensible a',
 ];
 
 final _numero = RegExp(r'(?<![a-z0-9.,])([<>≤≥]\s*)?(\d+(?:[.,]\d+)?)(?![\d])');
@@ -291,6 +311,7 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
         refMax: refMax,
         pagina: pagina,
         certeza: CertezaHallazgo.literal,
+        cita: bruta.trim(),
       ),
     );
   }
@@ -314,5 +335,80 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
   final pendientes = analitos.any(
     (a) => !leidos.contains(a.clave) && _contieneSinonimo(resto.trim(), a),
   );
-  return LecturaRapida(resultados, necesitaIa: clinico || dudas || pendientes);
+  // IA-34: cobertura demostrable. Una línea significativa que no es
+  // analito leído, cabecera administrativa ni tabla reconocible obliga a
+  // pasar por la IA; el atajo solo cierra folios totalmente contabilizados.
+  final sinContabilizar = _lineasSinContabilizar(texto);
+  return LecturaRapida(
+    resultados,
+    necesitaIa: clinico || dudas || pendientes || sinContabilizar > 0,
+  );
+}
+
+
+const _administrativo = [
+  'paciente',
+  'fecha',
+  'laboratorio',
+  'informe',
+  'pagina',
+  'folio',
+  'resultado',
+  'unidad',
+  'rango',
+  'referencia',
+  'valores',
+  'nombre',
+  'edad',
+  'sexo',
+  'centro',
+  'hospital',
+  'clinica',
+  'consentimiento',
+  'firma',
+  'muestra',
+  'extraccion',
+  'recepcion',
+  'validado',
+  'facultativo',
+  'colegiado',
+  'telefono',
+  'direccion',
+  'historia',
+  'analitica',
+  'bioquimica',
+  'hematologia',
+  'perfil',
+  'prueba',
+  'determinacion',
+  'tecnica',
+  'metodo',
+  'observaciones generales',
+];
+
+int _lineasSinContabilizar(String texto) {
+  var n = 0;
+  for (final bruta in texto.split('\n')) {
+    final l = _sinTildes(bruta)
+        .trim()
+        .replaceFirst(RegExp(r'^[*•·\-–>\s]+'), '')
+        .replaceFirst(RegExp(r'^[sp]\s*-\s*'), '');
+    final palabras = l
+        .split(RegExp(r'[^a-z]+'))
+        .where((w) => w.length >= 3)
+        .toList();
+    if (palabras.length < 4) continue;
+    if (_nombreAlInicio(l) != null) continue;
+    final normalizada = normalizarTexto(l);
+    if (_administrativo.any((k) => ' $normalizada '.contains(' $k'))) {
+      continue;
+    }
+    // Línea de tabla con valor y unidad reconocibles ya contabilizada.
+    if (RegExp(r'\d').hasMatch(l) &&
+        analitos.any((a) => _contieneSinonimo(normalizada, a))) {
+      continue;
+    }
+    n++;
+  }
+  return n;
 }

@@ -44,9 +44,41 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
           PaginaDocumento.imagen(await _png(bytes, rotacion: rot)),
         ]);
       case 'txt' || 'csv' || 'md' || 'rtf' || 'docx' || 'odt':
-        return DocumentoEnMemoria(
-          await _aislado(() => _paginasTexto(nombre, bytes)),
-        );
+        final extraccion = await _aisladoExtraccion(nombre, bytes);
+        final paginas = <PaginaDocumento>[
+          for (final texto in extraccion.paginas)
+            PaginaDocumento.texto(texto),
+        ];
+        // IA-35: imágenes incrustadas como folios imagen procesables.
+        for (final imagen in extraccion.imagenes) {
+          try {
+            paginas.add(PaginaDocumento.imagen(await _png(imagen)));
+          } on Object {
+            paginas.add(
+              const PaginaDocumento.texto(
+                '[Aviso de extracción] Una imagen incrustada no se pudo '
+                'abrir en este dispositivo y no se ha analizado.',
+              ),
+            );
+          }
+        }
+        for (final aviso in extraccion.avisos) {
+          paginas.add(
+            PaginaDocumento.texto('[Aviso de extracción] $aviso'),
+          );
+        }
+        if (paginas.isEmpty) {
+          throw const FormatoNoCompatible(
+            'El documento no contiene texto legible.',
+          );
+        }
+        if (paginas.length > maxPaginasDocumento) {
+          throw const FormatoNoCompatible(
+            'El documento supera el máximo de folios. '
+            'Divide el documento para analizarlo.',
+          );
+        }
+        return DocumentoEnMemoria(paginas);
       default:
         throw FormatoNoCompatible(
           'El formato .$ext no es compatible. Adjunta PDF, '
@@ -55,22 +87,33 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
     }
   }
 
-  static List<PaginaDocumento> _paginasTexto(String nombre, Uint8List bytes) {
-    final e = extraerPorNombre(nombre, bytes);
-    if (e.protegido) {
-      throw FormatoNoCompatible(
-        e.error ?? 'El documento está protegido con contraseña.',
-      );
+  static Future<ExtraccionFormato> _aisladoExtraccion(
+    String nombre,
+    Uint8List bytes,
+  ) async {
+    ExtraccionFormato trabajo() {
+      final e = extraerPorNombre(nombre, bytes);
+      if (e.protegido) {
+        throw FormatoNoCompatible(
+          e.error ?? 'El documento está protegido con contraseña.',
+        );
+      }
+      if (e.error != null && e.paginas.isEmpty && e.imagenes.isEmpty) {
+        throw FormatoNoCompatible(e.error!);
+      }
+      return e;
     }
-    if (e.error != null && e.paginas.isEmpty) {
-      throw FormatoNoCompatible(e.error!);
-    }
-    if (e.paginas.isEmpty) {
+
+    if (kIsWeb) return trabajo();
+    try {
+      return await Isolate.run(trabajo);
+    } on FormatoNoCompatible {
+      rethrow;
+    } on Object {
       throw const FormatoNoCompatible(
-        'El documento no contiene texto legible.',
+        'No se pudo procesar el documento en segundo plano.',
       );
     }
-    return [for (final p in e.paginas) PaginaDocumento.texto(p)];
   }
 
   Future<Uint8List> _png(Uint8List bytes, {int rotacion = 0}) async {
@@ -129,28 +172,17 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
     return pic.toImage(outW, outH);
   }
 
-  static Future<List<PaginaDocumento>> _aislado(
-    List<PaginaDocumento> Function() trabajo,
-  ) async {
-    if (kIsWeb) return trabajo();
-    try {
-      return await Isolate.run(trabajo);
-    } on FormatoNoCompatible {
-      rethrow;
-    } on Object catch (e) {
-      throw FormatoNoCompatible(
-        'No se pudo procesar el documento en segundo plano: $e',
-      );
-    }
-  }
 }
 
-/// PDF: texto digital por folio si existe; si no, rasterizado para OCR/IA.
+/// PDF: texto digital por folio solo si la correspondencia es demostrable
+/// (IA-32); folio con imagen también se rasteriza (IA-33); sin
+/// correspondencia, rasterizado folio a folio para OCR/visión.
 class _Pdf implements DocumentoAbierto {
-  _Pdf(this._bytes, this._textos, this.total);
+  _Pdf(this._bytes, this._textos, this._conImagen, this.total);
 
   final Uint8List _bytes;
   final List<String> _textos;
+  final List<bool> _conImagen;
   @override
   final int total;
 
@@ -166,12 +198,20 @@ class _Pdf implements DocumentoAbierto {
     if (digital.error != null && digital.total == 0) {
       throw FormatoNoCompatible(digital.error!);
     }
-    var n = digital.total;
+    var n = digital.correspondenciaDemostrable ? digital.total : 0;
     if (n == 0) {
       try {
         await for (final _ in Printing.raster(bytes, dpi: 2)) {
           n++;
+          if (n > maxPaginasDocumento) {
+            throw const FormatoNoCompatible(
+              'El PDF supera el máximo de folios. '
+              'Divide el documento para analizarlo.',
+            );
+          }
         }
+      } on FormatoNoCompatible {
+        rethrow;
       } on Object {
         throw const FormatoNoCompatible(
           'No se pudo abrir el PDF (¿está protegido con '
@@ -182,26 +222,39 @@ class _Pdf implements DocumentoAbierto {
     if (n == 0) {
       throw const FormatoNoCompatible('El PDF no tiene páginas legibles.');
     }
-    final textos = digital.paginasTexto.length == n
+    if (n > maxPaginasDocumento) {
+      throw const FormatoNoCompatible(
+        'El PDF supera el máximo de folios. Divide el documento.',
+      );
+    }
+    final textos = digital.correspondenciaDemostrable
         ? digital.paginasTexto
-        : [
-            ...digital.paginasTexto,
-            ...List.filled(n - digital.paginasTexto.length, ''),
-          ];
-    return _Pdf(bytes, textos, n);
+        : List<String>.filled(n, '');
+    final conImagen = digital.correspondenciaDemostrable &&
+            digital.paginasConImagen.length == n
+        ? digital.paginasConImagen
+        : List<bool>.filled(n, true);
+    return _Pdf(bytes, textos, conImagen, n);
   }
 
   @override
   Future<PaginaDocumento> pagina(int indice) async {
     final directo = indice < _textos.length ? _textos[indice].trim() : '';
-    if (directo.length >= 40) {
+    final necesitaImagen =
+        directo.length < 40 ||
+        (indice < _conImagen.length && _conImagen[indice]);
+    if (!necesitaImagen) {
       return PaginaDocumento.texto(directo);
     }
     try {
       final r = await Printing.raster(_bytes, pages: [indice], dpi: 144).first;
-      return PaginaDocumento.imagen(await r.toPng());
+      final png = await r.toPng();
+      // IA-33: texto digital e imagen del mismo folio, ambos.
+      return directo.isEmpty
+          ? PaginaDocumento.imagen(png)
+          : PaginaDocumento.mixta(directo, png);
     } on Object {
-      if (directo.isNotEmpty) return PaginaDocumento.texto(directo);
+      // Nunca dar por analizado el contenido gráfico en silencio.
       throw FormatoNoCompatible(
         'No se pudo rasterizar el folio ${indice + 1} del PDF.',
       );
