@@ -13,7 +13,15 @@ class ServicioInformes {
     required this.renderizar,
     required this.exportador,
     required this.renderizarInforme,
+    this.sintesisClinica,
+    this.suplementacion,
+    this.evolucion,
   });
+
+  /// Fuentes reales del informe completo (ARQ-26), si están cableadas.
+  final Future<String?> Function()? sintesisClinica;
+  final Future<String?> Function(DateTime fecha)? suplementacion;
+  final Future<String?> Function()? evolucion;
 
   final Future<Uint8List> Function(ContenidoPlan) renderizar;
   final Future<Uint8List> Function(ContenidoInforme) renderizarInforme;
@@ -37,7 +45,25 @@ class ServicioInformes {
     PlanMensual? plan,
     DateTime fecha,
   ) async {
-    final c = ContenidoInforme(perfil, fecha: fecha, plan: plan);
+    Future<String?> segura(Future<String?> Function()? f) async {
+      if (f == null) return null;
+      try {
+        return await f();
+      } on Object {
+        return null;
+      }
+    }
+
+    final c = ContenidoInforme(
+      perfil,
+      fecha: fecha,
+      plan: plan,
+      sintesisClinica: await segura(sintesisClinica),
+      suplementacion: await segura(
+        suplementacion == null ? null : () => suplementacion!(fecha),
+      ),
+      evolucion: await segura(evolucion),
+    );
     await exportador.compartir(await renderizarInforme(c), c.nombreArchivo);
   }
 }

@@ -2,6 +2,7 @@
 /// Traduce los términos más habituales; también busca en inglés.
 library;
 
+import '../texto.dart';
 import 'base_completa.dart';
 
 /// Equivalencias español → inglés (términos USDA). Revisables y ampliables.
@@ -85,16 +86,8 @@ const _diccionario = <String, List<String>>{
   'enlatado': ['canned'], 'congelado': ['frozen'], 'seco': ['dried', 'dry'],
 };
 
-String normalizar(String t) {
-  const con = 'áàäâéèëêíìïîóòöôúùüûñç';
-  const sin = 'aaaaeeeeiiiioooouuuunc';
-  final b = StringBuffer();
-  for (final c in t.toLowerCase().split('')) {
-    final i = con.indexOf(c);
-    b.write(i >= 0 ? sin[i] : c);
-  }
-  return b.toString();
-}
+/// Normalizador compartido (ARQ-34): minúsculas sin acentos.
+String normalizar(String t) => sinAcentosMinusculas(t);
 
 /// Palabras de un texto normalizado (solo letras y números).
 List<String> palabras(String t) => normalizar(t)
@@ -190,7 +183,11 @@ class BuscadorAlimentos {
         resultados.add((puntos, a));
       }
     }
-    resultados.sort((x, y) => x.$1.compareTo(y.$1));
+    resultados.sort((x, y) {
+      final c = x.$1.compareTo(y.$1);
+      // ARQ-36: desempate determinista (sort no estable).
+      return c != 0 ? c : x.$2.fdcId.compareTo(y.$2.fdcId);
+    });
     return [for (final r in resultados.take(limite)) r.$2];
   }
 }

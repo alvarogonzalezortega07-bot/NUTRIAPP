@@ -63,6 +63,23 @@ class CalculadoraNutricional {
           'Debe ser mayor que 0 y menor que el peso corporal.',
         ),
       );
+    } else if (mlg != null && d.pesoKg.isFinite && d.pesoKg > 0) {
+      // ARQ-18: una MLG del 99 % del peso (1 % de grasa) disparaba
+      // Cunningham sin contraste. Grasa corporal plausible en
+      // adultos: 3–65 % (esencial ≈3 % H / 10–13 % M; por encima de
+      // 65 % el dato de composición no es creíble para calcular).
+      final grasaPct = (d.pesoKg - mlg) / d.pesoKg * 100;
+      if (grasaPct < 3 || grasaPct > 65) {
+        errores.add(
+          ErrorValidacion(
+            'masaLibreGrasa',
+            'La masa libre de grasa implica un '
+                '${grasaPct.toStringAsFixed(0)} % de grasa corporal, '
+                'fuera del rango plausible (3–65 %). Revisa el dato: '
+                'no se calcula con él.',
+          ),
+        );
+      }
     }
     return errores;
   }
@@ -163,17 +180,67 @@ class CalculadoraNutricional {
             ),
           ]);
         }
+        final kcalCunningham = tmbCunningham(mlg);
+        final kcalMifflin = tmbMifflinStJeor(d);
+        // ARQ-18: contraste entre métodos. Si Cunningham y
+        // Mifflin-St Jeor difieren más del 15 %, se avisa con ambas
+        // cifras en vez de presentar la mayor como certeza.
+        final difiere = kcalMifflin > 0 &&
+            (kcalCunningham - kcalMifflin).abs() / kcalMifflin > 0.15;
         return Resultado.ok(
           ResultadoTmb(
-            kcal: tmbCunningham(mlg),
+            kcal: kcalCunningham,
             metodo: elegido,
-            supuestos: const [
+            supuestos: [
               'Indicada para personas activas o deportistas.',
               'Su precisión depende de la medición de masa libre de grasa.',
+              if (difiere)
+                'Aviso: Cunningham (${kcalCunningham.round()} kcal) y '
+                    'Mifflin-St Jeor (${kcalMifflin.round()} kcal) '
+                    'difieren más del 15 %; revisa la masa libre de '
+                    'grasa o coméntalo con un profesional.',
             ],
           ),
         );
     }
+  }
+
+  /// Nivel de actividad que implican las sesiones semanales según
+  /// las etiquetas de [NivelActividad] (ARQ-16).
+  static NivelActividad nivelPorSesiones(int sesionesSemana) =>
+      switch (sesionesSemana) {
+        <= 0 => NivelActividad.sedentario,
+        1 || 2 => NivelActividad.ligero,
+        3 || 4 || 5 => NivelActividad.moderado,
+        6 || 7 => NivelActividad.intenso,
+        _ => NivelActividad.muyIntenso,
+      };
+
+  /// Factor de actividad reconciliado con las sesiones (ARQ-16).
+  /// Antes el GET usaba solo `actividad`: sedentario + 7 sesiones de
+  /// fuerza (o muy intenso + 0) daba un gasto incoherente sin aviso.
+  /// Si el nivel declarado y el que implican las sesiones difieren en
+  /// 2 o más escalones, se usa la media de ambos factores y se avisa;
+  /// con 0–1 escalones manda lo declarado (el trabajo diario también
+  /// cuenta y no sale en las sesiones).
+  (double, String?) factorActividadReconciliado(
+    NivelActividad actividad,
+    int sesionesSemana,
+  ) {
+    final implicado = nivelPorSesiones(sesionesSemana);
+    if ((actividad.index - implicado.index).abs() < 2) {
+      return (actividad.factor, null);
+    }
+    final factor = (actividad.factor + implicado.factor) / 2;
+    return (
+      factor,
+      'Actividad reconciliada: declaraste «${actividad.etiqueta}» '
+          'pero $sesionesSemana sesiones/semana implican '
+          '«${implicado.etiqueta}»; el gasto se calcula con el '
+          'factor medio ${factor.toStringAsFixed(2).replaceAll('.', ',')} '
+          'en vez de ${actividad.factor.toStringAsFixed(2).replaceAll('.', ',')}. '
+          'Revisa tu nivel de actividad en PERFIL.',
+    );
   }
 
   /// Gasto energético total = TMB × factor de actividad.

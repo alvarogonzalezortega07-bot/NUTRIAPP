@@ -19,9 +19,18 @@ String _g(double v) => v.toStringAsFixed(0);
 
 /// Muestra un plan: objetivo diario, macros y comidas con 4 alternativas.
 class VistaPlan extends StatefulWidget {
-  const VistaPlan({super.key, required this.plan, this.onSustituir});
+  const VistaPlan({
+    super.key,
+    required this.plan,
+    this.onSustituir,
+    this.fecha,
+  });
 
   final PlanMensual plan;
+
+  /// Fecha para preseleccionar la opción de hoy (ARQ-24). Por
+  /// defecto, hoy.
+  final DateTime? fecha;
 
   /// Si existe, cada alimento muestra el botón de sustitución
   /// (índices de comida, opción y ración).
@@ -33,6 +42,30 @@ class VistaPlan extends StatefulWidget {
 
 class _VistaPlanState extends State<VistaPlan> {
   final Map<TipoComida, int> _seleccion = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _preseleccionarHoy();
+  }
+
+  @override
+  void didUpdateWidget(VistaPlan anterior) {
+    super.didUpdateWidget(anterior);
+    if (anterior.plan.id != widget.plan.id) _preseleccionarHoy();
+  }
+
+  /// ARQ-24: la opción preseleccionada es la de hoy según la
+  /// rotación por fecha absoluta (la misma de compra/cobertura),
+  /// no siempre la opción 1.
+  void _preseleccionarHoy() {
+    final hoy = widget.fecha ?? DateTime.now();
+    _seleccion.clear();
+    for (final c in widget.plan.comidas) {
+      _seleccion[c.tipo] =
+          PlanMensual.opcionEnFecha(hoy, c.alternativas.length);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -203,8 +236,8 @@ class _VistaPlanState extends State<VistaPlan> {
         for (final c in p.comidas) ...[_comida(c), const SizedBox(height: 10)],
         const Text(
           'Cómo usar las opciones: cada día se come una opción de cada comida, '
-          'rotando (día 1: opción 1, día 2: opción 2…). La lista de la compra '
-          'sigue esta misma rotación.',
+          'rotando por fecha; la preseleccionada es la de hoy. La lista de '
+          'la compra sigue esta misma rotación.',
           style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario),
         ),
         const SizedBox(height: 6),
@@ -221,6 +254,11 @@ class _VistaPlanState extends State<VistaPlan> {
   }
 
   Widget _comida(ComidaPlan c) {
+    if (c.alternativas.isEmpty) {
+      return _Tarjeta(
+        child: Text('${c.tipo.etiqueta}: sin opciones en este plan.'),
+      );
+    }
     final sel = (_seleccion[c.tipo] ?? 0).clamp(0, c.alternativas.length - 1);
     final alt = c.alternativas[sel];
     final t = alt.totales;
@@ -404,7 +442,7 @@ class _BotonesPdfState extends State<BotonesPdf> {
     final mensajero = ScaffoldMessenger.of(context);
     try {
       await accion();
-    } on Exception catch (e) {
+    } on Object catch (e) {
       mensajero.showSnackBar(
         SnackBar(
             content:

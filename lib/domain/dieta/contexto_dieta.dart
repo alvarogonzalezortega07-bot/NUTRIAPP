@@ -116,7 +116,7 @@ String huellaContextoDieta({
   ]..sort((a, b) => _canonico(a).compareTo(_canonico(b)));
   final documentosOrdenados = [
     for (final d in documentos)
-      if (d.estado == EstadoAnalisis.analizado)
+      if (d.estado == EstadoAnalisis.analizado && !d.excluidoPorUsuario)
         {
           'id': d.id,
           'nombre': d.nombre,
@@ -173,6 +173,11 @@ String huellaContextoDieta({
           },
     'mediciones': medicionesOrdenadas,
     'documentos': documentosOrdenados,
+    // ARQ-20: excluir/reincluir un documento cambia la huella.
+    'documentos_excluidos': _ordenados([
+      for (final d in documentos)
+        if (d.excluidoPorUsuario) d.id,
+    ]),
   });
   return sha256Hex(utf8.encode(canonico));
 }
@@ -183,16 +188,23 @@ ContextoDieta construirContextoDieta({
   ResumenEvolucion? evolucion,
   List<Medicion> mediciones = const [],
 }) {
-  final pendientes = [
+  // ARQ-20: un documento excluido por el usuario no bloquea la
+  // dieta para siempre ni genera revisiones pendientes.
+  final activos = [
     for (final d in documentos)
+      if (!d.excluidoPorUsuario) d,
+  ];
+  final pendientes = [
+    for (final d in activos)
       if (d.estado != EstadoAnalisis.analizado) d.nombre,
   ];
   final revisiones = [
-    for (final h in hallazgosPendientesRevision(documentos))
+    for (final h in hallazgosPendientesRevision(activos))
       '${h.documento ?? 'informe'} · folio ${h.pagina}: ${h.texto}'
           '${h.motivoRevision == null ? '' : ' — ${h.motivoRevision}'}',
   ];
-  final clinico = evaluarClinica(documentos, paraDieta: true);
+  final clinico =
+      evaluarClinica(documentos, paraDieta: true, sexo: perfil.sexo);
   final datos = <DatoConProcedencia>[
     if (perfil.objetivo != null)
       DatoConProcedencia(
@@ -289,7 +301,7 @@ ContextoDieta construirContextoDieta({
     informesPendientes: pendientes,
     revisionesPendientes: revisiones,
     documentosUsados: [
-      for (final d in documentos)
+      for (final d in activos)
         if (d.estado == EstadoAnalisis.analizado) d.nombre,
     ],
   );

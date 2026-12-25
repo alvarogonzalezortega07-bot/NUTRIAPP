@@ -119,9 +119,14 @@ class _Fila extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
-              Text(
-                '${pct.round()} %',
-                style: TextStyle(fontWeight: FontWeight.w900, color: color),
+              // ARQ-22: cota inferior si faltan datos; rango si la
+              // referencia depende de sexo/edad no conocidos.
+              Flexible(
+                child: Text(
+                  c.porcentajeTexto,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(fontWeight: FontWeight.w900, color: color),
+                ),
               ),
             ],
           ),

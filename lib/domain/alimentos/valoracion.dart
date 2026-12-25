@@ -170,7 +170,10 @@ ValoracionSalud valorar(DatosValoracion d) {
       );
     }
   }
-  if (semaforo['saturada'] == Nivel.alto && !grasaSaludable) {
+  // ARQ-36: la grasa mayoritariamente insaturada excusa la grasa
+  // TOTAL, nunca el rojo de saturada: un alimento con > 5 g/100 g de
+  // saturada lo muestra aunque el resto de su grasa sea buena.
+  if (semaforo['saturada'] == Nivel.alto) {
     rojos++;
     motivos.add(
       Motivo(
@@ -330,7 +333,9 @@ ValoracionSalud valorar(DatosValoracion d) {
     Veredicto.recomendable => positivos.isNotEmpty
         ? positivos.first.texto.toLowerCase()
         : 'sin nutrientes críticos en exceso',
-    _ => negativos.first.texto.toLowerCase(),
+    _ => negativos.isEmpty
+        ? 'con nutrientes críticos en exceso'
+        : negativos.first.texto.toLowerCase(),
   };
   // Positivos primero si es recomendable; negativos primero en otro caso.
   final ordenados = veredicto == Veredicto.recomendable

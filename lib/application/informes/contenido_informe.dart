@@ -34,13 +34,27 @@ class SeccionInforme {
 /// cálculos y el plan vigente; las carpetas aún sin datos se declaran como
 /// pendientes en lugar de inventar contenido. Texto en latín-1 (PDF).
 class ContenidoInforme {
-  ContenidoInforme(this.perfil, {required this.fecha, this.plan}) {
+  ContenidoInforme(
+    this.perfil, {
+    required this.fecha,
+    this.plan,
+    this.sintesisClinica,
+    this.suplementacion,
+    this.evolucion,
+  }) {
     _construir();
   }
 
   final PerfilNutricional perfil;
   final DateTime fecha;
   final PlanMensual? plan;
+
+  /// Fuentes reales opcionales (ARQ-26): si existen, el informe las
+  /// incorpora en vez de dejar la sección «pendiente» para siempre
+  /// o contradecir el plan vigente.
+  final String? sintesisClinica;
+  final String? suplementacion;
+  final String? evolucion;
   final List<SeccionInforme> secciones = [];
   final List<String> resumen = [];
 
@@ -67,7 +81,10 @@ class ContenidoInforme {
     final p = perfil;
     secciones.add(
       SeccionInforme('Perfil y objetivos', OrigenDato.usuario, [
-        ('Edad', p.edad == null ? 'Sin dato' : '${p.edad} años'),
+        (
+          'Edad',
+          p.edadEn(fecha) == null ? 'Sin dato' : '${p.edadEn(fecha)} años'
+        ),
         (
           'Sexo',
           p.sexo == null
@@ -117,7 +134,10 @@ class ContenidoInforme {
         BaseAlimentos(fuente: '', alimentos: const []),
       ).parametrosDesdePerfil(p).valor;
       if (tmb != null) {
-        final get = calc.gastoEnergeticoTotal(tmb.kcal, p.actividad);
+        // ARQ-16/24: mismo factor reconciliado que el generador.
+        final (factor, avisoActividad) =
+            calc.factorActividadReconciliado(p.actividad, p.sesionesSemana);
+        final get = tmb.kcal * factor;
         filas.addAll([
           (
             'Metabolismo basal',
@@ -125,10 +145,11 @@ class ContenidoInforme {
           ),
           (
             'Gasto energético total',
-            '${_n(get)} kcal/día (factor ${_n(p.actividad.factor, 3)})',
+            '${_n(get)} kcal/día (factor ${_n(factor, 3)})',
           ),
         ]);
         notas.addAll(tmb.supuestos);
+        if (avisoActividad != null) notas.add(avisoActividad);
         if (par != null) {
           final ajuste = PoliticaObjetivos.ajustePct(p.objetivo);
           filas.addAll([
@@ -188,8 +209,14 @@ class ContenidoInforme {
         ],
         notas: [
           if (p.alergenosExcluidos.isNotEmpty)
-            'Estos alérgenos se excluyen siempre del generador, las sustituciones '
-                'y el analizador de alimentos. Revisa también la etiqueta de los envasados.',
+            // ARQ-26: afirmación exacta. El analizador cruza por
+            // fdcId con la base de 326 y avisa; los alimentos fuera
+            // de esa base no tienen alérgenos conocidos.
+            'Estos alérgenos se excluyen siempre del generador y las '
+                'sustituciones. En el analizador se avisa cuando el alimento '
+                'está en la base de 326 con alérgenos conocidos; fuera de '
+                'ella no hay dato de alérgenos. Revisa también la etiqueta '
+                'de los envasados.',
         ],
       ),
     );
@@ -239,16 +266,32 @@ class ContenidoInforme {
       );
     }
 
-    for (final (t, n) in [
+    // ARQ-26: con fuente real la sección deja de ser «pendiente».
+    for (final (t, fuente, pendiente) in [
       (
         'Síntesis de informes clínicos',
+        sintesisClinica,
         'Se incorporará cuando se analicen documentos en INFORMES CLÍNICOS PERSONALES.',
       ),
-      ('Suplementación', 'Sin evaluación de suplementación registrada.'),
-      ('Evolución y progreso', 'Sin mediciones históricas registradas.'),
+      (
+        'Suplementación',
+        suplementacion,
+        'Sin evaluación de suplementación registrada.',
+      ),
+      (
+        'Evolución y progreso',
+        evolucion,
+        'Sin mediciones históricas registradas.',
+      ),
     ]) {
       secciones.add(
-        SeccionInforme(t, OrigenDato.pendiente, const [], notas: [n]),
+        fuente == null
+            ? SeccionInforme(t, OrigenDato.pendiente, const [], notas: [
+                pendiente,
+              ])
+            : SeccionInforme(t, OrigenDato.calculo, const [], notas: [
+                fuente,
+              ]),
       );
     }
   }

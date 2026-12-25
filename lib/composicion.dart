@@ -1,4 +1,5 @@
 import 'application/ajustes/servicio_ajustes.dart';
+import 'application/cache_futuro.dart';
 import 'data/ajustes/repositorio_ajustes_cifrado.dart';
 import 'application/sistema/servicio_sistema.dart';
 import 'data/sistema/sistema_android.dart';
@@ -28,6 +29,7 @@ import 'application/identidad/servicio_cuenta.dart';
 import 'data/identidad/almacen_credencial_local.dart';
 import 'data/identidad/credencial_local.dart';
 import 'application/salud/servicio_salud.dart';
+import 'application/suplementacion/servicio_suplementacion.dart';
 import 'application/dieta/repositorio_planes.dart';
 import 'application/dieta/servicio_dietas.dart';
 import 'application/evolucion/servicio_evolucion.dart';
@@ -174,11 +176,13 @@ class Dependencias {
   final ServicioAccesoLocal? accesoLocal;
 
   final Future<BaseCompleta> Function() _cargarBaseCompleta;
-  Future<BaseCompleta>? _baseCompleta;
+
+  /// ARQ-33: si la carga falla no queda cacheada para siempre.
+  final _baseCompleta = CacheFuturo<BaseCompleta>();
 
   /// Base completa (≈7.800 alimentos), cargada una sola vez y bajo demanda.
   Future<BaseCompleta> baseCompleta() =>
-      _baseCompleta ??= _cargarBaseCompleta();
+      _baseCompleta.obtener('base', _cargarBaseCompleta);
 }
 
 BaseAlimentos _decodificarAlimentos(String texto) =>
@@ -339,82 +343,27 @@ Dependencias crearDependencias() {
       servicioInstantaneas: servicioInstantaneas,
     );
   }
-  final motorIa = crearMotorIa();
-  final evolucion = ServicioEvolucion(
-    mediciones: mediciones,
-    perfiles: perfiles,
-  );
-  final clinico = ServicioClinico(
-    repositorio: clinicoRepo,
-    conversor: const ConversorDocumentosSistema(),
-    ia: motorIa,
-    selector: const SelectorDocumentosSistema(),
-    ocr: kIsWeb ? null : LectorTextoMlKit(),
-    reloj: DateTime.now,
-  );
-  // Gemma se descarga sola al entrar; la navegación no infiere.
-  final dietas = ServicioDietas(
+  // ARQ-34: una sola función de armado para web y nativo; antes
+  // había dos copias casi idénticas que ya divergían.
+  return _dependenciasArmadas(
     perfiles: perfiles,
     planes: planes,
-    cargarBase: cargarBaseAlimentos,
-    clinico: clinico.perfil,
-    iaLista: () async => (await motorIa.info()).listaParaInferir,
-    interpretarConIa: motorIa.redactar,
-    evolucion: () async => (await evolucion.resumen()).$1,
-    documentosClinicos: clinico.documentos,
-    mediciones: evolucion.listar,
-    // El plan mensual se calcula en otro isolate: la interfaz no se congela.
-    ejecutor: kIsWeb ? null : (trabajo) => Isolate.run(trabajo),
-  );
-  return Dependencias(
-    perfiles: perfiles,
-    dietas: dietas,
-    compra: ServicioCompra(dietas: dietas, marcas: marcas),
-    informes: ServicioInformes(
-      renderizar: generarPdfPlan,
-      renderizarInforme: generarPdfInforme,
-      exportador: const ExportadorPdfSistema(),
-    ),
-    copias: ServicioCopias(
-      almacen: documentos,
-      cifrador: const CifradorCopiasArgon2(),
-      canal: const CanalCopiasSistema(),
-      gestor: gestor,
-      antesRestaurar: () => ServicioInstantaneas(
-        datos: documentos,
-        destino: instantaneas,
-      ).crear(motivo: 'antes_restaurar'),
-    ),
-    gestorClave: gestor,
-    evolucion: evolucion,
-    hidratacion: ServicioHidratacion(repositorio: agua, perfiles: perfiles),
-    clinico: clinico,
-    asistente: ServicioAsistente(ia: motorIa, cache: cacheAsistente),
-    agente: AgenteIa(ia: motorIa, clinico: clinico, red: red?.estado),
-    actualizacion: ServicioActualizacion(
-      buildInstalado: kIsWeb ? 0 : buildDeVersion(versionApp),
-      fuente: const FuenteActualizacionesWeb(),
-      instalador:
-          kIsWeb ? const InstaladorApkNulo() : const InstaladorApkAndroid(),
-    ),
-    cargarBaseCompleta: cargarBaseCompleta,
-    ajustes: ajustes,
-    sistema: kIsWeb ? null : const SistemaAndroid(),
-    red: red?.estado,
-    instantaneas: ServicioInstantaneas(
-      datos: documentos,
-      destino: instantaneas,
-      ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo),
-    ),
+    marcas: marcas,
+    documentos: documentos,
+    gestor: gestor,
+    mediciones: mediciones,
+    agua: agua,
+    clinicoRepo: clinicoRepo,
+    cacheAsistente: cacheAsistente,
+    repoImc: repoImc,
+    instantaneas: instantaneas,
     registro: registro,
-    planificadorAvisos: kIsWeb
-        ? PlanificadorAvisosMemoria(concedido: false)
-        : const PlanificadorAvisosAndroid(),
-    fuenteSalud: kIsWeb ? const FuenteSaludNula() : const FuenteSaludAndroid(),
-    repositorioInterpretacionImc: repoImc,
+    red: null,
+    ajustes: ajustes,
     cuenta: cuenta,
     copiaDrive: copiaDrive,
     accesoLocal: accesoLocal,
+    enWeb: true,
   );
 }
 
@@ -438,6 +387,7 @@ Dependencias _dependenciasArmadas({
   required ServicioAccesoLocal? accesoLocal,
   ServicioCopias? copiasServicio,
   ServicioInstantaneas? servicioInstantaneas,
+  bool enWeb = false,
 }) {
   final motorIa = crearMotorIa();
   final evolucion = ServicioEvolucion(
@@ -449,7 +399,7 @@ Dependencias _dependenciasArmadas({
     conversor: const ConversorDocumentosSistema(),
     ia: motorIa,
     selector: const SelectorDocumentosSistema(),
-    ocr: kIsWeb ? null : LectorTextoMlKit(),
+    ocr: enWeb ? null : LectorTextoMlKit(),
     reloj: DateTime.now,
   );
   final dietas = ServicioDietas(
@@ -462,7 +412,7 @@ Dependencias _dependenciasArmadas({
     evolucion: () async => (await evolucion.resumen()).$1,
     documentosClinicos: clinico.documentos,
     mediciones: evolucion.listar,
-    ejecutor: kIsWeb ? null : (trabajo) => Isolate.run(trabajo),
+    ejecutor: enWeb ? null : (trabajo) => Isolate.run(trabajo),
   );
   return Dependencias(
     perfiles: perfiles,
@@ -472,6 +422,40 @@ Dependencias _dependenciasArmadas({
       renderizar: generarPdfPlan,
       renderizarInforme: generarPdfInforme,
       exportador: const ExportadorPdfSistema(),
+      // ARQ-26: el informe completo usa las fuentes reales.
+      sintesisClinica: () async {
+        final pc = await clinico.perfil();
+        if (pc.vacio) return null;
+        final partes = <String>[
+          if (pc.diagnosticos.isNotEmpty)
+            'Diagnósticos: ${pc.diagnosticos.join('; ')}.',
+          if (pc.ajustes.isNotEmpty)
+            'Ajustes aplicados a la dieta: '
+                '${pc.ajustes.keys.map((a) => a.etiqueta).join(', ')}.',
+          if (pc.resultados.isNotEmpty)
+            'Últimos valores: '
+                '${pc.resultados.take(6).map((r) => r.mensaje).join(' ')}',
+        ];
+        return partes.isEmpty ? null : partes.join(' ');
+      },
+      suplementacion: (fecha) async {
+        final r = await ServicioSuplementacion(dietas).evaluar(fecha);
+        if (r.plan == null) return null;
+        final valorar = r.evaluaciones
+            .where((e) => e.estado.name == 'valorar')
+            .map((e) => '${e.ficha.nombre}: ${e.motivo}')
+            .toList();
+        return valorar.isEmpty
+            ? 'Ningún suplemento a valorar con el plan vigente.'
+            : 'A valorar con un profesional: ${valorar.join(' ')}';
+      },
+      evolucion: () async {
+        final (resumen, _) = await evolucion.resumen();
+        if (resumen == null) return null;
+        return 'Peso actual ${resumen.actual.pesoKg} kg; cambio '
+            '${resumen.cambioKg.toStringAsFixed(1)} kg desde el inicio '
+            'del historial.';
+      },
     ),
     copias: copiasServicio ??
         ServicioCopias(
@@ -487,10 +471,10 @@ Dependencias _dependenciasArmadas({
     asistente: ServicioAsistente(ia: motorIa, cache: cacheAsistente),
     agente: AgenteIa(ia: motorIa, clinico: clinico, red: red?.estado),
     actualizacion: ServicioActualizacion(
-      buildInstalado: kIsWeb ? 0 : buildDeVersion(versionApp),
+      buildInstalado: enWeb ? 0 : buildDeVersion(versionApp),
       fuente: const FuenteActualizacionesWeb(),
       instalador:
-          kIsWeb ? const InstaladorApkNulo() : const InstaladorApkAndroid(),
+          enWeb ? const InstaladorApkNulo() : const InstaladorApkAndroid(),
     ),
     cargarBaseCompleta: cargarBaseCompleta,
     ajustes: ajustes,
@@ -500,13 +484,13 @@ Dependencias _dependenciasArmadas({
         ServicioInstantaneas(
           datos: documentos,
           destino: instantaneas,
-          ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo),
+          ejecutor: enWeb ? null : <R>(trabajo) => Isolate.run(trabajo),
         ),
     registro: registro,
-    planificadorAvisos: kIsWeb
+    planificadorAvisos: enWeb
         ? PlanificadorAvisosMemoria(concedido: false)
         : const PlanificadorAvisosAndroid(),
-    fuenteSalud: kIsWeb ? const FuenteSaludNula() : const FuenteSaludAndroid(),
+    fuenteSalud: enWeb ? const FuenteSaludNula() : const FuenteSaludAndroid(),
     repositorioInterpretacionImc: repoImc,
     cuenta: cuenta,
     copiaDrive: copiaDrive,

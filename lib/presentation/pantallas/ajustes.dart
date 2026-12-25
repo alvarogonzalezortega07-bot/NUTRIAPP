@@ -328,7 +328,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         ),
       );
       await _cargar();
-    } on Exception catch (e) {
+    } on Object catch (e) {
       m.showSnackBar(SnackBar(
           content: Text(mensajeErrorUsuario(e, 'No se pudo crear la copia'))));
     } finally {

@@ -196,6 +196,7 @@ class DocumentoClinico {
     this.huellaArchivo,
     this.versionPipeline,
     this.inventario,
+    this.excluidoPorUsuario = false,
   });
 
   final String id;
@@ -219,6 +220,11 @@ class DocumentoClinico {
   final String? versionPipeline;
   final InventarioDocumento? inventario;
 
+  /// ARQ-20: el usuario excluyó este documento (p. ej. quedó en error
+  /// o es de otra persona). No cuenta en la evaluación, no bloquea
+  /// la dieta y no se analiza; se conserva para poder reincluirlo.
+  final bool excluidoPorUsuario;
+
   bool get completo =>
       estado == EstadoAnalisis.analizado && paginasAnalizadas == paginas;
 
@@ -237,6 +243,7 @@ class DocumentoClinico {
     String? versionPipeline,
     InventarioDocumento? inventario,
     int? paginas,
+    bool? excluidoPorUsuario,
   }) =>
       DocumentoClinico(
         id: id,
@@ -253,6 +260,7 @@ class DocumentoClinico {
         huellaArchivo: huellaArchivo ?? this.huellaArchivo,
         versionPipeline: versionPipeline ?? this.versionPipeline,
         inventario: inventario ?? this.inventario,
+        excluidoPorUsuario: excluidoPorUsuario ?? this.excluidoPorUsuario,
       );
 
   Map<String, Object?> aJson() => {
@@ -270,6 +278,7 @@ class DocumentoClinico {
         if (huellaArchivo != null) 'huella': huellaArchivo,
         if (versionPipeline != null) 'pipeline': versionPipeline,
         if (inventario != null) 'inventario': inventario!.aJson(),
+        if (excluidoPorUsuario) 'excluido_usuario': true,
       };
 
   static DocumentoClinico deJson(Map<String, Object?> j) => DocumentoClinico(
@@ -291,6 +300,7 @@ class DocumentoClinico {
         motor: j['motor'] as String?,
         huellaArchivo: j['huella'] as String?,
         versionPipeline: j['pipeline'] as String?,
+        excluidoPorUsuario: j['excluido_usuario'] == true,
         inventario: j['inventario'] is Map
             ? InventarioDocumento.deJson(
                 (j['inventario']! as Map).cast<String, Object?>(),

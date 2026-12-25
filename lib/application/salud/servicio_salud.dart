@@ -104,33 +104,49 @@ class ServicioSalud {
     }
   }
 
-  /// Agrupa las lecturas en mediciones: el peso de cada momento con la
-  /// grasa medida en esa misma pesada (±10 min).
+  /// Agrupa las lecturas en mediciones: el peso de cada momento con
+  /// la grasa de ESA pesada (ARQ-31: antes ±10 min y la primera que
+  /// apareciera, reutilizable en varias pesadas; ahora la más
+  /// cercana dentro de ±2 min, del mismo origen si consta, y cada
+  /// lectura de grasa se usa una sola vez).
   static List<Medicion> agrupar(List<LecturaSalud> lecturas) {
     final pesos = lecturas.where((l) => l.tipo == 'peso').toList()
       ..sort((a, b) => a.fecha.compareTo(b.fecha));
-    final grasas = lecturas.where((l) => l.tipo == 'grasa').toList();
+    final grasas = lecturas.where((l) => l.tipo == 'grasa').toList()
+      ..sort((a, b) => a.fecha.compareTo(b.fecha));
+    final usadas = <int>{};
+    double? grasaDe(LecturaSalud p) {
+      var mejor = -1;
+      var mejorDif = 1 << 62;
+      for (var i = 0; i < grasas.length; i++) {
+        if (usadas.contains(i)) continue;
+        final g = grasas[i];
+        if (g.valor <= 2 || g.valor >= 75) continue;
+        if (g.origen.isNotEmpty &&
+            p.origen.isNotEmpty &&
+            g.origen != p.origen) {
+          continue;
+        }
+        final dif = g.fecha.difference(p.fecha).inSeconds.abs();
+        if (dif <= 120 && dif < mejorDif) {
+          mejor = i;
+          mejorDif = dif;
+        }
+      }
+      if (mejor < 0) return null;
+      usadas.add(mejor);
+      return double.parse(grasas[mejor].valor.toStringAsFixed(1));
+    }
+
     return [
       for (final p in pesos)
         if (p.valor >= 25 && p.valor <= 350)
           Medicion(
-            fecha: DateTime(
-              p.fecha.year,
-              p.fecha.month,
-              p.fecha.day,
-              p.fecha.hour,
-              p.fecha.minute,
-            ),
+            // Instante exacto de la lectura (antes se truncaba al
+            // minuto en hora local: colisiones e imprecisión).
+            fecha: p.fecha,
             pesoKg: double.parse(p.valor.toStringAsFixed(2)),
-            grasaPct: grasas
-                .where(
-                  (g) =>
-                      g.fecha.difference(p.fecha).inMinutes.abs() <= 10 &&
-                      g.valor > 2 &&
-                      g.valor < 75,
-                )
-                .map((g) => double.parse(g.valor.toStringAsFixed(1)))
-                .firstOrNull,
+            grasaPct: grasaDe(p),
             origen: 'Health Connect · ${p.origen}',
           ),
     ];
@@ -148,11 +164,19 @@ class ServicioSalud {
     final nuevas = agrupar(lecturas)
         .where((m) => !existentes.contains(_clave(m.fecha)))
         .toList();
+    // Altura de Health Connect solo si es reciente (ARQ-31: antes
+    // cualquier altura histórica rellenaba el perfil sin fecha).
     await evolucion.anadirVarias(nuevas);
     // Altura: solo si el perfil no la tiene (no se sobrescribe la del usuario).
     var altura = false;
     final alturas = lecturas
-        .where((l) => l.tipo == 'altura' && l.valor > 1.0 && l.valor < 2.5)
+        .where(
+          (l) =>
+              l.tipo == 'altura' &&
+              l.valor > 1.0 &&
+              l.valor < 2.5 &&
+              reloj().difference(l.fecha).inDays <= 365,
+        )
         .toList()
       ..sort((a, b) => b.fecha.compareTo(a.fecha));
     final p = await perfiles.cargar();
@@ -168,6 +192,10 @@ class ServicioSalud {
     );
   }
 
-  static String _clave(DateTime f) =>
-      '${f.year}-${f.month}-${f.day}-${f.hour}-${f.minute}';
+  /// Clave de deduplicación por minuto en UTC: la misma pesada
+  /// importada dos veces (o tras viajar) no se duplica.
+  static String _clave(DateTime f) {
+    final u = f.toUtc();
+    return '${u.year}-${u.month}-${u.day}-${u.hour}-${u.minute}';
+  }
 }

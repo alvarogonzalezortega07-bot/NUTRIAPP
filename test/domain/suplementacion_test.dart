@@ -54,7 +54,7 @@ void main() {
     final r = await ServicioSuplementacion(dietas).evaluar(noviembre2026());
     final o = r.evaluaciones.firstWhere((e) => e.ficha.id == 'omega3');
     expect(o.estado, EstadoSuplemento.valorar);
-    expect(o.motivo, contains('no incluye pescado'));
+    expect(o.motivo, contains('0 de cada 4 días'));
   });
 
   test(

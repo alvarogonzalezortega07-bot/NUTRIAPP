@@ -2,6 +2,8 @@
 /// Legacy (CC0) con hasta 29 nutrientes por 100 g. null = sin dato.
 library;
 
+import 'alimento.dart';
+
 class DefinicionNutriente {
   const DefinicionNutriente(this.clave, this.nombre, this.unidad, this.grupo);
   final String clave;
@@ -165,6 +167,20 @@ class AlimentoCompleto {
   final List<double?> valores;
 
   String get nombreMostrado => nombreEs ?? descripcion;
+}
+
+/// Alérgenos de un alimento de la base completa cruzando por
+/// `fdcId` con la base de 326 (ARQ-26): la base completa no trae
+/// alérgenos. Null = no está en la base de 326, alérgenos
+/// desconocidos (nunca «sin alérgenos» por defecto).
+Set<Alergeno>? alergenosDeCompleto(
+  AlimentoCompleto alimento,
+  BaseAlimentos base326,
+) {
+  for (final a in base326.alimentos) {
+    if (a.fdcId == alimento.fdcId) return a.alergenos;
+  }
+  return null;
 }
 
 class BaseCompleta {

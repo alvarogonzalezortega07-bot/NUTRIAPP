@@ -16,10 +16,14 @@ class PantallaCompra extends StatefulWidget {
     super.key,
     required this.servicio,
     required this.reloj,
+    this.visible = true,
   });
 
   final ServicioCompra servicio;
   final DateTime Function() reloj;
+
+  /// ARQ-35: con estado conservado, al volver a verse recarga datos.
+  final bool visible;
 
   @override
   State<PantallaCompra> createState() => _PantallaCompraState();
@@ -30,6 +34,12 @@ class _PantallaCompraState extends State<PantallaCompra> {
   ListaCompra? _lista;
   bool _cargando = true;
   String? _error;
+
+  @override
+  void didUpdateWidget(PantallaCompra old) {
+    super.didUpdateWidget(old);
+    if (widget.visible && !old.visible) _cargar();
+  }
 
   @override
   void initState() {
@@ -46,7 +56,7 @@ class _PantallaCompraState extends State<PantallaCompra> {
         _lista = l;
         _cargando = false;
       });
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (!mounted) return;
       setState(() {
         _error = mensajeErrorUsuario(e, 'No se pudo calcular la lista');
@@ -58,7 +68,16 @@ class _PantallaCompraState extends State<PantallaCompra> {
   Future<void> _marcar(String id, bool valor) async {
     final l = _lista;
     if (l == null) return;
-    await widget.servicio.marcar(l, id, valor);
+    try {
+      await widget.servicio.marcar(l, id, valor);
+    } on Object catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = mensajeErrorUsuario(e, 'No se pudo guardar la marca'),
+        );
+      }
+      return;
+    }
     await _cargar();
   }
 
@@ -149,8 +168,9 @@ class _PantallaCompraState extends State<PantallaCompra> {
         ],
         const SizedBox(height: 12),
         const Text(
-          '🔎 Cantidades redondeadas a 50 g. 🍳 = peso del plato ya cocinado '
-          '(arroz, pasta, legumbres, patata). 🧊 = perecedero, cómpralo cerca del día.',
+          '🔎 Cantidades de compra redondeadas a 50 g. 🍳 = en el plan se '
+          'pesa cocinado/escurrido; la cantidad ya va convertida a peso '
+          'de compra (crudo o neto de la conserva). 🧊 = perecedero.',
           style: TextStyle(fontSize: 10.5, color: ColoresApp.textoSecundario),
         ),
       ],

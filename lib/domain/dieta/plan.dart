@@ -215,6 +215,19 @@ class PlanMensual {
 
   String get id => '${anio}_${mes.toString().padLeft(2, '0')}_v$version';
 
+  /// Opción que toca en [fecha] para una comida con [numeroOpciones]
+  /// alternativas (ARQ-24): rotación por fecha absoluta (días desde
+  /// época), no por día del mes, para que vista, compra y cobertura
+  /// coincidan también al cambiar de mes. Sin opciones devuelve 0
+  /// (ARQ-36: antes dividía por cero).
+  static int opcionEnFecha(DateTime fecha, int numeroOpciones) {
+    if (numeroOpciones <= 0) return 0;
+    final diaAbsoluto = DateTime.utc(fecha.year, fecha.month, fecha.day)
+            .millisecondsSinceEpoch ~/
+        Duration.millisecondsPerDay;
+    return diaAbsoluto % numeroOpciones;
+  }
+
   PlanMensual conMetadatos({
     String? huellaContexto,
     List<String>? contextoUsado,

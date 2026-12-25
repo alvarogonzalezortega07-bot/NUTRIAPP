@@ -31,7 +31,7 @@ class ResultadoValidacionPlan {
 
 /// Totales reales de una alternativa, recalculados desde la base.
 class _Totales {
-  double kcal = 0, p = 0, g = 0, h = 0;
+  double kcal = 0, p = 0, g = 0, h = 0, fibra = 0;
   double sodio = 0, azucares = 0, saturada = 0;
   bool sodioConocido = true, azucaresConocidos = true, saturadaConocida = true;
 
@@ -40,6 +40,7 @@ class _Totales {
     p += o.p;
     g += o.g;
     h += o.h;
+    fibra += o.fibra;
     sodio += o.sodio;
     azucares += o.azucares;
     saturada += o.saturada;
@@ -65,7 +66,34 @@ ResultadoValidacionPlan validarPlanAntesDeGuardar(
   if (plan.pctProteina + plan.pctGrasa + plan.pctCarbohidratos != 100) {
     errores.add('Los macros no suman 100 %.');
   }
+  // ARQ-11: invariantes del agregado que faltaban.
+  if (plan.pctProteina < 0 || plan.pctGrasa < 0 || plan.pctCarbohidratos < 0) {
+    errores.add('Ningún porcentaje de macros puede ser negativo.');
+  }
+  if (plan.pctProteina > 100 ||
+      plan.pctGrasa > 100 ||
+      plan.pctCarbohidratos > 100) {
+    errores.add('Ningún porcentaje de macros puede superar el 100 %.');
+  }
+  if (plan.mes < 1 || plan.mes > 12) {
+    errores.add('Mes del plan fuera de 1–12 (${plan.mes}).');
+  }
+  if (plan.anio < 2000 || plan.anio > 2100) {
+    errores.add('Año del plan no plausible (${plan.anio}).');
+  }
+  if (plan.version < 1) {
+    errores.add('La versión del plan debe ser ≥ 1.');
+  }
   if (plan.comidas.isEmpty) errores.add('El plan no tiene comidas.');
+  final tiposVistos = <TipoComida>{};
+  for (final c in plan.comidas) {
+    if (!tiposVistos.add(c.tipo)) {
+      errores.add('${c.tipo.etiqueta}: comida repetida en el plan.');
+    }
+    if (c.kcalObjetivo <= 0) {
+      errores.add('${c.tipo.etiqueta}: objetivo de kcal no positivo.');
+    }
+  }
   final excluidos = {...alergenosExcluidos, ...plan.alergenosExcluidos};
   final totalesPorComida = <List<_Totales>>[];
   for (final c in plan.comidas) {
@@ -75,6 +103,11 @@ ResultadoValidacionPlan validarPlanAntesDeGuardar(
     final totalesComida = <_Totales>[];
     for (var ai = 0; ai < c.alternativas.length; ai++) {
       final alt = c.alternativas[ai];
+      if (alt.raciones.isEmpty) {
+        errores.add(
+          '${c.tipo.etiqueta}, opción ${ai + 1}: alternativa vacía.',
+        );
+      }
       final t = _Totales();
       for (final r in alt.raciones) {
         final a = base.porId(r.alimentoId);
@@ -82,7 +115,26 @@ ResultadoValidacionPlan validarPlanAntesDeGuardar(
           errores.add('Alimento desconocido: ${r.alimentoId}');
           continue;
         }
-        if (r.gramos <= 0) errores.add('${r.nombre}: cantidad no positiva.');
+        if (!r.gramos.isFinite || r.gramos <= 0) {
+          errores.add('${r.nombre}: cantidad no positiva o no finita.');
+        }
+        // ARQ-11: gramos máximos absolutos por ración (el máximo del
+        // alimento ya avisa abajo; esto bloquea lo absurdo).
+        if (r.gramos > 1000) {
+          errores.add(
+            '${r.nombre}: ${r.gramos.round()} g en una ración supera '
+            'el máximo absoluto de 1.000 g.',
+          );
+        }
+        if (a.racionMinG != null &&
+            r.gramos > 0 &&
+            r.gramos < a.racionMinG! - 0.01) {
+          avisos.add(
+            '${c.tipo.etiqueta}, opción ${ai + 1}: ${r.nombre} '
+            '${r.gramos.round()} g está bajo su ración mínima de '
+            '${a.racionMinG!.round()} g.',
+          );
+        }
         if (a.alergenos.intersection(excluidos).isNotEmpty) {
           errores.add('${r.nombre} contiene un alérgeno excluido.');
         }
@@ -102,6 +154,7 @@ ResultadoValidacionPlan validarPlanAntesDeGuardar(
         t.p += n.proteinaG;
         t.g += n.grasaG;
         t.h += n.carbohidratosG;
+        t.fibra += n.fibraG ?? 0;
         final sodio = a.micros['sodio_mg'];
         if (sodio == null) {
           t.sodioConocido = false;
@@ -144,7 +197,10 @@ ResultadoValidacionPlan validarPlanAntesDeGuardar(
           );
         }
       }
-      final macrosKcal = t.p * 4 + t.g * 9 + t.h * 4;
+      // La fibra va dentro de los carbohidratos pero aporta ~2
+      // kcal/g, no 4: sin el ajuste, un desayuno con salvado y
+      // fruta se rechazaba por incoherente (ARQ-37).
+      final macrosKcal = t.p * 4 + t.g * 9 + t.h * 4 - t.fibra * 2;
       if (t.kcal > 0 && (macrosKcal - t.kcal).abs() / t.kcal > 0.12) {
         errores.add('${c.tipo.etiqueta}: macros e energía no son coherentes.');
       }

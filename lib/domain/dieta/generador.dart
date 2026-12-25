@@ -199,14 +199,34 @@ class GeneradorDietas {
     final tmb = calc.calcularTmb(datos);
     final valorTmb = tmb.valor;
     if (!tmb.esValido || valorTmb == null) return Resultado.error(tmb.errores);
-    final gasto = calc.gastoEnergeticoTotal(valorTmb.kcal, p.actividad);
+    // ARQ-16: actividad y sesiones reconciliadas; turnos y ayuno se
+    // declaran (no alteran las kcal: el ayuno cambia la ventana, no
+    // el objetivo; los turnos cambian el horario, no el gasto).
+    final (factorActividad, avisoActividad) =
+        calc.factorActividadReconciliado(p.actividad, p.sesionesSemana);
+    final gasto = valorTmb.kcal * factorActividad;
     // ARQ-02: guardarraíl IMC/objetivo. Sin confirmación profesional en
     // la interfaz, un ajuste contraindicado por el IMC se neutraliza
     // (no se aplica en silencio ni se bloquea la dieta) y queda avisado
     // en la personalización del plan.
     final imc = calc.imc(datos.pesoKg, datos.alturaCm);
     var ajuste = PoliticaObjetivos.ajustePct(p.objetivo);
-    final avisos = <String>[];
+    final avisos = <String>[
+      if (avisoActividad != null) avisoActividad,
+      if (p.turnosRotatorios)
+        'Turnos rotatorios: el plan no cambia las kcal por los '
+            'turnos; adapta los horarios de las comidas a tu turno '
+            'y coméntalo con un profesional si duermes de día.',
+      if (p.interesAyuno)
+        'Ayuno intermitente: el objetivo calórico no cambia; '
+            'concentra las comidas del plan en tu ventana. No es '
+            'recomendable sin supervisión si tomas medicación o '
+            'tienes diabetes.',
+      if (p.interesAyuno && p.numeroComidas >= 5)
+        'Ayuno con ${p.numeroComidas} comidas: valora reducir el '
+            'número de comidas en PERFIL para que la ventana sea '
+            'realista.',
+    ];
     final imcTxt = imc.toStringAsFixed(1).replaceAll('.', ',');
     if (ajuste < 0 && imc < 18.5) {
       avisos.add(
@@ -263,6 +283,16 @@ class GeneradorDietas {
         ErrorValidacion(
           'kcal',
           'Objetivo calórico fuera del rango seguro (1.000–5.000 kcal).',
+        ),
+      ]);
+    }
+    // ARQ-12: fuera de 3–5 no se convierte en 5 en silencio.
+    if (par.numeroComidas < 3 || par.numeroComidas > 5) {
+      return Resultado.error([
+        ErrorValidacion(
+          'comidas',
+          'El número de comidas debe estar entre 3 y 5 '
+              '(ahora ${par.numeroComidas}). Revísalo en PERFIL.',
         ),
       ]);
     }
@@ -332,6 +362,32 @@ class GeneradorDietas {
           alternativas: alternativas,
         ),
       );
+    }
+    // ARQ-15: con exclusiones fuertes el fallback puede repetir la
+    // misma alternativa entera o el mismo alimento principal en
+    // todas las opciones. No se disimula: variedad reducida avisada.
+    for (final c in comidas) {
+      final firmas = <String>{};
+      var duplicada = false;
+      for (final alt in c.alternativas) {
+        final firma = [
+          for (final r in alt.raciones) '${r.alimentoId}:${r.gramos}',
+        ].join('|');
+        if (!firmas.add(firma)) duplicada = true;
+      }
+      final principales = {
+        for (final alt in c.alternativas)
+          if (alt.raciones.isNotEmpty) alt.raciones.first.alimentoId,
+      };
+      if (duplicada || (c.alternativas.length > 1 && principales.length == 1)) {
+        avisos.add(
+          '${c.tipo.etiqueta}: variedad reducida por las exclusiones '
+          '(${c.alternativas.length} opciones con '
+          '${principales.length} alimento(s) principal(es) distinto(s)'
+          '${duplicada ? ' y opciones repetidas' : ''}). Revisa las '
+          'exclusiones si quieres más variedad.',
+        );
+      }
     }
     // ARQ-03/06/14: comprobación del día completo por opción (la misma
     // k en todas las comidas): macros reales frente al reparto (±5
@@ -571,6 +627,7 @@ class GeneradorDietas {
     for (var intento = 0; intento < intentosPorAlternativa; intento++) {
       final elegidos = <Alimento>[];
       final limites = <(double, double)>[];
+      final minimosReales = <double>[];
       final usados = <String>{};
       var viable = true;
       for (var h = 0; h < huecos.length; h++) {
@@ -602,9 +659,15 @@ class GeneradorDietas {
         usados.add(a.id);
         elegidos.add(a);
         if (hueco.fijoG != null) {
-          // Ni siquiera el hueco fijo supera la ración máxima (ARQ-04).
-          final fijo = math.min(hueco.fijoG!, a.racionMaxG ?? hueco.fijoG!);
+          // ARQ-36: la verdura ya no es 150 g a cualquier kcal: escala
+          // con la comida entre ×0,7 y ×1,5 (105–225 g). Ni siquiera
+          // el hueco fijo supera la ración máxima (ARQ-04).
+          final escalaVerdura =
+              (kcalComida / _kcalReferencia[tipo]!).clamp(0.7, 1.5);
+          final fijoBase = hueco.fijoG! * escalaVerdura;
+          final fijo = math.min(fijoBase, a.racionMaxG ?? fijoBase);
           limites.add((fijo, fijo));
+          minimosReales.add(fijo);
           continue;
         }
         final min = hueco.minG == 0 ? 0.0 : (a.racionMinG ?? hueco.minG);
@@ -618,10 +681,13 @@ class GeneradorDietas {
           hueco.maxG * math.min(escala, 1.5),
         );
         limites.add((math.min(min, techo), techo));
+        // ARQ-13: mínimo real de la ración aunque el hueco sea
+        // opcional (minG 0): si se sirve, se sirve al menos esto.
+        minimosReales.add(a.racionMinG ?? hueco.minG);
       }
       if (!viable) break;
       if (elegidos.isEmpty) continue;
-      final gramos = _optimizar(elegidos, limites, objetivo);
+      final gramos = _optimizar(elegidos, limites, objetivo, minimosReales);
       final puntuacion = _puntuarIntento(
         elegidos,
         gramos,
@@ -777,6 +843,7 @@ class GeneradorDietas {
     List<Alimento> alimentos,
     List<(double, double)> limites,
     List<double> objetivo,
+    List<double> minimosReales,
   ) {
     final n = alimentos.length;
     // Filas: proteína, carbohidratos, grasa (en kcal por gramo).
@@ -830,12 +897,43 @@ class GeneradorDietas {
     }
     return [
       for (var j = 0; j < n; j++)
-        _redondear(
+        _cerrarRacion(
           alimentos[j].id.startsWith('aceite_') ? 1 : 5,
           x[j],
           limites[j],
+          minimosReales[j],
         ),
     ];
+  }
+
+  /// Cierre de una ración (ARQ-13): redondeo dentro de límites y
+  /// mínimo real si la cantidad es > 0. Antes un hueco opcional con
+  /// mínimo 0 servía almendras 5 g (mínimo 10) y el redondeo a
+  /// múltiplos de 5 podía salir del intervalo. Si el mínimo real no
+  /// cabe bajo el techo, un hueco opcional se omite (0) y uno
+  /// obligatorio se queda en el techo (el máximo manda, ARQ-04).
+  double _cerrarRacion(
+    double unidad,
+    double v,
+    (double, double) l,
+    double minimoReal,
+  ) {
+    var r = _redondear(unidad, v, l);
+    if (r > 0 && r < minimoReal) {
+      final ceil = (minimoReal / unidad).ceil() * unidad;
+      if (ceil <= l.$2) {
+        r = ceil;
+      } else if (l.$2 >= minimoReal) {
+        r = l.$2;
+      } else {
+        r = l.$1 == 0 ? 0 : l.$2;
+      }
+    }
+    // Clamp final: nunca fuera de [0, techo] ni bajo el suelo del
+    // hueco obligatorio.
+    if (r > l.$2) r = l.$2;
+    if (r > 0 && r < l.$1) r = math.min(l.$1, l.$2);
+    return r;
   }
 
   /// Redondea a la unidad dentro de los límites. El techo manda

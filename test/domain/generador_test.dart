@@ -393,6 +393,7 @@ void main() {
       alturaCm: 180,
       pesoKg: 80,
       actividad: NivelActividad.sedentario,
+      sesionesSemana: 0,
       objetivo: Objetivo.bajarPeso,
       numeroComidas: 5,
     );

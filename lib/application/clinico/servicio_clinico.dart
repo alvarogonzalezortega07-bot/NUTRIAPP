@@ -565,11 +565,27 @@ class ServicioClinico {
     });
   }
 
-  /// Documentos cuyo análisis no ha terminado (la dieta no debe ignorarlos).
+  /// Documentos cuyo análisis no ha terminado (la dieta no debe
+  /// ignorarlos, salvo los excluidos por el usuario: ARQ-20).
   Future<List<DocumentoClinico>> documentosInacabados() async => [
         for (final d in await repositorio.listar())
-          if (d.estado != EstadoAnalisis.analizado) d,
+          if (d.estado != EstadoAnalisis.analizado && !d.excluidoPorUsuario) d,
       ];
+
+  /// ARQ-20: excluye (o reincluye) un documento. Excluido no cuenta
+  /// en la evaluación, no bloquea la dieta y no se analiza; el
+  /// original se conserva. Es la salida cuando un documento queda
+  /// en error para siempre.
+  Future<void> excluirDocumento(String id, {bool excluir = true}) async {
+    await _conBloqueoDoc(id, () async {
+      final d =
+          (await repositorio.listar()).where((x) => x.id == id).firstOrNull;
+      if (d == null || d.excluidoPorUsuario == excluir) return;
+      await repositorio.guardar(d.copiar(excluidoPorUsuario: excluir));
+      _avisar();
+    });
+    if (!excluir) await reanudarPendientes();
+  }
 
   /// Vuelve a analizar un documento desde el primer folio.
   Future<void> reanalizar(String id) async {
@@ -631,7 +647,8 @@ class ServicioClinico {
             .where(
               (d) =>
                   d.estado != EstadoAnalisis.analizado &&
-                  d.estado != EstadoAnalisis.error,
+                  d.estado != EstadoAnalisis.error &&
+                  !d.excluidoPorUsuario,
             )
             .toList()
           ..sort((a, b) => a.subido.compareTo(b.subido));

@@ -3,6 +3,40 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Fase 6A: arquitectura y dominio (24 ARQ) — 25 de diciembre de 2026
+
+Producción vigente: **0.1.363**. Esta fase no publica APK.
+
+### Corregido
+
+- **ARQ-11.** Validación de plan completa: mes, porcentajes, tipos
+  únicos, alternativas no vacías y raciones plausibles bloquean.
+- **ARQ-12.** Número de comidas 3-5 sin conversión silenciosa.
+- **ARQ-13.** Ninguna ración servida bajo su mínimo real.
+- **ARQ-15.** Aviso de variedad reducida con exclusiones fuertes.
+- **ARQ-16.** Actividad reconciliada con sesiones; turnos y ayuno
+  declarados sin cambiar las kcal.
+- **ARQ-17.** Fecha de nacimiento y edad derivada (esquema perfil 3).
+- **ARQ-18.** Masa libre de grasa plausible y contraste de fórmulas.
+- **ARQ-20.** Documento excluible, revocación por negación posterior
+  y vigencia de diagnósticos declarada.
+- **ARQ-21.** HDL por sexo, valores bajos evaluados, eGFR exacto.
+- **ARQ-22.** Cobertura sin referencia masculina por defecto.
+- **ARQ-23.** Suplementación con datos reales del plan y la clínica.
+- **ARQ-24.** Rotación por fecha absoluta coherente y modo real en PDF.
+- **ARQ-25.** Compra convertida a peso crudo; marcas con firma.
+- **ARQ-26.** Alérgenos del analizador cruzados por fdcId.
+- **ARQ-28.** Planes cifrados con índice ligero y documento por plan.
+- **ARQ-29.** Ningún error interno deja la pantalla colgada.
+- **ARQ-30/UX-09.** Texto inválido nunca sobrescribe lo guardado.
+- **ARQ-31.** Mediciones con id propio, instante UTC y reversión total.
+- **ARQ-32.** Cambio de día detectado al volver a la app.
+- **ARQ-33.** Las cachés de carga no guardan el fallo.
+- **ARQ-34.** Normalizador único y armado web/nativo unificado.
+- **ARQ-35.** Estado de cada carpeta conservado al navegar.
+- **ARQ-36.** Verdura escalada, saturada visible y detalles de dominio.
+- **ARQ-37.** Integridad del asset USDA fijada por test.
+
 ## [Sin publicar] — Fase 5: UX, accesibilidad y errores — 25 de diciembre de 2026
 
 Producción vigente: **0.1.363**. Esta fase no publica APK.

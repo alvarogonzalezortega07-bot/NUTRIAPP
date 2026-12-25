@@ -13,6 +13,7 @@ import '../../domain/micronutrientes/cobertura.dart';
 import '../../domain/motor/modelos.dart';
 import '../../domain/evolucion/medicion.dart';
 import '../../domain/perfil/perfil.dart';
+import '../../domain/texto.dart';
 import '../perfil/repositorio_perfil.dart';
 import 'repositorio_planes.dart';
 
@@ -102,13 +103,9 @@ class ServicioDietas {
   Future<BaseAlimentos> baseAlimentos() => _obtenerBase();
 
   /// Última versión del plan del mes local indicado, o null.
-  Future<PlanMensual?> planDelMes(DateTime fecha) async {
-    final delMes = (await planes.listar())
-        .where((p) => p.anio == fecha.year && p.mes == fecha.month)
-        .toList()
-      ..sort((a, b) => a.version.compareTo(b.version));
-    return delMes.isEmpty ? null : delMes.last;
-  }
+  /// ARQ-28: lee solo ese plan vía índice, no todos los meses.
+  Future<PlanMensual?> planDelMes(DateTime fecha) =>
+      planes.ultimoDelMes(fecha.year, fecha.month);
 
   /// Todos los planes, del más reciente al más antiguo.
   Future<List<PlanMensual>> archivo() async {
@@ -301,7 +298,7 @@ class ServicioDietas {
     var parametros = par.valor;
     if (!par.esValido || parametros == null)
       return Resultado.error(par.errores);
-    final pc = evaluarClinica(docs, paraDieta: true);
+    final pc = evaluarClinica(docs, paraDieta: true, sexo: perfil.sexo);
     if (!pc.vacio) {
       parametros = aplicarClinica(
         parametros,
@@ -988,15 +985,8 @@ class ServicioDietas {
           ..._alimentosEnClausula(_normalizar(termino), base),
       };
 
-  String _normalizar(String texto) => texto
-      .toLowerCase()
-      .replaceAll('á', 'a')
-      .replaceAll('é', 'e')
-      .replaceAll('í', 'i')
-      .replaceAll('ó', 'o')
-      .replaceAll('ú', 'u')
-      .replaceAll('ü', 'u')
-      .replaceAll('ñ', 'n');
+  /// Normalizador compartido (ARQ-34, domain/texto.dart).
+  String _normalizar(String texto) => sinAcentosMinusculas(texto);
 
   /// Raíz singular aproximada: nueces→nuez, boquerones→boqueron,
   /// sardinas→sardina, altramuces→altramuz.
@@ -1218,11 +1208,20 @@ class ServicioDietas {
   /// Vitaminas y minerales del plan frente a las referencias EFSA.
   Future<List<Cobertura>> coberturaMicros(PlanMensual plan) async {
     final p = await perfiles.cargar();
+    final base = await _obtenerBase();
+    // ARQ-22: las fuentes sugeridas excluyen igual que el generador
+    // (alérgenos del perfil + restricciones clínicas resueltas).
+    final clinicas = p == null ? null : _resolverRestriccionesClinicas(p, base);
     return coberturaPlan(
       plan,
-      await _obtenerBase(),
+      base,
       sexo: p?.sexo,
-      edad: p?.edad,
+      edad: p?.edadEn(),
+      alimentosExcluidos: clinicas?.alimentos ?? const {},
+      alergenosExcluidos: {
+        ...?p?.alergenosExcluidos,
+        ...?clinicas?.alergenos,
+      },
     );
   }
 }

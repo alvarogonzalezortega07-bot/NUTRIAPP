@@ -166,13 +166,19 @@ Nivel? _porRango(double v, double? min, double? max) {
 }
 
 /// Evalúa un valor con umbrales de guías cuando existen; si no, con el
-/// rango de referencia del laboratorio.
+/// rango de referencia del laboratorio. [sexo] aplica los umbrales
+/// que dependen de él (ARQ-21: HDL < 40 H / < 50 M); sin sexo se
+/// declara el rango en vez de asumir hombre. Los valores bajos
+/// también se valoran (antes glucosa/HbA1c bajas eran «normal») y el
+/// mensaje dice la dirección real (antes un LDL bajo era «por
+/// encima del rango»).
 (Nivel, String, String?, Set<AjusteDietetico>) evaluarValor(
   Analito a,
   double v,
   double? min,
-  double? max,
-) {
+  double? max, {
+  Sexo? sexo,
+}) {
   final lab = _porRango(v, min, max);
   final u = a.unidad;
   final txt = '${_n(v)} $u';
@@ -194,7 +200,24 @@ Nivel? _porRango(double v, double? min, double? max) {
           {AjusteDietetico.limitarAzucares, AjusteDietetico.reforzarFibra},
         );
       }
-      return (Nivel.normal, '$txt: normal (< 100).', _ada, {});
+      if (v < 54) {
+        return (
+          Nivel.alerta,
+          '$txt: hipoglucemia grave (< 54). Requiere atención médica.',
+          _ada,
+          {},
+        );
+      }
+      if (v < 70) {
+        return (
+          Nivel.atencion,
+          '$txt: baja (< 70, hipoglucemia). Coméntalo con tu médico; '
+              'no se limita el azúcar por este valor.',
+          _ada,
+          {},
+        );
+      }
+      return (Nivel.normal, '$txt: normal (70–99).', _ada, {});
     case 'hba1c':
       if (v >= 6.5) {
         return (
@@ -212,7 +235,16 @@ Nivel? _porRango(double v, double? min, double? max) {
           {AjusteDietetico.limitarAzucares, AjusteDietetico.reforzarFibra},
         );
       }
-      return (Nivel.normal, '$txt: normal (< 5,7 %).', _ada, {});
+      if (v < 4.0) {
+        return (
+          Nivel.atencion,
+          '$txt: inusualmente baja (< 4,0 %): puede indicar '
+              'hipoglucemias o error de medición. Coméntalo con tu médico.',
+          _ada,
+          {},
+        );
+      }
+      return (Nivel.normal, '$txt: normal (4,0–5,6 %).', _ada, {});
     case 'trigliceridos':
       if (v >= 500) {
         return (
@@ -233,22 +265,36 @@ Nivel? _porRango(double v, double? min, double? max) {
       return (Nivel.normal, '$txt: normales (< 150).', _atp, {});
     case 'ldl':
       if (lab != null) {
-        return lab == Nivel.normal
-            ? (
-                Nivel.normal,
-                '$txt: dentro del rango del laboratorio.',
-                null,
-                {},
-              )
-            : (
-                Nivel.atencion,
-                '$txt: por encima del rango del laboratorio.',
-                null,
-                {
+        if (lab == Nivel.normal) {
+          return (
+            Nivel.normal,
+            '$txt: dentro del rango del laboratorio.',
+            null,
+            {},
+          );
+        }
+        final bajo = min != null && v < min;
+        return (
+          Nivel.atencion,
+          bajo
+              ? '$txt: por debajo del rango del laboratorio.'
+              : '$txt: por encima del rango del laboratorio.',
+          null,
+          bajo
+              ? {}
+              : {
                   AjusteDietetico.limitarGrasaSaturada,
                   AjusteDietetico.reforzarFibra,
                 },
-              );
+        );
+      }
+      if (v < 50) {
+        return (
+          Nivel.atencion,
+          '$txt: muy bajo (< 50). Coméntalo con tu médico.',
+          _atp,
+          {},
+        );
       }
       if (v >= 160) {
         return (
@@ -269,19 +315,31 @@ Nivel? _porRango(double v, double? min, double? max) {
       return (Nivel.normal, '$txt: < 130.', _atp, {});
     case 'colesterol_total':
       if (lab != null) {
-        return lab == Nivel.normal
-            ? (
-                Nivel.normal,
-                '$txt: dentro del rango del laboratorio.',
-                null,
-                {},
-              )
-            : (
-                Nivel.atencion,
-                '$txt: por encima del rango del laboratorio.',
-                null,
-                {AjusteDietetico.limitarGrasaSaturada},
-              );
+        if (lab == Nivel.normal) {
+          return (
+            Nivel.normal,
+            '$txt: dentro del rango del laboratorio.',
+            null,
+            {},
+          );
+        }
+        final bajo = min != null && v < min;
+        return (
+          Nivel.atencion,
+          bajo
+              ? '$txt: por debajo del rango del laboratorio.'
+              : '$txt: por encima del rango del laboratorio.',
+          null,
+          bajo ? {} : {AjusteDietetico.limitarGrasaSaturada},
+        );
+      }
+      if (v < 120) {
+        return (
+          Nivel.atencion,
+          '$txt: bajo (< 120). Coméntalo con tu médico.',
+          _atp,
+          {},
+        );
       }
       if (v >= 240) {
         return (
@@ -301,14 +359,29 @@ Nivel? _porRango(double v, double? min, double? max) {
       }
       return (Nivel.normal, '$txt: deseable (< 200).', _atp, {});
     case 'hdl':
-      if (v < 40)
+      // ARQ-21: umbral ATP III < 40 en hombres y < 50 en mujeres.
+      final umbral = sexo == Sexo.mujer ? 50 : 40;
+      if (v < umbral) {
         return (
           Nivel.atencion,
-          '$txt: bajo (< 40).',
+          sexo == null && v >= 40
+              ? '$txt: bajo si eres mujer (umbral 50); en hombres el '
+                  'umbral es 40. Indica tu sexo en PERFIL.'
+              : '$txt: bajo (< $umbral).',
           _atp,
           {AjusteDietetico.omega3},
         );
-      return (Nivel.normal, '$txt: ≥ 40.', _atp, {});
+      }
+      if (sexo == null && v < 50) {
+        return (
+          Nivel.atencion,
+          '$txt: bajo si eres mujer (umbral 50); en hombres el '
+              'umbral es 40. Indica tu sexo en PERFIL.',
+          _atp,
+          {AjusteDietetico.omega3},
+        );
+      }
+      return (Nivel.normal, '$txt: ≥ $umbral.', _atp, {});
     case 'ferritina':
       if (v < 15) {
         return (
@@ -380,6 +453,14 @@ Nivel? _porRango(double v, double? min, double? max) {
           {AjusteDietetico.limitarPurinas},
         );
       }
+      if (v < 2) {
+        return (
+          Nivel.atencion,
+          '$txt: bajo (< 2). Coméntalo con tu médico.',
+          _urato,
+          {},
+        );
+      }
       return (Nivel.normal, '$txt: ≤ 6,8.', _urato, {});
     case 'filtrado_glomerular':
       if (v < 60) {
@@ -388,6 +469,16 @@ Nivel? _porRango(double v, double? min, double? max) {
           '${_n(v)} mL/min/1,73 m²: filtrado < 60 (categoría G3 o inferior).',
           _kdigo,
           {AjusteDietetico.proteinaRenal, AjusteDietetico.limitarSodio},
+        );
+      }
+      if (v > 120) {
+        return (
+          Nivel.atencion,
+          '${_n(v)} mL/min/1,73 m²: muy alto (> 120): posible '
+              'hiperfiltración o error de estimación. Coméntalo con '
+              'tu médico.',
+          _kdigo,
+          {},
         );
       }
       return (Nivel.normal, '${_n(v)} mL/min/1,73 m²: ≥ 60.', _kdigo, {});
@@ -458,10 +549,18 @@ const _diagnosticos = <String, (Set<AjusteDietetico>, Alergeno?)>{
 };
 
 /// Último resultado de cada analito, valorado por el motor.
+/// [sexo] aplica umbrales dependientes del sexo (ARQ-21). Los
+/// documentos excluidos por el usuario no cuentan (ARQ-20) y una
+/// negación posterior revoca el diagnóstico/alérgeno/medicación
+/// anterior (ARQ-20): «sin alergia a frutos secos» en un informe
+/// nuevo retira la exclusión antigua en vez de convivir con ella.
 PerfilClinico evaluarClinica(
   List<DocumentoClinico> docs, {
   bool paraDieta = false,
+  Sexo? sexo,
+  DateTime? ahora,
 }) {
+  final hoy = ahora ?? DateTime.now();
   final ordenados = [...docs]
     ..sort((a, b) => (a.fecha ?? a.subido).compareTo(b.fecha ?? b.subido));
   final ultimos = <String, ResultadoEvaluado>{};
@@ -469,7 +568,9 @@ PerfilClinico evaluarClinica(
   final diagnosticos = <String>[];
   final medicaciones = <String>[];
   final recomendaciones = <String>[];
-  final alergenos = <Alergeno>{};
+  final alergenosDirectos = <Alergeno>{};
+  final fechaDiagnostico = <String, DateTime>{};
+  final fechaAlergeno = <Alergeno, DateTime>{};
   final sinIdentificar = <Hallazgo>[];
 
   void anadir(Set<AjusteDietetico> s, String motivo) {
@@ -481,10 +582,45 @@ PerfilClinico evaluarClinica(
 
   for (final d in ordenados) {
     if (d.estado != EstadoAnalisis.analizado) continue;
+    // ARQ-20: documento excluido por el usuario: no cuenta ni bloquea.
+    if (d.excluidoPorUsuario) continue;
+    final fechaDoc = d.fecha ?? d.subido;
     for (final h in d.hallazgos) {
       if (h.descartado) continue;
-      if (h.negado || hallazgoNegado(h.texto)) continue;
       if (paraDieta && !hallazgoUsableEnDieta(h)) continue;
+      if (h.negado || hallazgoNegado(h.texto)) {
+        // ARQ-20: revocación. La negación posterior retira lo
+        // anterior del mismo tipo; no se limita a ignorarse.
+        switch (h.tipo) {
+          case TipoHallazgo.diagnostico:
+            final n = normalizarTexto(h.texto);
+            final claves = [
+              for (final e in _diagnosticos.entries)
+                if (n.contains(normalizarTexto(e.key))) e.key,
+            ];
+            diagnosticos.removeWhere((previo) {
+              final np = normalizarTexto(previo);
+              final revocado =
+                  np == n || claves.any((k) => np.contains(normalizarTexto(k)));
+              if (revocado) fechaDiagnostico.remove(previo);
+              return revocado;
+            });
+          case TipoHallazgo.alergia || TipoHallazgo.intolerancia:
+            final al = h.alergeno;
+            if (al != null) {
+              alergenosDirectos.remove(al);
+              fechaAlergeno.remove(al);
+            }
+          case TipoHallazgo.medicacion:
+            final n = normalizarTexto(h.texto);
+            medicaciones.removeWhere(
+              (m) => normalizarTexto(m) == n,
+            );
+          case TipoHallazgo.resultado || TipoHallazgo.recomendacion:
+            break;
+        }
+        continue;
+      }
       switch (h.tipo) {
         case TipoHallazgo.resultado:
           final a = identificarAnalito(h.analito ?? h.texto);
@@ -507,6 +643,7 @@ PerfilClinico evaluarClinica(
             conv,
             r(h.refMin),
             r(h.refMax),
+            sexo: sexo,
           );
           ultimos[a.clave] = ResultadoEvaluado(
             analito: a,
@@ -524,19 +661,23 @@ PerfilClinico evaluarClinica(
           anadir(aj, '${a.nombre}: $msj');
         case TipoHallazgo.diagnostico:
           if (!diagnosticos.contains(h.texto)) diagnosticos.add(h.texto);
+          fechaDiagnostico[h.texto] = fechaDoc;
           final n = normalizarTexto(h.texto);
           for (final e in _diagnosticos.entries) {
             if (n.contains(normalizarTexto(e.key))) {
               anadir(e.value.$1, 'Diagnóstico: ${h.texto}');
               final al = e.value.$2;
-              if (al != null) alergenos.add(al);
+              if (al != null) fechaAlergeno[al] = fechaDoc;
             }
           }
         case TipoHallazgo.medicacion:
           if (!medicaciones.contains(h.texto)) medicaciones.add(h.texto);
         case TipoHallazgo.alergia || TipoHallazgo.intolerancia:
           final detectado = h.alergeno;
-          if (detectado != null) alergenos.add(detectado);
+          if (detectado != null) {
+            alergenosDirectos.add(detectado);
+            fechaAlergeno[detectado] = fechaDoc;
+          }
         case TipoHallazgo.recomendacion:
           if (!recomendaciones.contains(h.texto)) recomendaciones.add(h.texto);
       }
@@ -550,14 +691,44 @@ PerfilClinico evaluarClinica(
       r.valor,
       r.refMin,
       r.refMax,
+      sexo: sexo,
     );
     anadir(aj, '${r.analito.nombre}: $msj');
   }
+  // Alérgenos vigentes: directos no revocados + derivados de los
+  // diagnósticos que siguen vigentes (ARQ-20).
+  final alergenos = {...alergenosDirectos};
   for (final d in diagnosticos) {
     final n = normalizarTexto(d);
     for (final e in _diagnosticos.entries) {
-      if (n.contains(normalizarTexto(e.key)))
+      if (n.contains(normalizarTexto(e.key))) {
         anadir(e.value.$1, 'Diagnóstico: $d');
+        final al = e.value.$2;
+        if (al != null) alergenos.add(al);
+      }
+    }
+    // Vigencia (ARQ-20): un diagnóstico de hace más de 5 años sin
+    // reconfirmar se mantiene (no caduca solo: sería peligroso
+    // retirar una exclusión por antigüedad), pero se declara para
+    // que el usuario lo reconfirme o lo revoque con un informe nuevo.
+    final f = fechaDiagnostico[d];
+    if (f != null && hoy.difference(f).inDays > 5 * 365) {
+      recomendaciones.add(
+        'Diagnóstico «$d» registrado hace '
+        '${hoy.difference(f).inDays ~/ 365} años sin reconfirmar: '
+        'sigue aplicado; si ya no es válido, adjunta un informe '
+        'reciente que lo niegue o descarta el dato.',
+      );
+    }
+  }
+  for (final al in alergenos) {
+    final f = fechaAlergeno[al];
+    if (f != null && hoy.difference(f).inDays > 5 * 365) {
+      recomendaciones.add(
+        'Alergia/intolerancia a ${al.etiqueta} registrada hace '
+        '${hoy.difference(f).inDays ~/ 365} años: sigue excluida; '
+        'reconfírmala con tu médico si pudo cambiar.',
+      );
     }
   }
   final resultados = ultimos.values.toList()

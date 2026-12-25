@@ -44,9 +44,11 @@ class ContenidoPlan {
   final String titulo;
   final String nombreArchivo;
 
+  /// ARQ-24: el modo real del plan (antes siempre «autónomo»).
   String get subtitulo =>
       'Versión ${plan.version} · generado el ${plan.creado.day.toString().padLeft(2, '0')}/'
-      '${plan.creado.month.toString().padLeft(2, '0')}/${plan.creado.year} · modo autónomo';
+      '${plan.creado.month.toString().padLeft(2, '0')}/${plan.creado.year} · '
+      'modo ${plan.modo == 'autonomo' ? 'autónomo' : 'inteligente'}';
 
   List<(String, String)> get objetivos {
     final p = plan;
@@ -108,9 +110,13 @@ class ContenidoPlan {
 
   String get rotacion {
     final n = plan.comidas.isEmpty ? 1 : plan.comidas.first.alternativas.length;
-    return 'Cada día se come una opción de cada comida, rotando: día 1 = opción 1, '
-        'día 2 = opción 2... hasta la opción $n, y vuelta a empezar. La lista de '
-        'la compra sigue la misma rotación.';
+    // ARQ-24: rotación por fecha absoluta, igual que vista y compra;
+    // se dice la opción de hoy para poder seguirla desde el PDF.
+    final hoy = DateTime.now();
+    final opcionHoy = PlanMensual.opcionEnFecha(hoy, n) + 1;
+    return 'Cada día se come una opción de cada comida, rotando por '
+        'fecha (opción 1 a $n y vuelta a empezar). Hoy toca la opción '
+        '$opcionHoy. La lista de la compra sigue la misma rotación.';
   }
 
   List<String> get avisos => [
@@ -129,7 +135,8 @@ class ContenidoPlan {
 
   String get pie =>
       'Datos nutricionales: ${plan.fuenteDatos}. Plan orientativo generado por el '
-      'motor autónomo de NUTRIAPP; no sustituye la valoración de un profesional '
+      'motor de NUTRIAPP (modo ${plan.modo == 'autonomo' ? 'autónomo' : 'inteligente'}); '
+      'no sustituye la valoración de un profesional '
       'sanitario. Revisa siempre la etiqueta de cada producto: el plan no garantiza '
       'la ausencia de trazas de alérgenos.';
 }

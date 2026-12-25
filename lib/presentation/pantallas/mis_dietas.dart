@@ -16,10 +16,14 @@ class PantallaMisDietas extends StatefulWidget {
     super.key,
     required this.servicio,
     required this.informes,
+    this.visible = true,
   });
 
   final ServicioDietas servicio;
   final ServicioInformes informes;
+
+  /// ARQ-35: con estado conservado, al volver a verse recarga datos.
+  final bool visible;
 
   @override
   State<PantallaMisDietas> createState() => _PantallaMisDietasState();
@@ -28,7 +32,17 @@ class PantallaMisDietas extends StatefulWidget {
 class _PantallaMisDietasState extends State<PantallaMisDietas> {
   late Future<List<PlanMensual>> _archivo = widget.servicio.archivo();
 
-  void _reintentar() => setState(() => _archivo = widget.servicio.archivo());
+  void _reintentar() {
+    setState(() {
+      _archivo = widget.servicio.archivo();
+    });
+  }
+
+  @override
+  void didUpdateWidget(PantallaMisDietas old) {
+    super.didUpdateWidget(old);
+    if (widget.visible && !old.visible) _reintentar();
+  }
 
   @override
   Widget build(BuildContext context) {
