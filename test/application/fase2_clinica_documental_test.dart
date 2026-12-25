@@ -38,8 +38,6 @@ Uint8List _zip(Map<String, List<int>> partes) {
 }
 
 void main() {
-  test('diagnostico temporal', () {});
-  return;
   group('IA-32 extractor PDF por árbol de páginas', () {
     test('orden Kids manda; streams no referenciados no se asignan', () {
       final pdf = _pdfObjetos({

@@ -165,6 +165,7 @@ const _claves = [
   'cultivo',
   'antibiograma',
   'microbiolog',
+  'microbiota',
   'genetic',
   'variante',
   'mutacion',
