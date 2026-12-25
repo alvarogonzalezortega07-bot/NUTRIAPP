@@ -60,11 +60,13 @@ ResultadoCambioIa aplicarCambioIa(CambioIaTipado c) {
     );
   }
   final n = double.tryParse(c.valorPropuesto.replaceAll(',', '.'));
-  if (n == null || n.isNaN) {
+  // ARQ-08: «NaN»/«Infinity»/«-Infinity» parsean como double: fuera.
+  if (n == null || !n.isFinite) {
     return const ResultadoCambioIa.error('El valor propuesto no es numérico.');
   }
   final lim = _limites[c.campo];
-  if (lim != null && (n < lim.$1 || n > lim.$2)) {
+  if (lim != null &&
+      (!lim.$1.isFinite || !lim.$2.isFinite || n < lim.$1 || n > lim.$2)) {
     return ResultadoCambioIa.error('Valor fuera de límites para ${c.campo}.');
   }
   return ResultadoCambioIa.ok(n);
@@ -78,7 +80,11 @@ class SerieGrafico {
 
 /// Serie de peso: la misma fuente para la tabla y el gráfico.
 SerieGrafico seriePeso(List<Medicion> mediciones) {
-  final m = List.of(mediciones)..sort((a, b) => a.fecha.compareTo(b.fecha));
+  // ARQ-08: puntos no finitos fuera de la serie (tabla y gráfico).
+  final m = [
+    for (final x in mediciones)
+      if (x.pesoKg.isFinite) x,
+  ]..sort((a, b) => a.fecha.compareTo(b.fecha));
   return SerieGrafico(
     etiqueta: 'peso_kg',
     puntos: [for (final x in m) (x.fecha, x.pesoKg)],
@@ -111,6 +117,7 @@ bool graficoCoincideConTabla(
 }
 
 bool imcCoincideConMedicion(Medicion m, {double? alturaCm}) {
+  if (!m.pesoKg.isFinite) return false;
   final e = evaluarImc(pesoKg: m.pesoKg, alturaCm: m.alturaCm ?? alturaCm);
   final r = e.resultado;
   if (r == null) return m.alturaCm == null && alturaCm == null;

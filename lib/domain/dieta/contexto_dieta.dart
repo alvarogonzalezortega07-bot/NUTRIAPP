@@ -2,12 +2,15 @@
 /// Dart puro: procedencia de cada dato, sin Flutter ni IA.
 library;
 
+import 'dart:convert';
+
 import '../alimentos/alimento.dart';
 import '../clinico/documento_clinico.dart';
 import '../clinico/evaluacion_clinica.dart';
 import '../clinico/revision_hallazgos.dart';
 import '../evolucion/medicion.dart';
 import '../perfil/perfil.dart';
+import 'sha256.dart';
 
 const versionContextoDieta = 1;
 
@@ -60,7 +63,47 @@ class ContextoDieta {
       ];
 }
 
-/// Huella estable del contexto (perfil + informes usables + última medición).
+/// Serialización canónica (ARQ-19): claves de mapa ordenadas, textos
+/// con escape JSON y números con su valor completo. Los conjuntos se
+/// ordenan antes de llegar aquí; las listas conservan su orden (es
+/// parte del dato). Un número no finito se marca de forma explícita y
+/// distinta (NaN != Infinity) en vez de contaminar la huella.
+String _canonico(Object? valor) {
+  if (valor == null) return 'null';
+  if (valor is bool) return valor ? 'true' : 'false';
+  if (valor is int) return '$valor';
+  if (valor is double) {
+    if (valor.isNaN) return '"#NaN"';
+    if (valor == double.infinity) return '"#Infinity"';
+    if (valor == double.negativeInfinity) return '"#-Infinity"';
+    // -0.0 y 0.0 son el mismo dato clínico.
+    return '${valor == 0 ? 0.0 : valor}';
+  }
+  if (valor is String) return jsonEncode(valor);
+  if (valor is List) return '[${valor.map(_canonico).join(',')}]';
+  if (valor is Map) {
+    final claves = [for (final k in valor.keys) '$k']..sort();
+    final entradas = claves.map(
+      (k) => '${jsonEncode(k)}:${_canonico(valor[k])}',
+    );
+    return '{${entradas.join(',')}}';
+  }
+  return jsonEncode('$valor');
+}
+
+List<String> _ordenados(Iterable<String> valores) =>
+    List<String>.of(valores)..sort();
+
+/// Huella estable del contexto (ARQ-19): SHA-256 de la serialización
+/// canónica ordenada con los valores completos (perfil, perfil clínico
+/// entero, evolución, TODAS las mediciones con todos sus campos y los
+/// documentos analizados con sus hallazgos). Antes era
+/// `String.hashCode` (inestable entre ejecuciones/versiones), con el
+/// orden de los conjuntos sin fijar y solo el número de mediciones:
+/// cambiar un valor sin cambiar el recuento no marcaba la dieta como
+/// desactualizada. Compatibilidad: la huella nueva difiere de la
+/// antigua, así que un plan guardado se marcará desactualizado una
+/// sola vez tras actualizar; es el comportamiento buscado.
 String huellaContextoDieta({
   required PerfilNutricional perfil,
   required PerfilClinico clinico,
@@ -68,27 +111,70 @@ String huellaContextoDieta({
   List<Medicion> mediciones = const [],
   List<DocumentoClinico> documentos = const [],
 }) {
-  final docs = [
+  final medicionesOrdenadas = [
+    for (final m in mediciones) m.aJson(),
+  ]..sort((a, b) => _canonico(a).compareTo(_canonico(b)));
+  final documentosOrdenados = [
     for (final d in documentos)
-      if (d.estado == EstadoAnalisis.analizado) '${d.id}:${d.nombre}',
-  ]..sort();
-  final b = StringBuffer()
-    ..write(perfil.aJson())
-    ..write('|')
-    ..write(clinico.alergenos.map((a) => a.name).toList()..sort())
-    ..write('|')
-    ..write(clinico.diagnosticos.join(';'))
-    ..write('|')
-    ..write(
-      clinico.resultados.map((r) => '${r.analito.clave}:${r.valor}').join(','),
-    )
-    ..write('|')
-    ..write(evolucion?.actual.pesoKg)
-    ..write('|')
-    ..write(mediciones.length)
-    ..write('|')
-    ..write(docs.join(','));
-  return b.toString().hashCode.toRadixString(16);
+      if (d.estado == EstadoAnalisis.analizado)
+        {
+          'id': d.id,
+          'nombre': d.nombre,
+          'tipo': d.tipo.name,
+          'fecha': d.fecha?.toIso8601String(),
+          'paginas': d.paginas,
+          'huella_archivo': d.huellaArchivo,
+          'hallazgos': [
+            for (final h in d.hallazgos) h.aJson(),
+          ]..sort((a, b) => _canonico(a).compareTo(_canonico(b))),
+        },
+  ]..sort((a, b) => _canonico(a).compareTo(_canonico(b)));
+  final resultados = [
+    for (final r in clinico.resultados)
+      {
+        'analito': r.analito.clave,
+        'valor': r.valor,
+        'nivel': r.nivel.name,
+        'documento': r.documento,
+        'documento_id': r.documentoId,
+        'pagina': r.pagina,
+        'fecha': r.fecha?.toIso8601String(),
+        'ref_min': r.refMin,
+        'ref_max': r.refMax,
+        'fuente': r.fuente,
+      },
+  ]..sort((a, b) => _canonico(a).compareTo(_canonico(b)));
+  final canonico = _canonico({
+    'huella_v': 2,
+    'perfil': perfil.aJson(),
+    'clinico': {
+      'alergenos': _ordenados(clinico.alergenos.map((a) => a.name)),
+      'diagnosticos': _ordenados(clinico.diagnosticos),
+      'medicaciones': _ordenados(clinico.medicaciones),
+      'resultados': resultados,
+      'ajustes': {
+        for (final e in clinico.ajustes.entries)
+          e.key.name: _ordenados(e.value),
+      },
+      'recomendaciones': _ordenados(clinico.recomendaciones),
+      'sin_identificar': [
+        for (final h in clinico.sinIdentificar) h.aJson(),
+      ]..sort((a, b) => _canonico(a).compareTo(_canonico(b))),
+    },
+    'evolucion': evolucion == null
+        ? null
+        : {
+            'actual': evolucion.actual.aJson(),
+            'inicial': evolucion.inicial.aJson(),
+            'cambio_kg': evolucion.cambioKg,
+            'cambio_pct': evolucion.cambioPct,
+            'ritmo_kg_semana': evolucion.ritmoKgSemana,
+            'imc': evolucion.imc,
+          },
+    'mediciones': medicionesOrdenadas,
+    'documentos': documentosOrdenados,
+  });
+  return sha256Hex(utf8.encode(canonico));
 }
 
 ContextoDieta construirContextoDieta({

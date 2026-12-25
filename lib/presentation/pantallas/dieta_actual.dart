@@ -620,7 +620,7 @@ class _HojaSustitucion extends StatelessWidget {
   }
 }
 
-/// Qué ha cambiado en la dieta a partir de los informes clínicos.
+/// Ajustes aplicados a la dieta (clínicos, guardarraíles e instrucciones).
 class _TarjetaPersonalizacion extends StatelessWidget {
   const _TarjetaPersonalizacion(this.ajustes);
   final List<String> ajustes;
@@ -641,7 +641,7 @@ class _TarjetaPersonalizacion extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              '🧠 DIETA PERSONALIZADA CON TUS INFORMES CLÍNICOS',
+              '🧠 DIETA PERSONALIZADA: AJUSTES APLICADOS',
               style: TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w900,

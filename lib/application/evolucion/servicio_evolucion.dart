@@ -23,6 +23,16 @@ class ServicioEvolucion {
   final RepositorioMediciones mediciones;
   final RepositorioPerfil perfiles;
 
+  /// ARQ-09: cola FIFO por agregado. Cada operación leer-modificar-guardar
+  /// espera a que termine la anterior; un error no rompe la cola.
+  Future<void> _cola = Future<void>.value();
+
+  Future<T> _serializar<T>(Future<T> Function() operacion) {
+    final resultado = _cola.then((_) => operacion());
+    _cola = resultado.then<void>((_) {}, onError: (Object _) {});
+    return resultado;
+  }
+
   Future<List<Medicion>> listar() async => List.of(await mediciones.listar())
     ..sort((a, b) => b.fecha.compareTo(a.fecha));
 
@@ -35,6 +45,14 @@ class ServicioEvolucion {
   /// Añade varias mediciones con UNA sola escritura cifrada (importaciones de
   /// Health Connect: antes se reescribía el archivo entero por cada pesada).
   Future<void> anadirVarias(
+    List<Medicion> nuevas, {
+    bool actualizarPerfil = true,
+  }) =>
+      _serializar(
+        () => _anadirVarias(nuevas, actualizarPerfil: actualizarPerfil),
+      );
+
+  Future<void> _anadirVarias(
     List<Medicion> nuevas, {
     bool actualizarPerfil = true,
   }) async {
@@ -62,6 +80,19 @@ class ServicioEvolucion {
     required double pesoKg,
     double? alturaCm,
     required DateTime fecha,
+  }) =>
+      _serializar(
+        () => _registrarDesdePerfil(
+          pesoKg: pesoKg,
+          alturaCm: alturaCm,
+          fecha: fecha,
+        ),
+      );
+
+  Future<void> _registrarDesdePerfil({
+    required double pesoKg,
+    double? alturaCm,
+    required DateTime fecha,
   }) async {
     final lista = await mediciones.listar();
     final ultima = lista.isEmpty
@@ -84,7 +115,9 @@ class ServicioEvolucion {
   /// Borra una medición. Si era la más reciente y el perfil tenía su peso,
   /// el perfil vuelve al peso de la medición anterior (el IMC sigue al
   /// historial real, nunca a una pesada borrada).
-  Future<void> borrar(String id) async {
+  Future<void> borrar(String id) => _serializar(() => _borrar(id));
+
+  Future<void> _borrar(String id) async {
     final lista = await mediciones.listar();
     final restantes = [
       for (final x in lista)

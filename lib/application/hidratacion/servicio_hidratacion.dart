@@ -35,6 +35,16 @@ class ServicioHidratacion {
   final RepositorioPerfil perfiles;
   final DateTime Function() reloj;
 
+  /// ARQ-09: cola FIFO por agregado. Cada operación leer-modificar-guardar
+  /// espera a que termine la anterior; un error no rompe la cola.
+  Future<void> _cola = Future<void>.value();
+
+  Future<T> _serializar<T>(Future<T> Function() operacion) {
+    final resultado = _cola.then((_) => operacion());
+    _cola = resultado.then<void>((_) {}, onError: (Object _) {});
+    return resultado;
+  }
+
   Future<EstadoHidratacion> hoy() async {
     final d = (await repositorio.cargar())[claveDia(reloj())] ??
         const DiaHidratacion();
@@ -50,6 +60,11 @@ class ServicioHidratacion {
   }
 
   Future<EstadoHidratacion> _cambiar(
+    DiaHidratacion Function(DiaHidratacion) f,
+  ) =>
+      _serializar(() => _cambiarSerializado(f));
+
+  Future<EstadoHidratacion> _cambiarSerializado(
     DiaHidratacion Function(DiaHidratacion) f,
   ) async {
     final todos = await repositorio.cargar();

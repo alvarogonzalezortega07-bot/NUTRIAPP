@@ -243,8 +243,12 @@ class _PantallaPerfilState extends State<PantallaPerfil>
     super.dispose();
   }
 
-  double? _num(TextEditingController c) =>
-      double.tryParse(c.text.trim().replaceAll(',', '.'));
+  // ARQ-08: «NaN»/«Infinity» parsean como double en Dart; se rechazan
+  // como texto inválido (null) para que nunca lleguen al perfil/motor.
+  double? _num(TextEditingController c) {
+    final n = double.tryParse(c.text.trim().replaceAll(',', '.'));
+    return (n != null && n.isFinite) ? n : null;
+  }
 
   void _modificar(PerfilNutricional nuevo) {
     setState(() {

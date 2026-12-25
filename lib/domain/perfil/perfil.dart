@@ -58,13 +58,31 @@ class InstruccionPersonal {
         'permanente': permanente,
       };
 
-  static InstruccionPersonal deJson(Map<String, Object?> j) =>
-      InstruccionPersonal(
-        id: j['id']! as String,
-        texto: j['texto']! as String,
-        tipo: TipoInstruccion.values.byName(j['tipo']! as String),
-        permanente: j['permanente']! as bool,
-      );
+  static InstruccionPersonal deJson(Map<String, Object?> j) {
+    final i = intentarDeJson(j);
+    if (i == null) {
+      throw const FormatException('Instrucción personal sin id o texto.');
+    }
+    return i;
+  }
+
+  /// Lector tolerante (ARQ-27): registro malformado -> null (cuarentena
+  /// de ese registro, no del perfil entero). Un `tipo` desconocido (de
+  /// una versión futura) cae a [TipoInstruccion.restriccionClinica], el
+  /// fallback más protector: nunca se degrada a gusto.
+  static InstruccionPersonal? intentarDeJson(Object? valor) {
+    if (valor is! Map) return null;
+    final j = valor.cast<String, Object?>();
+    final id = j['id'], texto = j['texto'];
+    if (id is! String || texto is! String) return null;
+    return InstruccionPersonal(
+      id: id,
+      texto: texto,
+      tipo: enumPorNombre(TipoInstruccion.values, j['tipo']) ??
+          TipoInstruccion.restriccionClinica,
+      permanente: j['permanente'] == true,
+    );
+  }
 }
 
 /// Todos los campos son opcionales: no se exigen todos para un plan básico.
@@ -85,6 +103,7 @@ class PerfilNutricional {
     this.instrucciones = const [],
     this.alergias = const {},
     this.intolerancias = const {},
+    this.alergenosDesconocidos = const {},
   });
 
   static const versionEsquema = 2;
@@ -109,6 +128,14 @@ class PerfilNutricional {
   /// Intolerancias diagnosticadas: también se excluyen del plan.
   final Set<Alergeno> intolerancias;
 
+  /// Nombres de alérgenos de una versión futura que esta no conoce
+  /// (ARQ-27, cuarentena): se conservan y se reemiten en `alergias` al
+  /// serializar para no perder la exclusión en silencio; una versión
+  /// que los conozca los recuperará. Mientras no estén vacíos, el
+  /// generador no puede garantizar la exclusión: debe bloquear/avisar
+  /// (pendiente de conectar en el generador, fuera de este bloque).
+  final Set<String> alergenosDesconocidos;
+
   /// Todo lo que el generador debe excluir.
   Set<Alergeno> get alergenosExcluidos => {...alergias, ...intolerancias};
 
@@ -116,6 +143,10 @@ class PerfilNutricional {
   DatosCorporales? get datosCorporales {
     final e = edad, s = sexo, a = alturaCm, p = pesoKg;
     if (e == null || s == null || a == null || p == null) return null;
+    // ARQ-08: un NaN/Infinity en memoria tampoco llega al motor.
+    if (!a.isFinite || !p.isFinite) return null;
+    final mlg = masaLibreGrasaKg;
+    if (mlg != null && !mlg.isFinite) return null;
     return DatosCorporales(
       pesoKg: p,
       alturaCm: a,
@@ -141,6 +172,7 @@ class PerfilNutricional {
     List<InstruccionPersonal>? instrucciones,
     Set<Alergeno>? alergias,
     Set<Alergeno>? intolerancias,
+    Set<String>? alergenosDesconocidos,
   }) {
     return PerfilNutricional(
       edad: edad != null ? edad() : this.edad,
@@ -161,10 +193,16 @@ class PerfilNutricional {
       instrucciones: instrucciones ?? this.instrucciones,
       alergias: alergias ?? this.alergias,
       intolerancias: intolerancias ?? this.intolerancias,
+      alergenosDesconocidos:
+          alergenosDesconocidos ?? this.alergenosDesconocidos,
     );
   }
 
+  /// Esquema 2 (ARQ-27). Se emite `esquema` y, por compatibilidad con
+  /// lectores anteriores, también `version` con el mismo valor. Las
+  /// listas de conjuntos van ordenadas (serialización canónica).
   Map<String, Object?> aJson() => {
+        'esquema': versionEsquema,
         'version': versionEsquema,
         'edad': edad,
         'sexo': sexo?.name,
@@ -179,43 +217,66 @@ class PerfilNutricional {
         'turnosRotatorios': turnosRotatorios,
         'interesAyuno': interesAyuno,
         'instrucciones': [for (final i in instrucciones) i.aJson()],
-        'alergias': [for (final a in alergias) a.name],
-        'intolerancias': [for (final a in intolerancias) a.name],
+        'alergias': [
+          for (final a in alergias) a.name,
+          ...alergenosDesconocidos,
+        ]..sort(),
+        'intolerancias': [for (final a in intolerancias) a.name]..sort(),
       };
 
+  /// Lector tolerante y migraciones (ARQ-08/ARQ-27):
+  /// - v1 (sin `esquema`/`version`, campos nuevos ausentes) -> v2 con
+  ///   valores por defecto; al re-serializar ya sale con `esquema: 2`.
+  /// - Esquema futuro (>2): se lee lo conocido; enums desconocidos caen
+  ///   a fallback seguro (sexo/objetivo/entrenamiento -> null, actividad
+  ///   -> moderado) y los alérgenos desconocidos van a cuarentena
+  ///   ([alergenosDesconocidos]), sin tumbar el perfil.
+  /// - Números no finitos (NaN/Infinity, también como texto) se sanean
+  ///   a null/default: nunca contaminan el motor ni la huella.
   static PerfilNutricional deJson(Map<String, Object?> j) {
-    final sexo = j['sexo'] as String?;
-    final objetivo = j['objetivo'] as String?;
-    final lista = (j['instrucciones'] as List<Object?>?) ?? const [];
-    Set<Alergeno> conjunto(String clave) => {
-          for (final a in (j[clave] as List<Object?>?) ?? const [])
-            Alergeno.values.byName(a! as String),
-        };
+    final desconocidos = <String>{};
+    Set<Alergeno> conjunto(String clave) {
+      final salida = <Alergeno>{};
+      final lista = j[clave];
+      if (lista is List) {
+        for (final a in lista) {
+          final conocido = enumPorNombre(Alergeno.values, a);
+          if (conocido != null) {
+            salida.add(conocido);
+          } else if (a is String && a.isNotEmpty) {
+            desconocidos.add(a);
+          }
+        }
+      }
+      return salida;
+    }
+
+    final alergias = conjunto('alergias');
+    final intolerancias = conjunto('intolerancias');
+    final listaInstrucciones = j['instrucciones'];
     return PerfilNutricional(
-      edad: (j['edad'] as num?)?.toInt(),
-      sexo: sexo == null ? null : Sexo.values.byName(sexo),
-      alturaCm: (j['alturaCm'] as num?)?.toDouble(),
-      pesoKg: (j['pesoKg'] as num?)?.toDouble(),
-      masaLibreGrasaKg: (j['masaLibreGrasaKg'] as num?)?.toDouble(),
-      actividad: NivelActividad.values.byName(
-        (j['actividad'] as String?) ?? NivelActividad.moderado.name,
-      ),
-      objetivo: objetivo == null ? null : Objetivo.values.byName(objetivo),
-      numeroComidas: (j['numeroComidas'] as num?)?.toInt() ?? 4,
-      sesionesSemana: (j['sesionesSemana'] as num?)?.toInt() ?? 3,
-      tipoEntrenamiento: TipoEntrenamiento.values
-          .where((t) => t.name == j['tipoEntrenamiento'])
-          .firstOrNull,
-      turnosRotatorios: (j['turnosRotatorios'] as bool?) ?? false,
-      interesAyuno: (j['interesAyuno'] as bool?) ?? false,
+      edad: enteroFinito(j['edad']),
+      sexo: enumPorNombre(Sexo.values, j['sexo']),
+      alturaCm: numeroFinito(j['alturaCm']),
+      pesoKg: numeroFinito(j['pesoKg']),
+      masaLibreGrasaKg: numeroFinito(j['masaLibreGrasaKg']),
+      actividad: enumPorNombre(NivelActividad.values, j['actividad']) ??
+          NivelActividad.moderado,
+      objetivo: enumPorNombre(Objetivo.values, j['objetivo']),
+      numeroComidas: enteroFinito(j['numeroComidas']) ?? 4,
+      sesionesSemana: enteroFinito(j['sesionesSemana']) ?? 3,
+      tipoEntrenamiento:
+          enumPorNombre(TipoEntrenamiento.values, j['tipoEntrenamiento']),
+      turnosRotatorios: j['turnosRotatorios'] == true,
+      interesAyuno: j['interesAyuno'] == true,
       instrucciones: [
-        for (final i in lista)
-          InstruccionPersonal.deJson(
-            (i! as Map<Object?, Object?>).cast<String, Object?>(),
-          ),
+        if (listaInstrucciones is List)
+          for (final i in listaInstrucciones)
+            if (InstruccionPersonal.intentarDeJson(i) case final ins?) ins,
       ],
-      alergias: conjunto('alergias'),
-      intolerancias: conjunto('intolerancias'),
+      alergias: alergias,
+      intolerancias: intolerancias,
+      alergenosDesconocidos: desconocidos,
     );
   }
 }

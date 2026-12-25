@@ -19,6 +19,10 @@ class Medicion {
     this.alturaCm,
   });
 
+  /// Esquema de serialización (ARQ-27): v1 = sin campo `esquema`;
+  /// v2 = con `esquema: 2`. El lector acepta ambas.
+  static const versionEsquema = 2;
+
   final DateTime fecha;
   final double pesoKg;
   final double? cinturaCm;
@@ -40,20 +44,21 @@ class Medicion {
   final double? alturaCm;
 
   /// Copia con la altura usada (si aún no la tiene).
-  Medicion conAltura(double? altura) => (alturaCm != null || altura == null)
-      ? this
-      : Medicion(
-          fecha: fecha,
-          pesoKg: pesoKg,
-          cinturaCm: cinturaCm,
-          caderaCm: caderaCm,
-          grasaPct: grasaPct,
-          masaMuscularKg: masaMuscularKg,
-          grasaVisceral: grasaVisceral,
-          nota: nota,
-          origen: origen,
-          alturaCm: altura,
-        );
+  Medicion conAltura(double? altura) =>
+      (alturaCm != null || altura == null || !altura.isFinite)
+          ? this
+          : Medicion(
+              fecha: fecha,
+              pesoKg: pesoKg,
+              cinturaCm: cinturaCm,
+              caderaCm: caderaCm,
+              grasaPct: grasaPct,
+              masaMuscularKg: masaMuscularKg,
+              grasaVisceral: grasaVisceral,
+              nota: nota,
+              origen: origen,
+              alturaCm: altura,
+            );
 
   /// IMC de esta medición con su altura (o [alturaActualCm] si no la tiene).
   EvaluacionImc imc({double? alturaActualCm}) => evaluarImc(
@@ -66,6 +71,7 @@ class Medicion {
   String get id => fecha.toIso8601String();
 
   Map<String, Object?> aJson() => {
+        'esquema': versionEsquema,
         'fecha': fecha.toIso8601String(),
         'peso_kg': pesoKg,
         'cintura_cm': cinturaCm,
@@ -78,18 +84,43 @@ class Medicion {
         if (alturaCm != null) 'altura_cm': alturaCm,
       };
 
-  static Medicion deJson(Map<String, Object?> j) => Medicion(
-        fecha: DateTime.parse(j['fecha']! as String),
-        pesoKg: (j['peso_kg']! as num).toDouble(),
-        cinturaCm: (j['cintura_cm'] as num?)?.toDouble(),
-        caderaCm: (j['cadera_cm'] as num?)?.toDouble(),
-        grasaPct: (j['grasa_pct'] as num?)?.toDouble(),
-        masaMuscularKg: (j['masa_muscular_kg'] as num?)?.toDouble(),
-        grasaVisceral: (j['grasa_visceral'] as num?)?.toInt(),
-        nota: j['nota'] as String?,
-        origen: (j['origen'] as String?) ?? 'manual',
-        alturaCm: (j['altura_cm'] as num?)?.toDouble(),
+  /// Lector estricto: registro corrupto -> [FormatException] (antes un
+  /// TypeError/NaN silencioso). Para listas, usar [deJsonTolerante] y
+  /// poner en cuarentena solo el registro dañado (ARQ-27).
+  static Medicion deJson(Map<String, Object?> j) {
+    final m = deJsonTolerante(j);
+    if (m == null) {
+      throw const FormatException(
+        'Medición sin fecha válida o peso finito.',
       );
+    }
+    return m;
+  }
+
+  /// Lector tolerante v1/v2/futuro (ARQ-08/ARQ-27): sin fecha válida o
+  /// sin peso finito no hay medición (null, cuarentena); los campos
+  /// opcionales no finitos se sanean a null sin contaminar el resto.
+  static Medicion? deJsonTolerante(Object? valor) {
+    if (valor is! Map) return null;
+    final j = valor.cast<String, Object?>();
+    final fechaTexto = j['fecha'];
+    final fecha = fechaTexto is String ? DateTime.tryParse(fechaTexto) : null;
+    final peso = numeroFinito(j['peso_kg']);
+    if (fecha == null || peso == null) return null;
+    final nota = j['nota'], origen = j['origen'];
+    return Medicion(
+      fecha: fecha,
+      pesoKg: peso,
+      cinturaCm: numeroFinito(j['cintura_cm']),
+      caderaCm: numeroFinito(j['cadera_cm']),
+      grasaPct: numeroFinito(j['grasa_pct']),
+      masaMuscularKg: numeroFinito(j['masa_muscular_kg']),
+      grasaVisceral: enteroFinito(j['grasa_visceral']),
+      nota: nota is String ? nota : null,
+      origen: origen is String ? origen : 'manual',
+      alturaCm: numeroFinito(j['altura_cm']),
+    );
+  }
 
   /// Validación de rangos plausibles (evita errores de tecleo).
   static List<String> validar({
@@ -101,22 +132,27 @@ class Medicion {
     int? visceral,
   }) {
     final e = <String>[];
-    if (musculo != null && peso != null && (musculo < 10 || musculo >= peso)) {
+    // ARQ-08: NaN/Infinity fuera (las comparaciones con NaN son falsas).
+    bool fuera(double? v, double min, double max) =>
+        v != null && (!v.isFinite || v < min || v > max);
+    if (musculo != null &&
+        peso != null &&
+        (!musculo.isFinite || musculo < 10 || musculo >= peso)) {
       e.add('Masa muscular entre 10 kg y el peso total.');
     }
     if (visceral != null && (visceral < 1 || visceral > 59)) {
       e.add('Grasa visceral entre 1 y 59 (nivel de la báscula).');
     }
-    if (peso == null || peso < 25 || peso > 350) {
+    if (peso == null || fuera(peso, 25, 350)) {
       e.add('Peso entre 25 y 350 kg.');
     }
-    if (cintura != null && (cintura < 40 || cintura > 250)) {
+    if (fuera(cintura, 40, 250)) {
       e.add('Cintura entre 40 y 250 cm.');
     }
-    if (cadera != null && (cadera < 50 || cadera > 250)) {
+    if (fuera(cadera, 50, 250)) {
       e.add('Cadera entre 50 y 250 cm.');
     }
-    if (grasa != null && (grasa < 3 || grasa > 70)) {
+    if (fuera(grasa, 3, 70)) {
       e.add('Grasa corporal entre 3 y 70 %.');
     }
     return e;
@@ -138,7 +174,9 @@ enum Riesgo {
 
 /// Relación cintura/altura (NICE NG246): 0,40–0,49 saludable, 0,50–0,59
 /// aumentado, ≥ 0,60 alto. Útil sobre todo con IMC < 35.
-Riesgo riesgoCinturaAltura(double ica) => ica >= 0.6
+/// Un cociente no finito (NaN/Infinity) nunca se clasifica saludable
+/// por accidente (ARQ-08): se devuelve el nivel más prudente.
+Riesgo riesgoCinturaAltura(double ica) => !ica.isFinite || ica >= 0.6
     ? Riesgo.alto
     : ica >= 0.5
         ? Riesgo.aumentado
@@ -147,7 +185,9 @@ Riesgo riesgoCinturaAltura(double ica) => ica >= 0.6
 /// Relación cintura/cadera (OMS, 2008): riesgo sustancialmente aumentado
 /// con ≥ 0,90 en hombres y ≥ 0,85 en mujeres.
 Riesgo riesgoCinturaCadera(double icc, Sexo sexo) =>
-    icc >= (sexo == Sexo.hombre ? 0.90 : 0.85) ? Riesgo.alto : Riesgo.saludable;
+    !icc.isFinite || icc >= (sexo == Sexo.hombre ? 0.90 : 0.85)
+        ? Riesgo.alto
+        : Riesgo.saludable;
 
 class ResumenEvolucion {
   const ResumenEvolucion({
@@ -181,8 +221,13 @@ class ResumenEvolucion {
   final List<String> avisos;
 
   static ResumenEvolucion? de(List<Medicion> mediciones, {double? alturaCm}) {
-    if (mediciones.isEmpty) return null;
-    final m = List.of(mediciones)..sort((a, b) => a.fecha.compareTo(b.fecha));
+    // ARQ-08: una medición con peso no finito no contamina el resumen.
+    final validas = [
+      for (final x in mediciones)
+        if (x.pesoKg.isFinite) x,
+    ];
+    if (validas.isEmpty) return null;
+    final m = validas..sort((a, b) => a.fecha.compareTo(b.fecha));
     final ini = m.first;
     final act = m.last;
     double? ritmo;
@@ -199,7 +244,7 @@ class ResumenEvolucion {
         sxy += (xs[i] - mx) * (ys[i] - my);
         sxx += (xs[i] - mx) * (xs[i] - mx);
       }
-      if (sxx > 0) ritmo = sxy / sxx * 7;
+      if (sxx > 0 && sxx.isFinite) ritmo = sxy / sxx * 7;
     }
     final avisos = <String>[];
     // Ritmo de pérdida > 1 % del peso por semana: orientación habitual de
@@ -210,7 +255,7 @@ class ResumenEvolucion {
         'revisarla con un profesional.',
       );
     }
-    final h = alturaCm;
+    final h = (alturaCm != null && alturaCm.isFinite) ? alturaCm : null;
     return ResumenEvolucion(
       actual: act,
       inicial: ini,
@@ -227,9 +272,17 @@ class ResumenEvolucion {
           if (x.imc(alturaActualCm: h).resultado case final r?)
             (x.fecha, r.valor),
       ],
-      cinturaAltura:
-          (h == null || act.cinturaCm == null) ? null : act.cinturaCm! / h,
-      cinturaCadera: (act.cinturaCm == null || act.caderaCm == null)
+      cinturaAltura: (h == null ||
+              act.cinturaCm == null ||
+              !act.cinturaCm!.isFinite ||
+              h <= 0)
+          ? null
+          : act.cinturaCm! / h,
+      cinturaCadera: (act.cinturaCm == null ||
+              act.caderaCm == null ||
+              !act.cinturaCm!.isFinite ||
+              !act.caderaCm!.isFinite ||
+              act.caderaCm! <= 0)
           ? null
           : act.cinturaCm! / act.caderaCm!,
       avisos: avisos,

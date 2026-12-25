@@ -29,15 +29,19 @@ class CalculadoraNutricional {
   static const double kcalPorGramoGrasa = 9;
 
   /// Valida los datos corporales. Lista vacía = datos válidos.
+  /// ARQ-08: NaN/Infinity se rechazan explícitamente (las comparaciones
+  /// con NaN son falsas y dejarían pasar un peso NaN al motor).
   List<ErrorValidacion> validar(DatosCorporales d) {
     final errores = <ErrorValidacion>[];
-    if (d.pesoKg < LimitesEntrada.pesoMinKg ||
+    if (!d.pesoKg.isFinite ||
+        d.pesoKg < LimitesEntrada.pesoMinKg ||
         d.pesoKg > LimitesEntrada.pesoMaxKg) {
       errores.add(
         const ErrorValidacion('peso', 'Debe estar entre 30 y 300 kg.'),
       );
     }
-    if (d.alturaCm < LimitesEntrada.alturaMinCm ||
+    if (!d.alturaCm.isFinite ||
+        d.alturaCm < LimitesEntrada.alturaMinCm ||
         d.alturaCm > LimitesEntrada.alturaMaxCm) {
       errores.add(
         const ErrorValidacion('altura', 'Debe estar entre 120 y 230 cm.'),
@@ -52,7 +56,7 @@ class CalculadoraNutricional {
       );
     }
     final mlg = d.masaLibreGrasaKg;
-    if (mlg != null && (mlg <= 0 || mlg >= d.pesoKg)) {
+    if (mlg != null && (!mlg.isFinite || mlg <= 0 || mlg >= d.pesoKg)) {
       errores.add(
         const ErrorValidacion(
           'masaLibreGrasa',
@@ -63,28 +67,58 @@ class CalculadoraNutricional {
     return errores;
   }
 
-  /// Índice de masa corporal (kg/m²).
+  /// Índice de masa corporal (kg/m²). Entradas no finitas o altura
+  /// no positiva: [ArgumentError] (ARQ-08, nunca un NaN silencioso que
+  /// contamine gráficos o la huella; quien no pueda garantizar datos
+  /// válidos debe pasar antes por [validar]/`evaluarImc`).
   double imc(double pesoKg, double alturaCm) {
+    _exigirFinito(pesoKg, 'pesoKg');
+    _exigirFinito(alturaCm, 'alturaCm');
+    if (alturaCm <= 0) {
+      throw ArgumentError.value(alturaCm, 'alturaCm', 'Debe ser positiva.');
+    }
     final m = alturaCm / 100;
     return pesoKg / (m * m);
   }
 
-  /// Categorías de la OMS para adultos.
-  CategoriaImc categoriaImc(double valor) => categoriaImcOms(valor);
+  /// Categorías de la OMS para adultos. Un valor no finito no se
+  /// clasifica como «saludable» por accidente: lanza [ArgumentError].
+  CategoriaImc categoriaImc(double valor) {
+    _exigirFinito(valor, 'imc');
+    return categoriaImcOms(valor);
+  }
+
+  static void _exigirFinito(double valor, String campo) {
+    if (!valor.isFinite) {
+      throw ArgumentError.value(valor, campo, 'Debe ser un número finito.');
+    }
+  }
+
+  static void _exigirDatosFinitos(DatosCorporales d) {
+    _exigirFinito(d.pesoKg, 'pesoKg');
+    _exigirFinito(d.alturaCm, 'alturaCm');
+    final mlg = d.masaLibreGrasaKg;
+    if (mlg != null) _exigirFinito(mlg, 'masaLibreGrasaKg');
+  }
 
   double tmbMifflinStJeor(DatosCorporales d) {
+    _exigirDatosFinitos(d);
     final base = 10 * d.pesoKg + 6.25 * d.alturaCm - 5 * d.edad;
     return d.sexo == Sexo.hombre ? base + 5 : base - 161;
   }
 
   double tmbHarrisBenedictRevisada(DatosCorporales d) {
+    _exigirDatosFinitos(d);
     if (d.sexo == Sexo.hombre) {
       return 88.362 + 13.397 * d.pesoKg + 4.799 * d.alturaCm - 5.677 * d.edad;
     }
     return 447.593 + 9.247 * d.pesoKg + 3.098 * d.alturaCm - 4.330 * d.edad;
   }
 
-  double tmbCunningham(double masaLibreGrasaKg) => 500 + 22 * masaLibreGrasaKg;
+  double tmbCunningham(double masaLibreGrasaKg) {
+    _exigirFinito(masaLibreGrasaKg, 'masaLibreGrasaKg');
+    return 500 + 22 * masaLibreGrasaKg;
+  }
 
   /// Calcula la TMB. Si no se indica método: Cunningham cuando hay masa
   /// libre de grasa; si no, Mifflin-St Jeor.
@@ -143,13 +177,24 @@ class CalculadoraNutricional {
   }
 
   /// Gasto energético total = TMB × factor de actividad.
-  double gastoEnergeticoTotal(double tmbKcal, NivelActividad actividad) =>
-      tmbKcal * actividad.factor;
+  double gastoEnergeticoTotal(double tmbKcal, NivelActividad actividad) {
+    _exigirFinito(tmbKcal, 'tmbKcal');
+    return tmbKcal * actividad.factor;
+  }
 
   /// Objetivo calórico con ajuste porcentual (déficit negativo, superávit
   /// positivo) limitado por la política de seguridad.
   Resultado<double> objetivoCalorico(double getKcal, double ajustePct) {
-    if (ajustePct < LimitesEntrada.ajusteMinPct ||
+    if (!getKcal.isFinite || getKcal <= 0) {
+      return const Resultado.error([
+        ErrorValidacion(
+          'get',
+          'El gasto energético debe ser finito y positivo.',
+        ),
+      ]);
+    }
+    if (!ajustePct.isFinite ||
+        ajustePct < LimitesEntrada.ajusteMinPct ||
         ajustePct > LimitesEntrada.ajusteMaxPct) {
       return const Resultado.error([
         ErrorValidacion(
@@ -163,7 +208,7 @@ class CalculadoraNutricional {
 
   /// Convierte kcal y porcentajes en gramos de cada macronutriente.
   Resultado<MacrosGramos> macros(double kcal, RepartoMacros r) {
-    if (kcal <= 0) {
+    if (!kcal.isFinite || kcal <= 0) {
       return const Resultado.error([
         ErrorValidacion('kcal', 'Las calorías deben ser positivas.'),
       ]);
@@ -199,12 +244,17 @@ class CalculadoraNutricional {
         ErrorValidacion('kcal', 'Las calorías deben ser positivas.'),
       ]);
     }
-    if (pesos.isEmpty || pesos.any((p) => p <= 0)) {
+    if (pesos.isEmpty || pesos.any((p) => !p.isFinite || p <= 0)) {
       return const Resultado.error([
         ErrorValidacion('comidas', 'Cada comida necesita un peso positivo.'),
       ]);
     }
     final total = pesos.fold<double>(0, (a, b) => a + b);
+    if (!total.isFinite) {
+      return const Resultado.error([
+        ErrorValidacion('comidas', 'Cada comida necesita un peso positivo.'),
+      ]);
+    }
     final exactos = [for (final p in pesos) kcalDia * p / total];
     final enteros = [for (final e in exactos) e.floor()];
     var resto = kcalDia - enteros.fold<int>(0, (a, b) => a + b);

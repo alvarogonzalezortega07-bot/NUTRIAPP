@@ -39,6 +39,23 @@ class _VistaPlanState extends State<VistaPlan> {
     final proteina = p.kcalObjetivo * p.pctProteina / 100 / 4;
     final grasa = p.kcalObjetivo * p.pctGrasa / 100 / 9;
     final hidratos = p.kcalObjetivo * p.pctCarbohidratos / 100 / 4;
+    // ARQ-03: macros REALES del día con las opciones seleccionadas en
+    // cada comida, no solo el objetivo del reparto.
+    var kcalReal = 0.0, pReal = 0.0, gReal = 0.0, hReal = 0.0;
+    for (final c in p.comidas) {
+      if (c.alternativas.isEmpty) continue;
+      final sel = (_seleccion[c.tipo] ?? 0).clamp(
+        0,
+        c.alternativas.length - 1,
+      );
+      final t = c.alternativas[sel].totales;
+      kcalReal += t.kcal;
+      pReal += t.proteinaG;
+      gReal += t.grasaG;
+      hReal += t.carbohidratosG;
+    }
+    double pctReal(double gramos, double kcalPorGramo) =>
+        kcalReal <= 0 ? 0 : gramos * kcalPorGramo / kcalReal * 100;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -63,7 +80,8 @@ class _VistaPlanState extends State<VistaPlan> {
                           ),
                         ),
                         Text(
-                          'Versión ${p.version} · modo autónomo',
+                          'Versión ${p.version} · modo '
+                          '${p.modo == 'autonomo' ? 'autónomo' : 'inteligente'}',
                           style: const TextStyle(
                             fontSize: 12,
                             color: ColoresApp.textoSecundario,
@@ -105,23 +123,42 @@ class _VistaPlanState extends State<VistaPlan> {
                   color: Carpeta.dietaActual.colorOscuro,
                 ),
               ),
+              const SizedBox(height: 4),
+              Text(
+                'Día elegido (opciones seleccionadas): '
+                '${_g(kcalReal)} kcal reales · '
+                'P ${_g(pReal)} g (${_g(pctReal(pReal, 4))} %) · '
+                'G ${_g(gReal)} g (${_g(pctReal(gReal, 9))} %) · '
+                'HC ${_g(hReal)} g (${_g(pctReal(hReal, 4))} %)',
+                key: const Key('macros_reales_dia'),
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               const SizedBox(height: 8),
               _BarraMacro(
                 'Proteínas',
                 p.pctProteina,
                 proteina,
+                pctReal(pReal, 4),
+                pReal,
                 Carpeta.perfil.colorOscuro,
               ),
               _BarraMacro(
                 'Grasas',
                 p.pctGrasa,
                 grasa,
+                pctReal(gReal, 9),
+                gReal,
                 Carpeta.dietaActual.colorOscuro,
               ),
               _BarraMacro(
                 'Carbohidratos',
                 p.pctCarbohidratos,
                 hidratos,
+                pctReal(hReal, 4),
+                hReal,
                 Carpeta.informes.colorOscuro,
               ),
             ],
@@ -186,6 +223,11 @@ class _VistaPlanState extends State<VistaPlan> {
     final sel = (_seleccion[c.tipo] ?? 0).clamp(0, c.alternativas.length - 1);
     final alt = c.alternativas[sel];
     final t = alt.totales;
+    final pcts = t.kcal <= 0
+        ? ''
+        : ' (${_g(t.proteinaG * 4 / t.kcal * 100)} % · '
+            '${_g(t.grasaG * 9 / t.kcal * 100)} % · '
+            '${_g(t.carbohidratosG * 4 / t.kcal * 100)} %)';
     return _Tarjeta(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -251,7 +293,7 @@ class _VistaPlanState extends State<VistaPlan> {
           const Divider(),
           Text(
             'P ${_g(t.proteinaG)} g · G ${_g(t.grasaG)} g · '
-            'HC ${_g(t.carbohidratosG)} g'
+            'HC ${_g(t.carbohidratosG)} g$pcts'
             '${t.fibraG == null ? '' : ' · Fibra ${_g(t.fibraG!)} g'}',
             style: const TextStyle(
               fontSize: 12.5,
@@ -264,12 +306,23 @@ class _VistaPlanState extends State<VistaPlan> {
   }
 }
 
+/// Barra de un macro: objetivo del reparto y valor real del día elegido
+/// (ARQ-03: antes solo se mostraba el objetivo como si fuera el plan).
 class _BarraMacro extends StatelessWidget {
-  const _BarraMacro(this.etiqueta, this.pct, this.gramos, this.color);
+  const _BarraMacro(
+    this.etiqueta,
+    this.pctObjetivo,
+    this.gramosObjetivo,
+    this.pctReal,
+    this.gramosReales,
+    this.color,
+  );
 
   final String etiqueta;
-  final int pct;
-  final double gramos;
+  final int pctObjetivo;
+  final double gramosObjetivo;
+  final double pctReal;
+  final double gramosReales;
   final Color color;
 
   @override
@@ -281,10 +334,19 @@ class _BarraMacro extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text('$etiqueta · $pct %')),
-              Text(
-                '${_g(gramos)} g',
-                style: const TextStyle(fontWeight: FontWeight.w800),
+              Expanded(
+                child: Text(
+                  '$etiqueta · objetivo $pctObjetivo % · '
+                  'real ${_g(pctReal)} %',
+                ),
+              ),
+              Flexible(
+                child: Text(
+                  '${_g(gramosReales)} g reales / ${_g(gramosObjetivo)} g',
+                  textAlign: TextAlign.right,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
               ),
             ],
           ),
@@ -292,7 +354,7 @@ class _BarraMacro extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(6),
             child: LinearProgressIndicator(
-              value: pct / 100,
+              value: (pctReal / 100).clamp(0.0, 1.0),
               minHeight: 8,
               color: color,
               backgroundColor: color.withValues(alpha: 0.15),

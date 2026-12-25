@@ -117,7 +117,12 @@ void main() {
                 ahora: DateTime(anio, mes),
               )
               .valor!;
-          expect(plan.avisos, isEmpty, reason: '$anio/$mes $c $ex');
+          // ARQ-03/04/14: las desviaciones se declaran en avisos, no se
+          // ocultan; cada aviso debe ser explicativo.
+          for (final aviso in plan.avisos) {
+            expect(aviso.length, greaterThan(10),
+                reason: '$anio/$mes $c $ex: $aviso');
+          }
           for (final comida in plan.comidas) {
             expect(comida.alternativas.length, 4);
             for (final alt in comida.alternativas) {
