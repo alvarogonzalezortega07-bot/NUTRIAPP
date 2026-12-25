@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'application/cache_futuro.dart';
 import 'application/suplementacion/servicio_suplementacion.dart';
 import 'application/actualizacion/servicio_actualizacion.dart';
 import 'application/ia/politica_e2e.dart';
@@ -119,9 +120,25 @@ class Armazon extends StatefulWidget {
 class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   final List<Carpeta> _historial = [Carpeta.inicio];
 
+  /// ARQ-35: carpetas ya visitadas; se montan una vez y conservan
+  /// su estado efímero (scroll, selección) al volver, en vez de
+  /// remontar solo la activa y perderlo todo.
+  final Set<Carpeta> _visitadas = {Carpeta.inicio};
+
+  /// ARQ-32: día con el que se montaron las carpetas. Al cambiar la
+  /// fecha con la app abierta (medianoche, resumed) se invalidan.
+  late DateTime _diaMontado;
+  Timer? _temporizadorDia;
+
   @override
   void initState() {
     super.initState();
+    _diaMontado = widget.reloj();
+    // ARQ-32: vigila el cambio de día con la app abierta.
+    _temporizadorDia = Timer.periodic(
+      const Duration(minutes: 1),
+      (_) => _comprobarCambioDia(),
+    );
     WidgetsBinding.instance.addObserver(this);
     unawaited(_preparacionSiFalta());
     unawaited(_iniciarCuenta());
@@ -149,6 +166,9 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     if (cuenta == null) return;
     await cuenta.iniciar();
     await widget.dependencias.copiaDrive?.cargarEstado();
+    // ARQ-35: listener tras await solo si sigue montado (dispose ya
+    // lo retira; sin esto quedaría un listener huérfano).
+    if (!mounted) return;
     widget.dependencias.red?.addListener(_reintentarDrive);
   }
 
@@ -229,11 +249,30 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
 
   Timer? _temporizador;
 
+  /// ARQ-32: si cambió el día, las carpetas se remontan con la
+  /// fecha nueva (plan/compra/hidratación dejan de mostrar ayer).
+  void _comprobarCambioDia() {
+    final hoy = widget.reloj();
+    if (hoy.year == _diaMontado.year &&
+        hoy.month == _diaMontado.month &&
+        hoy.day == _diaMontado.day) {
+      return;
+    }
+    _diaMontado = hoy;
+    if (!mounted) return;
+    setState(() {
+      _generacion++;
+      _planInicio.invalidar();
+      _perfilInicio.invalidar();
+    });
+  }
+
   @override
   void dispose() {
     widget.dependencias.red?.removeListener(_reintentarDrive);
     WidgetsBinding.instance.removeObserver(this);
     _temporizador?.cancel();
+    _temporizadorDia?.cancel();
     super.dispose();
   }
 
@@ -244,6 +283,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     final a = widget.dependencias.actualizacion;
     if (estado == AppLifecycleState.paused) unawaited(a.alPasarASegundoPlano());
     if (estado == AppLifecycleState.resumed) {
+      _comprobarCambioDia();
       a.alVolver();
       unawaited(a.comprobar());
       unawaited(_mantenimiento());
@@ -263,15 +303,17 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
 
   /// Datos de la portada: se leen UNA vez al entrar en ella (antes se
   /// releían y descifraban en cada reconstrucción, lo que frenaba la app).
-  Future<PlanMensual?>? _planInicio;
-  Future<PerfilNutricional?>? _perfilInicio;
+  /// ARQ-33: el fallo de lectura no queda cacheado para siempre.
+  final _planInicio = CacheFuturo<PlanMensual?>();
+  final _perfilInicio = CacheFuturo<PerfilNutricional?>();
 
   void _abrir(Carpeta c) {
     if (c == _activa) return;
     if (c == Carpeta.inicio) {
-      _planInicio = null;
-      _perfilInicio = null;
+      _planInicio.invalidar();
+      _perfilInicio.invalidar();
     }
+    _visitadas.add(c);
     setState(() {
       if (c == Carpeta.inicio) {
         _historial
@@ -320,15 +362,15 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
           ..clear()
           ..add(Carpeta.inicio);
         _generacion++;
-        _planInicio = null;
-        _perfilInicio = null;
+        _planInicio.invalidar();
+        _perfilInicio.invalidar();
       });
     } else if (_activa == Carpeta.inicio) {
       // Refresca avisos de la portada (p. ej. copia automática activada).
       setState(() {
         _generacion++;
-        _planInicio = null;
-        _perfilInicio = null;
+        _planInicio.invalidar();
+        _perfilInicio.invalidar();
       });
     }
   }
@@ -354,23 +396,33 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   void _abrirAlimentos() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            PantallaAlimentos(cargarBase: widget.dependencias.baseCompleta),
+        builder: (_) => PantallaAlimentos(
+          cargarBase: widget.dependencias.baseCompleta,
+          cargarBase326: widget.dependencias.dietas.baseAlimentos,
+          alergenosPerfil: () async =>
+              (await widget.dependencias.perfiles.cargar())
+                  ?.alergenosExcluidos ??
+              const {},
+        ),
       ),
     );
   }
 
-  Widget _contenido() {
-    switch (_activa) {
+  Widget _contenidoDe(Carpeta carpeta) {
+    switch (carpeta) {
       case Carpeta.inicio:
         return PantallaInicio(
           alAbrir: _abrir,
           fecha: widget.reloj(),
           alBuscarAlimentos: _abrirAlimentos,
-          planDelMes: _planInicio ??= widget.dependencias.dietas.planDelMes(
-            widget.reloj(),
+          planDelMes: _planInicio.obtener(
+            'inicio',
+            () => widget.dependencias.dietas.planDelMes(widget.reloj()),
           ),
-          datosPerfil: _perfilInicio ??= widget.dependencias.perfiles.cargar(),
+          datosPerfil: _perfilInicio.obtener(
+            'inicio',
+            widget.dependencias.perfiles.cargar,
+          ),
           alAjustes: _abrirAjustes,
           alAvisos: _abrirAvisos,
           hayAvisos: _hayAvisos,
@@ -388,6 +440,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
           alAbrirInformes: () => _abrir(Carpeta.informes),
           interpretacionImc: widget.dependencias.interpretacionImc,
           reloj: widget.reloj,
+          visible: _activa == Carpeta.perfil,
         );
       case Carpeta.informes:
         return PantallaInformesClinicos(servicio: widget.dependencias.clinico);
@@ -398,26 +451,31 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
           hidratacion: widget.dependencias.hidratacion,
           reloj: widget.reloj,
           precargarIa: widget.dependencias.clinico.precargarSinInferencia,
+          visible: _activa == Carpeta.dietaActual,
         );
       case Carpeta.misDietas:
         return PantallaMisDietas(
           servicio: widget.dependencias.dietas,
           informes: widget.dependencias.informes,
+          visible: _activa == Carpeta.misDietas,
         );
       case Carpeta.suplementacion:
         return PantallaSuplementacion(
           servicio: ServicioSuplementacion(widget.dependencias.dietas),
           reloj: widget.reloj,
+          visible: _activa == Carpeta.suplementacion,
         );
       case Carpeta.evolucion:
         return PantallaEvolucion(
           servicio: widget.dependencias.evolucion,
           reloj: widget.reloj,
+          visible: _activa == Carpeta.evolucion,
         );
       case Carpeta.compra:
         return PantallaCompra(
           servicio: widget.dependencias.compra,
           reloj: widget.reloj,
+          visible: _activa == Carpeta.compra,
         );
     }
   }
@@ -467,15 +525,27 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
                         widget.dependencias.agente != null)
                       BannerAgenteIa(agente: widget.dependencias.agente!),
                     Expanded(
-                      child: KeyedSubtree(
-                        key: ValueKey('$_activa-$_generacion'),
-                        child: _activa == Carpeta.inicio ||
-                                _activa == Carpeta.perfil
-                            ? _contenido()
-                            : MarcoApartado(
-                                carpeta: _activa,
-                                child: _contenido(),
+                      // ARQ-35: IndexedStack perezoso: cada carpeta se
+                      // monta al visitarla y conserva su estado; las
+                      // no visitadas no se montan (sin precargas).
+                      child: IndexedStack(
+                        index: _activa.index,
+                        children: [
+                          for (final carpeta in Carpeta.values)
+                            if (!_visitadas.contains(carpeta))
+                              const SizedBox.shrink()
+                            else
+                              KeyedSubtree(
+                                key: ValueKey('$carpeta-$_generacion'),
+                                child: carpeta == Carpeta.inicio ||
+                                        carpeta == Carpeta.perfil
+                                    ? _contenidoDe(carpeta)
+                                    : MarcoApartado(
+                                        carpeta: carpeta,
+                                        child: _contenidoDe(carpeta),
+                                      ),
                               ),
+                        ],
                       ),
                     ),
                   ],

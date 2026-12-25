@@ -52,17 +52,28 @@ class ServicioEvolucion {
         () => _anadirVarias(nuevas, actualizarPerfil: actualizarPerfil),
       );
 
+  static int _contadorIds = 0;
+
+  /// Identidad única para mediciones nuevas sin id propio (ARQ-31):
+  /// instante + contador del proceso; dos pesadas en el mismo
+  /// segundo ya no colisionan ni se pisan.
+  static String _nuevoId(Medicion m) =>
+      'm_${m.fecha.toUtc().microsecondsSinceEpoch}_${_contadorIds++}';
+
   Future<void> _anadirVarias(
     List<Medicion> nuevas, {
     bool actualizarPerfil = true,
   }) async {
     if (nuevas.isEmpty) return;
     final p = await perfiles.cargar();
-    final ids = {for (final m in nuevas) m.id};
+    final conId = [
+      for (final m in nuevas) m.idPropio == null ? m.conId(_nuevoId(m)) : m,
+    ];
+    final ids = {for (final m in conId) m.id};
     final todas = [
       for (final x in await mediciones.listar())
         if (!ids.contains(x.id)) x,
-      for (final m in nuevas) m.conAltura(p?.alturaCm),
+      for (final m in conId) m.conAltura(p?.alturaCm),
     ];
     await mediciones.guardarTodas(todas);
     if (actualizarPerfil && p != null) {
@@ -101,14 +112,15 @@ class ServicioEvolucion {
     if (ultima != null &&
         ultima.pesoKg == pesoKg &&
         (ultima.alturaCm ?? alturaCm) == alturaCm) return;
+    final nueva = Medicion(
+      fecha: fecha,
+      pesoKg: pesoKg,
+      alturaCm: alturaCm,
+      origen: 'perfil',
+    );
     await mediciones.guardarTodas([
       ...lista,
-      Medicion(
-        fecha: fecha,
-        pesoKg: pesoKg,
-        alturaCm: alturaCm,
-        origen: 'perfil',
-      ),
+      nueva.conId(_nuevoId(nueva)),
     ]);
   }
 
@@ -125,14 +137,16 @@ class ServicioEvolucion {
     ];
     await mediciones.guardarTodas(restantes);
     final borrada = lista.where((x) => x.id == id).firstOrNull;
-    if (borrada == null || restantes.isEmpty) return;
+    if (borrada == null) return;
     final eraUltima = lista.every((x) => !x.fecha.isAfter(borrada.fecha));
     final p = await perfiles.cargar();
     if (eraUltima && p != null && p.pesoKg == borrada.pesoKg) {
-      final nueva = restantes.reduce(
-        (a, b) => a.fecha.isAfter(b.fecha) ? a : b,
-      );
-      await perfiles.guardar(p.copiar(pesoKg: () => nueva.pesoKg));
+      // Reversión completa (ARQ-31): si no queda ninguna medición,
+      // el peso borrado no se queda en el perfil: vuelve a null.
+      final nuevoPeso = restantes.isEmpty
+          ? null
+          : restantes.reduce((a, b) => a.fecha.isAfter(b.fecha) ? a : b).pesoKg;
+      await perfiles.guardar(p.copiar(pesoKg: () => nuevoPeso));
     }
   }
 

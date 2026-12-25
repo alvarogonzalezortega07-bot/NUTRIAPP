@@ -274,7 +274,8 @@ void main() {
   });
 
   group('ARQ-27 · esquema, migración y enums futuros', () {
-    test('ARQ-27: fixture perfil v1 (sin esquema) migra a esquema 2', () {
+    test('ARQ-27: fixture perfil v1 (sin esquema) migra al esquema vigente',
+        () {
       // Formato antiguo: sin esquema/version ni campos añadidos en v2.
       final p = PerfilNutricional.deJson({
         'edad': 35,
@@ -289,7 +290,8 @@ void main() {
       expect(p.sexo, Sexo.mujer);
       expect(p.alergias, isEmpty);
       expect(p.aJson()['esquema'], PerfilNutricional.versionEsquema);
-      expect(p.aJson()['esquema'], 2);
+      // Esquema 3 desde ARQ-17 (fecha de nacimiento).
+      expect(p.aJson()['esquema'], 3);
       // Ida y vuelta de la versión migrada.
       final copia = PerfilNutricional.deJson(
         jsonDecode(jsonEncode(p.aJson())) as Map<String, Object?>,
@@ -297,7 +299,7 @@ void main() {
       expect(copia.aJson(), p.aJson());
     });
 
-    test('ARQ-27: fixture medición v1 migra a esquema 2', () {
+    test('ARQ-27: fixture medición v1 migra al esquema vigente', () {
       final m = Medicion.deJson({
         'fecha': '2025-06-01T08:30:00',
         'peso_kg': 81.2,
@@ -305,7 +307,8 @@ void main() {
       });
       expect(m.pesoKg, 81.2);
       expect(m.origen, 'manual');
-      expect(m.aJson()['esquema'], 2);
+      // Esquema 3 desde ARQ-31 (id propio e instante UTC).
+      expect(m.aJson()['esquema'], 3);
     });
 
     test('ARQ-27: enums futuros del perfil no tumban el agregado', () {

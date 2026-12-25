@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import '../widgets/estado_async.dart';
 import '../widgets/errores_usuario.dart';
 
+import '../../domain/alimentos/alimento.dart';
 import '../../domain/alimentos/base_completa.dart';
 import '../../domain/alimentos/buscador.dart';
 import '../../domain/alimentos/valoracion.dart';
@@ -13,9 +14,19 @@ import '../widgets/tarjeta_valoracion.dart';
 /// Buscador de la base nutricional completa (módulo 10) con análisis de
 /// cualquier alimento para la cantidad indicada.
 class PantallaAlimentos extends StatefulWidget {
-  const PantallaAlimentos({super.key, required this.cargarBase});
+  const PantallaAlimentos({
+    super.key,
+    required this.cargarBase,
+    this.cargarBase326,
+    this.alergenosPerfil,
+  });
 
   final Future<BaseCompleta> Function() cargarBase;
+
+  /// ARQ-26: base de 326 y alérgenos del perfil para avisar en el
+  /// analizador cruzando por fdcId. Sin ellos no se afirma nada.
+  final Future<BaseAlimentos> Function()? cargarBase326;
+  final Future<Set<Alergeno>> Function()? alergenosPerfil;
 
   @override
   State<PantallaAlimentos> createState() => _PantallaAlimentosState();
@@ -24,8 +35,21 @@ class PantallaAlimentos extends StatefulWidget {
 class _PantallaAlimentosState extends State<PantallaAlimentos> {
   final _consulta = TextEditingController();
   BuscadorAlimentos? _buscador;
+  BaseAlimentos? _base326;
+  Set<Alergeno> _alergenos = const {};
   String? _error;
   List<AlimentoCompleto> _resultados = const [];
+
+  /// Alérgenos del perfil presentes en [a]; null si no se conocen
+  /// (fuera de la base de 326) y el perfil tiene exclusiones.
+  Set<Alergeno>? _conflicto(AlimentoCompleto a) {
+    if (_alergenos.isEmpty) return const {};
+    final base = _base326;
+    if (base == null) return null;
+    final conocidos = alergenosDeCompleto(a, base);
+    if (conocidos == null) return null;
+    return conocidos.intersection(_alergenos);
+  }
 
   @override
   void initState() {
@@ -43,7 +67,15 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
     setState(() => _error = null);
     try {
       final b = await widget.cargarBase();
-      if (mounted) setState(() => _buscador = BuscadorAlimentos(b));
+      final base326 = await widget.cargarBase326?.call();
+      final alergenos = await widget.alergenosPerfil?.call() ?? const {};
+      if (mounted) {
+        setState(() {
+          _buscador = BuscadorAlimentos(b);
+          _base326 = base326;
+          _alergenos = alergenos;
+        });
+      }
     } on Object catch (e) {
       if (mounted) {
         setState(
@@ -131,6 +163,7 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
                             final veredicto = valorar(
                               datosDeBaseCompleta(b.base, a),
                             ).veredicto;
+                            final conflicto = _conflicto(a);
                             return Card(
                               color: Colors.white,
                               margin: EdgeInsets.zero,
@@ -148,9 +181,16 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
                                   ),
                                 ),
                                 subtitle: Text(
-                                  a.nombreEs == null
-                                      ? a.categoria
-                                      : '${a.categoria} · ${a.descripcion}',
+                                  [
+                                    a.nombreEs == null
+                                        ? a.categoria
+                                        : '${a.categoria} · ${a.descripcion}',
+                                    if (conflicto == null)
+                                      '⚠ Alérgenos desconocidos en esta base: revisa la etiqueta'
+                                    else if (conflicto.isNotEmpty)
+                                      '⚠ Contiene ${conflicto.map((x) => x.etiqueta).join(', ')}: excluido en tu perfil',
+                                  ].join('\n'),
+                                  key: Key('alergeno_${a.fdcId}'),
                                 ),
                                 trailing: Text(
                                   kcal == null ? 's/d' : '${kcal.round()} kcal',
@@ -163,6 +203,7 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
                                     builder: (_) => PantallaFichaAlimento(
                                       base: b.base,
                                       alimento: a,
+                                      conflictoAlergenos: conflicto,
                                     ),
                                   ),
                                 ),
@@ -202,10 +243,14 @@ class PantallaFichaAlimento extends StatefulWidget {
     super.key,
     required this.base,
     required this.alimento,
+    this.conflictoAlergenos = const {},
   });
 
   final BaseCompleta base;
   final AlimentoCompleto alimento;
+
+  /// ARQ-26: alérgenos del perfil presentes; null = desconocidos.
+  final Set<Alergeno>? conflictoAlergenos;
 
   @override
   State<PantallaFichaAlimento> createState() => _PantallaFichaAlimentoState();
@@ -261,6 +306,24 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
               color: ColoresApp.textoSecundario,
             ),
           ),
+          if (widget.conflictoAlergenos == null ||
+              widget.conflictoAlergenos!.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            MaterialBanner(
+              key: const Key('aviso_alergeno_ficha'),
+              content: Text(
+                widget.conflictoAlergenos == null
+                    ? 'Este alimento no está en la base de 326 con '
+                        'alérgenos conocidos: no se puede garantizar '
+                        'que sea apto para tus exclusiones. Revisa la '
+                        'etiqueta.'
+                    : 'Contiene '
+                        '${widget.conflictoAlergenos!.map((x) => x.etiqueta).join(', ')}: '
+                        'excluido en tu perfil.',
+              ),
+              actions: const [SizedBox.shrink()],
+            ),
+          ],
           const SizedBox(height: 12),
           TarjetaValoracion(valoracion: valorar(datosDeBaseCompleta(base, a))),
           Builder(

@@ -36,11 +36,19 @@ void main() {
     calc = CalculadoraCompra(base);
   });
 
-  test('rotación diaria de opciones', () {
+  test('rotación diaria de opciones por fecha absoluta (ARQ-24)', () {
+    // Noviembre 2026 por fecha absoluta: el día 1 cae en la opción
+    // 3 (índice 2) y rota igual que la vista del plan.
     expect(
-      [for (var d = 1; d <= 6; d++) opcionDelDia(d, 4)],
-      [0, 1, 2, 3, 0, 1],
+      [
+        for (var d = 1; d <= 6; d++) opcionDelDia(d, 4, anio: 2026, mes: 11),
+      ],
+      [2, 3, 0, 1, 2, 3],
     );
+    // Continuidad entre meses: 30 nov -> 1 dic avanza una opción.
+    final finNov = opcionDelDia(30, 4, anio: 2026, mes: 11);
+    final iniDic = opcionDelDia(1, 4, anio: 2026, mes: 12);
+    expect(iniDic, (finNov + 1) % 4);
   });
 
   test('semana: suma solo la opción de cada día, nunca todas', () {

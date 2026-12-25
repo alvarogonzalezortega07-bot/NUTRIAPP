@@ -55,11 +55,19 @@ void main() {
     expect(v.notas.first, contains('Sin datos de aditivos en esta fuente.'));
   });
 
-  test('aceite de oliva: grasa insaturada, no penaliza; aviso de energía', () {
-    // Mono + poli = 83,5 % de la grasa; saturada 13,8 % ≤ 1/3; sal 0,005 g.
+  test('aceite de oliva: insaturada positiva, saturada visible (ARQ-36)', () {
+    // Mono + poli = 83,5 % de la grasa; saturada 13,8 g/100 g > 5:
+    // el rojo de saturada ya no se suprime por la grasa saludable.
     final v = de(171413);
-    expect(v.veredicto, Veredicto.recomendable);
-    expect(v.motivos.first.texto, contains('mayoritariamente insaturada'));
+    expect(v.veredicto, Veredicto.moderacion);
+    expect(
+      v.motivos.where((m) => !m.positivo).map((m) => m.texto),
+      contains('Alto en grasa saturada (14 g/100 g)'),
+    );
+    expect(
+      v.motivos.map((m) => m.texto).join(' '),
+      contains('mayoritariamente insaturada'),
+    );
     expect(
       v.notas,
       contains('Muy energético (884 kcal/100 g): cuida la ración.'),

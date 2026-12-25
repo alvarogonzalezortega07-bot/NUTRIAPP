@@ -3,6 +3,7 @@ import '../widgets/errores_usuario.dart';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../application/cache_futuro.dart';
 import '../../application/dieta/servicio_dietas.dart';
 import '../../application/hidratacion/servicio_hidratacion.dart';
 import '../../application/informes/servicio_informes.dart';
@@ -28,6 +29,7 @@ class PantallaDietaActual extends StatefulWidget {
     required this.reloj,
     this.hidratacion,
     this.precargarIa,
+    this.visible = true,
   });
 
   /// Registro diario de líquidos (módulo 18), dentro de la dieta del día.
@@ -39,6 +41,9 @@ class PantallaDietaActual extends StatefulWidget {
   /// Precarga Gemma al entrar a preparar la dieta, sin inferir.
   final Future<void> Function()? precargarIa;
 
+  /// ARQ-35: con estado conservado, al volver a verse recarga datos.
+  final bool visible;
+
   @override
   State<PantallaDietaActual> createState() => _PantallaDietaActualState();
 }
@@ -46,16 +51,14 @@ class PantallaDietaActual extends StatefulWidget {
 class _PantallaDietaActualState extends State<PantallaDietaActual> {
   /// Cobertura de micronutrientes calculada una vez por plan (antes se
   /// recalculaba en cada reconstrucción, con tirones al desplazar).
-  Future<List<Cobertura>>? _micros;
-  String? _microsPlan;
+  /// ARQ-33: el fallo no queda cacheado y la clave incluye la
+  /// huella del contexto (perfil/exclusiones cambian la cobertura).
+  final _micros = CacheFuturo<List<Cobertura>>();
 
-  Future<List<Cobertura>> _microsDe(PlanMensual plan) {
-    if (_microsPlan != plan.id || _micros == null) {
-      _microsPlan = plan.id;
-      _micros = widget.servicio.coberturaMicros(plan);
-    }
-    return _micros!;
-  }
+  Future<List<Cobertura>> _microsDe(PlanMensual plan) => _micros.obtener(
+        '${plan.id}|${plan.huellaContexto}',
+        () => widget.servicio.coberturaMicros(plan),
+      );
 
   bool _cargando = true;
   bool _generando = false;
@@ -66,6 +69,12 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
   List<String> _contextoUsado = const [];
   EstadoPreparacionDieta? _preparacion;
   FaseGeneracion? _fase;
+
+  @override
+  void didUpdateWidget(PantallaDietaActual old) {
+    super.didUpdateWidget(old);
+    if (widget.visible && !old.visible && !_generando) _cargar();
+  }
 
   @override
   void initState() {
@@ -96,7 +105,7 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
         _preparacion = preparacion;
         _cargando = false;
       });
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (!mounted) return;
       setState(() {
         _error = mensajeErrorUsuario(e, 'No se pudo leer el archivo de dietas');
@@ -149,7 +158,7 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
           _error = r.errores.map((e) => e.mensaje).join('\n');
         }
       });
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (!mounted) return;
       setState(() {
         _generando = false;
@@ -174,6 +183,25 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
     );
     if (elegida == null || !mounted) return;
     final mensajero = ScaffoldMessenger.of(context);
+    try {
+      await _sustituirConfirmado(plan, c, a, r, elegida, mensajero);
+    } on Object catch (e) {
+      if (mounted) {
+        setState(
+          () => _error = mensajeErrorUsuario(e, 'No se pudo sustituir'),
+        );
+      }
+    }
+  }
+
+  Future<void> _sustituirConfirmado(
+    PlanMensual plan,
+    int c,
+    int a,
+    int r,
+    PropuestaSustitucion elegida,
+    ScaffoldMessengerState mensajero,
+  ) async {
     final res = await widget.servicio.sustituir(
       plan,
       c,

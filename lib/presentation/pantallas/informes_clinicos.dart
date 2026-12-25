@@ -118,8 +118,11 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
     final ia = _ia;
     final preparando = _s.preparacionIa;
     final progreso = _s.progreso;
-    final pendientes =
-        p.documentos.where((d) => d.estado != EstadoAnalisis.analizado).length;
+    final pendientes = p.documentos
+        .where(
+          (d) => d.estado != EstadoAnalisis.analizado && !d.excluidoPorUsuario,
+        )
+        .length;
     final avisos = [..._errores, ..._s.avisos];
     var orden = 0;
     return ListView(
@@ -162,6 +165,8 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
               if (ok == true) await _s.borrar(d.id);
             },
             alReanudar: (d) => _s.reanudarError(d.id),
+            alExcluir: (d) =>
+                _s.excluirDocumento(d.id, excluir: !d.excluidoPorUsuario),
           ),
         ],
         if (pendientes > 0) ...[
@@ -501,6 +506,7 @@ class _Documentos extends StatelessWidget {
     required this.preparando,
     required this.alBorrar,
     required this.alReanudar,
+    required this.alExcluir,
   });
 
   final List<DocumentoClinico> documentos;
@@ -508,6 +514,9 @@ class _Documentos extends StatelessWidget {
   final int? preparando;
   final void Function(DocumentoClinico) alBorrar;
   final void Function(DocumentoClinico) alReanudar;
+
+  /// ARQ-20: excluir/reincluir sin borrar.
+  final void Function(DocumentoClinico) alExcluir;
 
   static IconData _icono(TipoDocumento t) => switch (t) {
         TipoDocumento.analitica => Icons.science_rounded,
@@ -576,13 +585,28 @@ class _Documentos extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (d.estado == EstadoAnalisis.error)
+                        if (d.estado == EstadoAnalisis.error &&
+                            !d.excluidoPorUsuario)
                           IconButton(
                             tooltip: 'Reanudar el análisis',
                             visualDensity: VisualDensity.compact,
                             icon: const Icon(Icons.refresh_rounded, size: 20),
                             onPressed: () => alReanudar(d),
                           ),
+                        IconButton(
+                          key: Key('excluir_${d.id}'),
+                          tooltip: d.excluidoPorUsuario
+                              ? 'Volver a incluir en la dieta'
+                              : 'Excluir de la dieta (no se borra)',
+                          visualDensity: VisualDensity.compact,
+                          icon: Icon(
+                            d.excluidoPorUsuario
+                                ? Icons.visibility_rounded
+                                : Icons.visibility_off_rounded,
+                            size: 20,
+                          ),
+                          onPressed: () => alExcluir(d),
+                        ),
                         IconButton(
                           key: Key('borrar_${d.id}'),
                           tooltip: 'Eliminar',
@@ -594,8 +618,19 @@ class _Documentos extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (d.excluidoPorUsuario)
+                      const Padding(
+                        padding: EdgeInsets.fromLTRB(30, 0, 8, 4),
+                        child: Text(
+                          'Excluido por ti: no cuenta en tu dieta ni bloquea su generación.',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: ColoresApp.textoSecundario,
+                          ),
+                        ),
+                      )
                     // Aviso SOLO mientras se analiza (o espera a la IA).
-                    if (progreso != null &&
+                    else if (progreso != null &&
                         progreso!.documento == d.nombre &&
                         d.estado != EstadoAnalisis.analizado)
                       Padding(

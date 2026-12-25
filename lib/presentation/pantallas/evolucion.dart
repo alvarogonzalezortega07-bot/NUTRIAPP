@@ -23,10 +23,14 @@ class PantallaEvolucion extends StatefulWidget {
     super.key,
     required this.servicio,
     required this.reloj,
+    this.visible = true,
   });
 
   final ServicioEvolucion servicio;
   final DateTime Function() reloj;
+
+  /// ARQ-35: con estado conservado, al volver a verse recarga datos.
+  final bool visible;
 
   @override
   State<PantallaEvolucion> createState() => _PantallaEvolucionState();
@@ -37,6 +41,12 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
   ResumenEvolucion? _r;
   Sexo? _sexo;
   Object? _errorCarga;
+
+  @override
+  void didUpdateWidget(PantallaEvolucion old) {
+    super.didUpdateWidget(old);
+    if (widget.visible && !old.visible) _cargar();
+  }
 
   @override
   void initState() {

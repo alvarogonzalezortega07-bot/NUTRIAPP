@@ -3,6 +3,8 @@
 /// conversiones de unidades (factores químicos estándar).
 library;
 
+import '../texto.dart';
+
 class Analito {
   const Analito({
     required this.clave,
@@ -24,21 +26,8 @@ class Analito {
 }
 
 /// Normaliza texto para comparar: minúsculas, sin tildes ni signos.
-String normalizarTexto(String s) {
-  const de = 'áàäâéèëêíìïîóòöôúùüûñç';
-  const a = 'aaaaeeeeiiiioooouuuunc';
-  final b = StringBuffer();
-  for (final r in s.toLowerCase().runes) {
-    final c = String.fromCharCode(r);
-    final i = de.indexOf(c);
-    b.write(i >= 0 ? a[i] : c);
-  }
-  return b
-      .toString()
-      .replaceAll(RegExp(r'[^a-z0-9%/µ]+'), ' ')
-      .replaceAll(RegExp(r'\s+'), ' ')
-      .trim();
-}
+/// Implementación única en `domain/texto.dart` (ARQ-34).
+String normalizarTexto(String s) => normalizarFrase(s);
 
 /// Unidad normalizada (sin espacios, minúsculas, «ug» = «µg»).
 String normalizarUnidad(String u) => u
@@ -227,6 +216,13 @@ double? convertir(Analito a, double valor, String unidad) {
   for (final e in a.conversiones.entries) {
     if (normalizarUnidad(e.key) == u) return valor * e.value;
   }
-  if (a.clave == 'filtrado_glomerular' && u.startsWith('ml/min')) return valor;
+  // ARQ-21: un eGFR en mL/min SIN normalizar a 1,73 m² no es
+  // equivalente al normalizado (depende de la superficie corporal):
+  // no se acepta como tal; queda sin identificar y no influye.
+  if (a.clave == 'filtrado_glomerular' &&
+      u.startsWith('ml/min') &&
+      (u.contains('1.73') || u.contains('1,73'))) {
+    return valor;
+  }
   return null;
 }

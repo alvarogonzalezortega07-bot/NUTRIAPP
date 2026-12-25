@@ -164,27 +164,81 @@ List<Evaluacion> evaluarSuplementos(
   List<Cobertura> cobertura,
   BaseAlimentos base, {
   PerfilClinico? clinico,
+  DateTime? ahora,
 }) {
+  final hoy = ahora ?? DateTime.now();
   ResultadoEvaluado? lab(String clave) =>
       clinico?.resultados.where((r) => r.analito.clave == clave).firstOrNull;
   String n(double v) =>
       v.toStringAsFixed(v >= 100 ? 0 : 1).replaceAll('.', ',');
   double pct(String clave) =>
       cobertura.firstWhere((c) => c.referencia.clave == clave).porcentaje;
-  final hayPescado = plan.comidas.any(
-    (c) => c.alternativas.any(
-      (a) => a.raciones.any(
-        (r) =>
-            base.porId(r.alimentoId)?.alergenos.contains(Alergeno.pescado) ??
-            false,
-      ),
-    ),
-  );
-  final fuerza = {
-    Objetivo.ganarMusculo,
-    Objetivo.recomposicion,
-    Objetivo.tonificar,
-  }.contains(perfil.objetivo);
+  // ARQ-23: frecuencia y gramos REALES de pescado en la rotación
+  // (antes un pescado en 1 de 4 alternativas ya era «tu plan incluye
+  // pescado»). Día k = opción k de cada comida.
+  final opcionesDia = plan.comidas.isEmpty
+      ? 0
+      : plan.comidas
+          .map((c) => c.alternativas.length)
+          .reduce((a, b) => a < b ? a : b);
+  var diasConPescado = 0;
+  var gramosPescado = 0.0;
+  var proteinaRealDia = 0.0;
+  for (var k = 0; k < opcionesDia; k++) {
+    var pescadoHoy = false;
+    for (final c in plan.comidas) {
+      proteinaRealDia += c.alternativas[k].totales.proteinaG;
+      for (final r in c.alternativas[k].raciones) {
+        if (base.porId(r.alimentoId)?.alergenos.contains(
+                  Alergeno.pescado,
+                ) ??
+            false) {
+          pescadoHoy = true;
+          gramosPescado += r.gramos;
+        }
+      }
+    }
+    if (pescadoHoy) diasConPescado++;
+  }
+  if (opcionesDia > 0) {
+    gramosPescado /= opcionesDia;
+    proteinaRealDia /= opcionesDia;
+  }
+  final pescadoPorSemana =
+      opcionesDia == 0 ? 0.0 : diasConPescado / opcionesDia * 7;
+  // ARQ-23: la creatina mira el tipo de entrenamiento, no solo el
+  // objetivo; sin dato de entrenamiento manda el objetivo de fuerza.
+  final entrenaFuerza = switch (perfil.tipoEntrenamiento) {
+    TipoEntrenamiento.fuerza ||
+    TipoEntrenamiento.mixto ||
+    TipoEntrenamiento.operativo =>
+      true,
+    TipoEntrenamiento.ninguno ||
+    TipoEntrenamiento.resistencia ||
+    TipoEntrenamiento.equipo =>
+      false,
+    null => {
+        Objetivo.ganarMusculo,
+        Objetivo.recomposicion,
+        Objetivo.tonificar,
+      }.contains(perfil.objetivo),
+  };
+  final renal =
+      clinico?.ajustes.containsKey(AjusteDietetico.proteinaRenal) ?? false;
+  final medicaciones = clinico?.medicaciones ?? const <String>[];
+  String notaMedicacion(String suplemento) => medicaciones.isEmpty
+      ? ''
+      : ' Tienes medicación registrada (${medicaciones.take(2).join(', ')}): '
+          'consulta interacciones de $suplemento con tu médico o farmacéutico.';
+  String notaAntiguedad(ResultadoEvaluado r) {
+    final f = r.fecha;
+    if (f == null) return '';
+    final meses = hoy.difference(f).inDays ~/ 30;
+    return meses >= 12
+        ? ' Analítica de hace $meses meses: puede estar desactualizada.'
+        : '';
+  }
+
   Evaluacion e(
     String id,
     bool valorar,
@@ -215,15 +269,21 @@ List<Evaluacion> evaluarSuplementos(
       Evaluacion(
         fichasSuplementos.firstWhere((f) => f.id == id),
         valorar ? EstadoSuplemento.valorar : EstadoSuplemento.noIndicado,
-        '$motivo (analítica, folio ${r.pagina}).',
+        '$motivo (analítica, folio ${r.pagina}).${notaAntiguedad(r)}',
         dato: '${n(r.valor)} ${r.analito.unidad}',
       );
   return [
     e(
       'creatina',
-      fuerza && perfil.sesionesSemana >= 3,
-      'Entrenas ${perfil.sesionesSemana} días/semana con objetivo de fuerza o composición corporal.',
-      'Útil sobre todo en entrenamiento de fuerza o muy intenso frecuente.',
+      entrenaFuerza && perfil.sesionesSemana >= 3 && !renal,
+      'Entrenas fuerza ${perfil.sesionesSemana} días/semana: la creatina '
+          'tiene declaración autorizada para series muy intensas y cortas.'
+          '${notaMedicacion('la creatina')}',
+      renal
+          ? 'Con ajuste renal en tus informes, no se valora creatina sin tu médico.'
+          : 'Útil sobre todo en entrenamiento de fuerza frecuente '
+              '(tu entrenamiento: ${perfil.tipoEntrenamiento?.etiqueta ?? 'sin indicar'}, '
+              '${perfil.sesionesSemana} sesiones/semana).',
     ),
     if (labTg != null && labTg.valor >= 150)
       conLab(
@@ -235,9 +295,16 @@ List<Evaluacion> evaluarSuplementos(
     else
       e(
         'omega3',
-        !hayPescado,
-        'Tu plan de este mes no incluye pescado: valora una fuente de omega 3.',
-        'Tu plan incluye pescado, fuente natural de omega 3.',
+        pescadoPorSemana < 2,
+        'Pescado en tu plan: $diasConPescado de cada $opcionesDia días '
+            '(${pescadoPorSemana.toStringAsFixed(1).replaceAll('.', ',')} '
+            'veces/semana, ${gramosPescado.round()} g/día de media), por '
+            'debajo de las 1–2 raciones semanales habituales: valora una '
+            'fuente de omega 3.${notaMedicacion('el omega 3')}',
+        'Pescado en tu plan: $diasConPescado de cada $opcionesDia días '
+            '(${pescadoPorSemana.toStringAsFixed(1).replaceAll('.', ',')} '
+            'veces/semana, ${gramosPescado.round()} g/día de media), '
+            'fuente natural de omega 3.',
       ),
     if (labD != null)
       labD.valor < 20
@@ -315,12 +382,27 @@ List<Evaluacion> evaluarSuplementos(
         'El plan aporta el ${b12.round()} % de la referencia.',
         cob: b12,
       ),
-    e(
-      'proteina',
-      false,
-      '',
-      'Tu plan ya cubre el objetivo de proteína (${plan.pctProteina} % de la energía).',
-    ),
+    // ARQ-23: proteína REAL del día frente al objetivo en gramos
+    // (antes siempre «no indicado» mirando solo el % objetivo).
+    () {
+      final objetivoG = plan.kcalObjetivo * plan.pctProteina / 100 / 4;
+      final cubre = proteinaRealDia >= objetivoG * 0.9;
+      return e(
+        'proteina',
+        !cubre && !renal,
+        'Proteína real del plan: ${proteinaRealDia.round()} g/día frente '
+            'al objetivo de ${objetivoG.round()} g/día '
+            '(${plan.pctProteina} % de ${plan.kcalObjetivo} kcal): un '
+            'suplemento solo serviría para completar esa diferencia.'
+            '${notaMedicacion('la proteína en polvo')}',
+        renal
+            ? 'Con ajuste renal, la proteína se limita a lo pautado '
+                '(${proteinaRealDia.round()} g/día reales): no añadas '
+                'proteína en polvo sin tu médico.'
+            : 'Proteína real del plan: ${proteinaRealDia.round()} g/día, '
+                'cubre el objetivo de ${objetivoG.round()} g/día.',
+      );
+    }(),
     e(
       'electrolitos',
       false,

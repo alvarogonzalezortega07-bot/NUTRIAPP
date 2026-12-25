@@ -6,9 +6,11 @@ library;
 import '../alimentos/alimento.dart';
 import '../dieta/plan.dart';
 
-/// Opción de cada comida para un día del mes (1..31): rotación diaria
-/// (día 1 → opción 1, día 2 → opción 2…, y vuelta a empezar).
-int opcionDelDia(int dia, int numeroOpciones) => (dia - 1) % numeroOpciones;
+/// Opción de cada comida para un día del mes (1..31) dentro del plan
+/// de [anio]/[mes]: rotación por fecha absoluta (ARQ-24), la misma
+/// que usa la vista del plan. Sin opciones devuelve 0 (ARQ-36).
+int opcionDelDia(int dia, int numeroOpciones, {int anio = 2026, int mes = 1}) =>
+    PlanMensual.opcionEnFecha(DateTime(anio, mes, dia), numeroOpciones);
 
 class ArticuloCompra {
   const ArticuloCompra({
@@ -17,32 +19,74 @@ class ArticuloCompra {
     required this.grupo,
     required this.gramos,
     required this.perecedero,
+    this.estadoPeso = EstadoPeso.tal,
+    this.factorCompra = 1,
   });
 
   final String alimentoId;
   final String nombre;
   final GrupoAlimento grupo;
+
+  /// Gramos tal como se comen en el plan (peso cocinado/escurrido si
+  /// el alimento se pesa así).
   final double gramos;
   final bool perecedero;
 
-  /// Cantidad de compra: gramos redondeados al alza a 50 g; los huevos en
-  /// unidades (50 g de porción comestible por huevo grande, USDA).
+  /// Estado en que se pesa (ARQ-25): dato del alimento, no detección
+  /// por sufijo del id (fallaba en 33 alimentos: «Alubia blanca
+  /// cocida» con id `alubia_blanca`, conservas escurridas…).
+  final EstadoPeso estadoPeso;
+
+  /// Conversión a peso de compra (ARQ-25): cocido→crudo en
+  /// cereales/legumbres rinde ≈2,5× (factor 0,4); escurrido→peso
+  /// neto de la conserva ≈1,54; cocinado con merma ≈1,1.
+  final double factorCompra;
+
+  /// Gramos a comprar ya convertidos.
+  double get gramosCompra => gramos * factorCompra;
+
+  /// Firma de cantidad para las marcas de adquirido (ARQ-25): si al
+  /// regenerar el plan cambia la cantidad a comprar, la marca
+  /// anterior no vale para la nueva cantidad.
+  double get firmaCantidad => (gramosCompra / 50).ceil() * 50.0;
+
+  /// Cantidad de compra: gramos convertidos redondeados al alza a
+  /// 50 g; los huevos en unidades (50 g por huevo grande, USDA).
   String get cantidadCompra {
     if (alimentoId == 'huevo') {
       final unidades = (gramos / 50).ceil();
       return '$unidades ${unidades == 1 ? 'huevo' : 'huevos'}';
     }
-    final g = ((gramos / 50).ceil() * 50).toInt();
+    final g = firmaCantidad.toInt();
     return g >= 1000
         ? '${(g / 1000).toStringAsFixed(g % 1000 == 0 ? 0 : 2)} kg'
         : '$g g';
   }
 
-  /// Aviso de estado: algunos alimentos se pesan cocinados en el plan.
+  /// Aviso de estado: el plan pesa este alimento ya cocinado o
+  /// escurrido; la cantidad de compra ya va convertida.
   bool get pesoCocinado =>
+      estadoPeso == EstadoPeso.cocinado ||
+      estadoPeso == EstadoPeso.escurrido ||
       alimentoId.endsWith('_cocida') ||
       alimentoId.endsWith('_cocido') ||
       alimentoId == 'boniato_asado';
+}
+
+/// Factor cocido→compra según estado y grupo (ARQ-25). Valores
+/// orientativos de rendimiento culinario habitual.
+double factorCompraDe(Alimento a) {
+  final estado = EstadoPeso.deNombre(a.nombre);
+  return switch (estado) {
+    EstadoPeso.escurrido => 1.54,
+    EstadoPeso.cocinado => switch (a.grupo) {
+        GrupoAlimento.cereal || GrupoAlimento.legumbre => 0.4,
+        GrupoAlimento.tuberculo || GrupoAlimento.verdura => 1.1,
+        GrupoAlimento.proteina => 1.25,
+        _ => 1.0,
+      },
+    _ => 1.0,
+  };
 }
 
 /// Alimentos frescos que conviene comprar por semanas.
@@ -65,8 +109,12 @@ class CalculadoraCompra {
     for (var dia = desde; dia <= hasta; dia++) {
       for (final comida in plan.comidas) {
         if (comida.alternativas.isEmpty) continue;
-        final alt =
-            comida.alternativas[opcionDelDia(dia, comida.alternativas.length)];
+        final alt = comida.alternativas[opcionDelDia(
+          dia,
+          comida.alternativas.length,
+          anio: plan.anio,
+          mes: plan.mes,
+        )];
         for (final r in alt.raciones) {
           gramos[r.alimentoId] = (gramos[r.alimentoId] ?? 0) + r.gramos;
           nombres[r.alimentoId] = r.nombre;
@@ -75,15 +123,21 @@ class CalculadoraCompra {
     }
     final articulos = [
       for (final e in gramos.entries)
-        ArticuloCompra(
-          alimentoId: e.key,
-          nombre: nombres[e.key]!,
-          grupo: base.porId(e.key)?.grupo ?? GrupoAlimento.verdura,
-          gramos: e.value,
-          perecedero: _perecederos.contains(e.key) ||
-              base.porId(e.key)?.grupo == GrupoAlimento.fruta ||
-              base.porId(e.key)?.grupo == GrupoAlimento.verdura,
-        ),
+        () {
+          final a = base.porId(e.key);
+          return ArticuloCompra(
+            alimentoId: e.key,
+            nombre: nombres[e.key]!,
+            grupo: a?.grupo ?? GrupoAlimento.verdura,
+            gramos: e.value,
+            perecedero: _perecederos.contains(e.key) ||
+                a?.grupo == GrupoAlimento.fruta ||
+                a?.grupo == GrupoAlimento.verdura,
+            estadoPeso:
+                a == null ? EstadoPeso.tal : EstadoPeso.deNombre(a.nombre),
+            factorCompra: a == null ? 1 : factorCompraDe(a),
+          );
+        }(),
     ]..sort((a, b) {
         final g = a.grupo.index.compareTo(b.grupo.index);
         return g != 0 ? g : a.nombre.compareTo(b.nombre);

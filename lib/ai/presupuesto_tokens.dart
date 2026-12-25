@@ -6,6 +6,8 @@
 /// de 4 096 (~3 481) para no rozar el límite nativo.
 library;
 
+import '../domain/texto.dart';
+
 /// Ventana total declarada al cargar el modelo.
 const contextoMaxTokensGemma = 4096;
 
@@ -222,10 +224,11 @@ String ajustarPromptAlPresupuesto(
             .floor()
             .clamp(64, prompt.length);
     final mitad = (maxChars ~/ 2).clamp(32, prompt.length);
-    var ajustado = '${prompt.substring(0, mitad)}\n$_marcaRecorte\n'
+    // ARQ-36: los cortes no parten pares surrogados.
+    var ajustado = '${recortarSinRomper(prompt, mitad)}\n$_marcaRecorte\n'
         '${prompt.substring(prompt.length - mitad)}';
     while (!cabe(ajustado) && ajustado.length > 128) {
-      ajustado = ajustado.substring(0, ajustado.length - 64);
+      ajustado = recortarSinRomper(ajustado, ajustado.length - 64);
     }
     return ajustado;
   }

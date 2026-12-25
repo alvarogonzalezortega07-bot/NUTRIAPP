@@ -2,6 +2,7 @@
 /// Dart puro. La IA propone; aquí se decide qué puede entrar en la dieta.
 library;
 
+import '../texto.dart';
 import 'analitos.dart';
 import 'documento_clinico.dart';
 import 'evaluacion_clinica.dart';
@@ -144,7 +145,7 @@ bool hallazgoUsableEnDieta(Hallazgo h) =>
 
 List<Hallazgo> hallazgosPendientesRevision(List<DocumentoClinico> docs) => [
       for (final d in docs)
-        if (d.estado == EstadoAnalisis.analizado)
+        if (d.estado == EstadoAnalisis.analizado && !d.excluidoPorUsuario)
           for (final h in d.hallazgos)
             if (h.pendienteRevision && !h.confirmado && !h.descartado) h,
     ];
@@ -176,8 +177,7 @@ List<Hallazgo> hallazgosSinFuenteVerificable(List<Hallazgo> hallazgos) => [
           h.copiar(
             pendienteRevision: true,
             certeza: CertezaHallazgo.incertidumbre,
-            motivoRevision:
-                'Leído de la imagen sin texto verificable (IA-29): '
+            motivoRevision: 'Leído de la imagen sin texto verificable (IA-29): '
                 'confírmalo antes de usarlo en la dieta.',
           ),
     ];
@@ -252,15 +252,14 @@ String? _citaEn(String fuente, List<String> tokens) {
   var mejorPuntos = 0;
   for (final frase in _frases(fuente)) {
     final palabras = normalizarTexto(frase).split(' ');
-    final puntos =
-        tokens.where((t) => _tokenEnFuente(t, palabras)).length;
+    final puntos = tokens.where((t) => _tokenEnFuente(t, palabras)).length;
     if (puntos > mejorPuntos) {
       mejorPuntos = puntos;
       mejor = frase;
     }
   }
   if (mejor == null || mejorPuntos == 0) return null;
-  return mejor.length <= 280 ? mejor : '${mejor.substring(0, 277)}…';
+  return mejor.length <= 280 ? mejor : '${recortarSinRomper(mejor, 277)}…';
 }
 
 bool _fundamentadoEn(Hallazgo h, String fuente) {

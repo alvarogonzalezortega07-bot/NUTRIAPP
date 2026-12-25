@@ -7,6 +7,7 @@ import '../motor/modelos.dart';
 
 class Medicion {
   const Medicion({
+    this.idPropio,
     required this.fecha,
     required this.pesoKg,
     this.cinturaCm,
@@ -19,9 +20,16 @@ class Medicion {
     this.alturaCm,
   });
 
-  /// Esquema de serialización (ARQ-27): v1 = sin campo `esquema`;
-  /// v2 = con `esquema: 2`. El lector acepta ambas.
-  static const versionEsquema = 2;
+  /// Esquema de serialización: v1 = sin campo `esquema`; v2 = con
+  /// `esquema: 2`; v3 (ARQ-31) = `id` propio y `fecha` como instante
+  /// UTC (con Z). El lector acepta todas: una fecha antigua sin zona
+  /// se interpreta como hora local, como hasta ahora.
+  static const versionEsquema = 3;
+
+  /// Identidad propia (ARQ-31): antes el id era el timestamp local
+  /// sin zona, con colisiones y reinterpretación al viajar. Null en
+  /// mediciones antiguas (se deriva del instante UTC).
+  final String? idPropio;
 
   final DateTime fecha;
   final double pesoKg;
@@ -48,6 +56,7 @@ class Medicion {
       (alturaCm != null || altura == null || !altura.isFinite)
           ? this
           : Medicion(
+              idPropio: idPropio,
               fecha: fecha,
               pesoKg: pesoKg,
               cinturaCm: cinturaCm,
@@ -68,11 +77,29 @@ class Medicion {
         origen: origen,
       );
 
-  String get id => fecha.toIso8601String();
+  String get id => idPropio ?? fecha.toUtc().toIso8601String();
+
+  /// Copia con identidad propia asignada (ARQ-31).
+  Medicion conId(String nuevoId) => Medicion(
+        idPropio: nuevoId,
+        fecha: fecha,
+        pesoKg: pesoKg,
+        cinturaCm: cinturaCm,
+        caderaCm: caderaCm,
+        grasaPct: grasaPct,
+        masaMuscularKg: masaMuscularKg,
+        grasaVisceral: grasaVisceral,
+        nota: nota,
+        origen: origen,
+        alturaCm: alturaCm,
+      );
 
   Map<String, Object?> aJson() => {
         'esquema': versionEsquema,
-        'fecha': fecha.toIso8601String(),
+        'id': id,
+        // Instante UTC con Z (ARQ-31): el mismo momento en cualquier
+        // zona; al leer se convierte a hora local para mostrar.
+        'fecha': fecha.toUtc().toIso8601String(),
         'peso_kg': pesoKg,
         'cintura_cm': cinturaCm,
         'cadera_cm': caderaCm,
@@ -108,8 +135,13 @@ class Medicion {
     final peso = numeroFinito(j['peso_kg']);
     if (fecha == null || peso == null) return null;
     final nota = j['nota'], origen = j['origen'];
+    final idGuardado = j['id'];
     return Medicion(
-      fecha: fecha,
+      idPropio:
+          idGuardado is String && idGuardado.isNotEmpty ? idGuardado : null,
+      // Con Z/offset es un instante: se muestra en hora local. Sin
+      // zona (formato antiguo) ya es hora local de entonces.
+      fecha: fecha.isUtc ? fecha.toLocal() : fecha,
       pesoKg: peso,
       cinturaCm: numeroFinito(j['cintura_cm']),
       caderaCm: numeroFinito(j['cadera_cm']),

@@ -68,7 +68,9 @@ void main() {
       final copiasB = copiasPrueba(b, CanalCopiasFalso());
       final abierta = await copiasB.abrir(archivo, 'contraseña-segura');
       expect(abierta.esValido, isTrue);
-      expect(await copiasB.restaurar(abierta.valor!), 3);
+      // perfil + índice de planes + 2 documentos de plan (ARQ-28)
+      // + marcas de compra.
+      expect(await copiasB.restaurar(abierta.valor!), 5);
 
       // Todo idéntico, documento a documento.
       for (final n in await a.nombres()) {

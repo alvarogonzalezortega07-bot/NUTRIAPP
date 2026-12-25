@@ -19,10 +19,14 @@ class PantallaSuplementacion extends StatefulWidget {
     super.key,
     required this.servicio,
     required this.reloj,
+    this.visible = true,
   });
 
   final ServicioSuplementacion servicio;
   final DateTime Function() reloj;
+
+  /// ARQ-35: con estado conservado, al volver a verse recarga datos.
+  final bool visible;
 
   @override
   State<PantallaSuplementacion> createState() => _PantallaSuplementacionState();
@@ -32,9 +36,17 @@ class _PantallaSuplementacionState extends State<PantallaSuplementacion> {
   late Future<ResultadoSuplementacion> _futuro =
       widget.servicio.evaluar(widget.reloj());
 
-  void _reintentar() => setState(
-        () => _futuro = widget.servicio.evaluar(widget.reloj()),
-      );
+  @override
+  void didUpdateWidget(PantallaSuplementacion old) {
+    super.didUpdateWidget(old);
+    if (widget.visible && !old.visible) _reintentar();
+  }
+
+  void _reintentar() {
+    setState(() {
+      _futuro = widget.servicio.evaluar(widget.reloj());
+    });
+  }
 
   static const _iconos = {
     'creatina': '💪',

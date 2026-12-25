@@ -16,6 +16,7 @@ import '../../domain/motor/modelos.dart';
 import '../../domain/motor/imc.dart';
 import '../../domain/perfil/perfil.dart';
 import '../tema/carpetas.dart';
+import '../../application/cache_futuro.dart';
 import '../../application/evolucion/servicio_evolucion.dart';
 import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/evolucion/medicion.dart';
@@ -38,6 +39,7 @@ class PantallaPerfil extends StatefulWidget {
     this.alAbrirEvolucion,
     this.alAbrirInformes,
     this.interpretacionImc,
+    this.visible = true,
   });
 
   final RepositorioPerfil repositorio;
@@ -58,6 +60,10 @@ class PantallaPerfil extends StatefulWidget {
   final Future<PlanMensual?> Function()? planVigente;
   final DateTime Function() reloj;
 
+  /// ARQ-35: estado conservado; al volver solo se recarga si la
+  /// carga inicial falló (nunca se pisa lo tecleado sin guardar).
+  final bool visible;
+
   @override
   State<PantallaPerfil> createState() => _PantallaPerfilState();
 }
@@ -75,6 +81,11 @@ class _PantallaPerfilState extends State<PantallaPerfil>
   PerfilNutricional _perfil = const PerfilNutricional();
   bool _cargando = true;
   bool _cambios = false;
+
+  /// ARQ-30: campos con texto inválido (no sobrescriben el valor
+  /// guardado) y error del autoguardado, visibles en la barra.
+  final Map<String, String> _erroresCampo = {};
+  String? _errorGuardado;
   int _generacionImc = 0;
   String? _errorCarga;
 
@@ -114,6 +125,15 @@ class _PantallaPerfilState extends State<PantallaPerfil>
     _cargarExtra();
   }
 
+  @override
+  void didUpdateWidget(PantallaPerfil old) {
+    super.didUpdateWidget(old);
+    if (widget.visible && !old.visible && _cargaFallida) {
+      _cargar();
+      _cargarExtra();
+    }
+  }
+
   /// Al salir de la app (otra app delante, bloqueo, multitarea) se guarda
   /// al momento: Android puede cerrar el proceso sin avisar.
   @override
@@ -149,12 +169,16 @@ class _PantallaPerfilState extends State<PantallaPerfil>
       _guardando = tarea;
       try {
         await tarea;
+        _errorGuardado = null;
         if (identical(perfil, _perfil)) {
           _cambios = false;
           if (mounted) setState(() {});
         }
-      } on Object {
-        // Se reintenta en el siguiente cambio; los datos siguen en pantalla.
+      } on Object catch (e) {
+        // ARQ-30: el fallo de autoguardado se ve; la barra ya no
+        // dice «Guardado» si no se guardó. Se reintenta al cambiar.
+        _errorGuardado = mensajeErrorUsuario(e, 'No se pudo guardar el perfil');
+        if (mounted) setState(() {});
       } finally {
         _guardando = null;
       }
@@ -190,7 +214,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
         _mediciones = List.of(m)..sort((a, b) => a.fecha.compareTo(b.fecha));
         _documentos = d;
       });
-    } on Exception {
+    } on Object {
       // Sin datos adicionales: los paneles muestran cómo añadirlos.
     }
   }
@@ -206,7 +230,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
         _perfil = p ?? const PerfilNutricional();
         _pesoRegistrado = _perfil.pesoKg;
         _alturaRegistrada = _perfil.alturaCm;
-        _edad.text = _perfil.edad?.toString() ?? '';
+        _edad.text = _perfil.edadEn(widget.reloj())?.toString() ?? '';
         _altura.text = _texto(_perfil.alturaCm);
         _peso.text = _texto(_perfil.pesoKg);
         _mlg.text = _texto(_perfil.masaLibreGrasaKg);
@@ -260,13 +284,90 @@ class _PantallaPerfilState extends State<PantallaPerfil>
     _programarAutoguardado();
   }
 
+  /// ARQ-30: un texto inválido («8a», fuera de rango) NO sobrescribe
+  /// el valor guardado con null: se conserva el anterior y el campo
+  /// muestra el error. Vaciar edad/altura/peso tampoco borra (antes
+  /// borrar un dígito persistía null); la MLG opcional sí se puede
+  /// vaciar. Con fecha de nacimiento, la edad es derivada (ARQ-17)
+  /// y el campo edad solo la muestra.
   void _sincronizarCampos() {
+    _erroresCampo.clear();
+    int? edad = _perfil.edad;
+    if (_perfil.fechaNacimiento != null) {
+      edad = _perfil.edadEn(widget.reloj());
+    } else if (_edad.text.trim().isNotEmpty) {
+      final v = int.tryParse(_edad.text.trim());
+      if (v == null || v < 1 || v > 120) {
+        _erroresCampo['edad'] = 'Edad entre 1 y 120 años';
+      } else {
+        edad = v;
+      }
+    }
+    double? campo(
+      String clave,
+      TextEditingController c,
+      double? anterior,
+      double min,
+      double max,
+      String mensaje, {
+      bool vaciable = false,
+    }) {
+      if (c.text.trim().isEmpty) return vaciable ? null : anterior;
+      final v = _num(c);
+      if (v == null || v < min || v > max) {
+        _erroresCampo[clave] = mensaje;
+        return anterior;
+      }
+      return v;
+    }
+
     _perfil = _perfil.copiar(
-      edad: () => int.tryParse(_edad.text.trim()),
-      alturaCm: () => _num(_altura),
-      pesoKg: () => _num(_peso),
-      masaLibreGrasaKg: () => _mlg.text.trim().isEmpty ? null : _num(_mlg),
+      edad: () => edad,
+      alturaCm: () => campo(
+        'altura',
+        _altura,
+        _perfil.alturaCm,
+        50,
+        250,
+        'Altura entre 50 y 250 cm',
+      ),
+      pesoKg: () => campo(
+        'peso',
+        _peso,
+        _perfil.pesoKg,
+        20,
+        400,
+        'Peso entre 20 y 400 kg',
+      ),
+      masaLibreGrasaKg: () => campo(
+        'mlg',
+        _mlg,
+        _perfil.masaLibreGrasaKg,
+        10,
+        250,
+        'Masa libre de grasa entre 10 y 250 kg',
+        vaciable: true,
+      ),
     );
+  }
+
+  /// ARQ-17: elegir fecha de nacimiento fija la edad derivada.
+  Future<void> _elegirFechaNacimiento() async {
+    final hoy = widget.reloj();
+    final elegida = await showDatePicker(
+      context: context,
+      initialDate: _perfil.fechaNacimiento ?? DateTime(hoy.year - 40),
+      firstDate: DateTime(hoy.year - 120),
+      lastDate: hoy,
+      helpText: 'Fecha de nacimiento',
+    );
+    if (elegida == null || !mounted) return;
+    final nuevo = _perfil.copiar(
+      fechaNacimiento: () => elegida,
+      edad: () => _perfil.copiar(fechaNacimiento: () => elegida).edadEn(hoy),
+    );
+    _edad.text = nuevo.edad?.toString() ?? '';
+    _modificar(nuevo);
   }
 
   Future<void> _guardar() async {
@@ -310,7 +411,8 @@ class _PantallaPerfilState extends State<PantallaPerfil>
           ),
         ),
       );
-    } on Exception catch (e) {
+    } on Object catch (e) {
+      // ARQ-29: también Error (StateError/TypeError), no solo Exception.
       mensajero.showSnackBar(
         SnackBar(
             content:
@@ -335,7 +437,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
           content: Text('Informe nutricional completo preparado.'),
         ),
       );
-    } on Exception catch (e) {
+    } on Object catch (e) {
       mensajero.showSnackBar(
         SnackBar(
             content:
@@ -444,9 +546,13 @@ class _PantallaPerfilState extends State<PantallaPerfil>
             child: Text(
               _cargaFallida
                   ? 'Sin guardar: perfil no leído'
-                  : _cambios
-                      ? 'Guardando cambios…'
-                      : 'Guardado en este dispositivo',
+                  : _errorGuardado != null
+                      ? 'No se pudo guardar: reintenta'
+                      : _erroresCampo.isNotEmpty
+                          ? 'Revisa los campos marcados'
+                          : _cambios
+                              ? 'Guardando cambios…'
+                              : 'Guardado en este dispositivo',
               key: const Key('estado_guardado'),
               style: TextStyle(
                 fontWeight: FontWeight.w800,
@@ -486,14 +592,14 @@ class _PantallaPerfilState extends State<PantallaPerfil>
   ) async =>
       (await s.perfil(), await s.narrativa());
 
-  /// Se lee una vez (antes se releía en cada reconstrucción de la pantalla).
-  Future<(PerfilClinico, (String, DateTime)?)>? _clinicoFuturo;
+  /// Se lee una vez; si falla no queda cacheado (ARQ-33).
+  final _clinicoFuturo = CacheFuturo<(PerfilClinico, (String, DateTime)?)>();
 
   Widget _resumenClinico(
     ServicioClinico s,
   ) =>
       FutureBuilder<(PerfilClinico, (String, DateTime)?)>(
-        future: _clinicoFuturo ??= _datosClinicos(s),
+        future: _clinicoFuturo.obtener('clinico', () => _datosClinicos(s)),
         builder: (context, snap) {
           final d = snap.data;
           if (d == null) return const SizedBox.shrink();
@@ -556,7 +662,8 @@ class _PantallaPerfilState extends State<PantallaPerfil>
             // Como el diseño: cuatro datos por fila en tableta, dos en el móvil.
             RejillaFichas(
               children: [
-                _campo(_edad, 'Edad', 'años', const Key('campo_edad')),
+                _campo(_edad, 'Edad', 'años', const Key('campo_edad'),
+                    errorClave: 'edad'),
                 DropdownButtonFormField<Sexo>(
                   key: const Key('campo_sexo'),
                   isExpanded: true,
@@ -568,16 +675,37 @@ class _PantallaPerfilState extends State<PantallaPerfil>
                   ],
                   onChanged: (v) => _modificar(_perfil.copiar(sexo: () => v)),
                 ),
-                _campo(_altura, 'Altura', 'cm', const Key('campo_altura')),
-                _campo(_peso, 'Peso', 'kg', const Key('campo_peso')),
+                _campo(_altura, 'Altura', 'cm', const Key('campo_altura'),
+                    errorClave: 'altura'),
+                _campo(_peso, 'Peso', 'kg', const Key('campo_peso'),
+                    errorClave: 'peso'),
               ],
             ),
             const SizedBox(height: 10),
+            // ARQ-17: fecha de nacimiento; la edad se deriva y
+            // envejece sola (TMB y referencias EFSA al día).
+            ListTile(
+              key: const Key('campo_fecha_nacimiento'),
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.cake_rounded),
+              title: const Text('Fecha de nacimiento'),
+              subtitle: Text(
+                _perfil.fechaNacimiento == null
+                    ? 'Sin indicar: se usa la edad escrita, que no envejece sola'
+                    : '${_perfil.fechaNacimiento!.day.toString().padLeft(2, '0')}/'
+                        '${_perfil.fechaNacimiento!.month.toString().padLeft(2, '0')}/'
+                        '${_perfil.fechaNacimiento!.year} · '
+                        '${_perfil.edadEn(widget.reloj())} años',
+              ),
+              trailing: const Icon(Icons.edit_calendar_rounded),
+              onTap: _elegirFechaNacimiento,
+            ),
             _campo(
               _mlg,
               'Masa libre de grasa (opcional)',
               'kg',
               const Key('campo_mlg'),
+              errorClave: 'mlg',
             ),
             const SizedBox(height: 12),
             RejillaFichas(
@@ -756,7 +884,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
             Text('Entrenamiento: ${_perfil.sesionesSemana} sesiones/semana'),
             Slider(
               key: const Key('sesiones_semana'),
-              value: _perfil.sesionesSemana.toDouble(),
+              value: _perfil.sesionesSemana.clamp(0, 14).toDouble(),
               min: 0,
               max: 14,
               divisions: 14,
@@ -773,10 +901,37 @@ class _PantallaPerfilState extends State<PantallaPerfil>
                 ButtonSegment(value: 4, label: Text('4')),
                 ButtonSegment(value: 5, label: Text('5')),
               ],
-              selected: {_perfil.numeroComidas},
+              selected: {_perfil.numeroComidas.clamp(3, 5)},
               showSelectedIcon: false,
               onSelectionChanged: (s) =>
                   _modificar(_perfil.copiar(numeroComidas: s.first)),
+            ),
+            // ARQ-16: incoherencia actividad/sesiones visible aquí,
+            // no solo en el plan generado.
+            if (CalculadoraNutricional.nivelPorSesiones(
+                          _perfil.sesionesSemana,
+                        ).index -
+                        _perfil.actividad.index >=
+                    2 ||
+                _perfil.actividad.index -
+                        CalculadoraNutricional.nivelPorSesiones(
+                          _perfil.sesionesSemana,
+                        ).index >=
+                    2)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'Tu actividad declarada y tus sesiones/semana no '
+                  'coinciden: el gasto se calculará con un factor '
+                  'medio reconciliado. Revisa ambos datos.',
+                  key: Key('aviso_actividad_sesiones'),
+                  style: TextStyle(fontSize: 12, color: Color(0xFFB45F00)),
+                ),
+              ),
+            const Text(
+              'Los turnos y el ayuno no cambian las calorías objetivo: '
+              'cambian horarios y ventana de comidas.',
+              style: TextStyle(fontSize: 12),
             ),
             SwitchListTile(
               key: const Key('turnos_rotatorios'),
@@ -809,8 +964,9 @@ class _PantallaPerfilState extends State<PantallaPerfil>
     TextEditingController c,
     String etiqueta,
     String unidad,
-    Key clave,
-  ) {
+    Key clave, {
+    String? errorClave,
+  }) {
     return TextField(
       key: clave,
       controller: c,
@@ -823,6 +979,8 @@ class _PantallaPerfilState extends State<PantallaPerfil>
         labelText: etiqueta,
         suffixText: unidad,
         isDense: true,
+        // ARQ-30: error visible; el valor guardado no se sobrescribe.
+        errorText: errorClave == null ? null : _erroresCampo[errorClave],
         prefixIcon: Icon(
           _iconosCampo[etiqueta] ?? Icons.tune_rounded,
           color: Carpeta.perfil.colorOscuro,
