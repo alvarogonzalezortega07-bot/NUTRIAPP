@@ -14,6 +14,8 @@ import '../cola_inferencia.dart';
 import '../errores_ia.dart';
 import '../motor_analisis.dart';
 import '../presupuesto_tokens.dart';
+import '../prioridad_inferencia.dart';
+import '../timeouts_ia.dart';
 import '../../application/ia/politica_e2e.dart';
 import '../../data/descargas/descarga_modelo_android.dart';
 import '../../data/descargas/descarga_verificada.dart';
@@ -61,12 +63,21 @@ class MotorGemma implements MotorAnalisis {
   MedicionIa? _medicion;
   String _motor = 'GPU';
   InferenceModel? _modelo;
-  InferenceModelSession? _sesionActiva;
+
+  /// IA-17: sesión en curso con propietario. Solo su tarea puede cerrarla;
+  /// cancelar el fondo solo detiene sesiones de fondo.
+  _SesionPropietaria? _sesionActiva;
+  int _secuenciaSesion = 0;
   bool _visionCargada = false;
+  BackendIa _backendActual = BackendIa.gpu;
+  int _generacionCarga = 0;
   final ColaInferencia _cola = ColaInferencia();
   Stream<int>? _preparacion;
   static const _canalRendimiento = MethodChannel('nutriapp/rendimiento');
-  bool _mutexNativo = false;
+
+  /// IA-18: propietario del mutex nativo (null si no lo tenemos).
+  String? _mutexPropietario;
+  int _secuenciaMutex = 0;
   int _generando = 0;
   _Memoria? _memoria;
   final ProteccionTermica _proteccionTermica = ProteccionTermica();
@@ -205,7 +216,11 @@ class MotorGemma implements MotorAnalisis {
   Future<void> _iniciar() async {
     await _seleccionarVariante();
     if (_iniciado) return;
-    await FlutterEdgeAi.initialize(inferenceEngines: const [LiteRtLmEngine()]);
+    await conTimeoutFase(
+      FlutterEdgeAi.initialize(inferenceEngines: const [LiteRtLmEngine()]),
+      fase: 'inicializar el motor de IA',
+      limite: LimitesFaseIa.inicializarRuntime,
+    );
     _iniciado = true;
   }
 
@@ -258,6 +273,8 @@ class MotorGemma implements MotorAnalisis {
     if (Platform.isAndroid) {
       final nativo = await DescargaModeloAndroid.estadoActual(_fijado.tamano);
       if (nativo != null) {
+        // IA-01: la pausa persistida se refleja en memoria al reiniciar.
+        if (nativo.pausada) _pausada = true;
         _bytes = nativo.bytes;
         final estado = nativo.pausada
             ? EstadoIa.enPausa
@@ -362,6 +379,13 @@ class MotorGemma implements MotorAnalisis {
         _trazaE2e('comprobacion local del archivo iniciada');
         final listo = await d.listo();
         _trazaE2e('comprobacion local del archivo finalizada; listo=$listo');
+        if (!listo && (_pausada || DescargaModeloAndroid.pausada)) {
+          // IA-01: instalar() idempotente no levanta la pausa del usuario.
+          _pausada = true;
+          throw StateError(
+            'Descarga en pausa. Los bytes ya recibidos se conservan.',
+          );
+        }
         if (!listo) {
           _trazaE2e('lectura de bytes parciales iniciada');
           final bytesParciales = await d.descargado();
@@ -414,12 +438,20 @@ class MotorGemma implements MotorAnalisis {
   /// arranque y un análisis (evita cargar el modelo dos veces).
   Future<InferenceModel>? _cargando;
 
-  Future<InferenceModel> _obtenerModelo({bool vision = false}) {
-    final m = _modelo;
-    if (m != null && !m.isClosed && (!vision || _visionCargada))
-      return Future.value(m);
-    return _cargando ??=
-        _cargarModelo(vision: vision).whenComplete(() => _cargando = null);
+  Future<InferenceModel> _obtenerModelo({bool vision = false}) async {
+    // Single-flight: una sola carga; si la carga en curso no cubre visión
+    // y esta tarea la necesita, se espera y se reevalúa (no se cargan dos
+    // modelos a la vez ni se devuelve uno sin visión).
+    while (true) {
+      final m = _modelo;
+      if (m != null && !m.isClosed && (!vision || _visionCargada)) return m;
+      final enCurso = _cargando;
+      if (enCurso == null) {
+        return _cargando =
+            _cargarModelo(vision: vision).whenComplete(() => _cargando = null);
+      }
+      await enCurso;
+    }
   }
 
   Future<InferenceModel> _crearModelo(
@@ -446,6 +478,13 @@ class MotorGemma implements MotorAnalisis {
     // La prueba E2E (emulador) solo comprueba la descarga, no carga 3,7 GB.
     if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO'))
       throw StateError('E2E: modelo no cargado');
+    final generacion = ++_generacionCarga;
+    // IA-12: presupuesto de RAM antes de cargar, por variante y visión.
+    await _proteccionRecursos.comprobar(
+      variante: _usarE2b ? VarianteGemma.e2b : VarianteGemma.e4b,
+      backend: BackendIa.gpu,
+      vision: vision,
+    );
     await _iniciar();
     final d = await _descarga();
     if (!await d.listo())
@@ -463,10 +502,14 @@ class MotorGemma implements MotorAnalisis {
       }
       if (!_registrado) {
         // Registra el archivo ya verificado (no lo copia ni lo descarga).
-        await FlutterEdgeAi.installModel(
-          modelType: ModelType.gemma4,
-          fileType: ModelFileType.litertlm,
-        ).fromFile(d.destino.path).install();
+        await conTimeoutFase(
+          FlutterEdgeAi.installModel(
+            modelType: ModelType.gemma4,
+            fileType: ModelFileType.litertlm,
+          ).fromFile(d.destino.path).install(),
+          fase: 'registrar el modelo',
+          limite: LimitesFaseIa.registrarModelo,
+        );
         _registrado = true;
       }
       // Gráfica del móvil (GPU): según la ficha oficial del modelo, el
@@ -474,11 +517,41 @@ class MotorGemma implements MotorAnalisis {
       // está disponible, se usa el procesador.
       InferenceModel m;
       try {
-        m = await _crearModelo(PreferredBackend.gpu, vision: vision);
+        m = await conTimeoutFase(
+          _crearModelo(PreferredBackend.gpu, vision: vision),
+          fase: 'cargar el modelo en la GPU',
+          limite: LimitesFaseIa.crearMotor,
+          // IA-13: un motor que llega tras el timeout se cierra, no se filtra.
+          alCompletarTarde: (tardio) => unawaited(tardio.close()),
+        );
         _motor = 'GPU';
+        _backendActual = BackendIa.gpu;
+      } on TimeoutFaseIa {
+        // No se intenta CPU en paralelo con una carga GPU bloqueada.
+        rethrow;
       } on Object {
-        m = await _crearModelo(PreferredBackend.cpu, vision: vision);
+        // IA-12: durante la carga, antes del retroceso a CPU (más RAM).
+        await _proteccionRecursos.comprobar(
+          variante: _usarE2b ? VarianteGemma.e2b : VarianteGemma.e4b,
+          backend: BackendIa.cpu,
+          vision: vision,
+        );
+        m = await conTimeoutFase(
+          _crearModelo(PreferredBackend.cpu, vision: vision),
+          fase: 'cargar el modelo en el procesador',
+          limite: LimitesFaseIa.crearMotor,
+          alCompletarTarde: (tardio) => unawaited(tardio.close()),
+        );
         _motor = 'CPU';
+        _backendActual = BackendIa.cpu;
+      }
+      if (generacion != _generacionCarga) {
+        // Watchdog: otra recuperación invalidó esta carga.
+        await m.close();
+        throw const TimeoutFaseIa(
+          'cargar el modelo',
+          LimitesFaseIa.crearMotor,
+        );
       }
       _cargaMs = reloj.elapsedMilliseconds;
       _modelo = m;
@@ -487,6 +560,15 @@ class MotorGemma implements MotorAnalisis {
       if (!_usarE2b) await _anotarFallosE4b(0);
       (_memoria ??= _Memoria(this)).escuchar();
       return m;
+    } on AnalisisPausadoPorRecursos {
+      // IA-12: pausar por RAM no es un fallo del modelo ni cuenta para E2B.
+      rethrow;
+    } on TimeoutFaseIa catch (e) {
+      // IA-13: recuperación del motor tras bloqueo nativo; la cola sigue.
+      _modelo = null;
+      _visionCargada = false;
+      _errorCarga = e.toString();
+      rethrow;
     } on Object catch (e) {
       // Un fallo de carga anula la comprobación guardada: «Lista» exige que
       // el modelo cargue y responda de verdad.
@@ -546,11 +628,15 @@ class MotorGemma implements MotorAnalisis {
     try {
       final r = await _enCola(() async {
         final modelo = await _obtenerModelo();
-        await _protegerAntesDeInferir();
+        await _protegerAntesDeInferir(modeloYaCargado: true);
         _inferencias++;
-        final s = await modelo.openSession(maxOutputTokens: 8, temperature: 0);
+        final s = await _abrirSesion(
+          modelo,
+          maxOutputTokens: CasoUsoIa.humo.tokensSalida,
+          temperature: 0,
+        );
+        final propietario = _registrarSesion(s);
         try {
-          _sesionActiva = s;
           return await _responder(
             s,
             limitePrueba,
@@ -562,8 +648,7 @@ class MotorGemma implements MotorAnalisis {
             ),
           );
         } finally {
-          _sesionActiva = null;
-          await s.close();
+          await _cerrarSesionPropia(propietario, s);
         }
       });
       if (r.trim().isEmpty) throw StateError('respuesta vacía');
@@ -587,9 +672,61 @@ class MotorGemma implements MotorAnalisis {
     _programarLiberacion();
   }
 
-  Future<void> _protegerAntesDeInferir() async {
+  /// IA-12: térmica + RAM por variante/backend/visión, antes de cargar y
+  /// también antes de generar con el modelo ya cargado.
+  Future<void> _protegerAntesDeInferir({
+    bool vision = false,
+    bool modeloYaCargado = false,
+  }) async {
     await _proteccionTermica.comprobarAntesDeInferir();
-    await _proteccionRecursos.comprobarAntesDeInferir();
+    await _proteccionRecursos.comprobar(
+      variante: _usarE2b ? VarianteGemma.e2b : VarianteGemma.e4b,
+      backend: _backendActual,
+      vision: vision,
+      modeloYaCargado: modeloYaCargado,
+    );
+  }
+
+  /// IA-13: apertura de sesión con timeout; la sesión tardía se cierra.
+  Future<InferenceModelSession> _abrirSesion(
+    InferenceModel modelo, {
+    required int maxOutputTokens,
+    required double temperature,
+    bool vision = false,
+  }) =>
+      conTimeoutFase(
+        modelo.openSession(
+          enableVisionModality: vision,
+          maxOutputTokens: maxOutputTokens,
+          temperature: temperature,
+        ),
+        fase: 'abrir la sesión de IA',
+        limite: LimitesFaseIa.abrirSesion,
+        alCompletarTarde: (tardia) => unawaited(tardia.close()),
+      );
+
+  int _registrarSesion(InferenceModelSession s) {
+    final id = ++_secuenciaSesion;
+    _sesionActiva = _SesionPropietaria(
+      id: id,
+      sesion: s,
+      prioridad: ZonaInferencia.actual,
+    );
+    return id;
+  }
+
+  /// IA-17: solo el propietario cierra su sesión.
+  Future<void> _cerrarSesionPropia(
+    int propietario,
+    InferenceModelSession s,
+  ) async {
+    if (_sesionActiva?.id == propietario) _sesionActiva = null;
+    try {
+      await s.close().timeout(LimitesFaseIa.cerrarSesion);
+    } on Object {
+      // La sesión pudo cerrarse al terminar el turno o bloquearse al
+      // cerrar: no debe ocupar la cola (IA-13).
+    }
   }
 
   /// Carga el runtime sin inferir, para responder antes al entrar en INFORMES.
@@ -600,12 +737,12 @@ class MotorGemma implements MotorAnalisis {
     if (!_comprobada && !await _comprobacionGuardada()) return;
     try {
       await _cola.ejecutar(() async {
-        await _adquirirMutexNativo();
+        final propietario = await _adquirirMutexNativo();
         try {
           await _obtenerModelo();
           return '';
         } finally {
-          await _liberarMutexNativo();
+          await _liberarMutexNativo(propietario);
         }
       });
       _programarLiberacion();
@@ -632,10 +769,6 @@ class MotorGemma implements MotorAnalisis {
 
   @override
   Future<void> cancelarFondo() => _cancelarFondo();
-
-  /// Cierra la conversación actual. Los pesos de 3,66 GB siguen en memoria.
-  @override
-  Future<void> reiniciarSesion() => _cerrarSesionActiva();
 
   /// Marca de comprobación superada: huella del modelo + versión del runtime.
   Future<File> _archivoComprobacion() async =>
@@ -727,69 +860,84 @@ class MotorGemma implements MotorAnalisis {
     }
   }
 
-  /// Libera la memoria del modelo cuando Android la necesita (si no está
-  /// generando). Se vuelve a cargar solo en el siguiente uso.
-  Future<void> _cerrarSesionActiva() async {
-    final s = _sesionActiva;
-    _sesionActiva = null;
-    if (s == null) return;
-    try {
-      await s.close();
-    } on Object {
-      // La sesión pudo cerrarse al terminar el turno.
-    }
-  }
-
   Future<void> _liberar() async {
     if (_generando > 0 || _cargando != null) return;
     _temporizadorInactivo?.cancel();
     _temporizadorInactivo = null;
-    await _cerrarSesionActiva();
+    final activa = _sesionActiva;
+    if (activa != null) {
+      await _cerrarSesionPropia(activa.id, activa.sesion);
+    }
     final m = _modelo;
     _modelo = null;
     _visionCargada = false;
-    if (m != null && !m.isClosed) await m.close();
+    if (m != null && !m.isClosed) {
+      try {
+        await m.close().timeout(LimitesFaseIa.cerrarSesion);
+      } on Object {
+        // IA-13: cerrar no debe bloquear la liberación.
+      }
+    }
   }
 
   Future<void> _cancelarFondo() async {
     _cola.cancelarFondo();
-    if (_cola.fondoEnCurso) {
-      final s = _sesionActiva;
-      if (s != null) {
-        try {
-          await s.stopGeneration().timeout(const Duration(seconds: 5));
-        } on Object {
-          // La sesión pudo terminar justo antes.
-        }
+    // IA-17/IA-21: solo se detiene la sesión si su propietario es de fondo;
+    // una inferencia interactiva en curso no se toca.
+    final activa = _sesionActiva;
+    if (activa != null && activa.prioridad == PrioridadInferencia.fondo) {
+      try {
+        await activa.sesion
+            .stopGeneration()
+            .timeout(const Duration(seconds: 5));
+      } on Object {
+        // La sesión pudo terminar justo antes.
       }
     }
   }
 
-  Future<void> _adquirirMutexNativo() async {
-    if (!Platform.isAndroid) return;
+  /// IA-18: mutex nativo fail-closed con propietario. El timeout o un
+  /// fallo del canal en Android propagan el error y NO se infiere; el
+  /// fail-open solo existe sin canal en plataformas no Android.
+  Future<String?> _adquirirMutexNativo() async {
+    if (!Platform.isAndroid) return null;
+    final propietario = 'inferencia-${++_secuenciaMutex}';
+    final bool? ok;
     try {
-      final ok = await _canalRendimiento.invokeMethod<bool>(
-        'adquirirInferencia',
-        {'timeoutMs': 120000},
+      ok = await _canalRendimiento.invokeMethod<bool>('adquirirInferencia', {
+        'timeoutMs': LimitesFaseIa.adquirirMutex.inMilliseconds,
+        'propietario': propietario,
+      }).timeout(
+        LimitesFaseIa.adquirirMutex + const Duration(seconds: 10),
       );
-      if (ok != true) {
-        throw StateError(
-          'Gemma ya está ocupada con otra inferencia. Espera a que termine.',
-        );
-      }
-      _mutexNativo = true;
     } on MissingPluginException {
-      // Pruebas o plataforma sin canal nativo.
-    } on Object {
-      // Si el canal falla, la cola Dart sigue serializando las inferencias.
+      throw StateError(
+        'No se pudo asegurar el acceso exclusivo a Gemma en Android. '
+        'No se inicia la inferencia.',
+      );
+    } on TimeoutException {
+      throw StateError(
+        'Gemma ya está ocupada con otra inferencia. Espera a que termine.',
+      );
     }
+    if (ok != true) {
+      throw StateError(
+        'Gemma ya está ocupada con otra inferencia. Espera a que termine.',
+      );
+    }
+    _mutexPropietario = propietario;
+    return propietario;
   }
 
-  Future<void> _liberarMutexNativo() async {
-    if (!_mutexNativo) return;
-    _mutexNativo = false;
+  /// Libera solo si [propietario] sigue siendo el dueño registrado.
+  Future<void> _liberarMutexNativo(String? propietario) async {
+    if (propietario == null || _mutexPropietario != propietario) return;
+    _mutexPropietario = null;
     try {
-      await _canalRendimiento.invokeMethod<void>('liberarInferencia');
+      await _canalRendimiento.invokeMethod<void>(
+        'liberarInferencia',
+        {'propietario': propietario},
+      );
     } on Object {
       // El proceso nativo pudo reiniciarse.
     }
@@ -847,17 +995,44 @@ class MotorGemma implements MotorAnalisis {
 
   /// Una generación cada vez (el modelo es único en el dispositivo).
   /// Las peticiones interactivas adelantan al análisis documental en cola.
-  Future<String> _enCola(Future<String> Function() tarea) {
+  /// IA-13: watchdog de tarea completa; un bloqueo nativo no ocupa la cola
+  /// para siempre y la sesión del propietario se detiene al vencer.
+  Future<String> _enCola(
+    Future<String> Function() tarea, {
+    bool vision = false,
+  }) {
     return _cola.ejecutar(() async {
-      await _protegerAntesDeInferir();
-      await _adquirirMutexNativo();
+      await _protegerAntesDeInferir(
+        vision: vision,
+        modeloYaCargado: _modelo != null && !_modelo!.isClosed,
+      );
+      final propietarioMutex = await _adquirirMutexNativo();
       _generando++;
       _temporizadorInactivo?.cancel();
       try {
-        return await tarea();
+        return await tarea().timeout(
+          LimitesFaseIa.tareaCompleta,
+          onTimeout: () async {
+            _generacionCarga++;
+            final activa = _sesionActiva;
+            if (activa != null) {
+              try {
+                await activa.sesion
+                    .stopGeneration()
+                    .timeout(const Duration(seconds: 5));
+              } on Object {
+                // La sesión pudo terminar justo antes.
+              }
+            }
+            throw const TimeoutFaseIa(
+              'completar la inferencia',
+              LimitesFaseIa.tareaCompleta,
+            );
+          },
+        );
       } finally {
         _generando--;
-        await _liberarMutexNativo();
+        await _liberarMutexNativo(propietarioMutex);
         if (_generando == 0) _programarLiberacion();
       }
     });
@@ -865,7 +1040,7 @@ class MotorGemma implements MotorAnalisis {
 
   Future<int> _tokensDe(InferenceModelSession s, String texto) async {
     try {
-      return await s.sizeInTokens(texto);
+      return await s.sizeInTokens(texto).timeout(LimitesFaseIa.contarTokens);
     } on Object {
       return estimarTokens(texto);
     }
@@ -886,7 +1061,8 @@ class MotorGemma implements MotorAnalisis {
   Never _relanzarIa(Object e) {
     if (e is AnalisisPausadoPorTemperatura ||
         e is AnalisisPausadoPorRecursos ||
-        e is LimiteContextoIa) {
+        e is LimiteContextoIa ||
+        e is TimeoutFaseIa) {
       throw e;
     }
     if (esLimiteContexto(e)) throw const LimiteContextoIa();
@@ -894,23 +1070,27 @@ class MotorGemma implements MotorAnalisis {
   }
 
   @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) async {
+  Future<String> leerImagen(
+    Uint8List imagen,
+    String instruccion, {
+    CasoUsoIa casoUso = CasoUsoIa.documento,
+  }) async {
     final reloj = Stopwatch()..start();
     try {
-      final respuesta = await _enCola(() async {
-        await _cerrarSesionActiva();
+      final respuesta = await _enCola(vision: true, () async {
         final modelo = await _obtenerModelo(vision: true);
-        await _protegerAntesDeInferir();
+        await _protegerAntesDeInferir(vision: true, modeloYaCargado: true);
         _inferencias++;
-        // Sesión nueva: la conversación anterior no acumula KV cache.
-        final s = await modelo.openSession(
-          enableVisionModality: true,
-          maxOutputTokens: tokensSalidaDocumento,
+        // IA-17: sesión local a esta tarea; nadie más puede cerrarla.
+        final s = await _abrirSesion(
+          modelo,
+          vision: true,
+          maxOutputTokens: casoUso.tokensSalida,
           temperature: 0.1,
         );
+        final propietario = _registrarSesion(s);
         try {
-          _sesionActiva = s;
-          await _asegurarCabe(s, instruccion, tokensSalidaDocumento);
+          await _asegurarCabe(s, instruccion, casoUso.tokensSalida);
           return await _responder(
             s,
             limiteRespuesta,
@@ -923,35 +1103,39 @@ class MotorGemma implements MotorAnalisis {
             ),
           );
         } finally {
-          await _cerrarSesionActiva();
+          await _cerrarSesionPropia(propietario, s);
         }
       });
       await _registrarInferenciaUtil(respuesta, reloj);
       return respuesta;
     } on Object catch (e) {
-      await _cerrarSesionActiva();
       _relanzarIa(e);
     }
   }
 
   @override
-  Future<String> redactar(String instruccion) async {
+  Future<String> redactar(
+    String instruccion, {
+    CasoUsoIa casoUso = CasoUsoIa.redaccion,
+  }) async {
     final reloj = Stopwatch()..start();
     try {
       final respuesta = await _enCola(() async {
-        await _cerrarSesionActiva();
         final modelo = await _obtenerModelo();
-        await _protegerAntesDeInferir();
+        await _protegerAntesDeInferir(modeloYaCargado: true);
         _inferencias++;
         // Cada consulta independiente abre conversación nueva sobre el
         // mismo Engine: no se recargan los 3,66 GB ni se hereda historial.
-        final s = await modelo.openSession(
-          maxOutputTokens: tokensSalidaDocumento,
+        // IA-22: la salida es la del caso de uso (redacción 512, documento
+        // 1024), coherente con el presupuesto del prompt.
+        final s = await _abrirSesion(
+          modelo,
+          maxOutputTokens: casoUso.tokensSalida,
           temperature: 0.1,
         );
+        final propietario = _registrarSesion(s);
         try {
-          _sesionActiva = s;
-          await _asegurarCabe(s, instruccion, tokensSalidaDocumento);
+          await _asegurarCabe(s, instruccion, casoUso.tokensSalida);
           return await _responder(
             s,
             limiteRespuesta,
@@ -959,16 +1143,27 @@ class MotorGemma implements MotorAnalisis {
                 s.addQueryChunk(Message.text(text: instruccion, isUser: true)),
           );
         } finally {
-          await _cerrarSesionActiva();
+          await _cerrarSesionPropia(propietario, s);
         }
       });
       await _registrarInferenciaUtil(respuesta, reloj);
       return respuesta;
     } on Object catch (e) {
-      await _cerrarSesionActiva();
       _relanzarIa(e);
     }
   }
+}
+
+class _SesionPropietaria {
+  const _SesionPropietaria({
+    required this.id,
+    required this.sesion,
+    required this.prioridad,
+  });
+
+  final int id;
+  final InferenceModelSession sesion;
+  final PrioridadInferencia prioridad;
 }
 
 /// Aviso de memoria baja del sistema, o la app pasa a segundo plano →

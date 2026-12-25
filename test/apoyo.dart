@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/app.dart';
+import 'package:nutriapp/ai/presupuesto_tokens.dart';
 import 'package:nutriapp/ai/motor_analisis.dart';
 import 'package:nutriapp/application/actualizacion/servicio_actualizacion.dart';
 import 'package:nutriapp/application/asistente/servicio_asistente.dart';
@@ -69,7 +70,8 @@ class MotorIaFalso implements MotorAnalisis {
   }
 
   @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) async =>
+  Future<String> leerImagen(Uint8List imagen, String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.documento}) async =>
       respuestas.isEmpty ? '{}' : respuestas[lecturas++ % respuestas.length];
 
   int precalentamientos = 0;
@@ -93,10 +95,8 @@ class MotorIaFalso implements MotorAnalisis {
   Future<void> cancelarFondo() async {}
 
   @override
-  Future<void> reiniciarSesion() async {}
-
-  @override
-  Future<String> redactar(String instruccion) async {
+  Future<String> redactar(String instruccion,
+      {CasoUsoIa casoUso = CasoUsoIa.redaccion}) async {
     if (instruccion.startsWith('Redacta')) return narrativa;
     textos.add(instruccion);
     return leerImagen(Uint8List(0), instruccion);

@@ -1,5 +1,10 @@
+import 'dart:convert';
+
+import 'package:cryptography/dart.dart';
+
 import '../../ai/motor_analisis.dart';
 import '../../ai/presupuesto_tokens.dart';
+import '../../ai/validacion_narrativa.dart';
 
 /// Comentarios ya redactados por la IA (cifrados en el dispositivo), para no
 /// repetir el trabajo cada vez que se abre un apartado.
@@ -23,12 +28,28 @@ class CacheAsistenteMemoria implements CacheAsistente {
 class ServicioAsistente {
   ServicioAsistente({required this.ia, required this.cache});
 
+  /// IA-25: versión de prompt/validador incluida en la clave de caché; al
+  /// cambiarla, los comentarios antiguos no se reutilizan.
+  static const versionCache = 'ia25-2026.12.1';
+
   final MotorAnalisis ia;
   final CacheAsistente cache;
   final Map<String, Future<String?>> _enCurso = {};
   final VentanaConversacion _ventana = VentanaConversacion();
 
-  Future<String?> enCache(String clave) => cache.leer(clave);
+  Future<String?> enCache(String clave, String instruccion) async {
+    String modelo;
+    try {
+      modelo = (await ia.info()).modelo;
+    } on Object {
+      modelo = 'sin-modelo';
+    }
+    return cache.leer(_claveEfectiva(clave, instruccion, modelo));
+  }
+
+  /// Clave versionada con huella fuerte: versión + modelo + instrucción.
+  String _claveEfectiva(String clave, String instruccion, String modelo) =>
+      huella('$versionCache|$modelo|$clave|$instruccion');
 
   /// Devuelve el comentario (de la caché o recién redactado). null si la IA
   /// aún no está lista o no puede responder: la pantalla no muestra nada.
@@ -41,20 +62,34 @@ class ServicioAsistente {
   }
 
   Future<String?> _redactar(String clave, String instruccion) async {
-    final c = await cache.leer(clave);
-    if (c != null) return c;
+    // Una sola consulta de estado: modelo para la clave y disponibilidad.
+    InfoIa? info;
     try {
-      if (!(await ia.info()).listaParaInferir) return null;
+      info = await ia.info();
+    } on Object {
+      info = null;
+    }
+    final efectiva =
+        _claveEfectiva(clave, instruccion, info?.modelo ?? 'sin-modelo');
+    final c = await cache.leer(efectiva);
+    // IA-25: ni siquiera la caché se muestra sin validar el grounding.
+    if (c != null && narrativaValida(c, fuente: instruccion)) return c;
+    try {
+      if (!(info?.listaParaInferir ?? false)) return null;
       final acotada = ajustarPromptAlPresupuesto(
         instruccion,
-        salida: tokensSalidaRedaccion,
+        salida: CasoUsoIa.redaccion.tokensSalida,
         historial: _ventana.tokensAcumulados,
       );
       _ventana.anadir(acotada);
-      await ia.reiniciarSesion();
-      final t = (await ia.redactar(acotada)).trim();
-      if (t.isEmpty || t.startsWith('{')) return null;
-      await cache.guardar(clave, t);
+      // IA-17: sesión local a la tarea, sin reinicio externo.
+      final t = (await ia.redactar(
+        acotada,
+        casoUso: CasoUsoIa.redaccion,
+      ))
+          .trim();
+      if (!narrativaValida(t, fuente: instruccion)) return null;
+      await cache.guardar(efectiva, t);
       return t;
     } on Object {
       return null;
@@ -69,11 +104,11 @@ const reglasComentario =
     'nutricional): no inventes cifras, no diagnostiques y no des dosis de '
     'medicamentos. Puedes usar 1 o 2 emojis.';
 
-/// Huella corta y estable de un texto (para claves de caché).
-String huella(String s) {
-  var h = 0x811c9dc5;
-  for (final c in s.codeUnits) {
-    h = ((h ^ c) * 0x01000193) & 0xffffffff;
-  }
-  return h.toRadixString(16);
-}
+/// IA-25: huella fuerte SHA-256 de un texto (para claves de caché).
+/// Sustituye al FNV-1a de 32 bits, con colisiones plausibles entre datos
+/// clínicos distintos.
+String huella(String s) => const DartSha256()
+    .hashSync(utf8.encode(s))
+    .bytes
+    .map((x) => x.toRadixString(16).padLeft(2, '0'))
+    .join();

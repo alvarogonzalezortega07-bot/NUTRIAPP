@@ -66,8 +66,8 @@ class _ConversorTexto implements ConversorDocumentos {
   }
 }
 
-/// Simula la ventana de 4 096 tokens. Si no se llama a [reiniciarSesion],
-/// el historial se acumula y acaba en RESOURCE_EXHAUSTED.
+/// Simula la ventana de 4 096 tokens con el contrato IA-17: cada tarea
+/// abre sesión propia, así el historial nunca se acumula entre consultas.
 class MotorVentana implements MotorAnalisis {
   MotorVentana({this.forzarDesbordeEnTextoLargo = false});
 
@@ -93,7 +93,7 @@ class MotorVentana implements MotorAnalisis {
   @override
   Future<void> precalentar() async {
     await redactar('Responde únicamente con la palabra: OK');
-    await reiniciarSesion();
+    _cerrarSesionPropia();
     sesionCerradaTrasHumo = tokensSesion == 0;
   }
 
@@ -112,8 +112,7 @@ class MotorVentana implements MotorAnalisis {
   @override
   Future<void> cancelarFondo() async {}
 
-  @override
-  Future<void> reiniciarSesion() async {
+  void _cerrarSesionPropia() {
     reinicios++;
     tokensSesion = 0;
   }
@@ -146,7 +145,11 @@ class MotorVentana implements MotorAnalisis {
   }
 
   Future<String> _turno(String instruccion) async {
-    if (tokensSesion == 0) sesiones++;
+    // IA-17: sesión nueva por tarea, sin reinicio externo; al terminar
+    // la tarea su sesión se cierra (cuenta como reinicio de sesión).
+    tokensSesion = 0;
+    sesiones++;
+    reinicios++;
     consultas++;
     final entrada = estimarTokens(instruccion);
     if (entrada > maxTokensConsulta) maxTokensConsulta = entrada;
@@ -162,7 +165,7 @@ class MotorVentana implements MotorAnalisis {
       desbordes++;
       throw Exception(_errorNativo);
     }
-    tokensSesion += entrada + 180;
+    tokensSesion = entrada + 180;
     if (instruccion.startsWith('Organiza el contexto')) {
       return '{"preferir":[],"excluir":[],"notas":[],"alimentos_sugeridos":[]}';
     }
@@ -174,11 +177,14 @@ class MotorVentana implements MotorAnalisis {
   }
 
   @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) =>
+  Future<String> leerImagen(Uint8List imagen, String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.documento}) =>
       _turno(instruccion);
 
   @override
-  Future<String> redactar(String instruccion) => _turno(instruccion);
+  Future<String> redactar(String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.redaccion}) =>
+      _turno(instruccion);
 }
 
 ServicioClinico _clinico(MotorVentana ia) => ServicioClinico(
@@ -386,8 +392,9 @@ void main() {
   test('MotorGemma abre y cierra sesión en cada inferencia independiente', () {
     final fuente = File('lib/ai/gemma/motor_gemma.dart').readAsStringSync();
     expect(fuente, contains('openSession'));
-    expect(fuente, contains('_cerrarSesionActiva'));
-    expect(fuente, contains('reiniciarSesion'));
+    // IA-17: no existe reinicio de sesión público.
+    expect(fuente, isNot(contains('Future<void> reiniciarSesion')));
+    expect(fuente, contains('_cerrarSesionPropia'));
     expect(fuente, contains('sizeInTokens'));
     expect(fuente, contains('LimiteContextoIa'));
     expect(fuente.contains('maxOutputTokens: 1536'), isFalse);

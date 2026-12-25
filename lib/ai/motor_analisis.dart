@@ -4,6 +4,8 @@ library;
 
 import 'dart:typed_data';
 
+import 'presupuesto_tokens.dart';
+
 enum EstadoIa {
   /// Esta plataforma no ejecuta IA local (p. ej. la vista previa web).
   noDisponible,
@@ -132,10 +134,20 @@ abstract interface class MotorAnalisis {
   Stream<int> instalar();
 
   /// Lee una página (imagen PNG/JPEG) siguiendo [instruccion].
-  Future<String> leerImagen(Uint8List imagen, String instruccion);
+  /// IA-17: cada llamada abre y cierra su propia sesión; no existe un
+  /// reinicio de sesión público que pueda cerrar la de otra inferencia.
+  /// IA-22: [casoUso] fija el presupuesto de salida de la sesión.
+  Future<String> leerImagen(
+    Uint8List imagen,
+    String instruccion, {
+    CasoUsoIa casoUso = CasoUsoIa.documento,
+  });
 
-  /// Responde a una instrucción solo de texto.
-  Future<String> redactar(String instruccion);
+  /// Responde a una instrucción solo de texto, en sesión propia.
+  Future<String> redactar(
+    String instruccion, {
+    CasoUsoIa casoUso = CasoUsoIa.redaccion,
+  });
 
   /// Inferencia de humo obligatoria antes de declarar «Lista».
   /// En accesos posteriores, si ya está comprobado, no vuelve a inferir.
@@ -156,10 +168,6 @@ abstract interface class MotorAnalisis {
   /// Cancela inferencias de fondo aún en cola (el análisis documental).
   /// Las peticiones interactivas no se descartan.
   Future<void> cancelarFondo() async {}
-
-  /// Cierra la conversación LiteRT-LM actual sin descargar los pesos.
-  /// Cada inferencia independiente debe partir de una sesión vacía.
-  Future<void> reiniciarSesion() async {}
 }
 
 /// Sin IA local (web y pruebas sin modelo): los documentos se guardan y se
@@ -177,11 +185,18 @@ class MotorAnalisisNoDisponible implements MotorAnalisis {
   Stream<int> instalar() => const Stream.empty();
 
   @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) =>
+  Future<String> leerImagen(
+    Uint8List imagen,
+    String instruccion, {
+    CasoUsoIa casoUso = CasoUsoIa.documento,
+  }) =>
       throw UnsupportedError('IA local no disponible en esta plataforma.');
 
   @override
-  Future<String> redactar(String instruccion) =>
+  Future<String> redactar(
+    String instruccion, {
+    CasoUsoIa casoUso = CasoUsoIa.redaccion,
+  }) =>
       throw UnsupportedError('IA local no disponible en esta plataforma.');
 
   @override
@@ -201,7 +216,4 @@ class MotorAnalisisNoDisponible implements MotorAnalisis {
 
   @override
   Future<void> cancelarFondo() async {}
-
-  @override
-  Future<void> reiniciarSesion() async {}
 }

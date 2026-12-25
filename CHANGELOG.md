@@ -3,6 +3,41 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Fase 4: IA local robusta, concurrencia y cancelación — 25 de diciembre de 2026
+
+Producción vigente: **0.1.363**. Esta fase no publica APK.
+
+### Corregido
+
+- **IA-01.** La pausa de descarga es persistente: pausar y reiniciar la app
+  no reanuda la descarga (tampoco con datos móviles ni al recuperar la
+  red); `iniciar()` del mismo modelo es idempotente y solo la reanudación
+  explícita levanta la pausa.
+- **IA-02.** Reintentos clasificados (red, espacio, recursos, terminal,
+  pausa) con backoff exponencial, jitter y tope; sin red o espacio se
+  espera al evento en vez de reintentar cada 20 s sin límite.
+- **IA-12.** Presupuesto de RAM por variante (E4B/E2B), backend (GPU/CPU)
+  y visión, comprobado antes de cargar, durante la carga y antes de
+  generar; sustituye al umbral único de 512 MB.
+- **IA-13.** Timeouts por fase (runtime, registro, motor GPU/CPU, sesión,
+  cierre, tokens) y watchdog de tarea completa: un bloqueo nativo no
+  ocupa la cola para siempre y el recurso tardío se cierra.
+- **IA-17.** Sin `reiniciarSesion()` público: cada inferencia abre y
+  cierra su sesión con propietario; cancelar el fondo no cierra sesiones
+  interactivas. La recuperación por ContextLimit se conserva.
+- **IA-18.** Mutex nativo fail-closed con propietario en Dart y Kotlin:
+  el timeout propaga y no se infiere; solo libera quien adquirió.
+- **IA-21.** Token de cancelación comprobado antes de cada reintento,
+  fragmento y mitad de partición; cancelar detiene el bloque y libera.
+- **IA-22.** Presupuesto de salida único por caso de uso (documento 1024,
+  redacción 512, humo 8) coherente con la ventana de 4 096.
+- **IA-23.** Presupuesto por secciones con prioridades: reglas clínicas e
+  instrucciones finales nunca se truncan; se recorta el contexto.
+- **IA-25.** Grounding narrativo (asistente, narrativa clínica, IMC): sin
+  inglés filtrado, cifras inventadas, dosis ni diagnósticos no
+  fundamentados; caché versionada con SHA-256 (modelo+prompt+instrucción)
+  en lugar de FNV-1a de 32 bits.
+
 ## [Sin publicar] — Fase 3: motor de dietas y validación clínica — 25 de diciembre de 2026
 
 Producción vigente: **0.1.363**. Esta fase no publica APK.

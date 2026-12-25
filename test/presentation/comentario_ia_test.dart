@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/ai/motor_analisis.dart';
+import 'package:nutriapp/ai/presupuesto_tokens.dart';
 import 'package:nutriapp/application/asistente/servicio_asistente.dart';
 import 'package:nutriapp/presentation/widgets/comentario_ia.dart';
 
@@ -100,11 +101,13 @@ class _MotorContador implements MotorAnalisis {
   Stream<int> instalar() => const Stream.empty();
 
   @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) async =>
+  Future<String> leerImagen(Uint8List imagen, String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.documento}) async =>
       'Comentario generado';
 
   @override
-  Future<String> redactar(String instruccion) async {
+  Future<String> redactar(String instruccion,
+      {CasoUsoIa casoUso = CasoUsoIa.redaccion}) async {
     inferencias++;
     if (fallarPrimeraInferencia && inferencias == 1) {
       throw StateError('Fallo temporal de inferencia');
@@ -129,7 +132,4 @@ class _MotorContador implements MotorAnalisis {
 
   @override
   Future<void> cancelarFondo() async {}
-
-  @override
-  Future<void> reiniciarSesion() async {}
 }

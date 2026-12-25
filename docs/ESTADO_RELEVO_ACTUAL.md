@@ -1,5 +1,13 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Fase 4 · IA local robusta, concurrencia y cancelación — 25 de diciembre de 2026
+
+- Rama: `cachorro/fase4-ia-robusta`. Base: `main` `e25b06991a5ea3a8ac99c45a1da9265f9e1348cd` (Fase 3, PR #46; producción **0.1.363** intacta, sin publicar APK).
+- Alcance cerrado: IA-01, IA-02, IA-12, IA-13, IA-17, IA-18, IA-21, IA-22, IA-23 e IA-25, cada uno con guarda de regresión identificada en `test/ai/fase4_ia_robusta_test.dart` (18 tests nuevos, fakes y temporizador/jitter inyectados; contrato Kotlin fijado sobre su código al no poder ejecutar tests Kotlin sin tocar workflows).
+- Decisiones: pausa persistente manda sobre red/datos móviles y solo la levanta la reanudación explícita; reintentos clasificados con backoff+jitter+tope y espera por evento sin red/espacio; RAM por variante/backend/visión antes/durante/después de cargar (pausar por RAM no cuenta como fallo E4B); timeouts por fase + watchdog con cierre del recurso tardío; sesión local con propietario por tarea y mutex fail-closed con propietario Dart+Kotlin; token de cancelación por bloque; salida única por caso de uso; prompt por secciones críticas no truncables; narrativa validada contra su fuente y caché SHA-256 versionada (modelo+prompt+instrucción), huella IMC SHA-256 (interpretaciones antiguas quedan desactualizadas).
+- Pendiente exacto: validación física con E4B real, térmica y RAM en Xiaomi 18 Pro / Pad 6S Pro (umbrales RAM y timeouts son conservadores hasta medir); `esquema_datos` del manifiesto en workflow sigue pendiente de Fase 6. Siguiente fase: Fase 5 (UX/accesibilidad).
+- Verificación: formato, analyze sin errores/warnings y suite completa local con Flutter de la VM; CI autoritativa del PR (`calidad` + `validar`, APK debug), E2E omitido al no llevar etiqueta.
+
 ## Fase 3 · Motor de dietas y validación clínica — 25 de diciembre de 2026
 
 - Rama: `cachorro/fase3-motor-dietas`. Base: `main` `2e289b883a60a0b3c6eda43e51765e66541bb99e` (Fase 2, PR #45; producción **0.1.363** intacta, sin publicar APK).

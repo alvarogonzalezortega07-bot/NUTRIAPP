@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../ai/estado_agente.dart';
 import '../../ai/motor_analisis.dart';
+import '../../ai/reintentos_ia.dart';
 import '../../ai/telemetria_ia.dart';
 import '../../domain/clinico/documento_clinico.dart';
 import '../clinico/servicio_clinico.dart';
@@ -18,12 +19,23 @@ class AgenteIa {
     required this.clinico,
     this.red,
     TelemetriaIa? telemetria,
-  }) : telemetria = telemetria ?? TelemetriaIa();
+    this.politicaReintentos = const PoliticaReintentosIa(),
+    Timer Function(Duration, void Function())? crearTemporizador,
+  })  : telemetria = telemetria ?? TelemetriaIa(),
+        _crearTemporizador = crearTemporizador ?? Timer.new;
 
   final MotorAnalisis ia;
   final ServicioClinico clinico;
   final ValueListenable<EstadoRed>? red;
   final TelemetriaIa telemetria;
+  final PoliticaReintentosIa politicaReintentos;
+  final Timer Function(Duration, void Function()) _crearTemporizador;
+
+  int _intentosReintento = 0;
+  String? _mensajeReintento;
+
+  /// Reintentos automáticos seguidos ya programados (IA-02).
+  int get intentosReintento => _intentosReintento;
 
   final _cambios = StreamController<void>.broadcast();
   Stream<void> get cambios => _cambios.stream;
@@ -55,12 +67,32 @@ class AgenteIa {
 
   Future<void> alVolver() async {
     if (!_arrancado) return arrancar();
-    if (_pausadoPorUsuario) {
+    // IA-01: la pausa persistida manda también al volver a la app.
+    if (await _sincronizarPausaPersistida()) {
       await refrescar();
       return;
     }
+    // Volver a la app es el evento que reactiva esperas por espacio o el
+    // tope de reintentos agotado (IA-02).
+    if (_intentosReintento > politicaReintentos.maxIntentos) {
+      _intentosReintento = 0;
+    }
     _ciclo ??= _ejecutarCiclo();
     await _ciclo;
+  }
+
+  /// IA-01: inicializa la pausa desde el estado nativo persistido. Si el
+  /// usuario pausó y la app se reinició, no se reanuda sola (tampoco con
+  /// datos móviles ni al recuperar la red).
+  Future<bool> _sincronizarPausaPersistida() async {
+    if (_pausadoPorUsuario) return true;
+    final info = await ia.info();
+    if (info.estado == EstadoIa.enPausa) {
+      _pausadoPorUsuario = true;
+      _reintento?.cancel();
+      return true;
+    }
+    return false;
   }
 
   Future<void> pausar() async {
@@ -72,6 +104,8 @@ class AgenteIa {
 
   Future<void> reanudar() async {
     _pausadoPorUsuario = false;
+    _intentosReintento = 0;
+    _mensajeReintento = null;
     await ia.reanudarDescarga();
     _ciclo = _ejecutarCiclo();
     await _ciclo;
@@ -97,6 +131,12 @@ class AgenteIa {
     if (r == null || r.sinConexion) return;
     if (_pausadoPorUsuario) return;
     final info = await ia.info();
+    // IA-01/IA-02: recuperar la red no levanta la pausa del usuario.
+    if (info.estado == EstadoIa.enPausa) {
+      _pausadoPorUsuario = true;
+      return;
+    }
+    _intentosReintento = 0;
     if (info.estado == EstadoIa.sinConexion ||
         info.estado == EstadoIa.sinEspacio ||
         info.estado == EstadoIa.noInstalada) {
@@ -104,8 +144,21 @@ class AgenteIa {
     }
   }
 
-  Future<void> _ejecutarCiclo() async {
+  Future<void> _ejecutarCiclo() {
+    // Single-flight: arrancar/alVolver/red comparten el ciclo en curso.
+    return _cicloEnCurso ??= _ejecutarCicloUnaVez().whenComplete(() {
+      _cicloEnCurso = null;
+    });
+  }
+
+  Future<void>? _cicloEnCurso;
+
+  Future<void> _ejecutarCicloUnaVez() async {
     try {
+      if (await _sincronizarPausaPersistida()) {
+        await refrescar();
+        return;
+      }
       await telemetria.medirAsync(EtapaIa.preparacion, () async {
         var info = await ia.info();
         if (info.estado == EstadoIa.noDisponible) {
@@ -151,9 +204,12 @@ class AgenteIa {
               a.contains('memoria'),
         );
         if (quedan && pausaRecuperable && !_pausadoPorUsuario) {
-          // Pausa térmica o de recursos: reintentar cuando el dispositivo
-          // se enfríe, sin martillear la cola.
+          // Pausa térmica o de recursos: backoff creciente entre ciclos
+          // (IA-02), sin martillear la cola.
           _programarReintento();
+        } else {
+          _intentosReintento = 0;
+          _mensajeReintento = null;
         }
       });
     } on Object {
@@ -166,21 +222,31 @@ class AgenteIa {
 
   Future<void> _reintentarSiProcede() async {
     final info = await ia.info();
-    final detalle = info.detalle ?? '';
-    // SHA-256 agotado u otro fallo terminal: no reintentar en bucle.
-    if (info.estado == EstadoIa.error &&
-        (detalle.contains('SHA-256') ||
-            detalle.contains('desde Ajustes') ||
-            detalle.contains('no supera'))) {
-      return;
-    }
-    _programarReintento();
+    _programarReintento(
+      clasificarFalloIa(info.estado, info.detalle),
+    );
   }
 
-  void _programarReintento() {
+  /// IA-02: backoff exponencial con jitter y tope; sin temporizador para
+  /// fallos terminales, pausa del usuario o esperas por evento.
+  void _programarReintento([
+    ClaseFalloIa clase = ClaseFalloIa.recursos,
+  ]) {
     _reintento?.cancel();
-    if (_pausadoPorUsuario) return;
-    _reintento = Timer(const Duration(seconds: 20), () {
+    if (_pausadoPorUsuario || clase == ClaseFalloIa.pausaUsuario) {
+      _pausadoPorUsuario = true;
+      return;
+    }
+    _intentosReintento++;
+    _mensajeReintento =
+        politicaReintentos.mensajePara(clase, _intentosReintento);
+    final espera = politicaReintentos.esperaPara(
+      clase,
+      _intentosReintento,
+      hayEventoRed: red != null,
+    );
+    if (espera == null) return;
+    _reintento = _crearTemporizador(espera, () {
       _ciclo = _ejecutarCiclo();
     });
   }
@@ -225,6 +291,7 @@ class AgenteIa {
       bytesTotales: info.bytesTotales,
       restante: info.restante,
       detalle: info.detalle ??
+          _mensajeReintento ??
           clinico.avisos
               .where(
                 (a) =>

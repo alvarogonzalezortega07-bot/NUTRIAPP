@@ -134,13 +134,32 @@ object DescargaModelo {
         }
     }
 
-    /** Guarda qué descargar y la inicia (idempotente). */
+    /**
+     * Guarda qué descargar y la inicia (idempotente).
+     *
+     * IA-01: iniciar el MISMO modelo no limpia la pausa del usuario: pausar
+     * y reiniciar la app no reanuda la descarga (tampoco con datos móviles).
+     * Solo [reanudarUsuario] levanta la pausa; un modelo distinto sí la
+     * reinicia porque es una descarga nueva pedida explícitamente.
+     */
     fun iniciar(c: Context, url: String, destino: String, tamano: Long, sha: String) {
-        prefs(c).edit().putString("url", url).putString("destino", destino)
+        val p = prefs(c)
+        val mismoModelo = p.getString("url", null) == url &&
+            p.getString("destino", null) == destino &&
+            p.getLong("tamano", 0) == tamano &&
+            p.getString("sha", null) == sha
+        val editor = p.edit().putString("url", url).putString("destino", destino)
             .putLong("tamano", tamano).putString("sha", sha)
             .putBoolean(CLAVE_SOLICITADA, true).putBoolean(CLAVE_FALLO_FINAL, false)
-            .putBoolean(CLAVE_PAUSADA, false)
-            .putInt(CLAVE_FALLOS_SHA, 0).remove("error").remove("codigo").apply()
+        if (mismoModelo && p.getBoolean(CLAVE_PAUSADA, false)) {
+            editor.putBoolean(CLAVE_PAUSADA, true)
+                .putString("error", "Descarga en pausa")
+                .putString("codigo", "pausada")
+        } else {
+            editor.putBoolean(CLAVE_PAUSADA, false)
+                .putInt(CLAVE_FALLOS_SHA, 0).remove("error").remove("codigo")
+        }
+        editor.apply()
         limpiarDescargaAntigua(c)
         asegurar(c)
     }
@@ -222,7 +241,7 @@ object DescargaModelo {
             if (p.getBoolean(CLAVE_SOLICITADA, false)) completar(c)
             return mapOf("listo" to true, "bytes" to s.tamano, "ruta" to s.destino.path)
         }
-        if (p.getBoolean(CLAVE_SOLICITADA, false) && !enCurso.get()) asegurar(c)
+        if (p.getBoolean(CLAVE_SOLICITADA, false) && !p.getBoolean(CLAVE_PAUSADA, false) && !enCurso.get()) asegurar(c)
         val hechos = if (enCurso.get() && bytes > 0) bytes else (if (s.parte.exists()) s.parte.length() else 0L)
         return mapOf(
             "listo" to false,

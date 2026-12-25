@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/ai/motor_analisis.dart';
+import 'package:nutriapp/ai/presupuesto_tokens.dart';
 import 'package:nutriapp/application/clinico/servicio_clinico.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
 import 'package:nutriapp/domain/clinico/documento_clinico.dart';
@@ -54,14 +55,13 @@ class _IaCorpus implements MotorAnalisis {
   Future<void> cancelarFondo() async {}
 
   @override
-  Future<void> reiniciarSesion() async {}
-
-  @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) =>
+  Future<String> leerImagen(Uint8List imagen, String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.documento}) =>
       redactar(instruccion);
 
   @override
-  Future<String> redactar(String instruccion) async {
+  Future<String> redactar(String instruccion,
+      {CasoUsoIa casoUso = CasoUsoIa.redaccion}) async {
     if (instruccion.startsWith('Redacta')) return 'Resumen sintético.';
     lecturas++;
     final alergias = <String>[];

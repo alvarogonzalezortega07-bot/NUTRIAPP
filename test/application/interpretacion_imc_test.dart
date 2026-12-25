@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/ai/motor_analisis.dart';
+import 'package:nutriapp/ai/presupuesto_tokens.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/dieta/servicio_dietas.dart';
 import 'package:nutriapp/application/evolucion/servicio_evolucion.dart';
@@ -26,7 +27,9 @@ class _Ia implements MotorAnalisis {
   @override
   Stream<int> instalar() => const Stream.empty();
   @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) async => '';
+  Future<String> leerImagen(Uint8List imagen, String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.documento}) async =>
+      '';
   @override
   Future<void> precalentar() async {}
   @override
@@ -42,9 +45,8 @@ class _Ia implements MotorAnalisis {
   Future<void> cancelarFondo() async {}
 
   @override
-  Future<void> reiniciarSesion() async {}
-  @override
-  Future<String> redactar(String instruccion) async {
+  Future<String> redactar(String instruccion,
+      {CasoUsoIa casoUso = CasoUsoIa.redaccion}) async {
     instrucciones.add(instruccion);
     return respuestas[(instrucciones.length - 1) % respuestas.length];
   }

@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/ai/motor_analisis.dart';
+import 'package:nutriapp/ai/presupuesto_tokens.dart';
 import 'package:nutriapp/application/clinico/extraccion.dart';
 import 'package:nutriapp/application/clinico/extraccion_formatos.dart';
 import 'package:nutriapp/application/clinico/lectura_rapida.dart';
@@ -324,7 +325,8 @@ void main() {
             pagina: 1,
           ),
         ],
-        inventario: inventarioPendiente(huellaArchivo: 'huella-antigua', total: 1),
+        inventario:
+            inventarioPendiente(huellaArchivo: 'huella-antigua', total: 1),
       );
       await repo.guardar(doc);
       await repo.guardarOriginal(
@@ -351,7 +353,8 @@ void main() {
       await s.adjuntar([
         ArchivoAdjunto(
           'informe.txt',
-          Uint8List.fromList(utf8.encode('Juicio clínico: hipertensión arterial en control.')),
+          Uint8List.fromList(
+              utf8.encode('Juicio clínico: hipertensión arterial en control.')),
         ),
       ]);
       await ia.enCurso.future;
@@ -418,12 +421,12 @@ class _IaGuion implements MotorAnalisis {
   @override
   Future<void> cancelarFondo() async {}
   @override
-  Future<void> reiniciarSesion() async {}
-  @override
-  Future<String> leerImagen(Uint8List imagen, String instruccion) =>
+  Future<String> leerImagen(Uint8List imagen, String instruccion,
+          {CasoUsoIa casoUso = CasoUsoIa.documento}) =>
       _responder();
   @override
-  Future<String> redactar(String instruccion) {
+  Future<String> redactar(String instruccion,
+      {CasoUsoIa casoUso = CasoUsoIa.redaccion}) {
     if (instruccion.startsWith('Redacta')) {
       return Future.value('Resumen.');
     }
