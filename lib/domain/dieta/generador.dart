@@ -20,6 +20,9 @@ class ParametrosDieta {
     this.alimentosPreferidos = const {},
     this.alternativas = 4,
     this.personalizacion = const [],
+    this.nutrientesPrioritarios = const {},
+    this.limiteProteinaG,
+    this.limiteSodioMg = 2300,
   });
 
   /// Ajustes clínicos aplicados (se guardan en el plan).
@@ -32,6 +35,23 @@ class ParametrosDieta {
   final Set<String> alimentosExcluidos;
   final Set<String> alimentosPreferidos;
   final int alternativas;
+
+  /// Nutrientes a priorizar (ARQ-07): claves de `Alimento.micros`
+  /// (`fibra_g`, `hierro_mg`, `vitamina_d_ug`, `vitamina_b12_ug`,
+  /// `vitamina_c_mg`…) o el pseudo-nutriente `omega3` (pescado azul, sin
+  /// dato EPA/DHA en la base). Los candidatos se ordenan por densidad del
+  /// nutriente y la puntuación del intento premia su aporte real.
+  final Set<String> nutrientesPrioritarios;
+
+  /// Tope duro de proteína diaria en gramos (ARQ-06, renal: 0,8 g/kg de
+  /// peso ajustado). Null = sin tope. Si el plan real lo supera, se avisa
+  /// de forma explícita: nunca se anuncia como cumplido.
+  final double? limiteProteinaG;
+
+  /// Límite diario de sodio en mg (ARQ-14): 2.300 mg por defecto
+  /// (referencia habitual); el ajuste clínico puede bajarlo a 2.000 mg
+  /// (OMS/KDIGO). Penaliza en la puntuación y avisa si el día lo supera.
+  final double limiteSodioMg;
 }
 
 /// Ajuste energético y reparto por objetivo. Valores por defecto revisables.
@@ -155,8 +175,14 @@ class GeneradorDietas {
       };
 
   /// Intentos de combinación por alternativa; se conserva la de menor
-  /// desviación energética (se acepta en cuanto queda dentro de ±5 %).
-  static const intentosPorAlternativa = 8;
+  /// puntuación conjunta kcal + macros + sodio (ARQ-03/ARQ-14). Solo se
+  /// para antes si un intento ya es excelente en los tres frentes: parar
+  /// solo por kcal ≤ 5 % dejaba los macros reales fuera del reparto.
+  static const intentosPorAlternativa = 24;
+
+  /// Suelo energético absoluto por sexo (ARQ-02), además de la TMB.
+  static const sueloKcalMujer = 1200.0;
+  static const sueloKcalHombre = 1500.0;
 
   /// Calcula los parámetros a partir del perfil con el motor autónomo.
   Resultado<ParametrosDieta> parametrosDesdePerfil(PerfilNutricional p) {
@@ -174,18 +200,53 @@ class GeneradorDietas {
     final valorTmb = tmb.valor;
     if (!tmb.esValido || valorTmb == null) return Resultado.error(tmb.errores);
     final gasto = calc.gastoEnergeticoTotal(valorTmb.kcal, p.actividad);
-    final objetivo = calc.objetivoCalorico(
-      gasto,
-      PoliticaObjetivos.ajustePct(p.objetivo),
-    );
-    // Seguridad: nunca por debajo del metabolismo basal.
-    final kcal = math.max(objetivo.valor!, valorTmb.kcal);
+    // ARQ-02: guardarraíl IMC/objetivo. Sin confirmación profesional en
+    // la interfaz, un ajuste contraindicado por el IMC se neutraliza
+    // (no se aplica en silencio ni se bloquea la dieta) y queda avisado
+    // en la personalización del plan.
+    final imc = calc.imc(datos.pesoKg, datos.alturaCm);
+    var ajuste = PoliticaObjetivos.ajustePct(p.objetivo);
+    final avisos = <String>[];
+    final imcTxt = imc.toStringAsFixed(1).replaceAll('.', ',');
+    if (ajuste < 0 && imc < 18.5) {
+      avisos.add(
+        'Guardarraíl IMC $imcTxt (< 18,5, bajo peso): no se aplica el '
+        'déficit del objetivo «${p.objetivo?.etiqueta}»; se calcula con '
+        'el gasto total sin reducción. Coméntalo con un profesional.',
+      );
+      ajuste = 0;
+    } else if (ajuste > 0 && imc >= 30) {
+      avisos.add(
+        'Guardarraíl IMC $imcTxt (≥ 30, obesidad): no se aplica el '
+        'superávit del objetivo «${p.objetivo?.etiqueta}»; se calcula '
+        'con el gasto total sin aumento. Coméntalo con un profesional.',
+      );
+      ajuste = 0;
+    }
+    final objetivo = calc.objetivoCalorico(gasto, ajuste);
+    // Seguridad: nunca por debajo del metabolismo basal ni del suelo
+    // absoluto por sexo (1.200 mujer / 1.500 hombre).
+    final sueloAbsoluto =
+        datos.sexo == Sexo.mujer ? sueloKcalMujer : sueloKcalHombre;
+    final suelo = math.max(valorTmb.kcal, sueloAbsoluto);
+    final kcal = math.max(objetivo.valor!, suelo);
+    if (kcal > objetivo.valor!) {
+      avisos.add(
+        'Suelo de seguridad aplicado: ${kcal.round()} kcal/día '
+        '(máximo entre la TMB, ${valorTmb.kcal.round()} kcal, y el '
+        'mínimo absoluto de ${sueloAbsoluto.round()} kcal).',
+      );
+    }
+    // El redondeo a decenas nunca puede bajar del suelo.
+    var kcalDia = (kcal / 10).round() * 10;
+    if (kcalDia < suelo) kcalDia = (suelo / 10).ceil() * 10;
     return Resultado.ok(
       ParametrosDieta(
-        kcalDia: (kcal / 10).round() * 10,
+        kcalDia: kcalDia,
         reparto: PoliticaObjetivos.reparto(p.objetivo),
         numeroComidas: p.numeroComidas,
         alergenosExcluidos: p.alergenosExcluidos,
+        personalizacion: avisos,
       ),
     );
   }
@@ -226,6 +287,10 @@ class GeneradorDietas {
     for (final tipo in distribucion.keys) {
       final kcalComida = kcalComidas[i++];
       final alternativas = <Alternativa>[];
+      // Candidatos por hueco una sola vez por comida (no por alternativa).
+      final ciclos = [
+        for (final h in _plantillas[tipo]!) _candidatos(h.rol, par),
+      ];
       for (var k = 0; k < par.alternativas; k++) {
         final alt = _alternativa(
           tipo,
@@ -234,6 +299,7 @@ class GeneradorDietas {
           k,
           semilla,
           usadosDia[k],
+          ciclos,
         );
         if (alt == null) {
           avisos.add(
@@ -267,6 +333,91 @@ class GeneradorDietas {
         ),
       );
     }
+    // ARQ-03/06/14: comprobación del día completo por opción (la misma
+    // k en todas las comidas): macros reales frente al reparto (±5
+    // puntos), kcal del día, sodio y tope de proteína. Lo que no se
+    // alcanza se avisa con la cifra real; no se anuncia como cumplido.
+    final personalizacion = [...par.personalizacion];
+    final opcionesDia = comidas.fold<int>(
+      par.alternativas,
+      (m, c) => math.min(m, c.alternativas.length),
+    );
+    var proteinaMinDia = double.infinity;
+    var proteinaMaxDia = 0.0;
+    for (var k = 0; k < opcionesDia; k++) {
+      var kcal = 0.0, p = 0.0, g = 0.0, h = 0.0, sodio = 0.0;
+      var sodioConocido = true;
+      for (final c in comidas) {
+        final t = c.alternativas[k].totales;
+        kcal += t.kcal;
+        p += t.proteinaG;
+        g += t.grasaG;
+        h += t.carbohidratosG;
+        for (final r in c.alternativas[k].raciones) {
+          final s = base.porId(r.alimentoId)?.micros['sodio_mg'];
+          if (s == null) {
+            sodioConocido = false;
+          } else {
+            sodio += s * r.gramos / 100;
+          }
+        }
+      }
+      proteinaMinDia = math.min(proteinaMinDia, p);
+      proteinaMaxDia = math.max(proteinaMaxDia, p);
+      if (kcal > 0) {
+        final pctP = p * 4 / kcal * 100;
+        final pctG = g * 9 / kcal * 100;
+        final pctH = h * 4 / kcal * 100;
+        if ((pctP - par.reparto.pctProteina).abs() > 5 ||
+            (pctG - par.reparto.pctGrasa).abs() > 5 ||
+            (pctH - par.reparto.pctCarbohidratos).abs() > 5) {
+          avisos.add(
+            'Opción ${k + 1}: macros reales del día '
+            'P ${pctP.toStringAsFixed(0)} % · G ${pctG.toStringAsFixed(0)} % · '
+            'HC ${pctH.toStringAsFixed(0)} % frente al reparto '
+            '${par.reparto.pctProteina}/${par.reparto.pctGrasa}/'
+            '${par.reparto.pctCarbohidratos} (desviación > 5 puntos).',
+          );
+        }
+        final desvDia = (kcal - par.kcalDia) / par.kcalDia * 100;
+        if (desvDia.abs() > toleranciaKcalComidaPct) {
+          avisos.add(
+            'Opción ${k + 1}: ${kcal.round()} kcal reales frente a '
+            '${par.kcalDia} kcal objetivo '
+            '(${desvDia.toStringAsFixed(0)} %); las raciones no se '
+            'escalan por encima de su máximo para forzar la cifra.',
+          );
+        }
+      }
+      if (sodio > par.limiteSodioMg) {
+        avisos.add(
+          'Opción ${k + 1}: sodio estimado ${sodio.round()} mg/día, '
+          'por encima del límite de ${par.limiteSodioMg.round()} mg/día.',
+        );
+      } else if (!sodioConocido) {
+        avisos.add(
+          'Opción ${k + 1}: sodio no verificable del todo '
+          '(faltan datos de algún alimento).',
+        );
+      }
+    }
+    final limiteP = par.limiteProteinaG;
+    if (limiteP != null && opcionesDia > 0 && proteinaMaxDia > limiteP) {
+      final rango = proteinaMinDia == proteinaMaxDia
+          ? '${proteinaMaxDia.round()} g/día'
+          : 'entre ${proteinaMinDia.round()} y ${proteinaMaxDia.round()} g/día';
+      avisos.add(
+        'Proteína real $rango frente al límite de '
+        '${limiteP.toStringAsFixed(0)} g/día: no alcanzable con estas '
+        'kcal y raciones mínimas sin bajar la energía.',
+      );
+      personalizacion.add(
+        'Límite de proteína no alcanzable en este plan: proteína real '
+        '$rango frente al tope de ${limiteP.toStringAsFixed(0)} g/día. '
+        'Requiere ajuste profesional de kcal u objetivo; no se da por '
+        'cumplido.',
+      );
+    }
     // Verificación independiente: ningún alimento del plan puede contener un
     // alérgeno excluido. Si ocurriera, el plan no se entrega.
     for (final c in comidas) {
@@ -298,9 +449,9 @@ class GeneradorDietas {
         comidas: comidas,
         avisos: avisos,
         fuenteDatos: base.fuente,
-        modo: par.personalizacion.isEmpty ? 'autonomo' : 'inteligente',
+        modo: personalizacion.isEmpty ? 'autonomo' : 'inteligente',
         alergenosExcluidos: par.alergenosExcluidos,
-        personalizacion: par.personalizacion,
+        personalizacion: personalizacion,
       ),
     );
   }
@@ -309,22 +460,92 @@ class GeneradorDietas {
       !par.alimentosExcluidos.contains(a.id) &&
       a.alergenos.intersection(par.alergenosExcluidos).isEmpty;
 
-  /// Candidatos de un rol, ordenados por id y ponderados por frecuencia:
-  /// los habituales aparecen 3 veces en el ciclo de rotación; los
-  /// ocasionales, 1.
+  /// Referencia diaria orientativa para normalizar la densidad de los
+  /// nutrientes prioritarios (ARQ-07). `omega3` es un proxy: 1 = pescado
+  /// azul (la base no trae EPA/DHA).
+  static const _referenciaDiaria = <String, double>{
+    'fibra_g': 25,
+    'hierro_mg': 14,
+    'vitamina_d_ug': 15,
+    'vitamina_b12_ug': 2.4,
+    'vitamina_c_mg': 80,
+    'calcio_mg': 1000,
+    'potasio_mg': 3500,
+    'magnesio_mg': 375,
+    'omega3': 1,
+  };
+
+  static const _pescadoAzul = [
+    'sardina', 'caballa', 'salmon', 'atun', 'bonito', //
+    'arenque', 'trucha', 'jurel', 'boqueron', 'anchoa',
+  ];
+
+  /// Valor del nutriente por 100 g; null/0 si no hay dato (un nutriente
+  /// desconocido nunca se prioriza como si estuviera presente).
+  double _valorNutriente(Alimento a, String clave) {
+    if (clave == 'omega3') {
+      return _pescadoAzul.any((x) => a.id.contains(x)) ? 1 : 0;
+    }
+    return a.micros[clave] ?? 0;
+  }
+
+  /// Densidad prioritaria: fracción de la referencia diaria que aporta
+  /// el alimento por cada 100 kcal, sumada sobre los nutrientes pedidos.
+  double _densidadPrioritaria(Alimento a, ParametrosDieta par) {
+    if (par.nutrientesPrioritarios.isEmpty) return 0;
+    var suma = 0.0;
+    for (final clave in par.nutrientesPrioritarios) {
+      final ref = _referenciaDiaria[clave];
+      if (ref == null || ref <= 0) continue;
+      suma += _valorNutriente(a, clave) / ref;
+    }
+    return suma / math.max(a.por100g.kcal, 1) * 100;
+  }
+
+  /// Aporte prioritario real de una combinación, en fracciones de la
+  /// referencia diaria (para premiarlo en la puntuación del intento).
+  double _aportePrioritario(
+    List<Alimento> elegidos,
+    List<double> gramos,
+    ParametrosDieta par,
+  ) {
+    if (par.nutrientesPrioritarios.isEmpty) return 0;
+    var suma = 0.0;
+    for (var j = 0; j < elegidos.length; j++) {
+      for (final clave in par.nutrientesPrioritarios) {
+        final ref = _referenciaDiaria[clave];
+        if (ref == null || ref <= 0) continue;
+        suma += _valorNutriente(elegidos[j], clave) * gramos[j] / 100 / ref;
+      }
+    }
+    return suma;
+  }
+
+  /// Candidatos de un rol, ponderados por frecuencia: los habituales
+  /// aparecen 3 veces en el ciclo de rotación; los ocasionales, 1.
+  /// Orden: preferidos, después densidad de nutrientes prioritarios
+  /// (ARQ-07) y por último id (determinista).
   List<Alimento> _candidatos(RolCulinario rol, ParametrosDieta par) {
-    final base = [
-      for (final a in this.base.alimentos)
+    final lista = [
+      for (final a in base.alimentos)
         if (a.roles.contains(rol) && _permitido(a, par)) a,
-    ]..sort((x, y) {
-        final xp = par.alimentosPreferidos.contains(x.id);
-        final yp = par.alimentosPreferidos.contains(y.id);
-        if (xp != yp) return xp ? -1 : 1;
-        return x.id.compareTo(y.id);
-      });
+    ];
+    // Densidades una sola vez, no en cada comparación del sort.
+    final densidades = par.nutrientesPrioritarios.isEmpty
+        ? const <String, double>{}
+        : {for (final a in lista) a.id: _densidadPrioritaria(a, par)};
+    lista.sort((x, y) {
+      final xp = par.alimentosPreferidos.contains(x.id);
+      final yp = par.alimentosPreferidos.contains(y.id);
+      if (xp != yp) return xp ? -1 : 1;
+      final dx = densidades[x.id] ?? 0;
+      final dy = densidades[y.id] ?? 0;
+      if (dx != dy) return dy.compareTo(dx);
+      return x.id.compareTo(y.id);
+    });
     return [
       for (var ronda = 1; ronda <= 3; ronda++)
-        for (final a in base)
+        for (final a in lista)
           if (a.frecuencia >= ronda) a,
     ];
   }
@@ -336,11 +557,16 @@ class GeneradorDietas {
     int k,
     int semilla,
     Set<String> usadosDia,
+    List<List<Alimento>> ciclos,
   ) {
     final huecos = _plantillas[tipo]!;
     final escala = math.max(1.0, kcalComida / _kcalReferencia[tipo]!);
-    final objetivo = _objetivoMacros(kcalComida, par.reparto);
-    final ciclos = [for (final h in huecos) _candidatos(h.rol, par)];
+    final repartoComida = _repartoComida(tipo, par);
+    final objetivo = [
+      kcalComida * repartoComida.$1 / 100 / 4,
+      kcalComida * repartoComida.$3 / 100 / 4,
+      kcalComida * repartoComida.$2 / 100 / 9,
+    ];
     (double, List<Alimento>, List<double>)? mejor;
     for (var intento = 0; intento < intentosPorAlternativa; intento++) {
       final elegidos = <Alimento>[];
@@ -376,23 +602,39 @@ class GeneradorDietas {
         usados.add(a.id);
         elegidos.add(a);
         if (hueco.fijoG != null) {
-          limites.add((hueco.fijoG!, hueco.fijoG!));
+          // Ni siquiera el hueco fijo supera la ración máxima (ARQ-04).
+          final fijo = math.min(hueco.fijoG!, a.racionMaxG ?? hueco.fijoG!);
+          limites.add((fijo, fijo));
           continue;
         }
         final min = hueco.minG == 0 ? 0.0 : (a.racionMinG ?? hueco.minG);
-        final max = math.min(hueco.maxG, a.racionMaxG ?? hueco.maxG) * escala;
-        limites.add((min, math.max(min, max)));
+        // ARQ-04: techo de ración. Nunca se supera la ración máxima del
+        // alimento ni 1,5× el máximo del hueco (el menor de ambos); la
+        // escala por kcal solo crece hasta ese 1,5×. A kcal extremas se
+        // acepta desviar las kcal (con aviso) antes que servir raciones
+        // absurdas (yogur 1.310 g, aceite 56 g en la réplica).
+        final techo = math.min(
+          a.racionMaxG ?? double.infinity,
+          hueco.maxG * math.min(escala, 1.5),
+        );
+        limites.add((math.min(min, techo), techo));
       }
       if (!viable) break;
       if (elegidos.isEmpty) continue;
       final gramos = _optimizar(elegidos, limites, objetivo);
-      var kcal = 0.0;
-      for (var j = 0; j < elegidos.length; j++) {
-        kcal += elegidos[j].por100g.kcal * gramos[j] / 100;
+      final puntuacion = _puntuarIntento(
+        elegidos,
+        gramos,
+        kcalComida,
+        par,
+        repartoComida,
+      );
+      if (mejor == null || puntuacion.$1 < mejor.$1) {
+        mejor = (puntuacion.$1, elegidos, gramos);
       }
-      final desv = (kcal - kcalComida).abs() / kcalComida * 100;
-      if (mejor == null || desv < mejor.$1) mejor = (desv, elegidos, gramos);
-      if (desv <= 5) break;
+      // Parada temprana solo si el intento ya es excelente en kcal,
+      // macros y sodio a la vez (antes bastaba kcal ≤ 5 %: ARQ-03).
+      if (puntuacion.$2) break;
     }
     if (mejor == null) return null;
     final (_, elegidos, gramos) = mejor;
@@ -411,12 +653,122 @@ class GeneradorDietas {
     );
   }
 
-  /// Gramos objetivo de proteína, carbohidratos y grasa de la comida.
-  List<double> _objetivoMacros(int kcal, RepartoMacros r) => [
-        kcal * r.pctProteina / 100 / 4,
-        kcal * r.pctCarbohidratos / 100 / 4,
-        kcal * r.pctGrasa / 100 / 9,
-      ];
+  /// Reparto objetivo de una comida (% proteína, % grasa, % HC).
+  ///
+  /// Un tentempié de fruta/frutos secos no puede dar el 35 % de proteína
+  /// del reparto diario y una comida principal sí puede pasarlo: pedir
+  /// lo mismo a cada comida dejaba el día sistemáticamente bajo en
+  /// proteína y alto en HC (ARQ-03). Se pide menos proteína en los
+  /// tentempiés (×0,6) y más en almuerzo/cena (×1,2), normalizado por
+  /// los pesos de las comidas para que la media ponderada del día siga
+  /// siendo exactamente el reparto. Con tope renal de proteína no se
+  /// aplica: ahí manda el tope en gramos en todas las comidas.
+  (double, double, double) _repartoComida(
+    TipoComida tipo,
+    ParametrosDieta par,
+  ) {
+    final r = par.reparto;
+    if (par.limiteProteinaG != null) {
+      return (
+        r.pctProteina.toDouble(),
+        r.pctGrasa.toDouble(),
+        r.pctCarbohidratos.toDouble(),
+      );
+    }
+    const mult = <TipoComida, double>{
+      TipoComida.desayuno: 1.0,
+      TipoComida.mediaManana: 0.6,
+      TipoComida.almuerzo: 1.2,
+      TipoComida.merienda: 0.6,
+      TipoComida.cena: 1.2,
+    };
+    final distribucion = PoliticaObjetivos.distribucion(par.numeroComidas);
+    var sumaPesos = 0.0, sumaMult = 0.0;
+    for (final e in distribucion.entries) {
+      sumaPesos += e.value;
+      sumaMult += e.value * (mult[e.key] ?? 1.0);
+    }
+    final factor = sumaPesos == 0 ? 1.0 : sumaMult / sumaPesos;
+    final pctP = math.min(70.0, r.pctProteina * (mult[tipo] ?? 1.0) / factor);
+    final resto = 100 - pctP;
+    final denominador = r.pctGrasa + r.pctCarbohidratos;
+    final pctG =
+        denominador == 0 ? resto / 2 : r.pctGrasa * resto / denominador;
+    return (pctP, pctG, resto - pctG);
+  }
+
+  /// Puntuación conjunta de un intento (menor = mejor) y si ya es
+  /// excelente como para no seguir probando combinaciones.
+  ///
+  /// `desvKcal% + 0,5·Σ|%macro real − %reparto| + penalización de sodio
+  /// + penalización de proteína sobre el tope − bonus de nutrientes
+  /// prioritarios`. El sodio se mide contra el presupuesto de la comida
+  /// (límite diario prorrateado por kcal): cada 100 % de exceso suma 8
+  /// puntos, comparable a desviarse 8 % en kcal (ARQ-14). Calibrado con
+  /// la base real: a 1.900 kcal 35/30/35 el día queda dentro de ±5
+  /// puntos por macro y bajo 2.300 mg de sodio (réplica ARQ-03/14).
+  (double, bool) _puntuarIntento(
+    List<Alimento> elegidos,
+    List<double> gramos,
+    int kcalComida,
+    ParametrosDieta par,
+    (double, double, double) repartoComida,
+  ) {
+    var kcal = 0.0, p = 0.0, g = 0.0, h = 0.0, sodio = 0.0;
+    var sodioConocido = true;
+    for (var j = 0; j < elegidos.length; j++) {
+      final n = elegidos[j].paraGramos(gramos[j]);
+      kcal += n.kcal;
+      p += n.proteinaG;
+      g += n.grasaG;
+      h += n.carbohidratosG;
+      final s = elegidos[j].micros['sodio_mg'];
+      if (s == null) {
+        if (gramos[j] > 0) sodioConocido = false;
+      } else {
+        sodio += s * gramos[j] / 100;
+      }
+    }
+    final desvKcal = (kcal - kcalComida).abs() / kcalComida * 100;
+    // Error frente al reparto DE LA COMIDA (ver _repartoComida); el día
+    // completo se comprueba frente al reparto diario en generar().
+    final errMacros = kcal <= 0
+        ? 300.0
+        : (p * 4 / kcal * 100 - repartoComida.$1).abs() +
+            (g * 9 / kcal * 100 - repartoComida.$2).abs() +
+            (h * 4 / kcal * 100 - repartoComida.$3).abs();
+    final presupuestoSodio = par.limiteSodioMg * kcalComida / par.kcalDia;
+    final excesoSodioPct = presupuestoSodio <= 0
+        ? 0.0
+        : math.max(0.0, sodio - presupuestoSodio) / presupuestoSodio * 100;
+    var puntuacion = desvKcal +
+        // Desviación energética alta penaliza cuadráticamente: ninguna
+        // comida debe quedar fuera de ±10 % si otra combinación lo evita.
+        (desvKcal > 8 ? (desvKcal - 8) * (desvKcal - 8) : 0.0) +
+        0.5 * errMacros +
+        0.08 * excesoSodioPct +
+        (presupuestoSodio > 0 ? 0.08 * sodio / presupuestoSodio : 0.0) +
+        // Sodio desconocido no pasa gratis (ARQ-14).
+        (sodioConocido ? 0.0 : 0.5);
+    var proteinaDentro = true;
+    final limiteP = par.limiteProteinaG;
+    if (limiteP != null) {
+      final presupuestoP = limiteP * kcalComida / par.kcalDia;
+      final excesoP = math.max(0.0, p - presupuestoP);
+      proteinaDentro = excesoP == 0;
+      // Tope clínico: cada gramo de exceso en la comida penaliza fuerte.
+      puntuacion += 3 * excesoP;
+    }
+    // Bonus acotado por el aporte real de nutrientes prioritarios
+    // (ARQ-07): nunca compensa un mal ajuste de kcal/macros.
+    puntuacion -= math.min(3.0, 2 * _aportePrioritario(elegidos, gramos, par));
+    final excelente = desvKcal <= 3 &&
+        errMacros <= 6 &&
+        sodio <= presupuestoSodio &&
+        sodioConocido &&
+        proteinaDentro;
+    return (puntuacion, excelente);
+  }
 
   /// Mínimos cuadrados con límites (gradiente proyectado), errores medidos
   /// en kcal para equilibrar los tres macronutrientes, más un término que
@@ -450,28 +802,31 @@ class GeneradorDietas {
       }
     }
     final paso = traza == 0 ? 0.0 : 1 / (2 * traza);
+    // Mismo gradiente proyectado y mismo orden de operaciones que la
+    // versión con closures, sin asignar listas en cada iteración: con
+    // la puntuación conjunta se prueban más intentos (ARQ-03) y el
+    // coste por intento importa.
+    var nuevo = List<double>.filled(n, 0);
+    final residuo = List<double>.filled(4, 0);
     for (var it = 0; it < 4000; it++) {
-      final residuo = [
-        for (var f = 0; f < 4; f++)
-          (() {
-            var s = -b[f];
-            for (var j = 0; j < n; j++) {
-              s += a[f][j] * x[j];
-            }
-            return s;
-          })(),
-      ];
-      x = [
-        for (var j = 0; j < n; j++)
-          (() {
-            var g = 0.0;
-            for (var f = 0; f < 4; f++) {
-              g += 2 * pesoFila[f] * a[f][j] * residuo[f];
-            }
-            final v = x[j] - paso * g;
-            return v.clamp(limites[j].$1, limites[j].$2).toDouble();
-          })(),
-      ];
+      for (var f = 0; f < 4; f++) {
+        var s = -b[f];
+        for (var j = 0; j < n; j++) {
+          s += a[f][j] * x[j];
+        }
+        residuo[f] = s;
+      }
+      for (var j = 0; j < n; j++) {
+        var g = 0.0;
+        for (var f = 0; f < 4; f++) {
+          g += 2 * pesoFila[f] * a[f][j] * residuo[f];
+        }
+        final v = x[j] - paso * g;
+        nuevo[j] = v.clamp(limites[j].$1, limites[j].$2).toDouble();
+      }
+      final tmp = x;
+      x = nuevo;
+      nuevo = tmp;
     }
     return [
       for (var j = 0; j < n; j++)
@@ -483,11 +838,16 @@ class GeneradorDietas {
     ];
   }
 
-  /// Redondea a la unidad dentro de los límites (sin salirse de ellos).
+  /// Redondea a la unidad dentro de los límites. El techo manda
+  /// (ARQ-04): si el mínimo redondeado saliera del intervalo, se queda
+  /// bajo el techo aunque quede algo bajo el mínimo.
   double _redondear(double unidad, double v, (double, double) l) {
     var r = (v / unidad).round() * unidad;
     if (r > l.$2) r = (l.$2 / unidad).floor() * unidad;
-    if (r < l.$1) r = (l.$1 / unidad).ceil() * unidad;
+    if (r < l.$1) {
+      final ceil = (l.$1 / unidad).ceil() * unidad;
+      if (ceil <= l.$2) r = ceil;
+    }
     return r;
   }
 }

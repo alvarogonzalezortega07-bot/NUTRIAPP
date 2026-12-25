@@ -43,11 +43,24 @@ class ServicioCompra {
   final ServicioDietas dietas;
   final RepositorioMarcasCompra marcas;
 
+  /// ARQ-09: cola FIFO por agregado. Cada operación leer-modificar-guardar
+  /// espera a que termine la anterior; un error no rompe la cola.
+  Future<void> _cola = Future<void>.value();
+
+  Future<T> _serializar<T>(Future<T> Function() operacion) {
+    final resultado = _cola.then((_) => operacion());
+    _cola = resultado.then<void>((_) {}, onError: (Object _) {});
+    return resultado;
+  }
+
   static String clavePeriodo(int anio, int mes, String periodo) =>
       '${anio}_${mes.toString().padLeft(2, '0')}_$periodo';
 
   /// null si no hay plan vigente para el mes de [fecha].
-  Future<ListaCompra?> lista(DateTime fecha, String clavePeriodoMes) async {
+  Future<ListaCompra?> lista(DateTime fecha, String clavePeriodoMes) =>
+      _serializar(() => _lista(fecha, clavePeriodoMes));
+
+  Future<ListaCompra?> _lista(DateTime fecha, String clavePeriodoMes) async {
     final plan = await dietas.planDelMes(fecha);
     if (plan == null) return null;
     final periodos = PeriodoCompra.delMes(plan.anio, plan.mes);
@@ -74,12 +87,14 @@ class ServicioCompra {
     ListaCompra lista,
     String alimentoId,
     bool adquirido,
-  ) async {
-    final nuevas = Set.of(lista.adquiridos);
-    adquirido ? nuevas.add(alimentoId) : nuevas.remove(alimentoId);
-    await marcas.guardar(
-      clavePeriodo(lista.plan.anio, lista.plan.mes, lista.periodo.clave),
-      nuevas,
-    );
-  }
+  ) =>
+      _serializar(() async {
+        // ARQ-09: se releen las marcas vigentes dentro de la sección
+        // crítica; usar la foto de [lista] perdería marcas concurrentes.
+        final clave =
+            clavePeriodo(lista.plan.anio, lista.plan.mes, lista.periodo.clave);
+        final nuevas = Set.of(await marcas.cargar(clave));
+        adquirido ? nuevas.add(alimentoId) : nuevas.remove(alimentoId);
+        await marcas.guardar(clave, nuevas);
+      });
 }

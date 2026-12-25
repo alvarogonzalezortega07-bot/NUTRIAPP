@@ -53,6 +53,19 @@ class ServicioDietas {
   final Future<BaseAlimentos> Function() cargarBase;
   BaseAlimentos? _base;
 
+  /// ARQ-09: cola FIFO del agregado «planes». Generar y sustituir son
+  /// leer-modificar-guardar: se serializan enteros y la versión del plan
+  /// se asigna dentro de la sección crítica, así dos operaciones
+  /// concurrentes nunca calculan la misma versión ni se pisan. Un error
+  /// no rompe la cola para las siguientes operaciones.
+  Future<void> _cola = Future<void>.value();
+
+  Future<T> _serializar<T>(Future<T> Function() operacion) {
+    final resultado = _cola.then((_) => operacion());
+    _cola = resultado.then<void>((_) {}, onError: (Object _) {});
+    return resultado;
+  }
+
   Future<BaseAlimentos> _obtenerBase() async => _base ??= await cargarBase();
 
   /// Base de alimentos del generador (para otros casos de uso).
@@ -77,9 +90,15 @@ class ServicioDietas {
     return lista;
   }
 
-  /// Alérgenos que se excluirán según el perfil guardado.
-  Future<Set<Alergeno>> restriccionesActivas() async =>
-      (await perfiles.cargar())?.alergenosExcluidos ?? const {};
+  /// Alérgenos que se excluirán según el perfil guardado, incluidos los
+  /// resueltos desde las restricciones clínicas en texto libre (ARQ-01).
+  Future<Set<Alergeno>> restriccionesActivas() async {
+    final perfil = await perfiles.cargar();
+    if (perfil == null) return const {};
+    final clinicas =
+        _resolverRestriccionesClinicas(perfil, await _obtenerBase());
+    return {...perfil.alergenosExcluidos, ...clinicas.alergenos};
+  }
 
   /// Comprueba qué falta antes de generar (estado de preparación).
   Future<List<String>> datosPendientes() async {
@@ -127,11 +146,25 @@ class ServicioDietas {
     return plan.huellaContexto != ctx.huella;
   }
 
-  Future<Resultado<PlanMensual>> generar(DateTime ahora) async {
+  Future<Resultado<PlanMensual>> generar(DateTime ahora) =>
+      _serializar(() => _generar(ahora));
+
+  Future<Resultado<PlanMensual>> _generar(DateTime ahora) async {
     final perfil = await perfiles.cargar();
     if (perfil == null) {
       return const Resultado.error([
         ErrorValidacion('perfil', 'Completa y guarda el perfil nutricional.'),
+      ]);
+    }
+    if (perfil.alergenosDesconocidos.isNotEmpty) {
+      return Resultado.error([
+        ErrorValidacion(
+          'alergenos',
+          'Hay alérgenos guardados que esta versión no reconoce '
+              '(${perfil.alergenosDesconocidos.join(', ')}): no se genera '
+              'la dieta porque la exclusión no es garantizable. Actualiza '
+              'la app o revisa tus alergias en PERFIL.',
+        ),
       ]);
     }
     final docs = await _documentos();
@@ -169,7 +202,24 @@ class ServicioDietas {
       return Resultado.error(par.errores);
     final pc = evaluarClinica(docs, paraDieta: true);
     if (!pc.vacio) {
-      parametros = aplicarClinica(parametros, pc, base, pesoKg: perfil.pesoKg);
+      parametros = aplicarClinica(
+        parametros,
+        pc,
+        base,
+        pesoKg: perfil.pesoKg,
+        alturaCm: perfil.alturaCm,
+      );
+    }
+    // ARQ-01: las restricciones clínicas en texto libre nunca se filtran.
+    // Se resuelven a alérgenos/alimentos como exclusión dura; si alguna
+    // no se puede resolver, se bloquea la generación con un aviso claro
+    // en vez de ignorarla en silencio.
+    final clinicas = _resolverRestriccionesClinicas(perfil, base);
+    if (clinicas.errores.isNotEmpty) {
+      return Resultado.error([
+        for (final e in clinicas.errores)
+          ErrorValidacion('restriccion_clinica', e),
+      ]);
     }
     var modoLocal = false;
     final preferencias = await _preferencias(
@@ -178,24 +228,37 @@ class ServicioDietas {
       resumenEvolucion,
       base,
       contexto,
+      clinicas.alergenos,
     );
     if (preferencias.modoLocal) modoLocal = true;
+    final alergenosExcluidos = {
+      ...parametros.alergenosExcluidos,
+      ...clinicas.alergenos,
+      ...preferencias.alergenos,
+    };
+    final alimentosExcluidos = {
+      ...parametros.alimentosExcluidos,
+      ...preferencias.excluir,
+      ...clinicas.alimentos,
+    };
     parametros = ParametrosDieta(
       kcalDia: parametros.kcalDia,
       reparto: parametros.reparto,
       numeroComidas: parametros.numeroComidas,
-      alergenosExcluidos: parametros.alergenosExcluidos,
-      alimentosExcluidos: {
-        ...parametros.alimentosExcluidos,
-        ...preferencias.excluir,
-      },
+      alergenosExcluidos: alergenosExcluidos,
+      alimentosExcluidos: alimentosExcluidos,
       alimentosPreferidos: {
         ...parametros.alimentosPreferidos,
         ...preferencias.preferir,
-      },
+      }.difference(alimentosExcluidos),
       alternativas: parametros.alternativas,
+      nutrientesPrioritarios: parametros.nutrientesPrioritarios,
+      limiteProteinaG: parametros.limiteProteinaG,
+      limiteSodioMg: parametros.limiteSodioMg,
       personalizacion: [
         ...parametros.personalizacion,
+        ...clinicas.resumen,
+        ...preferencias.resumen,
         if (contexto.documentosUsados.isNotEmpty)
           'Informes tenidos en cuenta: ${contexto.documentosUsados.join(', ')}.',
         if (modoLocal)
@@ -215,6 +278,8 @@ class ServicioDietas {
       base,
       alergenosExcluidos: parametros.alergenosExcluidos,
       alimentosExcluidos: parametros.alimentosExcluidos,
+      limiteProteinaG: parametros.limiteProteinaG,
+      limiteSodioMg: parametros.limiteSodioMg,
     );
     final plan = validado.valor;
     if (!validado.esValido || plan == null) {
@@ -237,38 +302,49 @@ class ServicioDietas {
     return Resultado.ok(conMeta);
   }
 
-  Future<({Set<String> preferir, Set<String> excluir, bool modoLocal})>
-      _preferencias(
+  Future<
+      ({
+        Set<String> preferir,
+        Set<String> excluir,
+        Set<Alergeno> alergenos,
+        bool modoLocal,
+        List<String> resumen,
+      })> _preferencias(
     PerfilNutricional perfil,
     PerfilClinico? clinico,
     ResumenEvolucion? evolucion,
     BaseAlimentos base,
     ContextoDieta contexto,
+    Set<Alergeno> alergenosClinicos,
   ) async {
-    final instrucciones = perfil.instrucciones
+    // Las restricciones clínicas no van aquí: se resuelven aparte como
+    // exclusión dura (ARQ-01) y nunca dependen de la IA.
+    final conTipo = perfil.instrucciones
         .where((i) => i.tipo != TipoInstruccion.restriccionClinica)
-        .map((i) => i.texto.trim())
-        .where((i) => i.isNotEmpty)
+        .where((i) => i.texto.trim().isNotEmpty)
         .take(30)
         .toList();
-    final directas = instrucciones.isEmpty
-        ? (preferir: <String>{}, excluir: <String>{})
-        : _preferenciasDirectas(instrucciones, base);
+    final instrucciones = [for (final i in conTipo) i.texto.trim()];
+    final directas = _preferenciasDirectas(conTipo, base);
 
     final io = interpretarConIa;
     final lista = iaLista;
     if (io == null || lista == null) {
-      return (
-        preferir: directas.preferir,
-        excluir: directas.excluir,
-        modoLocal: false,
+      return _resultadoPreferencias(
+        directas,
+        base,
+        directas.preferir,
+        directas.excluir,
+        false,
       );
     }
     if (!await lista()) {
-      return (
-        preferir: directas.preferir,
-        excluir: directas.excluir,
-        modoLocal: true,
+      return _resultadoPreferencias(
+        directas,
+        base,
+        directas.preferir,
+        directas.excluir,
+        true,
       );
     }
     try {
@@ -280,18 +356,22 @@ class ServicioDietas {
       );
       final json = jsonDecode(_extraerJson(respuesta));
       if (json is! Map) {
-        return (
-          preferir: directas.preferir,
-          excluir: directas.excluir,
-          modoLocal: true,
+        return _resultadoPreferencias(
+          directas,
+          base,
+          directas.preferir,
+          directas.excluir,
+          true,
         );
       }
       final mapa = json.cast<String, Object?>();
       if (mapa['preferir'] is! List || mapa['excluir'] is! List) {
-        return (
-          preferir: directas.preferir,
-          excluir: directas.excluir,
-          modoLocal: true,
+        return _resultadoPreferencias(
+          directas,
+          base,
+          directas.preferir,
+          directas.excluir,
+          true,
         );
       }
       final fuentes = _normalizar(instrucciones.join(' '));
@@ -319,24 +399,32 @@ class ServicioDietas {
         alergenosExcluidos: {
           ...perfil.alergenosExcluidos,
           ...?clinico?.alergenos,
+          ...alergenosClinicos,
         },
         exclusionesMotor: directas.excluir,
       );
+      // ARQ-10: la IA no puede excluir lo que la regla local por
+      // cláusulas ha resuelto como preferido (p. ej. el pollo de «No
+      // quiero pescado, me gusta el pollo»); la exclusión directa manda.
+      final protegidos = directas.preferir.difference(directas.excluir);
       final excluir = {
-        ..._resolverAlimentos(excluidas, base),
+        ..._resolverAlimentos(excluidas, base).difference(protegidos),
         ...directas.excluir,
-        ...validada.excluirIds,
+        ...validada.excluirIds.difference(protegidos),
       };
       final preferir = {
         ..._resolverAlimentos(preferidas, base),
         ...validada.preferirIds,
+        ...directas.preferir,
       }.difference(excluir);
-      return (preferir: preferir, excluir: excluir, modoLocal: false);
+      return _resultadoPreferencias(directas, base, preferir, excluir, false);
     } on Object {
-      return (
-        preferir: directas.preferir,
-        excluir: directas.excluir,
-        modoLocal: true,
+      return _resultadoPreferencias(
+        directas,
+        base,
+        directas.preferir,
+        directas.excluir,
+        true,
       );
     }
   }
@@ -393,55 +481,392 @@ ${instrucciones.map((i) => '- $i').join('\n')}''';
     }).toList();
   }
 
-  ({Set<String> preferir, Set<String> excluir}) _preferenciasDirectas(
-    List<String> instrucciones,
+  /// ARQ-10: preferencias directas por cláusulas. La frase se segmenta
+  /// por «,», «;», «.» y «pero»; la negación solo actúa dentro de su
+  /// cláusula: «No quiero pescado, me gusta el pollo» excluye el pescado
+  /// (alérgeno y alimentos que lo contienen) y prefiere el pollo.
+  /// «Pollo sin piel» no excluye el pollo: «sin» + parte/preparación no
+  /// es negación del alimento. En una exclusión voluntaria, la mera
+  /// mención excluye salvo cláusula positiva explícita; si un alimento
+  /// queda preferido y excluido a la vez, manda la exclusión.
+  ({Set<String> preferir, Set<String> excluir, Set<Alergeno> alergenos})
+      _preferenciasDirectas(
+    List<InstruccionPersonal> instrucciones,
     BaseAlimentos base,
   ) {
     final preferir = <String>{};
     final excluir = <String>{};
-    for (final alimento in base.alimentos) {
-      final nombre = _normalizar(alimento.nombre);
-      final palabrasNombre = nombre
-          .split(RegExp(r'[^a-z0-9]+'))
-          .map(_raiz)
-          .where((p) => p.length >= 5)
-          .toSet();
-      if (palabrasNombre.isEmpty) continue;
-      final coincide = instrucciones.any((i) {
-        final palabras =
-            _normalizar(i).split(RegExp(r'[^a-z0-9]+')).map(_raiz).toSet();
-        return palabrasNombre.any(palabras.contains);
-      });
-      if (!coincide) continue;
-      final excluido = instrucciones.any((i) {
-        final n = _normalizar(i);
-        final palabras = n.split(RegExp(r'[^a-z0-9]+')).map(_raiz).toSet();
-        return palabrasNombre.any(palabras.contains) &&
-            RegExp(
-              r'\b(no me gust(?:a|an)|no quiero|no me apetece|no me apetecen|evita|evitar|sin|excluye|excluir)\b',
-            ).hasMatch(n);
-      });
-      (excluido ? excluir : preferir).add(alimento.id);
-    }
-    return (preferir: preferir, excluir: excluir);
-  }
-
-  Set<String> _resolverAlimentos(List<String> terminos, BaseAlimentos base) {
-    final r = <String>{};
-    for (final termino in terminos) {
-      final n = _normalizar(termino);
-      for (final a in base.alimentos) {
-        final nombre = _normalizar(a.nombre);
-        final nombreRaiz = _raiz(nombre);
-        final terminoRaiz = _raiz(n);
-        if (nombreRaiz == terminoRaiz ||
-            (terminoRaiz.length >= 4 && nombreRaiz.contains(terminoRaiz))) {
-          r.add(a.id);
+    final alergenos = <Alergeno>{};
+    for (final instruccion in instrucciones) {
+      for (final clausula in _clausulas(instruccion.texto)) {
+        final alimentos = _alimentosEnClausula(clausula, base);
+        final deClausula = _alergenosEnClausula(clausula);
+        final excluye = _clausulaNegada(clausula) ||
+            (instruccion.tipo == TipoInstruccion.exclusionVoluntaria &&
+                !_clausulaPositiva(clausula));
+        if (excluye) {
+          excluir.addAll(alimentos);
+          alergenos.addAll(deClausula);
+          if (deClausula.isNotEmpty) {
+            excluir.addAll({
+              for (final a in base.alimentos)
+                if (a.alergenos.intersection(deClausula).isNotEmpty) a.id,
+            });
+          }
+        } else {
+          preferir.addAll(alimentos);
         }
       }
     }
-    return r;
+    preferir.removeAll(excluir);
+    return (preferir: preferir, excluir: excluir, alergenos: alergenos);
   }
+
+  /// ARQ-01: resuelve las restricciones clínicas en texto libre a
+  /// alérgenos y alimentos excluidos (exclusión dura). Una cláusula
+  /// claramente positiva («puedo comer nueces, pero sin leche») no
+  /// excluye lo que permite; cualquier otra mención de un alérgeno o de
+  /// un alimento de la base excluye. Si una restricción no se resuelve
+  /// a nada, se devuelve error para bloquear la generación con aviso:
+  /// nunca se filtra ni se ignora en silencio.
+  ({
+    Set<Alergeno> alergenos,
+    Set<String> alimentos,
+    List<String> errores,
+    List<String> resumen,
+  }) _resolverRestriccionesClinicas(
+    PerfilNutricional perfil,
+    BaseAlimentos base,
+  ) {
+    final alergenos = <Alergeno>{};
+    final alimentos = <String>{};
+    final errores = <String>[];
+    for (final instruccion in perfil.instrucciones) {
+      if (instruccion.tipo != TipoInstruccion.restriccionClinica) continue;
+      final texto = instruccion.texto.trim();
+      if (texto.isEmpty) continue;
+      var resuelta = false;
+      for (final clausula in _clausulas(texto)) {
+        if (_clausulaPositiva(clausula)) continue;
+        final a = _alergenosEnClausula(clausula);
+        final f = _alimentosEnClausula(clausula, base);
+        if (a.isNotEmpty || f.isNotEmpty) resuelta = true;
+        alergenos.addAll(a);
+        alimentos.addAll(f);
+      }
+      if (!resuelta) {
+        errores.add(
+          'No se ha podido interpretar la restricción clínica «$texto» '
+          'como alérgeno o alimento conocido, así que no se genera la '
+          'dieta para no ignorarla. Marca el alérgeno en el perfil o '
+          'reformúlala nombrando el alérgeno o el alimento '
+          '(p. ej. «sin nueces por alergia»).',
+        );
+      }
+    }
+    final resumen = <String>[
+      if (alergenos.isNotEmpty || alimentos.isNotEmpty)
+        'Restricción clínica aplicada como exclusión dura: '
+            '${_listaVisible([
+              for (final a in alergenos) a.etiqueta,
+              ..._nombres(base, alimentos),
+            ])}.',
+    ];
+    return (
+      alergenos: alergenos,
+      alimentos: alimentos,
+      errores: errores,
+      resumen: resumen,
+    );
+  }
+
+  /// Resultado de preferencias con la lista resuelta visible (ARQ-10):
+  /// queda en la personalización del plan para que el usuario la revise.
+  ({
+    Set<String> preferir,
+    Set<String> excluir,
+    Set<Alergeno> alergenos,
+    bool modoLocal,
+    List<String> resumen,
+  }) _resultadoPreferencias(
+    ({
+      Set<String> preferir,
+      Set<String> excluir,
+      Set<Alergeno> alergenos
+    }) directas,
+    BaseAlimentos base,
+    Set<String> preferir,
+    Set<String> excluir,
+    bool modoLocal,
+  ) {
+    final nombresExcluidos = _nombres(base, {
+      for (final id in excluir)
+        if (base.porId(id) != null &&
+            base.porId(id)!.alergenos.intersection(directas.alergenos).isEmpty)
+          id,
+    });
+    return (
+      preferir: preferir,
+      excluir: excluir,
+      alergenos: directas.alergenos,
+      modoLocal: modoLocal,
+      resumen: [
+        if (directas.alergenos.isNotEmpty || nombresExcluidos.isNotEmpty)
+          'Exclusiones aplicadas de tus instrucciones: '
+              '${_listaVisible([
+                for (final a in directas.alergenos) a.etiqueta,
+                ...nombresExcluidos,
+              ])}.',
+        if (preferir.isNotEmpty)
+          'Preferencias aplicadas de tus instrucciones: '
+              '${_listaVisible(_nombres(base, preferir))}.',
+      ],
+    );
+  }
+
+  List<String> _nombres(BaseAlimentos base, Set<String> ids) => [
+        for (final id in ids)
+          if (base.porId(id) != null) base.porId(id)!.nombre,
+      ]..sort();
+
+  String _listaVisible(List<String> elementos) {
+    final unicos = elementos.toSet().toList()..sort();
+    if (unicos.length <= 8) return unicos.join(', ');
+    return '${unicos.take(8).join(', ')} y ${unicos.length - 8} más';
+  }
+
+  /// Segmenta en cláusulas por «,», «;», «.» y «pero»/«aunque» (ARQ-10).
+  List<String> _clausulas(String texto) => _normalizar(texto)
+      .split(RegExp(r'[,;.\n]|\bpero\b|\baunque\b'))
+      .map((c) => c.trim())
+      .where((c) => c.isNotEmpty)
+      .toList();
+
+  List<String> _tokens(String clausula) =>
+      clausula.split(RegExp(r'[^a-z0-9]+')).where((t) => t.isNotEmpty).toList();
+
+  static final _negacion = RegExp(
+    r'\b(no me gusta|no me gustan|no quiero|no me apetece|no me apetecen|'
+    r'no como|no tomo|no soporto|no tolero|no puedo|evita|evitar|evito|'
+    r'excluye|excluir|excluyo|prohibido|prohibida|alergia|alergico|'
+    r'alergica|intolerancia|intolerante|nunca|odio|detesto|rechazo|'
+    r'menos|excepto|nada de)\b',
+  );
+
+  static final _positiva = RegExp(
+    r'\b(me gusta|me gustan|me encanta|me encantan|quiero|prefiero|'
+    r'me apetece|me apetecen|adoro|favorito|favorita|puedo|tolero|'
+    r'permitido|permitida|apto|apta|sin problema|sin inconveniente)\b',
+  );
+
+  /// Tras «sin», una parte o preparación («pollo sin piel») no niega el
+  /// alimento; «sin pollo» sí.
+  static const _partesTrasSin = {
+    'piel',
+    'hueso',
+    'huesos',
+    'espina',
+    'espinas',
+    'grasa',
+    'sal',
+    'azucar',
+    'conservante',
+    'conservantes',
+    'colorante',
+    'colorantes',
+    'aditivo',
+    'aditivos',
+    'lactosa',
+    'problema',
+    'inconveniente',
+  };
+
+  bool _clausulaNegada(String clausula) {
+    if (_negacion.hasMatch(clausula)) return true;
+    final tokens = _tokens(clausula);
+    for (var i = 0; i < tokens.length; i++) {
+      if (tokens[i] != 'sin') continue;
+      final siguiente = i + 1 < tokens.length ? tokens[i + 1] : null;
+      if (siguiente == null || !_partesTrasSin.contains(siguiente)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool _clausulaPositiva(String clausula) =>
+      !_clausulaNegada(clausula) && _positiva.hasMatch(clausula);
+
+  /// Sinónimos (raíz singular, sin acentos) de los 14 alérgenos UE.
+  /// «Marisco» cubre crustáceos y moluscos; «frutos secos» se resuelve
+  /// como frase en [_alergenosEnClausula].
+  static const _sinonimosAlergenos = <String, Set<Alergeno>>{
+    'gluten': {Alergeno.gluten},
+    'trigo': {Alergeno.gluten},
+    'cebada': {Alergeno.gluten},
+    'centeno': {Alergeno.gluten},
+    'espelta': {Alergeno.gluten},
+    'kamut': {Alergeno.gluten},
+    'crustaceo': {Alergeno.crustaceos},
+    'gamba': {Alergeno.crustaceos},
+    'langostino': {Alergeno.crustaceos},
+    'camaron': {Alergeno.crustaceos},
+    'cangrejo': {Alergeno.crustaceos},
+    'langosta': {Alergeno.crustaceos},
+    'bogavante': {Alergeno.crustaceos},
+    'cigala': {Alergeno.crustaceos},
+    'carabinero': {Alergeno.crustaceos},
+    'huevo': {Alergeno.huevo},
+    'yema': {Alergeno.huevo},
+    'mayonesa': {Alergeno.huevo},
+    'merengue': {Alergeno.huevo},
+    'ovoalbumina': {Alergeno.huevo},
+    'lisozima': {Alergeno.huevo},
+    'pescado': {Alergeno.pescado},
+    'atun': {Alergeno.pescado},
+    'salmon': {Alergeno.pescado},
+    'sardina': {Alergeno.pescado},
+    'merluza': {Alergeno.pescado},
+    'bacalao': {Alergeno.pescado},
+    'anchoa': {Alergeno.pescado},
+    'boqueron': {Alergeno.pescado},
+    'trucha': {Alergeno.pescado},
+    'lubina': {Alergeno.pescado},
+    'dorada': {Alergeno.pescado},
+    'rape': {Alergeno.pescado},
+    'lenguado': {Alergeno.pescado},
+    'caballa': {Alergeno.pescado},
+    'bonito': {Alergeno.pescado},
+    'cacahuete': {Alergeno.cacahuete},
+    'mani': {Alergeno.cacahuete},
+    'soja': {Alergeno.soja},
+    'soya': {Alergeno.soja},
+    'tofu': {Alergeno.soja},
+    'edamame': {Alergeno.soja},
+    'tempeh': {Alergeno.soja},
+    'miso': {Alergeno.soja},
+    'leche': {Alergeno.leche},
+    'lactosa': {Alergeno.leche},
+    'lacteo': {Alergeno.leche},
+    'queso': {Alergeno.leche},
+    'yogur': {Alergeno.leche},
+    'mantequilla': {Alergeno.leche},
+    'nata': {Alergeno.leche},
+    'caseina': {Alergeno.leche},
+    'kefir': {Alergeno.leche},
+    'cuajada': {Alergeno.leche},
+    'nuez': {Alergeno.frutosDeCascara},
+    'almendra': {Alergeno.frutosDeCascara},
+    'avellana': {Alergeno.frutosDeCascara},
+    'castana': {Alergeno.frutosDeCascara},
+    'pistacho': {Alergeno.frutosDeCascara},
+    'anacardo': {Alergeno.frutosDeCascara},
+    'macadamia': {Alergeno.frutosDeCascara},
+    'pecana': {Alergeno.frutosDeCascara},
+    'pinon': {Alergeno.frutosDeCascara},
+    'apio': {Alergeno.apio},
+    'mostaza': {Alergeno.mostaza},
+    'sesamo': {Alergeno.sesamo},
+    'tahini': {Alergeno.sesamo},
+    'ajonjoli': {Alergeno.sesamo},
+    'sulfito': {Alergeno.sulfitos},
+    'sulfuroso': {Alergeno.sulfitos},
+    'metabisulfito': {Alergeno.sulfitos},
+    'altramuz': {Alergeno.altramuces},
+    'lupino': {Alergeno.altramuces},
+    'molusco': {Alergeno.moluscos},
+    'mejillon': {Alergeno.moluscos},
+    'almeja': {Alergeno.moluscos},
+    'ostra': {Alergeno.moluscos},
+    'calamar': {Alergeno.moluscos},
+    'pulpo': {Alergeno.moluscos},
+    'sepia': {Alergeno.moluscos},
+    'chipiron': {Alergeno.moluscos},
+    'berberecho': {Alergeno.moluscos},
+    'vieira': {Alergeno.moluscos},
+    'caracol': {Alergeno.moluscos},
+    'marisco': {Alergeno.crustaceos, Alergeno.moluscos},
+  };
+
+  Set<Alergeno> _alergenosEnClausula(String clausula) {
+    final resultado = <Alergeno>{};
+    for (final token in _tokens(clausula)) {
+      resultado.addAll(_sinonimosAlergenos[_raiz(token)] ?? const {});
+    }
+    if (RegExp(r'\bfrutos? (secos?|de cascara)\b').hasMatch(clausula)) {
+      resultado.add(Alergeno.frutosDeCascara);
+    }
+    if (clausula.contains('dioxido de azufre')) {
+      resultado.add(Alergeno.sulfitos);
+    }
+    return resultado;
+  }
+
+  /// Palabras genéricas de preparación/color en los nombres de la base:
+  /// no identifican un alimento («sin cocido» no excluye media base).
+  static const _palabrasGenericas = {
+    'crudo',
+    'cruda',
+    'cocido',
+    'cocida',
+    'cocinado',
+    'cocinada',
+    'asado',
+    'asada',
+    'tostado',
+    'tostada',
+    'congelado',
+    'congelada',
+    'escurrido',
+    'escurrida',
+    'fresco',
+    'fresca',
+    'natural',
+    'entero',
+    'entera',
+    'filete',
+    'blanco',
+    'blanca',
+    'negro',
+    'negra',
+    'verde',
+    'rojo',
+    'roja',
+    'conserva',
+    'enlatado',
+    'picado',
+    'picada',
+    'molido',
+    'desnatado',
+    'semidesnatado',
+    'virgen',
+    'refinado',
+    'piel',
+    'hueso',
+    'para',
+  };
+
+  /// Alimentos de la base nombrados en la cláusula: coincidencia por
+  /// palabra completa (raíz), nunca por subcadena («repollo» no es
+  /// «pollo»).
+  Set<String> _alimentosEnClausula(String clausula, BaseAlimentos base) {
+    final raices = {for (final t in _tokens(clausula)) _raiz(t)};
+    final resultado = <String>{};
+    for (final alimento in base.alimentos) {
+      final palabras = _tokens(_normalizar(alimento.nombre))
+          .map(_raiz)
+          .where((p) => p.length >= 4 && !_palabrasGenericas.contains(p));
+      if (palabras.any(raices.contains)) resultado.add(alimento.id);
+    }
+    return resultado;
+  }
+
+  /// Resuelve términos de la IA a alimentos por palabra completa
+  /// (nunca por subcadena: «pollo» no resuelve «repollo»).
+  Set<String> _resolverAlimentos(List<String> terminos, BaseAlimentos base) => {
+        for (final termino in terminos)
+          ..._alimentosEnClausula(_normalizar(termino), base),
+      };
 
   String _normalizar(String texto) => texto
       .toLowerCase()
@@ -450,11 +875,23 @@ ${instrucciones.map((i) => '- $i').join('\n')}''';
       .replaceAll('í', 'i')
       .replaceAll('ó', 'o')
       .replaceAll('ú', 'u')
-      .replaceAll('ü', 'u');
+      .replaceAll('ü', 'u')
+      .replaceAll('ñ', 'n');
 
-  String _raiz(String palabra) => palabra.length > 4 && palabra.endsWith('s')
-      ? palabra.substring(0, palabra.length - 1)
-      : palabra;
+  /// Raíz singular aproximada: nueces→nuez, boquerones→boqueron,
+  /// sardinas→sardina, altramuces→altramuz.
+  String _raiz(String palabra) {
+    if (palabra.endsWith('ces') && palabra.length > 4) {
+      return '${palabra.substring(0, palabra.length - 3)}z';
+    }
+    if (palabra.endsWith('es') && palabra.length > 5) {
+      return palabra.substring(0, palabra.length - 2);
+    }
+    if (palabra.endsWith('s') && palabra.length > 4) {
+      return palabra.substring(0, palabra.length - 1);
+    }
+    return palabra;
+  }
 
   Future<Resultado<PlanMensual>> _ejecutar(
     Resultado<PlanMensual> Function() trabajo,
@@ -470,29 +907,87 @@ ${instrucciones.map((i) => '- $i').join('\n')}''';
     }
   }
 
-  Future<SustitucionInteligente> _sustitucion(PlanMensual plan) async =>
-      SustitucionInteligente(
-        await _obtenerBase(),
+  /// Exclusiones vigentes para sustituir: alérgenos del plan, del perfil
+  /// y de las restricciones clínicas resueltas (ARQ-01), más los
+  /// alimentos excluidos por clínica e instrucciones (ARQ-10). Si una
+  /// restricción clínica no se resuelve, se devuelve su error para
+  /// bloquear la sustitución en vez de ignorarla.
+  Future<
+      ({
+        SustitucionInteligente motor,
+        BaseAlimentos base,
+        List<String> erroresClinicos,
+      })> _sustitucion(PlanMensual plan) async {
+    final base = await _obtenerBase();
+    final perfil = await perfiles.cargar();
+    final clinicas = perfil == null
+        ? (
+            alergenos: <Alergeno>{},
+            alimentos: <String>{},
+            errores: <String>[],
+            resumen: <String>[],
+          )
+        : _resolverRestriccionesClinicas(perfil, base);
+    final directas = perfil == null
+        ? (preferir: <String>{}, excluir: <String>{}, alergenos: <Alergeno>{})
+        : _preferenciasDirectas(
+            perfil.instrucciones
+                .where((i) => i.tipo != TipoInstruccion.restriccionClinica)
+                .toList(),
+            base,
+          );
+    return (
+      motor: SustitucionInteligente(
+        base,
         alergenosExcluidos: {
           ...plan.alergenosExcluidos,
-          ...await restriccionesActivas(),
+          ...?perfil?.alergenosExcluidos,
+          ...clinicas.alergenos,
+          ...directas.alergenos,
         },
-      );
+        alimentosExcluidos: {...clinicas.alimentos, ...directas.excluir},
+      ),
+      base: base,
+      erroresClinicos: clinicas.errores,
+    );
+  }
 
-  /// Equivalencias para una ración del plan (módulo 05).
+  bool _indicesValidos(
+    PlanMensual plan,
+    int comida,
+    int alternativa,
+    int indice,
+  ) =>
+      comida >= 0 &&
+      comida < plan.comidas.length &&
+      alternativa >= 0 &&
+      alternativa < plan.comidas[comida].alternativas.length &&
+      indice >= 0 &&
+      indice < plan.comidas[comida].alternativas[alternativa].raciones.length;
+
+  /// Equivalencias para una ración del plan (módulo 05). Índices fuera
+  /// de rango devuelven lista vacía, nunca RangeError (ARQ-05).
   Future<List<PropuestaSustitucion>> sustitutos(
     PlanMensual plan,
     int comida,
     int alternativa,
     int indice,
   ) async {
+    if (!_indicesValidos(plan, comida, alternativa, indice)) return const [];
+    final s = await _sustitucion(plan);
+    if (s.erroresClinicos.isNotEmpty) return const [];
     final c = plan.comidas[comida];
-    return (await _sustitucion(plan))
+    return s.motor
         .proponer(c.alternativas[alternativa].raciones[indice], c.tipo);
   }
 
-  /// Guarda una nueva versión del plan con la sustitución. El motor vuelve
-  /// a validar los alérgenos (los del plan y los del perfil actual).
+  /// Guarda una nueva versión del plan con la sustitución (ARQ-05):
+  /// serializada con el resto de operaciones sobre planes (ARQ-09),
+  /// índices validados sin RangeError, exige que [plan] sea la última
+  /// versión guardada (no se revierten cambios intermedios), recalcula
+  /// los nutrientes desde la base para los gramos propuestos, respeta
+  /// alérgenos y excluidos vigentes y valida el plan resultante entero
+  /// con [aceptarPlanSiValido] antes de guardar.
   Future<Resultado<PlanMensual>> sustituir(
     PlanMensual plan,
     int comida,
@@ -500,33 +995,104 @@ ${instrucciones.map((i) => '- $i').join('\n')}''';
     int indice,
     PropuestaSustitucion propuesta,
     DateTime ahora,
+  ) =>
+      _serializar(
+        () => _sustituir(plan, comida, alternativa, indice, propuesta, ahora),
+      );
+
+  Future<Resultado<PlanMensual>> _sustituir(
+    PlanMensual plan,
+    int comida,
+    int alternativa,
+    int indice,
+    PropuestaSustitucion propuesta,
+    DateTime ahora,
   ) async {
-    final s = await _sustitucion(plan);
-    final a = s.base.porId(propuesta.alimento.id);
-    if (a == null || !s.permitido(a)) {
+    if (!_indicesValidos(plan, comida, alternativa, indice)) {
       return const Resultado.error([
         ErrorValidacion(
-          'seguridad',
-          'La sustitución contiene un alérgeno excluido: no se guarda.',
+          'sustitucion',
+          'La ración indicada ya no existe en el plan: vuelve a abrir la '
+              'dieta actual e inténtalo de nuevo.',
+        ),
+      ]);
+    }
+    if (!propuesta.gramos.isFinite || propuesta.gramos <= 0) {
+      return const Resultado.error([
+        ErrorValidacion(
+          'sustitucion',
+          'La cantidad propuesta no es válida: no se guarda.',
         ),
       ]);
     }
     final ultimo = await planDelMes(DateTime(plan.anio, plan.mes));
+    if (ultimo == null || ultimo.id != plan.id) {
+      return const Resultado.error([
+        ErrorValidacion(
+          'sustitucion',
+          'El plan ha cambiado desde que abriste esta pantalla '
+              '(hay una versión más reciente): no se guarda la '
+              'sustitución para no revertir cambios. Vuelve a abrir la '
+              'dieta actual.',
+        ),
+      ]);
+    }
+    final s = await _sustitucion(plan);
+    if (s.erroresClinicos.isNotEmpty) {
+      return Resultado.error([
+        for (final e in s.erroresClinicos)
+          ErrorValidacion('restriccion_clinica', e),
+      ]);
+    }
+    final a = s.base.porId(propuesta.alimento.id);
+    if (a == null || !s.motor.permitido(a)) {
+      return const Resultado.error([
+        ErrorValidacion(
+          'seguridad',
+          'La sustitución contiene un alérgeno o alimento excluido: '
+              'no se guarda.',
+        ),
+      ]);
+    }
+    if ((a.racionMinG != null && propuesta.gramos < a.racionMinG!) ||
+        (a.racionMaxG != null && propuesta.gramos > a.racionMaxG!)) {
+      return const Resultado.error([
+        ErrorValidacion(
+          'sustitucion',
+          'La cantidad propuesta está fuera de la ración realista del '
+              'alimento: no se guarda.',
+        ),
+      ]);
+    }
     final c = plan.comidas[comida];
     final antes = c.alternativas[alternativa].raciones[indice];
+    // Nutrientes recalculados desde la base, nunca los de la propuesta.
+    final racion = Racion(
+      alimentoId: a.id,
+      nombre: a.nombre,
+      gramos: propuesta.gramos,
+      nutrientes: a.paraGramos(propuesta.gramos),
+    );
     final nuevo = plan.conRacion(
       comida: comida,
       alternativa: alternativa,
       indice: indice,
-      racion: propuesta.comoRacion(),
-      version: (ultimo?.version ?? plan.version) + 1,
+      racion: racion,
+      version: ultimo.version + 1,
       ahora: ahora,
       cambio: '${c.tipo.etiqueta}, opción ${alternativa + 1}: '
           '${antes.nombre} ${antes.gramos.toStringAsFixed(0)} g sustituido por '
-          '${propuesta.alimento.nombre} ${propuesta.gramos.toStringAsFixed(0)} g',
+          '${a.nombre} ${propuesta.gramos.toStringAsFixed(0)} g',
     );
-    await planes.guardar(nuevo);
-    return Resultado.ok(nuevo);
+    final validado = aceptarPlanSiValido(
+      Resultado.ok(nuevo),
+      s.base,
+      alergenosExcluidos: s.motor.alergenosExcluidos,
+      alimentosExcluidos: s.motor.alimentosExcluidos,
+    );
+    if (!validado.esValido || validado.valor == null) return validado;
+    await planes.guardar(validado.valor!);
+    return validado;
   }
 
   /// Vitaminas y minerales del plan frente a las referencias EFSA.

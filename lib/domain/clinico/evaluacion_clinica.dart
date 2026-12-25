@@ -51,7 +51,7 @@ enum AjusteDietetico {
   ),
   omega3(
     'Pescado azul',
-    'Se recomienda pescado azul 2 veces por semana por su omega 3.',
+    'Se prioriza el pescado azul en el plan por su omega 3 (la base no trae EPA/DHA: se prioriza por tipo de alimento).',
   ),
   reforzarHierro(
     'Más hierro',
@@ -583,6 +583,31 @@ bool _purinas(Alimento a) {
       a.alergenos.contains(Alergeno.moluscos);
 }
 
+/// Peso ajustado para el límite proteico renal (ARQ-06): con IMC > 25
+/// no se usa el peso real (sobrestimaría el tope), sino el peso ideal a
+/// IMC 25 más el 25 % del exceso. Con IMC ≤ 25, o sin altura para
+/// calcular el IMC, se usa el peso real.
+double pesoAjustadoRenal(double pesoKg, double? alturaCm) {
+  if (alturaCm == null || alturaCm <= 0 || !alturaCm.isFinite) return pesoKg;
+  final m = alturaCm / 100;
+  final imc = pesoKg / (m * m);
+  if (imc <= 25) return pesoKg;
+  final pesoIdeal = 25 * m * m;
+  return pesoIdeal + 0.25 * (pesoKg - pesoIdeal);
+}
+
+/// Nutrientes que cada «refuerzo» clínico prioriza de verdad en el
+/// generador (ARQ-07): claves de `Alimento.micros` o el pseudo-nutriente
+/// `omega3` (pescado azul). Antes el texto «Se prioriza…» se guardaba
+/// sin que nada lo implementara.
+const _nutrientesDeAjuste = <AjusteDietetico, Set<String>>{
+  AjusteDietetico.reforzarFibra: {'fibra_g'},
+  AjusteDietetico.reforzarHierro: {'hierro_mg', 'vitamina_c_mg'},
+  AjusteDietetico.reforzarVitaminaD: {'vitamina_d_ug'},
+  AjusteDietetico.reforzarB12: {'vitamina_b12_ug'},
+  AjusteDietetico.omega3: {'omega3'},
+};
+
 /// Aplica la valoración clínica a los parámetros del generador. Solo hace
 /// la dieta más prudente (excluye alimentos, limita proteína); nunca
 /// relaja una restricción del perfil.
@@ -591,6 +616,7 @@ ParametrosDieta aplicarClinica(
   PerfilClinico pc,
   BaseAlimentos base, {
   double? pesoKg,
+  double? alturaCm,
 }) {
   final aj = pc.ajustes.keys.toSet();
   final excluir = <String>{...par.alimentosExcluidos};
@@ -619,19 +645,77 @@ ParametrosDieta aplicarClinica(
       excluir.add(a.id);
   }
   var reparto = par.reparto;
-  if (aj.contains(AjusteDietetico.proteinaRenal) &&
-      pesoKg != null &&
-      pesoKg > 0) {
-    // 0,8 g/kg/día × 4 kcal/g sobre la energía total, redondeado hacia abajo.
-    final maxPct = (0.8 * pesoKg * 4 / par.kcalDia * 100).floor();
-    if (reparto.pctProteina > maxPct) {
-      final p = math.max(10, maxPct);
-      reparto = RepartoMacros(
-        pctProteina: p,
-        pctGrasa: reparto.pctGrasa,
-        pctCarbohidratos: 100 - p - reparto.pctGrasa,
+  var limiteProteinaG = par.limiteProteinaG;
+  final avisos = <String>[];
+  if (aj.contains(AjusteDietetico.proteinaRenal)) {
+    if (pesoKg == null || pesoKg <= 0 || !pesoKg.isFinite) {
+      // Sin peso no hay tope calculable: se declara, no se finge.
+      avisos.add(
+        'Límite de proteína renal no aplicado: falta el peso corporal '
+        'para calcular 0,8 g/kg/día. Completa el perfil o coméntalo '
+        'con tu médico.',
       );
+    } else {
+      // ARQ-06: 0,8 g/kg de peso AJUSTADO, sin suelo del 10 % que rompa
+      // el tope anunciado (40 kg/2.000 kcal daban 1,25 g/kg).
+      final pesoAjustado = pesoAjustadoRenal(pesoKg, alturaCm);
+      final topeG = 0.8 * pesoAjustado;
+      // Nunca relajar un tope previo más estricto.
+      limiteProteinaG =
+          limiteProteinaG == null ? topeG : math.min(limiteProteinaG, topeG);
+      // % de energía que equivale al tope, redondeado hacia abajo para
+      // que el objetivo en gramos nunca supere el tope.
+      final maxPct = (topeG * 4 / par.kcalDia * 100).floor();
+      if (reparto.pctProteina > maxPct) {
+        final p = math.max(0, math.min(100, maxPct));
+        var grasa = reparto.pctGrasa;
+        var hc = 100 - p - grasa;
+        if (hc < 0) {
+          grasa = 100 - p;
+          hc = 0;
+        }
+        reparto = RepartoMacros(
+          pctProteina: p,
+          pctGrasa: grasa,
+          pctCarbohidratos: hc,
+        );
+      }
+      final objetivoG = par.kcalDia * reparto.pctProteina / 100 / 4;
+      avisos.add(
+        'Proteína renal: tope ${topeG.toStringAsFixed(0)} g/día '
+        '(0,8 g/kg de peso ajustado ${pesoAjustado.toStringAsFixed(1).replaceAll('.', ',')} kg); '
+        'objetivo ${reparto.pctProteina} % = ${objetivoG.toStringAsFixed(0)} g/día.',
+      );
+      if (alturaCm == null || alturaCm <= 0) {
+        avisos.add(
+          'Peso ajustado renal calculado con el peso real: falta la '
+          'altura para corregir por IMC si hubiera sobrepeso.',
+        );
+      }
+      if (reparto.pctProteina < 10) {
+        // Objetivo tan bajo que las raciones mínimas suelen impedirlo:
+        // inviable potencial declarado; el generador verificará los
+        // gramos reales y avisará con la cifra si no se alcanza.
+        avisos.add(
+          'Objetivo proteico renal muy bajo (${reparto.pctProteina} %): '
+          'puede no ser alcanzable con las raciones mínimas a '
+          '${par.kcalDia} kcal. Si el plan real supera el tope se '
+          'avisará explícitamente; requiere supervisión profesional.',
+        );
+      }
     }
+  }
+  // ARQ-07: refuerzos reales vía nutrientes prioritarios del generador.
+  final nutrientesPrioritarios = <String>{
+    ...par.nutrientesPrioritarios,
+    for (final a in aj) ...?_nutrientesDeAjuste[a],
+  };
+  // ARQ-14: con limitación de sodio o renal, el límite diario baja a
+  // 2.000 mg (OMS/KDIGO); nunca se relaja un límite previo menor.
+  var limiteSodioMg = par.limiteSodioMg;
+  if (aj.contains(AjusteDietetico.limitarSodio) ||
+      aj.contains(AjusteDietetico.proteinaRenal)) {
+    limiteSodioMg = math.min(limiteSodioMg, 2000);
   }
   return ParametrosDieta(
     kcalDia: par.kcalDia,
@@ -641,13 +725,19 @@ ParametrosDieta aplicarClinica(
     alimentosExcluidos: excluir,
     alimentosPreferidos: par.alimentosPreferidos,
     alternativas: par.alternativas,
+    nutrientesPrioritarios: nutrientesPrioritarios,
+    limiteProteinaG: limiteProteinaG,
+    limiteSodioMg: limiteSodioMg,
     personalizacion: [
+      // Avisos previos (p. ej. guardarraíl IMC de ARQ-02) no se pierden.
+      ...par.personalizacion,
       for (final a in AjusteDietetico.values)
         if (aj.contains(a)) '${a.etiqueta}: ${a.detalle}',
       for (final al in pc.alergenos.difference(par.alergenosExcluidos))
         'Sin ${al.etiqueta.toLowerCase()}: detectado en tus informes clínicos.',
       if (reparto.pctProteina != par.reparto.pctProteina)
         'Proteína ${reparto.pctProteina} % de la energía (antes ${par.reparto.pctProteina} %).',
+      ...avisos,
     ],
   );
 }

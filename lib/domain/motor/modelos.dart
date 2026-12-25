@@ -3,6 +3,28 @@
 /// Capa de dominio: Dart puro, sin dependencias de Flutter ni de la IA.
 library;
 
+/// Número finito leído de JSON (ARQ-08/ARQ-27): acepta `num` y texto
+/// numérico (esquemas antiguos), pero rechaza NaN e Infinity —también
+/// como texto («NaN», «Infinity» los parsea `double.tryParse`)— y
+/// cualquier otro tipo. Devuelve null si no hay número finito.
+double? numeroFinito(Object? valor) {
+  if (valor is num) return valor.isFinite ? valor.toDouble() : null;
+  if (valor is String) {
+    final n = double.tryParse(valor.trim().replaceAll(',', '.'));
+    return (n != null && n.isFinite) ? n : null;
+  }
+  return null;
+}
+
+/// Entero finito leído de JSON; null si no lo hay (ver [numeroFinito]).
+int? enteroFinito(Object? valor) => numeroFinito(valor)?.toInt();
+
+/// Enum por nombre sin lanzar (ARQ-27): un valor de una versión futura
+/// (o corrupto) devuelve null y el llamador aplica su fallback seguro o
+/// pone el registro en cuarentena, sin tumbar el agregado entero.
+T? enumPorNombre<T extends Enum>(List<T> valores, Object? nombre) =>
+    valores.where((v) => v.name == nombre).firstOrNull;
+
 enum Sexo { hombre, mujer }
 
 /// Factores de actividad física aplicados a la TMB para estimar el GET.

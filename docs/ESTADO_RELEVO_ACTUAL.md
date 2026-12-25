@@ -1,5 +1,13 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Fase 3 · Motor de dietas y validación clínica — 25 de diciembre de 2026
+
+- Rama: `cachorro/fase3-motor-dietas`. Base: `main` `2e289b883a60a0b3c6eda43e51765e66541bb99e` (Fase 2, PR #45; producción **0.1.363** intacta, sin publicar APK).
+- Alcance cerrado: ARQ-01…ARQ-10, ARQ-14, ARQ-19 y ARQ-27 (=QA-24), cada uno con guarda de regresión identificada en `test/domain/fase3_bloque_a_test.dart`, `test/application/fase3_bloque_b_test.dart` y `test/domain/fase3_bloque_c_test.dart` (45 tests nuevos).
+- Decisiones: restricción clínica no resoluble bloquea la generación (nunca se ignora); guardarraíl IMC neutraliza déficit/superávit y suelo 1.200/1.500 kcal; macros reales validados ±5 puntos y mostrados en VistaPlan; ración nunca supera `racionMaxG` ni hueco×1,5; renal ≤0,8 g/kg peso ajustado o inviable declarado; refuerzos por priorización real de nutrientes; NaN/Infinity rechazados; colas por agregado; negación por cláusulas; huella SHA-256 canónica (plan guardado se marca desactualizado una vez); esquema perfil 2/medición 2/plan 3 con cuarentena de enums futuros y alérgenos desconocidos bloqueantes.
+- Pendiente exacto: `esquema_datos` del manifiesto en `.github/workflows/ci.yml` sigue `sin_versionado_explicito` (workflow no editable vía MCP sin permiso workflows; actualizar a `perfil2_medicion2_plan3` en Fase 6/QA o subida web). Validación física de planes en Xiaomi 18 Pro / Pad 6S Pro.
+- Verificación local con Flutter de la VM: formato, analyze sin errores (infos previas), suite completa 509/511 antes de corregir desborde VistaPlan y desviación desayuno 3.200 kcal; tras corrección, generador y widget 360 px en verde. CI del PR es la batería autoritativa.
+
 ## Fase 2 · Seguridad clínica documental e IA — 25 de diciembre de 2026
 
 - Rama: `cachorro/fase2-clinica-documental`. Base: `main` `6c908978c3f84958198b9468f45d60632444b6c0` (Fase 1, PR #44; producción **0.1.363** intacta, sin publicar APK).

@@ -3,6 +3,28 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Fase 3: motor de dietas y validación clínica — 25 de diciembre de 2026
+
+Producción vigente: **0.1.363**. Esta fase no publica APK.
+
+### Corregido
+
+- **ARQ-01/10.** Restricciones clínicas como exclusión dura resoluble o
+  bloqueo con aviso; negación en texto libre por cláusulas con ámbito
+  local y lista resuelta visible.
+- **ARQ-02.** Guardarraíl por IMC (sin déficit con IMC < 18,5 ni
+  superávit con IMC ≥ 30) y suelo absoluto 1.200/1.500 kcal.
+- **ARQ-03/04/14.** Optimizador por error conjunto kcal+macros+sodio,
+  macros reales validados ±5 puntos y mostrados, raciones sin superar
+  máximos y sodio diario controlado con avisos declarados.
+- **ARQ-05/09.** Sustitución recalculada desde la base sobre la última
+  versión y validada entera; operaciones serializadas por agregado.
+- **ARQ-06/07.** Proteína renal ≤ 0,8 g/kg peso ajustado o inviable
+  declarado; refuerzos clínicos por priorización real de nutrientes.
+- **ARQ-08/19/27.** NaN/Infinity rechazados, huella de contexto
+  SHA-256 canónica y esquema versionado con migraciones y cuarentena
+  de enums/alérgenos futuros.
+
 ## [Sin publicar] — Fase 2: seguridad clínica documental e IA — 25 de diciembre de 2026
 
 Producción vigente: **0.1.363**. Esta fase no publica APK. La versión del

@@ -12,9 +12,11 @@ class RepositorioMedicionesCifrado implements RepositorioMediciones {
   Future<List<Medicion>> listar() async {
     final d = await _almacen.leer(_nombre);
     final l = (d?['mediciones'] as List<Object?>?) ?? const [];
+    // ARQ-27: cuarentena por registro; uno corrupto o de una versión
+    // futura no tumba el historial entero.
     return [
       for (final e in l)
-        Medicion.deJson((e! as Map<Object?, Object?>).cast<String, Object?>()),
+        if (Medicion.deJsonTolerante(e) case final m?) m,
     ];
   }
 
