@@ -77,12 +77,14 @@ class NutriApp extends StatelessWidget {
           },
         ),
       ),
-      home: Arranque(
-        gestor: dependencias.gestorClave,
-        app: PuertaAcceso(
-          acceso: dependencias.accesoLocal,
-          cuenta: dependencias.cuenta,
-          omitir: omitirAccesoLocalEnE2e(),
+      // SEG-04: primero sesión y contraseña local; después el estado de
+      // la clave del espacio activo (un local dañado no bloquea Google).
+      home: PuertaAcceso(
+        acceso: dependencias.accesoLocal,
+        cuenta: dependencias.cuenta,
+        omitir: omitirAccesoLocalEnE2e(),
+        app: Arranque(
+          gestor: dependencias.gestorClave,
           app: Armazon(
             reloj: reloj ?? DateTime.now,
             dependencias: dependencias,
@@ -297,6 +299,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
           salud: widget.dependencias.salud,
           cuenta: widget.dependencias.cuenta,
           copiaDrive: widget.dependencias.copiaDrive,
+          accesoLocal: widget.dependencias.accesoLocal,
           alGestionarCuenta: () => _abrir(Carpeta.perfil),
         ),
       ),

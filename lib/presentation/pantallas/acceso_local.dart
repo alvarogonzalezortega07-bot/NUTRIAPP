@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../application/identidad/servicio_acceso_local.dart';
 import '../../application/identidad/servicio_cuenta.dart';
 import '../tema/carpetas.dart';
+import 'privacidad.dart';
 
 /// Puerta de acceso: usuario y contraseña locales, o Continuar con Google.
 class PantallaAccesoLocal extends StatefulWidget {
@@ -51,7 +52,42 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
           setState(() => _error = 'Las contraseñas no coinciden.');
           return;
         }
-        await widget.acceso.crear(_usuario.text, _contrasena.text);
+        try {
+          await widget.acceso.crear(_usuario.text, _contrasena.text);
+        } on DatosExistentesSinCredencial {
+          if (!mounted) return;
+          final ok = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: const Text('Ya hay datos en este dispositivo'),
+              content: const Text(
+                'No tenían contraseña de acceso local. Si son tus datos, '
+                'la contraseña que acabas de escribir pasará a proteger '
+                'su clave de cifrado. Sin ella no podrás abrirlos y no '
+                'habrá recuperación.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  key: const Key('confirmar_crear_sobre_datos'),
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Son mis datos'),
+                ),
+              ],
+            ),
+          );
+          if (ok != true) return;
+          await widget.acceso.crear(
+            _usuario.text,
+            _contrasena.text,
+            confirmarDatosExistentes: true,
+          );
+        }
+        _contrasena.clear();
+        _confirmacion.clear();
         widget.alEntrar();
         return;
       }
@@ -60,6 +96,7 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
         setState(() => _error = 'Usuario o contraseña incorrectos.');
         return;
       }
+      _contrasena.clear();
       widget.alEntrar();
     } on ArgumentError catch (e) {
       setState(() => _error = e.message?.toString() ?? 'Datos no válidos.');
@@ -86,6 +123,33 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
         );
         return;
       }
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Continuar con Google'),
+          content: const Text(
+            'Se abrirá tu sesión con Firebase Authentication: Google y '
+            'Firebase reciben tu identificador, correo y nombre, no tus '
+            'datos de salud. No se pide permiso de Drive ahora; la copia '
+            'en Drive es opcional y se activa después en Ajustes, con '
+            'tu frase de copia. Tus datos locales no se mezclan con los '
+            'de la cuenta.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              key: const Key('confirmar_google'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Continuar'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
       await cuenta.continuarConGoogle();
       widget.alEntrar();
     } on Object catch (e) {
@@ -121,8 +185,10 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
                 Text(
                   widget.crear
                       ? 'El modo local guarda tus datos cifrados en este dispositivo. '
-                          'La contraseña no se almacena: solo un derivado Argon2id.'
-                      : 'Introduce el usuario y la contraseña de este dispositivo.',
+                          'La contraseña envuelve la clave de cifrado: sin ella no '
+                          'se pueden abrir tus datos y no hay recuperación.'
+                      : 'Introduce el usuario y la contraseña de este dispositivo. '
+                          'La contraseña abre la clave de cifrado de tus datos locales.',
                   style: const TextStyle(fontSize: 13.5, height: 1.35),
                 ),
                 if (widget.avisoGoogle != null) ...[
@@ -140,6 +206,7 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
                 TextField(
                   key: const Key('campo_usuario_local'),
                   controller: _usuario,
+                  autofillHints: const [AutofillHints.username],
                   textInputAction: TextInputAction.next,
                   decoration: const InputDecoration(labelText: 'Usuario'),
                 ),
@@ -147,6 +214,7 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
                 TextField(
                   key: const Key('campo_contrasena_local'),
                   controller: _contrasena,
+                  autofillHints: const [AutofillHints.password],
                   obscureText: true,
                   textInputAction: widget.crear
                       ? TextInputAction.next
@@ -158,6 +226,7 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
                   TextField(
                     key: const Key('campo_confirmacion_local'),
                     controller: _confirmacion,
+                    autofillHints: const [AutofillHints.newPassword],
                     obscureText: true,
                     decoration: const InputDecoration(
                       labelText: 'Repite la contraseña',
@@ -184,6 +253,15 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
                     backgroundColor: c.colorOscuro,
                   ),
                   child: Text(widget.crear ? 'Crear acceso local' : 'Entrar'),
+                ),
+                TextButton(
+                  key: const Key('ver_privacidad'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const PantallaPrivacidad(),
+                    ),
+                  ),
+                  child: const Text('Privacidad y tus datos'),
                 ),
                 if (widget.cuenta != null) ...[
                   const SizedBox(height: 10),
@@ -225,19 +303,67 @@ class PuertaAcceso extends StatefulWidget {
   State<PuertaAcceso> createState() => _PuertaAccesoState();
 }
 
-class _PuertaAccesoState extends State<PuertaAcceso> {
+class _PuertaAccesoState extends State<PuertaAcceso>
+    with WidgetsBindingObserver {
   bool _cargando = true;
   bool _listo = false;
   bool _crear = false;
   String? _avisoGoogle;
+  String? _error;
+  DateTime? _enSegundoPlano;
+
+  static const rebloqueo = Duration(minutes: 5);
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.cuenta?.sesionNotifier.addListener(_resolver);
+    widget.acceso?.estadoDesbloqueo.addListener(_resolver);
     _resolver();
   }
 
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    widget.cuenta?.sesionNotifier.removeListener(_resolver);
+    widget.acceso?.estadoDesbloqueo.removeListener(_resolver);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    if (estado == AppLifecycleState.paused ||
+        estado == AppLifecycleState.hidden) {
+      _enSegundoPlano = DateTime.now();
+    }
+    if (estado == AppLifecycleState.resumed) {
+      final desde = _enSegundoPlano;
+      _enSegundoPlano = null;
+      final cuenta = widget.cuenta;
+      if (desde != null &&
+          DateTime.now().difference(desde) >= rebloqueo &&
+          (cuenta == null || !cuenta.sesion.esGoogle)) {
+        widget.acceso?.bloquear();
+      }
+    }
+  }
+
   Future<void> _resolver() async {
+    try {
+      await _resolverInterno();
+    } on Object catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = '$e';
+          _cargando = false;
+          _listo = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _resolverInterno() async {
     if (widget.omitir || widget.acceso == null) {
       if (mounted) {
         setState(() {
@@ -265,6 +391,7 @@ class _PuertaAccesoState extends State<PuertaAcceso> {
             'siguen guardados. Entra en modo local o reintenta cuando Firebase esté disponible.';
       }
     }
+    await widget.acceso!.prepararArranque();
     final hay = await widget.acceso!.hayCredencial();
     if (!mounted) return;
     if (hay && widget.acceso!.desbloqueado) {
@@ -285,6 +412,34 @@ class _PuertaAccesoState extends State<PuertaAcceso> {
   Widget build(BuildContext context) {
     if (_listo) return widget.app;
     final acceso = widget.acceso;
+    if (_error != null) {
+      return Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(_error!, key: const Key('error_puerta_acceso')),
+                const SizedBox(height: 16),
+                FilledButton(
+                  key: const Key('reintentar_puerta'),
+                  onPressed: () {
+                    setState(() {
+                      _error = null;
+                      _cargando = true;
+                    });
+                    _resolver();
+                  },
+                  child: const Text('Reintentar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     if (_cargando || acceso == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }

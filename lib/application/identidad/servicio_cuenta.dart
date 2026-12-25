@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+
 import '../../data/cifrado/almacen_cifrado.dart';
 import '../../data/identidad/almacen_sesion.dart';
 import '../../data/identidad/contexto_almacen.dart';
@@ -23,6 +25,13 @@ class ServicioCuenta {
 
   SesionCuenta get sesion => contexto.sesion;
 
+  /// Cambios de sesión para la puerta de acceso (SEG-04/07).
+  final sesionNotifier = ValueNotifier<SesionCuenta>(
+    const SesionCuenta.local(),
+  );
+
+  bool _iniciado = false;
+
   /// Había una sesión Google persistida y Firebase no pudo restaurarla.
   bool googleNoRestaurado = false;
 
@@ -31,6 +40,8 @@ class ServicioCuenta {
   /// Arranque: restaura la sesión persistida. Si Google no está disponible,
   /// permanece en modo local sin tocar `cuentas/google/`.
   Future<SesionCuenta> iniciar() async {
+    if (_iniciado) return sesion;
+    _iniciado = true;
     final guardada = await sesiones.leer();
     if (guardada.esLocal) {
       await _activar(const SesionCuenta.local(), persistir: false);
@@ -86,10 +97,32 @@ class ServicioCuenta {
     SesionCuenta siguiente, {
     required bool persistir,
   }) async {
+    if (siguiente == contexto.sesion && _iniciado) {
+      sesionNotifier.value = siguiente;
+      return;
+    }
+    // SEG-07: las operaciones en curso terminan en su espacio; las
+    // encoladas se cancelan al invalidar, nunca aterrizan en la otra
+    // cuenta.
+    await almacen?.drenarOperaciones();
     contexto.sesion = siguiente;
     almacen?.invalidarSesion();
+    sesionNotifier.value = siguiente;
     if (persistir) await sesiones.guardar(siguiente);
     final recargar = alCambiar;
     if (recargar != null) await recargar();
+  }
+
+  /// Elimina la cuenta Firebase y revoca OAuth (SEG-08). El borrado de
+  /// datos locales y de la copia Drive lo orquesta la UI antes, con la
+  /// sesión aún activa.
+  Future<void> eliminarCuentaGoogle({
+    Future<void> Function()? antesDeCambiarSesion,
+  }) async {
+    await auth.eliminarCuenta();
+    // Aún en el espacio Google: borrar sus datos locales antes de pasar
+    // a local, para no tocar cuentas/local/ (SEG-08).
+    if (antesDeCambiarSesion != null) await antesDeCambiarSesion();
+    await _activar(const SesionCuenta.local(), persistir: true);
   }
 }

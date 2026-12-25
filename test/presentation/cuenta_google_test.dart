@@ -51,7 +51,11 @@ void main() {
 
       await tester.tap(find.byKey(const Key('continuar_con_google')));
       await tester.pumpAndSettle();
+      expect(find.textContaining('No se pide permiso de'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('confirmar_google_ajustes')));
+      await tester.pumpAndSettle();
       expect(cuenta.sesion.esGoogle, isTrue);
+      expect(auth.pedidosAlcance, 0); // SEG-16: Drive no se pide al entrar
       expect(find.byKey(const Key('estado_sesion')), findsOneWidget);
       expect(find.textContaining('a@ejemplo.test'), findsOneWidget);
 
@@ -63,6 +67,9 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('continuar_sin_cuenta')));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('continuar_sin_cuenta')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('no borra la copia de Drive'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('confirmar_cerrar_sesion')));
       await tester.pumpAndSettle();
       expect(cuenta.sesion.esLocal, isTrue);
     },

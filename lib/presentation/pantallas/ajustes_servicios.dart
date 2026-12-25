@@ -480,7 +480,7 @@ class _PanelSaludState extends State<PanelSalud> {
           key: const Key('integracion_health_connect'),
           icono: Icons.favorite_rounded,
           titulo: const Text(
-            'Health Connect (Google Fit)',
+            'Health Connect',
             style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
           ),
           derecha: hc,
@@ -554,8 +554,7 @@ class _PanelSaludState extends State<PanelSalud> {
             ),
           ),
         const Text(
-          'Solo lectura de peso, grasa corporal y altura. NUTRIAPP no escribe en Health Connect y '
-          'nunca sobrescribe tus mediciones manuales.',
+          'Solo lectura de peso, grasa corporal y altura. Si lo conectas, se importa al abrir la app y al volver a ella. NUTRIAPP no escribe en Health Connect ni sobrescribe tus mediciones manuales. Puedes revocar el permiso en Health Connect.',
           style: TextStyle(fontSize: 11, color: _gris),
         ),
       ],

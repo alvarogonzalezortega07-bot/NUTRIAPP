@@ -1,5 +1,13 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Fase 1 · Privacidad, claves, Drive, acceso y borrado — 25 de diciembre de 2026
+
+- Rama: `cachorro/fase1-privacidad-acceso`. Base: `main` `2f76206ea6f7b6fcdd97c12c7371a24aa24cd860` (Fase 0, PR #43; producción **0.1.363** intacta, sin publicar APK).
+- Alcance cerrado: SEG-01, SEG-02, SEG-04, SEG-05, SEG-06, SEG-07 (también IA-44), SEG-08, SEG-10 y SEG-16, cada uno con guarda de regresión identificada en tests.
+- Decisiones: frase de copia Drive separada (mín. 12 caracteres, sin recuperación) con lectura del sobre v1 y migración con rotación de DEK; contraseña local envuelve la clave (v2, migración v1 al entrar; datos sin credencial solo con confirmación explícita de propiedad); apartados caducan a 30 días; eliminar cuenta en orden Drive → revocar OAuth → Firebase → datos locales de esa cuenta.
+- Pendientes exactos: URL pública de la política y correo de contacto (los aporta Álvaro; la política interna v1 ya está en la app); validación física OAuth/Drive y migración en Xiaomi 18 Pro / Pad 6S Pro; SEG menores 09/13/14/17–20 quedan para Fase 6 salvo lo cerrado de forma natural (autofill, limpieza de controladores, textos).
+- Verificación: CI del PR (formato, analyze, tests, APK debug); Flutter no está en la VM de Cachorro.
+
 ## Fase 0 · Release segura y gobierno Cachorro — 25 de diciembre de 2026
 
 - Rama: `cachorro/fase0-release-segura`. Base: `main` `6dff99e20a2d778c0d8ad3c47ee8fc07e4bc4e1b` (producción **0.1.363**, build 363; manifiesto y huella verificados el 25 dic).

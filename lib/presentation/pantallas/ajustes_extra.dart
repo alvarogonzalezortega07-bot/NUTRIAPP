@@ -261,17 +261,17 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
             'Tamaño del modelo',
             i?.tamanoGb == null
                 ? '—'
-                : '${i!.tamanoGb!.toStringAsFixed(2)} GB (descarga única)',
+                : '${i!.tamanoGb!.toStringAsFixed(2)} GB desde Hugging Face',
           ),
           const _Dato(
             '📥',
             'Descarga',
-            'La hace Android en segundo plano (Wi-Fi o datos): sigue con la app cerrada, se reanuda tras cortes y se verifica con SHA-256.',
+            'Se descarga desde Hugging Face (unos 3,66 GB). Android la hace en segundo plano, se reanuda tras cortes y se verifica con SHA-256. Con datos móviles puede consumir tu tarifa.',
           ),
           const _Dato(
             '📌',
             'Versión del modelo',
-            'Revisión fijada y huella SHA-256 comprobada: se descarga una sola vez por dispositivo y se conserva al actualizar NUTRIAPP.',
+            'Revisión fijada y huella SHA-256 comprobada. Se conserva al actualizar NUTRIAPP; puede volver a descargarse si cambias de variante o reinstalas.',
           ),
           _Dato(
               '⏱️',
@@ -307,7 +307,7 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
           const _Dato(
             '🔒',
             'Privacidad',
-            'Todo se procesa en el teléfono: ningún informe sale del dispositivo.',
+            'El análisis es local: tus documentos no se envían a un servidor de IA. Solo salen del dispositivo si activas la copia en Drive o exportas/compartes un archivo.',
           ),
           const SizedBox(height: 6),
           FilledButton.icon(
@@ -509,7 +509,7 @@ class _PantallaDiagnosticoState extends State<PantallaDiagnostico> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'No incluye datos de salud: solo el estado técnico de la app.',
+                  'Revísalo antes de enviarlo: es estado técnico, pero puede contener nombres de archivo o avisos.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12,

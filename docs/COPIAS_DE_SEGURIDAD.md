@@ -3,9 +3,11 @@
 ## 1. Datos del usuario (en el dispositivo)
 
 - Se guardan cifrados con AES-256-GCM en el almacenamiento privado de la app.
-  La clave vive en el Android Keystore. Si el Keystore falla al leerla, se
-  usa `llave_auto.json` (la misma clave). Ese archivo **no se borra**: es el
-  respaldo local ante un fallo puntual del Keystore.
+  La clave vive en el Android Keystore o, en modo local con contraseña,
+  envuelta con esa contraseña (SEG-04). **Nunca** se guarda en claro junto
+  a los datos: el heredado `llave_auto.json` se migra con rotación de clave
+  y se borra (SEG-01). Si el Keystore falla, error recuperable: nunca se
+  genera una clave nueva sobre datos existentes.
 - La credencial de las copias manuales y el registro de acceso local usan
   Argon2id (19 MiB, 2 pasadas, paralelismo 1, parámetros OWASP) + AES-256-GCM.
 
@@ -23,7 +25,7 @@ sesión. Por eso cada método usa una carpeta distinta bajo
 El modelo Gemma sigue en `modelos/`. Al actualizar desde el diseño anterior
 (archivos en la raíz de `filesDir`), la app migra perfil, historial,
 originales, instantáneas, registro y `llave_auto.json` a `cuentas/local/`
-sin borrar la clave de respaldo.
+y la rotación SEG-01 elimina `llave_auto.json` tras recifrar.
 
 ### Auto Backup y transferencia directa (DAT-01)
 
@@ -50,8 +52,12 @@ sin borrar la clave de respaldo.
   alteración se detecta. Antes de entregarla se verifica abriéndola de nuevo.
 - Se guarda donde elija la persona (Google Drive, Archivos, correo).
 - Se restaura en cualquier dispositivo con la contraseña.
-- Las instantáneas diarias (`cuentas/local/instantaneas/`) son copias
-  locales verificadas. No salen del teléfono.
+- Las instantáneas diarias son copias locales verificadas; su contenido
+  solo sale si se activa la copia en Drive o se exporta una copia.
+- Exportaciones e instantáneas usan lista blanca de documentos de usuario:
+  `drive_dek` y demás internos/secretos nunca viajan (SEG-05), y una copia
+  que los contenga se rechaza entera. Restaurar sustituye y borra los
+  documentos ausentes, con instantánea previa `antes_restaurar` (SEG-10).
 
 ### Si se pierde el teléfono (modo local)
 
@@ -65,8 +71,9 @@ tampoco los lleva. La interfaz de Ajustes lo explica con el mismo texto.
 - Restauración completa en un «dispositivo nuevo» con otra clave, documento
   a documento; contraseña errónea, archivo alterado y archivo ajeno no
   restauran nada (`test/data/copias_test.dart`).
-- Migración del diseño anterior, conservación de `llave_auto.json` y
-  respaldo si falla el Keystore (`test/data/migracion_almacen_local_test.dart`).
+- Migración del diseño anterior y rotación/borrado de `llave_auto.json`
+  heredado (SEG-01, `test/data/migracion_almacen_local_test.dart`,
+  `test/data/copia_automatica_test.dart`).
 - Manifiesto, `backup_rules.xml` y ambas secciones de
   `data_extraction_rules.xml` (`test/data/reglas_backup_android_test.dart`).
 - Aislamiento de rutas locales frente a Google

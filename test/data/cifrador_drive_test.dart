@@ -7,6 +7,7 @@ import 'package:nutriapp/data/copias/cifrador_drive.dart';
 void main() {
   final c = CifradorDriveAesGcm();
   const uid = 'uid_abc-1';
+  const frase = 'frase-de-copia-segura';
   final claro = utf8.encode(
     '{"perfil":{"peso":80},"nota":"dato clínico de prueba"}',
   );
@@ -14,9 +15,9 @@ void main() {
   test('AES-256-GCM: ida y vuelta de la copia y del sobre', () async {
     final dek = c.nuevaDek();
     expect(dek, hasLength(32));
-    final sobre = await c.envolverDek(uid: uid, dek: dek);
+    final sobre = await c.envolverDek(uid: uid, dek: dek, frase: frase);
     expect(utf8.decode(sobre), isNot(contains('dato clínico')));
-    final dek2 = await c.desenvolverDek(uid: uid, sobre: sobre);
+    final dek2 = await c.desenvolverDek(uid: uid, sobre: sobre, frase: frase);
     expect(dek2, dek);
 
     final archivo = await c.cifrarCopia(
@@ -78,19 +79,19 @@ void main() {
 
   test('el sobre de otra cuenta no desenvuelve la DEK', () async {
     final dek = c.nuevaDek();
-    final sobre = await c.envolverDek(uid: uid, dek: dek);
+    final sobre = await c.envolverDek(uid: uid, dek: dek, frase: frase);
     expect(
-      () => c.desenvolverDek(uid: 'otro_uid', sobre: sobre),
+      () => c.desenvolverDek(uid: 'otro_uid', sobre: sobre, frase: frase),
       throwsA(isA<CopiaDriveAlterada>()),
     );
   });
 
   test(
-    'restauración cruzada: el sobre permite abrir la copia en otro dispositivo',
+    'SEG-02 restauración cruzada: sobre v2 + frase abre en otro dispositivo',
     () async {
       final origen = CifradorDriveAesGcm();
       final dek = origen.nuevaDek();
-      final sobre = await origen.envolverDek(uid: uid, dek: dek);
+      final sobre = await origen.envolverDek(uid: uid, dek: dek, frase: frase);
       final archivo = await origen.cifrarCopia(
         uid: uid,
         dek: dek,
@@ -100,7 +101,8 @@ void main() {
 
       // Segundo dispositivo: no tiene la DEK local; solo el sobre y la copia.
       final destino = CifradorDriveAesGcm();
-      final dekRemota = await destino.desenvolverDek(uid: uid, sobre: sobre);
+      final dekRemota =
+          await destino.desenvolverDek(uid: uid, sobre: sobre, frase: frase);
       final abierto = await destino.descifrarCopia(
         uid: uid,
         dek: dekRemota,
@@ -110,4 +112,25 @@ void main() {
       expect(abierto.claro, Uint8List.fromList(claro));
     },
   );
+
+  test('SEG-02 sin frase o con frase errónea no se desenvuelve', () async {
+    final dek = c.nuevaDek();
+    final sobre = await c.envolverDek(uid: uid, dek: dek, frase: frase);
+    expect(c.versionSobre(sobre), 2);
+    expect(
+      () => c.desenvolverDek(uid: uid, sobre: sobre),
+      throwsA(isA<FraseCopiaNecesaria>()),
+    );
+    expect(
+      () => c.desenvolverDek(uid: uid, sobre: sobre, frase: 'otra-frase-larga'),
+      throwsA(isA<CopiaDriveAlterada>()),
+    );
+  });
+
+  test('SEG-02 sobre v1 heredado se lee y se distingue', () async {
+    final dek = c.nuevaDek();
+    final sobre = await c.envolverDekLegadoV1(uid: uid, dek: dek);
+    expect(c.versionSobre(sobre), 1);
+    expect(await c.desenvolverDek(uid: uid, sobre: sobre), dek);
+  });
 }

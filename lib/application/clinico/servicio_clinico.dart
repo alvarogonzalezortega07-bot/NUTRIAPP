@@ -96,6 +96,7 @@ class RepositorioClinicoMemoria implements RepositorioClinico {
   Future<void> borrar(String id) async {
     docs.remove(id);
     originales.remove(id);
+    _narrativa = null;
   }
 
   @override

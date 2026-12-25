@@ -23,6 +23,10 @@ class _AlmacenAdjuntosMemoria extends AlmacenDocumentosMemoria
       adjuntos[nombre] = Uint8List.fromList(bytes);
 
   @override
+  Future<void> borrarAdjuntoCopia(String nombre) async =>
+      adjuntos.remove(nombre);
+
+  @override
   Future<void> restaurarAtomico({
     required Map<String, Map<String, Object?>> documentos,
     Map<String, Uint8List> adjuntos = const {},
@@ -62,7 +66,7 @@ void main() {
       reloj: () => ahora,
     );
     await datos.guardar('perfil', {'peso': 82.0, 'nombre': 'Prueba'});
-    await datos.guardar('plan_2026_12', {'kcal': 2500});
+    await datos.guardar('planes', {'kcal': 2500});
   });
 
   test(
@@ -71,7 +75,7 @@ void main() {
       final i = await s.crear();
       expect(i.verificada, isTrue);
       expect(i.sha256, matches(RegExp(r'^[0-9a-f]{64}$')));
-      expect(i.documentos, ['perfil', 'plan_2026_12']);
+      expect(i.documentos, ['perfil', 'planes']);
       expect(await s.verificar(i.id), isTrue);
       final e = await s.estado();
       expect(e.ok, isTrue);
@@ -124,12 +128,12 @@ void main() {
     () async {
       final i = await s.crear();
       // Se pierde un documento y se modifica otro.
-      datos.documentos.remove('plan_2026_12');
+      datos.documentos.remove('planes');
       await datos.guardar('perfil', {'peso': 1.0});
       ahora = ahora.add(const Duration(minutes: 5));
       final n = await s.restaurar(i.id);
       expect(n, 2);
-      expect(datos.documentos['plan_2026_12'], {'kcal': 2500});
+      expect(datos.documentos['planes'], {'kcal': 2500});
       expect(datos.documentos['perfil'], {'nombre': 'Prueba', 'peso': 82.0});
       // El estado previo a restaurar quedó guardado en otra instantánea.
       final l = await s.lista();

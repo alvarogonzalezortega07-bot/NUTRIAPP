@@ -6,7 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../application/actualizacion/servicio_actualizacion.dart';
 import '../../application/copias/servicio_copia_drive.dart';
 import '../../application/copias/servicio_copias.dart';
+import '../../application/identidad/servicio_acceso_local.dart';
 import '../../application/identidad/servicio_cuenta.dart';
+import 'privacidad.dart';
 import '../../domain/identidad/politica_copia.dart';
 import '../tema/version.dart';
 import 'ajustes_extra.dart';
@@ -42,6 +44,7 @@ class PantallaAjustes extends StatefulWidget {
     this.alGestionarCuenta,
     this.cuenta,
     this.copiaDrive,
+    this.accesoLocal,
   });
 
   /// Copias diarias (instantáneas verificadas e inmutables).
@@ -62,6 +65,9 @@ class PantallaAjustes extends StatefulWidget {
 
   /// Copia cifrada en Drive. Solo con sesión Google.
   final ServicioCopiaDrive? copiaDrive;
+
+  /// Acceso local (bloquear / borrar credencial, SEG-04/08).
+  final ServicioAccesoLocal? accesoLocal;
 
   /// Para el «Objetivo principal» de la configuración general.
   final RepositorioPerfil? perfiles;
@@ -315,7 +321,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         SnackBar(
           content: Text(
             r.esValido
-                ? 'Copia verificada: ${r.valor}. Guárdala en Google Drive o en otro lugar seguro.'
+                ? 'Copia verificada: ${r.valor}. Guárdala en un lugar seguro fuera del móvil.'
                 : r.errores.first.mensaje,
           ),
         ),
@@ -649,7 +655,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
             icono: Icons.mail_rounded,
             etiqueta: 'Correo vinculado',
             nota:
-                'Solo se guarda en este dispositivo (no se envía a ningún servidor).',
+                'Se guarda cifrado en este dispositivo y forma parte de tus copias si las activas.',
             control: TextField(
               key: const Key('ajuste_correo'),
               controller: _correo,
@@ -937,21 +943,21 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         children: [
           _fila(
             Icons.person_rounded,
-            'Gestionar cuenta (perfil nutricional)',
+            'Perfil nutricional',
             const Icon(Icons.chevron_right_rounded),
             key: const Key('gestionar_cuenta'),
             alPulsar: _gestionarCuenta,
           ),
           _fila(
             Icons.lock_rounded,
-            'Cambiar contraseña de las copias',
+            'Cambiar contraseña de la copia exportada',
             const Icon(Icons.chevron_right_rounded),
             key: const Key('cambiar_contrasena'),
             alPulsar: _cambiarContrasena,
           ),
           _fila(
             Icons.verified_user_rounded,
-            'Datos cifrados en el dispositivo (AES-256)',
+            'Datos cifrados en el dispositivo (AES-256-GCM)',
             const Icon(Icons.verified_rounded, color: Color(0xFF1E9E1A)),
           ),
           if (cuenta != null) ...[
@@ -988,7 +994,57 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                 minimumSize: const Size.fromHeight(46),
               ),
             ),
-          ] else
+          ],
+          const Divider(height: 20),
+          const Text(
+            'Privacidad y tus datos',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+          ),
+          const SizedBox(height: 6),
+          _fila(
+            Icons.privacy_tip_rounded,
+            'Política de privacidad',
+            const Icon(Icons.chevron_right_rounded),
+            key: const Key('ver_privacidad_ajustes'),
+            alPulsar: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const PantallaPrivacidad(),
+              ),
+            ),
+          ),
+          if (!google && widget.accesoLocal != null)
+            OutlinedButton.icon(
+              key: const Key('bloquear_ahora'),
+              onPressed: _ocupado
+                  ? null
+                  : () {
+                      widget.accesoLocal!.bloquear();
+                      Navigator.pop(context, true);
+                    },
+              icon: const Icon(Icons.lock_rounded),
+              label: const Text('Bloquear ahora'),
+            ),
+          const SizedBox(height: 6),
+          OutlinedButton.icon(
+            key: const Key('borrar_datos_dispositivo'),
+            onPressed: _ocupado ? null : _borrarDatosDispositivo,
+            icon: const Icon(Icons.delete_forever_rounded),
+            label: Text(
+              google
+                  ? 'Borrar datos de esta cuenta en el dispositivo'
+                  : 'Borrar datos locales del dispositivo',
+            ),
+          ),
+          if (google) ...[
+            const SizedBox(height: 6),
+            OutlinedButton.icon(
+              key: const Key('eliminar_cuenta'),
+              onPressed: _ocupado ? null : _eliminarCuenta,
+              icon: const Icon(Icons.person_remove_rounded),
+              label: const Text('Eliminar mi cuenta de NUTRIAPP'),
+            ),
+          ],
+          if (cuenta == null)
             _fila(
               Icons.logout_rounded,
               'Cerrar sesión',
@@ -1021,7 +1077,6 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     final cuenta = widget.cuenta;
     final m = ScaffoldMessenger.of(context);
     if (cuenta == null) return;
-    setState(() => _ocupado = true);
     try {
       if (!await cuenta.googleDisponible()) {
         m.showSnackBar(
@@ -1034,6 +1089,32 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         );
         return;
       }
+      if (!mounted) return;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Continuar con Google'),
+          content: const Text(
+            'Firebase Authentication recibirá tu identificador, correo '
+            'y nombre, no tus datos de salud. No se pide permiso de '
+            'Drive ahora; la copia en Drive es opcional y se activa '
+            'después con tu frase de copia.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              key: const Key('confirmar_google_ajustes'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Continuar'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      setState(() => _ocupado = true);
       await cuenta.continuarConGoogle();
       _cuentaCambiada = true;
       await widget.copiaDrive?.cargarEstado();
@@ -1058,19 +1139,38 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   Future<void> _continuarSinCuenta() async {
     final cuenta = widget.cuenta;
     if (cuenta == null) return;
+    if (cuenta.sesion.esGoogle) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('¿Cerrar sesión de Google?'),
+          content: const Text(
+            'Pasarás al modo local y se pedirá tu contraseña de acceso '
+            'local. Cerrar sesión no borra la copia de Drive, ni el '
+            'permiso concedido, ni tu cuenta de NUTRIAPP (Firebase): '
+            'para eso usa «Borrar copia» o «Eliminar mi cuenta».',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              key: const Key('confirmar_cerrar_sesion'),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Cerrar sesión'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
     setState(() => _ocupado = true);
     try {
       await cuenta.continuarSinCuenta();
       _cuentaCambiada = true;
       if (!mounted) return;
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Has vuelto al modo local. Los datos de la cuenta Google siguen en su carpeta, sin mezclarse.',
-          ),
-        ),
-      );
+      Navigator.pop(context, true);
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -1117,10 +1217,12 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Acceso local en este dispositivo',
-            key: Key('estado_copia_auto'),
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
+          Text(
+            widget.cuenta?.sesion.esGoogle == true
+                ? 'Datos de esta cuenta en el dispositivo'
+                : 'Acceso local en este dispositivo',
+            key: const Key('estado_copia_auto'),
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
           ),
           const SizedBox(height: 6),
           const Text(
@@ -1131,14 +1233,15 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
           const SizedBox(height: 6),
           Text(
             _automatica == true
-                ? 'Clave de cifrado: respaldada en este dispositivo (Keystore y llave_auto.json).'
-                : 'Clave de cifrado: se crea al guardar el primer dato.',
+                ? 'Clave de cifrado: protegida además con la contraseña de la copia exportada. Nunca se guarda en claro junto a los datos.'
+                : 'Clave de cifrado: protegida en este dispositivo (Keystore o tu contraseña de acceso local). Nunca se guarda en claro junto a los datos.',
             style: const TextStyle(fontSize: 12),
           ),
           const SizedBox(height: 6),
           const Text(
             'Cada cambio guarda al instante una versión cifrada en el dispositivo '
-            '(las 10 últimas de cada apartado). Esas instantáneas no salen del teléfono.',
+            '(las 10 últimas de cada apartado). Su contenido solo sale si activas '
+            'la copia en Drive o exportas una copia.',
             style: TextStyle(fontSize: 12),
           ),
           if (widget.instantaneas != null) ...[
@@ -1218,9 +1321,10 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
             ),
             const SizedBox(height: 6),
             const Text(
-              'Se cifra en el móvil con AES-256-GCM y se guarda solo en la carpeta privada '
-              'de NUTRIAPP de tu cuenta (appDataFolder). Nadie más la ve. Sirve para '
-              'recuperarla en otro dispositivo con la misma cuenta.',
+              'Se cifra en el móvil con tu frase de copia y se guarda en la carpeta '
+              'privada de NUTRIAPP de tu cuenta (appDataFolder). Google guarda el '
+              'archivo cifrado y metadatos (tamaño y fecha), pero no puede leer su '
+              'contenido. Sin tu frase no hay recuperación, ni con la cuenta Google.',
               style: TextStyle(fontSize: 12),
             ),
             const SizedBox(height: 8),
@@ -1256,6 +1360,22 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                     ),
                   ),
                   const SizedBox(height: 6),
+                  const SizedBox(height: 6),
+                  OutlinedButton.icon(
+                    key: const Key('boton_cambiar_frase_drive'),
+                    onPressed: _ocupado ? null : _cambiarFraseDrive,
+                    icon: const Icon(Icons.key_rounded),
+                    label: const Text(
+                        'Crear o cambiar frase de la copia en Drive'),
+                  ),
+                  const SizedBox(height: 6),
+                  OutlinedButton.icon(
+                    key: const Key('boton_borrar_drive'),
+                    onPressed: _ocupado ? null : _borrarCopiaDrive,
+                    icon: const Icon(Icons.cloud_off_rounded),
+                    label: const Text('Borrar copia de Google Drive'),
+                  ),
+                  const SizedBox(height: 6),
                   OutlinedButton.icon(
                     key: const Key('boton_restaurar_drive'),
                     onPressed: _ocupado ? null : _restaurarDrive,
@@ -1279,16 +1399,254 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     );
   }
 
+  Future<String?> _pedirFraseDrive({required bool crear}) async {
+    final a = TextEditingController();
+    final b = TextEditingController();
+    final frase = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          crear ? 'Frase de la copia en Drive' : 'Tu frase de copia',
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              crear
+                  ? 'Elige una frase de al menos 12 caracteres. Cifra tu '
+                      'copia en Drive: sin ella no se puede recuperar, ni '
+                      'con tu cuenta Google. No es tu contraseña de '
+                      'acceso local ni la de la copia exportada.'
+                  : 'Escribe la frase con la que cifraste tu copia en Drive.',
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('frase_drive'),
+              controller: a,
+              obscureText: true,
+              autofillHints: const [AutofillHints.password],
+              decoration: const InputDecoration(
+                labelText: 'Frase de la copia en Drive',
+              ),
+            ),
+            if (crear) ...[
+              const SizedBox(height: 8),
+              TextField(
+                key: const Key('frase_drive_2'),
+                controller: b,
+                obscureText: true,
+                autofillHints: const [AutofillHints.newPassword],
+                decoration: const InputDecoration(
+                  labelText: 'Repite la frase',
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            key: const Key('confirmar_frase_drive'),
+            onPressed: () {
+              if (a.text.length < 12 || (crear && a.text != b.text)) {
+                ScaffoldMessenger.of(ctx).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Usa al menos 12 caracteres y repite la misma frase.',
+                    ),
+                  ),
+                );
+                return;
+              }
+              Navigator.pop(ctx, a.text);
+            },
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    );
+    a.clear();
+    b.clear();
+    return frase;
+  }
+
   Future<void> _copiaDriveAhora() async {
     final d = widget.copiaDrive;
     if (d == null) return;
     setState(() => _ocupado = true);
     try {
-      final e = await d.hacerCopiaAhora();
+      var e = await d.hacerCopiaAhora();
+      if (e.requiereFrase && mounted) {
+        final crear =
+            e.sobreLegado || (e.mensaje?.contains('Crea tu frase') ?? false);
+        final frase = await _pedirFraseDrive(crear: crear);
+        if (frase != null) e = await d.hacerCopiaAhora(frase: frase);
+      }
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(e.mensaje ?? 'Copia terminada.')));
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  Future<void> _cambiarFraseDrive() async {
+    final d = widget.copiaDrive;
+    if (d == null) return;
+    final frase = await _pedirFraseDrive(crear: true);
+    if (frase == null || !mounted) return;
+    setState(() => _ocupado = true);
+    try {
+      final e = await d.hacerCopiaAhora(frase: frase);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.mensaje ?? 'Frase actualizada.')),
+      );
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  Future<void> _borrarCopiaDrive() async {
+    final d = widget.copiaDrive;
+    if (d == null) return;
+    final ok = await _confirmarBorrado(
+      titulo: '¿Borrar la copia de Google Drive?',
+      texto: 'Se borrarán la copia cifrada y su sobre de la carpeta privada '
+          'de NUTRIAPP en tu Drive. Los datos de este dispositivo y tu '
+          'cuenta no se tocan.',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _ocupado = true);
+    try {
+      final e = await d.borrarCopiaDrive();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.mensaje ?? 'Copia borrada.')),
+      );
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  Future<bool> _confirmarBorrado({
+    required String titulo,
+    required String texto,
+  }) async {
+    final campo = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(titulo),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(texto),
+            const SizedBox(height: 12),
+            TextField(
+              key: const Key('confirmar_borrar_texto'),
+              controller: campo,
+              decoration: const InputDecoration(
+                labelText: 'Escribe BORRAR para confirmar',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            key: const Key('confirmar_borrado'),
+            onPressed: () => Navigator.pop(ctx, campo.text.trim() == 'BORRAR'),
+            child: const Text('Borrar'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _borrarDatosDispositivo() async {
+    final google = widget.cuenta?.sesion.esGoogle == true;
+    final ok = await _confirmarBorrado(
+      titulo: google
+          ? '¿Borrar los datos de esta cuenta en el dispositivo?'
+          : '¿Borrar los datos locales del dispositivo?',
+      texto: google
+          ? 'Se borrarán documentos, historial, instantáneas, originales '
+              'y apartados de esta cuenta Google en este dispositivo. '
+              'No se borra la copia de Drive ni tu cuenta; los datos '
+              'locales no se tocan.'
+          : 'Se borrarán documentos, historial, instantáneas, originales, '
+              'apartados y la contraseña de acceso local. No se puede '
+              'deshacer. Las copias exportadas que guardes fuera siguen '
+              'existiendo.',
+    );
+    if (!ok || !mounted) return;
+    final gestor = widget.copias.gestor;
+    if (gestor == null) return;
+    setState(() => _ocupado = true);
+    try {
+      await gestor.borrarDefinitivamente();
+      if (!google) await widget.accesoLocal?.borrarCredencial();
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } on Object catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('No se pudo borrar: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  Future<void> _eliminarCuenta() async {
+    final cuenta = widget.cuenta;
+    final gestor = widget.copias.gestor;
+    if (cuenta == null || gestor == null) return;
+    final ok = await _confirmarBorrado(
+      titulo: '¿Eliminar tu cuenta de NUTRIAPP?',
+      texto: 'Se borrará primero la copia de Drive, después tu usuario de '
+          'Firebase y el permiso OAuth concedido, y por último los '
+          'datos de esta cuenta en el dispositivo. No se borra tu '
+          'cuenta de Google, ni archivos exportados o compartidos, ni '
+          'Health Connect. Los datos locales no se tocan. Google puede '
+          'pedirte volver a entrar para confirmar.',
+    );
+    if (!ok || !mounted) return;
+    setState(() => _ocupado = true);
+    try {
+      final d = widget.copiaDrive;
+      if (d != null) {
+        final e = await d.borrarCopiaDrive();
+        if (e.fase == FaseCopiaDrive.error) {
+          throw StateError(e.mensaje ?? 'No se pudo borrar la copia.');
+        }
+      }
+      await cuenta.eliminarCuentaGoogle(
+        antesDeCambiarSesion: gestor.borrarDefinitivamente,
+      );
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } on Object catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'No se pudo completar la eliminación: $e. Si Google pide '
+              'reautenticación, cierra sesión, vuelve a entrar y repite.',
+            ),
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -1303,7 +1661,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         title: const Text('¿Restaurar desde Google Drive?'),
         content: const Text(
           'Se descifrará la copia de tu cuenta y se sustituirán los datos de esta sesión Google. '
-          'Los datos del modo local no se tocan. Antes se recomienda tener una copia reciente.',
+          'Antes se guarda una instantánea de los datos actuales. '
+          'Los datos del modo local no se tocan.',
         ),
         actions: [
           TextButton(
@@ -1321,10 +1680,21 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     if (ok != true || !mounted) return;
     setState(() => _ocupado = true);
     try {
-      final e = await d.restaurarDesdeDrive();
+      var e = await d.restaurarDesdeDrive();
+      if (e.requiereFrase && !e.sobreLegado && mounted) {
+        final frase = await _pedirFraseDrive(crear: false);
+        if (frase != null) e = await d.restaurarDesdeDrive(frase: frase);
+      }
       if (e.fase == FaseCopiaDrive.lista &&
           (e.mensaje?.startsWith('Restaurados') ?? false)) {
         _restaurado = true;
+        if (e.sobreLegado && mounted) {
+          final frase = await _pedirFraseDrive(crear: true);
+          if (frase != null) {
+            final migracion = await d.hacerCopiaAhora(frase: frase);
+            e = migracion;
+          }
+        }
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
