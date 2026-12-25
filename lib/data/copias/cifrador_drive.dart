@@ -6,27 +6,32 @@ import 'package:cryptography/cryptography.dart';
 
 /// Cifrado autenticado de las copias que viajan a Drive `appDataFolder`.
 ///
-/// ## Diseño de clave y sobre (NUTRIAPP-DRIVE v1)
+/// ## Diseño de clave y sobre (NUTRIAPP-DRIVE v2, SEG-02)
 ///
-/// 1. **DEK** (`clave_datos`): 32 bytes aleatorios por cuenta Google. Cifra
-///    el paquete clínico con AES-256-GCM y un nonce de 12 bytes distinto en
-///    cada copia. El texto claro nunca sale del dispositivo.
-/// 2. **Sobre** (`nutriapp.sobre` en `appDataFolder`): envuelve la DEK con
-///    AES-256-GCM. La KEK se deriva con HKDF-SHA256:
-///    `KEK = HKDF(ikm=UTF8(uid Firebase), salt=16 bytes aleatorios,
-///    info="NUTRIAPP-DRIVE-KEK-v1")`.
-/// 3. El `uid` no es un secreto: el sobre liga el criptograma a esa cuenta
-///    y permite restaurar en otro dispositivo (Xiaomi 18 Pro ↔ Pad 6S Pro)
-///    con el mismo inicio de sesión, sin pedir otra contraseña. Quien
-///    comprometa por completo la cuenta Google y `appDataFolder` podría
-///    desenvolver la DEK; Drive ya restringe esa carpeta a esta app y a
-///    esa cuenta. El cifrado en el cliente impide que Drive almacene
-///    datos clínicos en claro.
-/// 4. En el dispositivo, la DEK se guarda además en el almacén cifrado de
-///    `cuentas/google/<uid>/` (clave del Keystore de ESTA cuenta). En un
-///    móvil nuevo se recupera solo desde el sobre de Drive.
-/// 5. Cualquier alteración del nonce, del texto cifrado o del MAC hace
-///    fallar AES-GCM: la copia se rechaza y no se restaura nada.
+/// 1. **DEK**: 32 bytes aleatorios por cuenta Google. Cifra el paquete
+///    clínico con AES-256-GCM, nonce nuevo en cada copia y AAD ligado a
+///    la cuenta y la fecha. El texto claro nunca sale del dispositivo.
+/// 2. **Sobre v2** (`nutriapp.sobre`): envuelve la DEK con una KEK
+///    derivada de la **frase de copia del usuario** con Argon2id
+///    (OWASP: 19 MiB, 2 pasadas) y AAD ligado al `uid`. Con los dos
+///    archivos de Drive, sin la frase, no se puede descifrar nada:
+///    Google solo guarda criptogramas y metadatos.
+/// 3. **Sobre v1 heredado**: derivaba la KEK del `uid` (no secreto), así
+///    que era autodescifrable. Solo se lee para no perder copias
+///    antiguas, con aviso, y se migra a v2 rotando la DEK en cuanto la
+///    persona crea su frase.
+/// 4. En el dispositivo, la DEK vive en el almacén cifrado de
+///    `cuentas/google/<uid>/` y nunca se exporta (SEG-05). En un móvil
+///    nuevo se recupera desde el sobre con la frase.
+/// 5. Cualquier alteración hace fallar AES-GCM: no se restaura nada.
+/// La copia usa sobre v2 y falta la frase de copia del usuario.
+class FraseCopiaNecesaria implements Exception {
+  const FraseCopiaNecesaria();
+  @override
+  String toString() =>
+      'Esta copia de Drive está protegida con tu frase de copia.';
+}
+
 class CopiaDriveAlterada implements Exception {
   const CopiaDriveAlterada([
     this.motivo = 'La copia de Drive está alterada o no es de esta cuenta.',
@@ -47,7 +52,10 @@ class CifradorDriveAesGcm {
   static const appSobre = 'NUTRIAPP-SOBRE';
   static const appCopia = 'NUTRIAPP-DRIVE';
   static const infoKek = 'NUTRIAPP-DRIVE-KEK-v1';
-  static const version = 1;
+  static const version = 2;
+  static const versionLegada = 1;
+  static const memoriaKib = 19456;
+  static const pasadas = 2;
 
   List<int> nuevaDek() =>
       List<int>.generate(32, (_) => _aleatorio.nextInt(256));
@@ -59,7 +67,7 @@ class CifradorDriveAesGcm {
       );
 
   /// Sobre que permite recuperar la DEK en otro dispositivo de la misma cuenta.
-  Future<Uint8List> envolverDek({
+  Future<Uint8List> envolverDekLegadoV1({
     required String uid,
     required List<int> dek,
   }) async {
@@ -76,7 +84,7 @@ class CifradorDriveAesGcm {
       utf8.encode(
         jsonEncode({
           'app': appSobre,
-          'v': version,
+          'v': versionLegada,
           'uid': uid,
           'kdf': 'HKDF-SHA256',
           'info': infoKek,
@@ -89,32 +97,145 @@ class CifradorDriveAesGcm {
     );
   }
 
+  /// Huella corta de la DEK para emparejar sobre y copia sin revelar la
+  /// clave (SHA-256 truncado; no permite descifrar).
+  Future<String> huellaDek(List<int> dek) async {
+    final h = await Sha256().hash(dek);
+    return h.bytes
+        .take(8)
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join();
+  }
+
+  Future<List<int>> _kekFrase(String frase, List<int> sal, int memoria, int pasadasKdf) async {
+    final kdf = Argon2id(
+      parallelism: 1,
+      memory: memoria,
+      iterations: pasadasKdf,
+      hashLength: 32,
+    );
+    final k = await kdf.deriveKeyFromPassword(
+      password: frase,
+      nonce: Uint8List.fromList(sal),
+    );
+    return k.extractBytes();
+  }
+
+  /// Sobre v2: DEK envuelta con la frase del usuario (SEG-02).
+  Future<Uint8List> envolverDek({
+    required String uid,
+    required List<int> dek,
+    required String frase,
+  }) async {
+    if (dek.length != 32) {
+      throw ArgumentError.value(dek.length, 'dek', 'La DEK debe tener 32 bytes.');
+    }
+    if (frase.length < 12) {
+      throw ArgumentError.value(
+        frase.length,
+        'frase',
+        'Usa una frase de copia de al menos 12 caracteres.',
+      );
+    }
+    final sal = List<int>.generate(16, (_) => _aleatorio.nextInt(256));
+    final kek = await _kekFrase(frase, sal, memoriaKib, pasadas);
+    final caja = await _aes.encrypt(
+      dek,
+      secretKey: SecretKeyData(kek),
+      aad: utf8.encode('NUTRIAPP-SOBRE-v2:$uid'),
+    );
+    return Uint8List.fromList(
+      utf8.encode(
+        jsonEncode({
+          'app': appSobre,
+          'v': version,
+          'uid': uid,
+          'kdf': 'Argon2id',
+          'memoria_kib': memoriaKib,
+          'pasadas': pasadas,
+          'dek_huella': await huellaDek(dek),
+          'sal': base64Encode(sal),
+          'nonce': base64Encode(caja.nonce),
+          'mac': base64Encode(caja.mac.bytes),
+          'datos': base64Encode(caja.cipherText),
+        }),
+      ),
+    );
+  }
+
+  /// Versión del sobre (1 heredado autodescifrable, 2 con frase).
+  int versionSobre(List<int> sobre) {
+    final j = _json(sobre, appSobre, versiones: const {1, 2});
+    return (j['v'] as num).toInt();
+  }
+
+  String? huellaSobre(List<int> sobre) {
+    final j = _json(sobre, appSobre, versiones: const {1, 2});
+    return j['dek_huella'] as String?;
+  }
+
   Future<List<int>> desenvolverDek({
     required String uid,
     required List<int> sobre,
+    String? frase,
   }) async {
-    final j = _json(sobre, appSobre);
+    final j = _json(sobre, appSobre, versiones: const {1, 2});
     if (j['uid'] != uid) {
       throw const CopiaDriveAlterada(
         'El sobre de Drive pertenece a otra cuenta.',
       );
     }
-    if (j['kdf'] != 'HKDF-SHA256' || j['info'] != infoKek) {
-      throw const CopiaDriveAlterada('El sobre de Drive no es de NUTRIAPP.');
-    }
+    final v = (j['v'] as num).toInt();
     try {
-      final claro = await _aes.decrypt(
-        SecretBox(
-          base64Decode(j['datos']! as String),
-          nonce: base64Decode(j['nonce']! as String),
-          mac: Mac(base64Decode(j['mac']! as String)),
-        ),
-        secretKey: await _kek(uid, base64Decode(j['sal']! as String)),
-      );
+      final List<int> claro;
+      if (v == versionLegada) {
+        if (j['kdf'] != 'HKDF-SHA256' || j['info'] != infoKek) {
+          throw const CopiaDriveAlterada('El sobre de Drive no es de NUTRIAPP.');
+        }
+        claro = await _aes.decrypt(
+          SecretBox(
+            base64Decode(j['datos']! as String),
+            nonce: base64Decode(j['nonce']! as String),
+            mac: Mac(base64Decode(j['mac']! as String)),
+          ),
+          secretKey: await _kek(uid, base64Decode(j['sal']! as String)),
+        );
+      } else {
+        if (frase == null || frase.isEmpty) {
+          throw const FraseCopiaNecesaria();
+        }
+        if (j['kdf'] != 'Argon2id') {
+          throw const CopiaDriveAlterada('El sobre de Drive no es de NUTRIAPP.');
+        }
+        final memoria = (j['memoria_kib'] as num?)?.toInt() ?? memoriaKib;
+        final pasadasSobre = (j['pasadas'] as num?)?.toInt() ?? pasadas;
+        if (memoria < 19456 || memoria > 262144 || pasadasSobre < 1 || pasadasSobre > 10) {
+          throw const CopiaDriveAlterada('Parámetros de cifrado no admitidos.');
+        }
+        final kek = await _kekFrase(
+          frase,
+          base64Decode(j['sal']! as String),
+          memoria,
+          pasadasSobre,
+        );
+        claro = await _aes.decrypt(
+          SecretBox(
+            base64Decode(j['datos']! as String),
+            nonce: base64Decode(j['nonce']! as String),
+            mac: Mac(base64Decode(j['mac']! as String)),
+          ),
+          secretKey: SecretKeyData(kek),
+          aad: utf8.encode('NUTRIAPP-SOBRE-v2:$uid'),
+        );
+      }
       if (claro.length != 32) throw const CopiaDriveAlterada();
       return claro;
+    } on FraseCopiaNecesaria {
+      rethrow;
     } on SecretBoxAuthenticationError {
-      throw const CopiaDriveAlterada();
+      throw const CopiaDriveAlterada(
+        'La frase de copia no es correcta o el sobre está alterado.',
+      );
     } on FormatException {
       throw const CopiaDriveAlterada();
     }
@@ -127,14 +248,20 @@ class CifradorDriveAesGcm {
     required List<int> claro,
     required DateTime creada,
   }) async {
-    final caja = await _aes.encrypt(claro, secretKey: SecretKey(dek));
+    final creadaIso = creada.toUtc().toIso8601String();
+    final caja = await _aes.encrypt(
+      claro,
+      secretKey: SecretKey(dek),
+      aad: utf8.encode('NUTRIAPP-DRIVE-v2:$uid:$creadaIso'),
+    );
     return Uint8List.fromList(
       utf8.encode(
         jsonEncode({
           'app': appCopia,
           'v': version,
           'uid': uid,
-          'creada': creada.toUtc().toIso8601String(),
+          'creada': creadaIso,
+          'dek_huella': await huellaDek(dek),
           'nonce': base64Encode(caja.nonce),
           'mac': base64Encode(caja.mac.bytes),
           'datos': base64Encode(caja.cipherText),
@@ -148,12 +275,13 @@ class CifradorDriveAesGcm {
     required List<int> dek,
     required List<int> archivo,
   }) async {
-    final j = _json(archivo, appCopia);
+    final j = _json(archivo, appCopia, versiones: const {1, 2});
     if (j['uid'] != uid) {
       throw const CopiaDriveAlterada(
         'La copia de Drive pertenece a otra cuenta.',
       );
     }
+    final v = (j['v'] as num).toInt();
     try {
       final claro = await _aes.decrypt(
         SecretBox(
@@ -162,6 +290,9 @@ class CifradorDriveAesGcm {
           mac: Mac(base64Decode(j['mac']! as String)),
         ),
         secretKey: SecretKey(dek),
+        aad: v == versionLegada
+            ? const <int>[]
+            : utf8.encode('NUTRIAPP-DRIVE-v2:$uid:${j['creada']}'),
       );
       return (
         creada: DateTime.parse(j['creada']! as String),
@@ -176,16 +307,25 @@ class CifradorDriveAesGcm {
 
   /// Metadatos públicos del criptograma (sin datos clínicos).
   Map<String, Object?> metadatosCopia(List<int> archivo) {
-    final j = _json(archivo, appCopia);
-    return {'v': j['v'], 'uid': j['uid'], 'creada': j['creada']};
+    final j = _json(archivo, appCopia, versiones: const {1, 2});
+    return {
+      'v': j['v'],
+      'uid': j['uid'],
+      'creada': j['creada'],
+      'dek_huella': j['dek_huella'],
+    };
   }
 
-  Map<String, Object?> _json(List<int> bytes, String app) {
+  Map<String, Object?> _json(
+    List<int> bytes,
+    String app, {
+    Set<int> versiones = const {2},
+  }) {
     try {
       final j = jsonDecode(utf8.decode(bytes));
       if (j is! Map ||
           j['app'] != app ||
-          (j['v'] as num?)?.toInt() != version) {
+          !versiones.contains((j['v'] as num?)?.toInt())) {
         throw const CopiaDriveAlterada(
           'El archivo no es una copia de NUTRIAPP en Drive.',
         );

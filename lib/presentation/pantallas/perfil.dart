@@ -299,7 +299,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
       mensajero.showSnackBar(
         const SnackBar(
           content: Text(
-            'Perfil guardado en este dispositivo (cifrado). '
+            'Perfil guardado cifrado en este dispositivo. '
             'Exporta una copia .nutriapp para recuperarlo si pierdes el móvil.',
           ),
         ),
@@ -436,7 +436,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
                   ? 'Sin guardar: perfil no leído'
                   : _cambios
                       ? 'Guardando cambios…'
-                      : 'Todo guardado en este dispositivo',
+                      : 'Guardado en este dispositivo',
               key: const Key('estado_guardado'),
               style: TextStyle(
                 fontWeight: FontWeight.w800,

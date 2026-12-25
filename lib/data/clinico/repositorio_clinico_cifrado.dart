@@ -60,12 +60,12 @@ class RepositorioClinicoCifrado implements RepositorioClinico {
 
   @override
   Future<void> borrar(String id) => _enFila(() async {
-        final previo = await _leer();
+        final previo = Map<String, Object?>.of(await _leer())
+          ..remove('narrativa');
         await _escribir(
             (await listar()).where((x) => x.id != id).toList(), previo);
-        await _almacen.borrarBinario(_original(id));
-        await _almacen
-            .eliminarDefinitivamente(_original(id)); // formato anterior
+        // SEG-08: historial, instantáneas y caché también se purgan.
+        await _almacen.purgarDocumentoClinico(id);
       });
 
   /// El original se guarda como binario cifrado (sin base64 ni JSON), en un

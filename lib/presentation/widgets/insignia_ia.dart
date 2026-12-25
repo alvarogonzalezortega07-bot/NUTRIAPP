@@ -55,8 +55,8 @@ class _InsigniaIaState extends State<InsigniaIa> {
     final modelo = _ia?.modelo ?? 'Gemma 4';
     return Tooltip(
       message: p != null
-          ? '$modelo analizando «${p.documento}»: folio ${p.pagina} de ${p.total}. Datos cifrados (AES-256).'
-          : '$modelo ${ok ? 'activa' : 'preparándose'} · datos cifrados en el dispositivo (AES-256)',
+          ? '$modelo analizando «${p.documento}»: folio ${p.pagina} de ${p.total}. Datos cifrados (AES-256-GCM).'
+          : '$modelo ${ok ? 'activa' : 'preparándose'} · datos cifrados en el dispositivo (AES-256-GCM)',
       child: Container(
         key: const Key('insignia_ia'),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),

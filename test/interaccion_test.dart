@@ -169,7 +169,7 @@ void main() {
       // Se guarda solo (sin pulsar «Guardar»).
       await t.pump(const Duration(seconds: 1));
       await t.pumpAndSettle();
-      expect(find.text('Todo guardado en este dispositivo'), findsOneWidget);
+      expect(find.text('Guardado en este dispositivo'), findsOneWidget);
 
       // Buscador de la portada → análisis de salud.
       await t.tap(find.byKey(const Key('boton_inicio')));

@@ -22,7 +22,6 @@ void main() {
       final almacen = AlmacenCifrado(
         clave: AlmacenClavePorCuentaMemoria(contexto),
         directorio: contexto.directorioActivo,
-        respaldoAutomatico: true,
       );
       final auth = AutenticacionGoogleFalsa(
         usuario: const UsuarioGoogle(uid: 'uid_aaa', correo: 'a@ejemplo.test'),

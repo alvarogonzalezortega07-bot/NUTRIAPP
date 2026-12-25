@@ -136,7 +136,7 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
                 builder: (context) => AlertDialog(
                   title: const Text('¿Eliminar este documento?'),
                   content: Text(
-                    'Se borrará «${d.nombre}» y todo lo extraído de él.',
+                    'Se borrará «${d.nombre}», lo extraído de él y sus versiones e instantáneas en este dispositivo. La copia de Drive se actualizará en la próxima copia; los archivos ya exportados no se borran.',
                   ),
                   actions: [
                     TextButton(

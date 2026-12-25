@@ -7,14 +7,17 @@ Database ni Functions del proyecto.
 ## Acceso
 
 - **Usuario y contraseña (modo local):** carpeta `cuentas/local/`. La
-  credencial se deriva con Argon2id y se guarda en
-  `cuentas/local/credencial_acceso.json` (nunca la contraseña). Funciona
-  sin red y sin `google-services.json`.
+  contraseña envuelve criptográficamente la clave de datos (Argon2id +
+  AES-256-GCM con AAD, registro v2 en `credencial_acceso.json`; el v1 se
+  migra al primer acceso correcto). Sin ella la clave no está en el
+  Keystore ni en memoria; hay freno de intentos, rebloqueo a los 5 min en
+  segundo plano y botón «Bloquear ahora» (SEG-04). Funciona sin red.
 - **Continuar sin cuenta** en Ajustes cierra la sesión de Google y vuelve
   al modo local, sin mezclar carpetas.
 - **Continuar con Google:** Firebase Authentication + Google Sign-In.
-  Carpeta `cuentas/google/<uid>/`. Pedir el alcance
-  `https://www.googleapis.com/auth/drive.appdata`.
+  Carpeta `cuentas/google/<uid>/`. Entrar **no** pide el alcance de Drive;
+  solo se pide al activar/hacer la copia, con gesto del usuario, y el
+  token se vincula a la identidad Firebase activa (SEG-06/16).
 - Al entrar, salir o cambiar de cuenta **no** se copian datos de una
   carpeta a otra.
 
@@ -23,35 +26,34 @@ modo local sigue igual.
 
 ## Cifrado de la copia en Drive
 
-Diseño `NUTRIAPP-DRIVE` v1 (`lib/data/copias/cifrador_drive.dart`):
+Diseño `NUTRIAPP-DRIVE` v2 (SEG-02, `lib/data/copias/cifrador_drive.dart`):
 
-1. **DEK** de 32 bytes aleatorios por cuenta. Cifra el paquete (documentos
-   y originales) con **AES-256-GCM** y un nonce de 12 bytes nuevo en cada
-   copia. El texto claro no sale del dispositivo.
-2. **Sobre** `nutriapp.sobre` en `appDataFolder`: envuelve la DEK con
-   AES-256-GCM. La KEK se deriva así:
-   `KEK = HKDF-SHA256(ikm = UTF-8(uid Firebase), salt = 16 bytes,
-   info = "NUTRIAPP-DRIVE-KEK-v1")`.
-3. El `uid` no es un secreto. El sobre liga el criptograma a esa cuenta y
-   permite restaurar en otro aparato (Xiaomi 18 Pro ↔ Xiaomi Pad 6S Pro)
-   con el mismo inicio de sesión, sin otra contraseña.
-4. En el teléfono, la DEK vive también en el almacén cifrado de
-   `cuentas/google/<uid>/`. En un móvil nuevo se recupera desde el sobre.
-5. Si cambia un byte del criptograma, del nonce o del MAC, AES-GCM falla
-   y no se restaura nada.
+1. **DEK** de 32 bytes aleatorios por cuenta. Cifra el paquete con
+   **AES-256-GCM**, nonce nuevo y AAD ligado a cuenta y fecha.
+2. **Sobre v2** `nutriapp.sobre`: envuelve la DEK con una KEK derivada de
+   la **frase de copia del usuario** (mín. 12 caracteres, Argon2id OWASP)
+   y AAD ligado al `uid`. Con los dos archivos de Drive, sin la frase, no
+   se puede descifrar nada. Google guarda criptogramas y metadatos.
+3. **Sobre v1 heredado** (KEK derivada del `uid`, autodescifrable): solo se
+   lee para no perder copias antiguas, con aviso. Al crear la frase se
+   migra rotando la DEK y subiendo sobre v2 + copia nueva; mientras tanto
+   las subidas se pausan. Sin frase no hay recuperación, ni con la cuenta.
+4. En el dispositivo la DEK vive en el almacén cifrado de
+   `cuentas/google/<uid>/` y nunca se exporta (SEG-05). En un móvil nuevo
+   se recupera desde el sobre con la frase.
+5. Cualquier alteración hace fallar AES-GCM: no se restaura nada.
+6. Borrado (SEG-08): Ajustes permite borrar la copia de Drive, los datos
+   del dispositivo por espacio y eliminar la cuenta (Drive → revocar
+   OAuth → usuario Firebase → datos locales de esa cuenta), con
+   confirmación escribiendo BORRAR. No borra la cuenta de Google.
 
 Archivos en `appDataFolder`: `nutriapp.sobre` y `nutriapp.copia`.
-
-Amenaza aceptada: quien comprometa por completo la cuenta Google y esa
-carpeta podría desenvolver la DEK. Drive ya limita `appDataFolder` a esta
-aplicación y a esa cuenta. El cifrado en el cliente impide que Drive
-guarde datos clínicos en claro.
 
 ## Cola sin red
 
 Si no hay conexión o Drive responde 5xx, la petición queda en
 `drive_cola` de la cuenta Google. Al volver la red se reintenta sola,
-como máximo 5 veces; después hay que pulsar «Hacer copia ahora».
+como máximo 5 veces y sin UI OAuth en segundo plano; después hay que pulsar «Hacer copia ahora». Si falta la frase de copia, la cola se pausa.
 Los datos locales no se pierden.
 
 Si Drive tiene una copia más reciente que la última subida correcta, la

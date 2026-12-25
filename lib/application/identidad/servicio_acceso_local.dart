@@ -1,35 +1,174 @@
+import 'package:flutter/foundation.dart';
+
 import '../../data/identidad/almacen_credencial_local.dart';
 import '../../data/identidad/credencial_local.dart';
+import '../copias/gestor_clave.dart';
 
-/// Acceso local con usuario y contraseña (DAT-01). Independiente de Google.
+/// Hay datos locales y se intenta crear un acceso nuevo encima sin
+/// confirmación explícita del propietario (SEG-04).
+class DatosExistentesSinCredencial implements Exception {
+  const DatosExistentesSinCredencial();
+  @override
+  String toString() =>
+      'Ya hay datos en este dispositivo sin acceso local. Crear una '
+      'contraseña ahora los protegería con ella; confírmalo solo si son '
+      'tus datos.';
+}
+
+/// Demasiados intentos: espera antes de reintentar (SEG-04).
+class AccesoBloqueadoTemporalmente implements Exception {
+  const AccesoBloqueadoTemporalmente(this.hasta);
+  final DateTime hasta;
+  @override
+  String toString() =>
+      'Demasiados intentos. Espera hasta las '
+      '${hasta.hour.toString().padLeft(2, '0')}:'
+      '${hasta.minute.toString().padLeft(2, '0')} para reintentar.';
+}
+
+/// Acceso local con usuario y contraseña. Independiente de Google.
+///
+/// SEG-04: la contraseña envuelve criptográficamente la clave de datos.
+/// Sin ella la clave no está en el Keystore ni en memoria, así que ni
+/// cerrar sesión de Google ni cambiar de cuenta abre el espacio local.
 class ServicioAccesoLocal {
-  ServicioAccesoLocal({required this.almacen, CredencialLocal? credencial})
-      : credencial = credencial ?? const CredencialLocal();
+  ServicioAccesoLocal({
+    required this.almacen,
+    CredencialLocal? credencial,
+    this.claveDatos,
+    this.reloj = DateTime.now,
+  }) : credencial = credencial ?? const CredencialLocal();
 
   final AlmacenCredencialLocal almacen;
   final CredencialLocal credencial;
 
-  bool _desbloqueado = false;
-  bool get desbloqueado => _desbloqueado;
+  /// Almacén de datos cuya clave envuelve la contraseña (producción).
+  final ClaveDesbloqueable? claveDatos;
+  final DateTime Function() reloj;
+
+  static const maxIntentosAntesDeBloqueo = 5;
+
+  final estadoDesbloqueo = ValueNotifier<bool>(false);
+  bool get desbloqueado => estadoDesbloqueo.value;
 
   Future<bool> hayCredencial() async => (await almacen.leer()) != null;
 
   Future<String?> usuario() async => (await almacen.leer())?.usuario;
 
-  Future<void> crear(String usuario, String contrasena) async {
-    final registro = await credencial.crear(usuario, contrasena);
-    await almacen.guardar(registro);
-    _desbloqueado = true;
+  /// Prepara el almacén al arrancar: si hay credencial v2, la clave solo
+  /// puede venir de la contraseña.
+  Future<void> prepararArranque() async {
+    final registro = await almacen.leer();
+    if (registro?.claveEnvuelta != null) {
+      claveDatos?.requiereContrasenaParaClave = true;
+    }
+  }
+
+  Future<void> crear(
+    String usuario,
+    String contrasena, {
+    bool confirmarDatosExistentes = false,
+  }) async {
+    if (await almacen.leer() != null) {
+      throw StateError('Ya existe un acceso local en este dispositivo.');
+    }
+    final datos = claveDatos;
+    if (datos != null &&
+        await datos.hayDatosUsuario() &&
+        !confirmarDatosExistentes) {
+      throw const DatosExistentesSinCredencial();
+    }
+    final RegistroCredencialLocal registro;
+    if (datos != null) {
+      final clave = await datos.claveActualBytes();
+      registro = await credencial.crearConClave(usuario, contrasena, clave);
+      await almacen.guardar(registro);
+      datos.requiereContrasenaParaClave = true;
+      datos.fijarClaveEnMemoria(clave);
+      await datos.retirarClaveDeKeystore();
+    } else {
+      registro = await credencial.crear(usuario, contrasena);
+      await almacen.guardar(registro);
+    }
+    estadoDesbloqueo.value = true;
   }
 
   Future<bool> entrar(String usuario, String contrasena) async {
     final registro = await almacen.leer();
     if (registro == null) return false;
-    if (registro.usuario != usuario.trim()) return false;
-    final ok = await credencial.verificar(registro, contrasena);
-    if (ok) _desbloqueado = true;
-    return ok;
+    final ahora = reloj();
+    final hasta = registro.bloqueadoHasta;
+    if (hasta != null && ahora.isBefore(hasta)) {
+      throw AccesoBloqueadoTemporalmente(hasta);
+    }
+    var ok = registro.usuario == usuario.trim() &&
+        await credencial.verificar(registro, contrasena);
+    List<int>? clave;
+    if (ok && registro.claveEnvuelta != null) {
+      clave = await credencial.desenvolverClave(registro, contrasena);
+      ok = clave != null;
+    }
+    if (!ok) {
+      final intentos = registro.intentosFallidos + 1;
+      final bloqueo = intentos >= maxIntentosAntesDeBloqueo
+          ? ahora.add(
+              Duration(
+                seconds: (30 << (intentos - maxIntentosAntesDeBloqueo))
+                    .clamp(30, 900),
+              ),
+            )
+          : null;
+      await almacen.guardar(
+        registro.copiar(
+          intentosFallidos: intentos,
+          bloqueadoHasta: bloqueo,
+        ),
+      );
+      return false;
+    }
+    final datos = claveDatos;
+    if (datos != null) {
+      if (clave == null) {
+        // Registro v1: migra envolviendo la clave actual y retirándola
+        // del Keystore. La migración SEG-01 (rotación) corre antes al
+        // pedir la clave actual.
+        clave = await datos.claveActualBytes();
+        final envuelta =
+            await credencial.envolverClave(registro.usuario, contrasena, clave);
+        await almacen.guardar(
+          registro.copiar(
+            claveEnvuelta: envuelta,
+            intentosFallidos: 0,
+            limpiarBloqueo: true,
+          ),
+        );
+      } else {
+        await almacen.guardar(
+          registro.copiar(intentosFallidos: 0, limpiarBloqueo: true),
+        );
+      }
+      datos.requiereContrasenaParaClave = true;
+      datos.fijarClaveEnMemoria(clave);
+      await datos.retirarClaveDeKeystore();
+    } else {
+      await almacen.guardar(
+        registro.copiar(intentosFallidos: 0, limpiarBloqueo: true),
+      );
+    }
+    estadoDesbloqueo.value = true;
+    return true;
   }
 
-  void bloquear() => _desbloqueado = false;
+  /// Bloqueo real: la clave sale de memoria (SEG-04).
+  void bloquear() {
+    claveDatos?.olvidarClave();
+    estadoDesbloqueo.value = false;
+  }
+
+  /// Borra la credencial (al eliminar los datos locales, SEG-08).
+  Future<void> borrarCredencial() async {
+    bloquear();
+    claveDatos?.requiereContrasenaParaClave = false;
+    await almacen.borrar();
+  }
 }

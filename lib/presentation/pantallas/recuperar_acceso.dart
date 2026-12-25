@@ -71,6 +71,34 @@ class _ArranqueState extends State<Arranque> {
     if (mounted) setState(() => _estado = widget.gestor.estado());
   }
 
+  Future<void> _borrarDefinitivamente() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Borrar definitivamente?'),
+        content: const Text(
+          'Se borrarán los datos cifrados de esta sesión en este '
+          'dispositivo, su historial, instantáneas y apartados. No se '
+          'puede deshacer.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            key: const Key('confirmar_borrar_definitivamente'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Borrar'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await widget.gestor.borrarDefinitivamente();
+    if (mounted) setState(() => _estado = widget.gestor.estado());
+  }
+
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<EstadoClave>(
@@ -82,10 +110,14 @@ class _ArranqueState extends State<Arranque> {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        if (e == EstadoClave.lista || e == EstadoClave.sinDatos)
+        if (e == EstadoClave.lista ||
+            e == EstadoClave.sinDatos ||
+            e == EstadoClave.bloqueadaPorContrasena) {
           return widget.app;
+        }
         final c = Carpeta.perfil;
         final requiere = e == EstadoClave.requiereContrasena;
+        final temporal = e == EstadoClave.errorTemporal;
         return Scaffold(
           backgroundColor: c.fondoInterior,
           body: SafeArea(
@@ -100,7 +132,11 @@ class _ArranqueState extends State<Arranque> {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  requiere ? 'Recupera tus datos' : 'Datos protegidos',
+                  requiere
+                      ? 'Recupera tus datos'
+                      : temporal
+                          ? 'No se pudo abrir la clave'
+                          : 'Datos protegidos',
                   key: const Key('titulo_recuperar'),
                   textAlign: TextAlign.center,
                   style: const TextStyle(
@@ -113,9 +149,13 @@ class _ArranqueState extends State<Arranque> {
                   requiere
                       ? 'Hay datos cifrados protegidos con la contraseña de tus copias. '
                           'Escríbela para abrirlos en este dispositivo.'
-                      : 'Hay datos cifrados de una instalación anterior, pero no hay '
-                          'clave ni copia de la clave en este dispositivo. Si tienes una '
-                          'copia .nutriapp, restáurala desde Ajustes tras empezar.',
+                      : temporal
+                          ? 'El almacén seguro del dispositivo no respondió. Tus '
+                              'datos están intactos y no se ha creado ninguna '
+                              'clave nueva. Reinténtalo.'
+                          : 'Hay datos cifrados de una instalación anterior, pero no hay '
+                              'clave ni copia de la clave en este dispositivo. Si tienes una '
+                              'copia .nutriapp, restáurala desde Ajustes tras empezar.',
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),
@@ -125,7 +165,7 @@ class _ArranqueState extends State<Arranque> {
                     controller: _pw,
                     obscureText: true,
                     decoration: InputDecoration(
-                      labelText: 'Contraseña de copias',
+                      labelText: 'Contraseña de la copia exportada',
                       errorText: _error,
                     ),
                     onSubmitted: (_) => _recuperar(),
@@ -150,11 +190,35 @@ class _ArranqueState extends State<Arranque> {
                         : const Text('RECUPERAR MIS DATOS'),
                   ),
                 ],
+                if (temporal) ...[
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    key: const Key('boton_reintentar_clave'),
+                    onPressed: _ocupado
+                        ? null
+                        : () => setState(
+                              () => _estado = widget.gestor.estado(),
+                            ),
+                    child: const Text('Reintentar'),
+                  ),
+                ],
                 const SizedBox(height: 12),
+                Text(
+                  'Si empiezas sin estos datos, se apartan durante 30 días '
+                  'y luego se borran. También puedes borrarlos ahora '
+                  'definitivamente.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12.5),
+                ),
                 TextButton(
                   key: const Key('boton_empezar_cero'),
                   onPressed: _ocupado ? null : _empezarDeCero,
                   child: const Text('Empezar sin estos datos'),
+                ),
+                TextButton(
+                  key: const Key('boton_borrar_definitivamente'),
+                  onPressed: _ocupado ? null : _borrarDefinitivamente,
+                  child: const Text('Borrar estos datos definitivamente'),
                 ),
               ],
             ),

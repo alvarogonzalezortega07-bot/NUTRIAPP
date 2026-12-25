@@ -25,6 +25,9 @@ class AlmacenClaveSeguro implements AlmacenClave {
   @override
   Future<void> escribir(List<int> clave) =>
       _almacen.write(key: _nombre, value: base64Encode(clave));
+
+  @override
+  Future<void> borrar() => _almacen.delete(key: _nombre);
 }
 
 /// Clave en memoria distinta por sesión (pruebas de aislamiento).
@@ -40,4 +43,7 @@ class AlmacenClavePorCuentaMemoria implements AlmacenClave {
   @override
   Future<void> escribir(List<int> clave) async =>
       _claves[contexto.nombreClave] = List.of(clave);
+
+  @override
+  Future<void> borrar() async => _claves.remove(contexto.nombreClave);
 }

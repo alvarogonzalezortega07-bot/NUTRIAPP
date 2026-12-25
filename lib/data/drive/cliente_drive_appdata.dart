@@ -29,6 +29,9 @@ abstract interface class ClienteDriveAppData {
     String? idExistente,
   });
   Future<Uint8List> descargar(String id);
+
+  /// Borra el archivo de `appDataFolder` (SEG-08).
+  Future<void> borrar(String id);
 }
 
 /// Implementación HTTP (API Drive v3). El token lo aporta el inicio de sesión.
@@ -142,6 +145,14 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
     return r.bodyBytes;
   }
 
+  @override
+  Future<void> borrar(String id) async {
+    final uri = Uri.parse('$_base/files/$id');
+    await _enviar(
+      () async => _cliente.delete(uri, headers: await _cabeceras()),
+    );
+  }
+
   Future<http.Response> _enviar(
     Future<http.Response> Function() peticion,
   ) async {
@@ -229,5 +240,11 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
     if (a == null)
       throw const ErrorDrive('El archivo de Drive no existe.', codigo: 404);
     return Uint8List.fromList(a.bytes);
+  }
+
+  @override
+  Future<void> borrar(String id) async {
+    _red();
+    archivos.remove(id);
   }
 }

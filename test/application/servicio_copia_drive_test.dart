@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/application/copias/servicio_copia_drive.dart';
 import 'package:nutriapp/application/copias/servicio_copias.dart';
 import 'package:nutriapp/application/identidad/autenticacion_google.dart';
+import 'package:nutriapp/data/copias/cifrador_drive.dart';
 import 'package:nutriapp/data/drive/cliente_drive_appdata.dart';
 import 'package:nutriapp/domain/identidad/sesion_cuenta.dart';
 
@@ -42,8 +43,13 @@ void main() {
   setUp(() {
     almacen = AlmacenDocumentosMemoria();
     drive = ClienteDriveAppDataMemoria();
-    auth = AutenticacionGoogleFalsa();
-    sesion = const SesionCuenta.google(uid: 'uid_abc-1');
+    auth = AutenticacionGoogleFalsa()
+      ..usuario = const UsuarioGoogle(uid: 'uid_abc-1', correo: 'a@ejemplo.test')
+      ..alcanceDrive = true;
+    sesion = const SesionCuenta.google(
+      uid: 'uid_abc-1',
+      correo: 'a@ejemplo.test',
+    );
     hayRed = true;
   });
 
@@ -52,7 +58,7 @@ void main() {
     () async {
       await almacen.guardar('perfil', {'peso': 80, 'nota': 'secreto-clinico'});
       final s = servicio();
-      final e = await s.hacerCopiaAhora();
+      final e = await s.hacerCopiaAhora(frase: 'frase-de-copia-segura');
       expect(e.fase, FaseCopiaDrive.lista);
       expect(drive.archivos, isNotEmpty);
       for (final a in drive.archivos.values) {
@@ -76,7 +82,7 @@ void main() {
         sesion: () => sesion,
         hayRed: () => true,
       );
-      final r = await s2.restaurarDesdeDrive();
+      final r = await s2.restaurarDesdeDrive(frase: 'frase-de-copia-segura');
       expect(r.fase, FaseCopiaDrive.lista);
       expect(await otro.leer('perfil'), {
         'peso': 80,
@@ -99,15 +105,20 @@ void main() {
 
       hayRed = true;
       await s.alVolverLaRed();
-      expect(s.estado.value.fase, FaseCopiaDrive.lista);
+      expect(s.estado.value.requiereFrase, isTrue);
+      expect(drive.subidas, 0);
+      final e2 = await s.hacerCopiaAhora(frase: 'frase-de-copia-segura');
+      expect(e2.fase, FaseCopiaDrive.lista);
       expect(drive.subidas, greaterThan(0));
     },
   );
 
   test('fallo temporal de Drive encola y el reintento sube', () async {
     await almacen.guardar('perfil', {'peso': 66});
-    drive.fallarSiguiente = true;
     final s = servicio();
+    final creada = await s.hacerCopiaAhora(frase: 'frase-de-copia-segura');
+    expect(creada.fase, FaseCopiaDrive.lista);
+    drive.fallarSiguiente = true;
     final e = await s.hacerCopiaAhora();
     expect(e.pendiente, isTrue);
     await s.alVolverLaRed();
@@ -117,7 +128,7 @@ void main() {
   test('copia alterada no restaura nada', () async {
     await almacen.guardar('perfil', {'peso': 80});
     final s = servicio();
-    await s.hacerCopiaAhora();
+    await s.hacerCopiaAhora(frase: 'frase-de-copia-segura');
     final copia = drive.archivos.entries.firstWhere(
       (e) => e.value.nombre == 'nutriapp.copia',
     );
@@ -142,7 +153,7 @@ void main() {
       drive: drive,
       sesion: () => sesion,
     );
-    final r = await s2.restaurarDesdeDrive();
+    final r = await s2.restaurarDesdeDrive(frase: 'frase-de-copia-segura');
     expect(r.fase, FaseCopiaDrive.error);
     expect(await otro.leer('perfil'), {'peso': 1});
   });
@@ -158,12 +169,12 @@ void main() {
     'la cola de Drive se detiene tras 5 reintentos y pide acción manual',
     () async {
       await almacen.guardar('perfil', {'peso': 70});
-      hayRed = false;
       final s = servicio();
+      await s.hacerCopiaAhora(frase: 'frase-de-copia-segura');
+      hayRed = false;
       await s.hacerCopiaAhora();
       expect(s.estado.value.pendiente, isTrue);
       hayRed = true;
-      drive.fallarSiguiente = true;
       for (var i = 0; i < ServicioCopiaDrive.maxReintentosCola; i++) {
         drive.fallarSiguiente = true;
         await s.alVolverLaRed();
@@ -174,6 +185,67 @@ void main() {
       expect(await almacen.leer('perfil'), {'peso': 70});
     },
   );
+
+  test('SEG-02 sin frase no se sube nada en formato autodescifrable', () async {
+    await almacen.guardar('perfil', {'peso': 80});
+    final e = await servicio().hacerCopiaAhora();
+    expect(e.requiereFrase, isTrue);
+    expect(drive.archivos, isEmpty);
+  });
+
+  test('SEG-02 sobre v1: pausa, migra con frase y rota la DEK', () async {
+    await almacen.guardar('perfil', {'peso': 80});
+    final cifrador = CifradorDriveAesGcm();
+    final dekVieja = cifrador.nuevaDek();
+    await drive.subir(
+      nombre: ServicioCopiaDrive.nombreSobre,
+      bytes: await cifrador.envolverDekLegadoV1(uid: 'uid_abc-1', dek: dekVieja),
+    );
+    await drive.subir(
+      nombre: ServicioCopiaDrive.nombreCopia,
+      bytes: await cifrador.cifrarCopia(
+        uid: 'uid_abc-1',
+        dek: dekVieja,
+        claro: utf8.encode('{"app":"NUTRIAPP","formato":2,"creada":"2026-12-20T00:00:00.000Z","documentos":{"perfil":{"peso":79}},"adjuntos":{}}'),
+        creada: DateTime.utc(2026, 12, 20),
+      ),
+    );
+    final s = servicio();
+    final pausa = await s.hacerCopiaAhora();
+    expect(pausa.requiereFrase, isTrue);
+    expect(pausa.sobreLegado, isTrue);
+    final e = await s.hacerCopiaAhora(frase: 'frase-de-copia-segura');
+    expect(e.fase, FaseCopiaDrive.lista);
+    final sobre = drive.archivos.values
+        .firstWhere((a) => a.nombre == ServicioCopiaDrive.nombreSobre)
+        .bytes;
+    expect(cifrador.versionSobre(sobre), 2);
+    final dekNueva = await cifrador.desenvolverDek(
+      uid: 'uid_abc-1',
+      sobre: sobre,
+      frase: 'frase-de-copia-segura',
+    );
+    expect(dekNueva, isNot(dekVieja));
+  });
+
+  test('SEG-05/06/08 DEK no viaja, token ajeno se rechaza y borrar Drive limpia', () async {
+    await almacen.guardar('perfil', {'peso': 80});
+    await almacen.guardar('drive_dek', {'dek': 'secreto'});
+    final s = servicio();
+    await s.hacerCopiaAhora(frase: 'frase-de-copia-segura');
+    final copia = drive.archivos.values
+        .firstWhere((a) => a.nombre == ServicioCopiaDrive.nombreCopia)
+        .bytes;
+    expect(utf8.decode(copia), isNot(contains('secreto')));
+    auth.correoToken = 'otra@ejemplo.test';
+    final rechazada = await s.hacerCopiaAhora();
+    expect(rechazada.fase, FaseCopiaDrive.error);
+    auth.correoToken = null;
+    final borrada = await s.borrarCopiaDrive();
+    expect(borrada.fase, FaseCopiaDrive.lista);
+    expect(drive.archivos, isEmpty);
+    expect(await almacen.leer('drive_dek'), isNull);
+  });
 
   test('en modo local no copia a Drive', () async {
     sesion = const SesionCuenta.local();

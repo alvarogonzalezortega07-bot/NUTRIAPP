@@ -25,7 +25,7 @@ class PantallaCarpetaPendiente extends StatelessWidget {
             (
               Icons.memory_rounded,
               'IA local en el dispositivo',
-              'Gemma 4 analiza por bloques documentos de 300–400 páginas sin enviarlos a internet.',
+              'Gemma 4 analiza por bloques documentos de 300–400 páginas en el propio teléfono, sin enviarlos a un servidor de IA.',
             ),
             (
               Icons.fact_check_rounded,

@@ -23,6 +23,10 @@ class _AlmacenAdjuntosMemoria extends AlmacenDocumentosMemoria
       adjuntos[nombre] = Uint8List.fromList(bytes);
 
   @override
+  Future<void> borrarAdjuntoCopia(String nombre) async =>
+      adjuntos.remove(nombre);
+
+  @override
   Future<void> restaurarAtomico({
     required Map<String, Map<String, Object?>> documentos,
     Map<String, Uint8List> adjuntos = const {},

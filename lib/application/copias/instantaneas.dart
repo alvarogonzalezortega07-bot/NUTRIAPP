@@ -185,7 +185,15 @@ class ServicioInstantaneas {
   static const _prefijoAdjunto = '__nutriapp_adjunto_original__:';
 
   /// Documentos internos que no forman parte de los datos del usuario.
-  static const internos = {'meta_copias', _estado};
+  /// Internos y secretos que nunca entran en una instantánea (SEG-05):
+  /// en especial `drive_dek`, la clave de la copia de Drive.
+  static const internos = {
+    'meta_copias',
+    _estado,
+    'drive_estado',
+    'drive_cola',
+    'drive_dek',
+  };
 
   Future<EstadoInstantaneas> estado() async =>
       EstadoInstantaneas.deJson(await datos.leer(_estado));
@@ -222,13 +230,16 @@ class ServicioInstantaneas {
     try {
       final docs = <String, Object?>{};
       for (final n in await datos.nombres()) {
-        if (internos.contains(n)) continue;
+        if (internos.contains(n) || !ServicioCopias.esDocumentoUsuario(n)) {
+          continue;
+        }
         docs[n] = await datos.leer(n);
       }
       final almacenaAdjuntos = datos;
       if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
         final proveedor = almacenaAdjuntos as AlmacenAdjuntosCopia;
         for (final n in await proveedor.nombresAdjuntosCopia()) {
+          if (!ServicioCopias.esAdjuntoUsuario(n)) continue;
           final bytes = await proveedor.leerAdjuntoCopia(n);
           if (bytes == null)
             throw StateError(
@@ -296,7 +307,9 @@ class ServicioInstantaneas {
         u.creada.day == hoy.day) {
       return null;
     }
-    if ((await datos.nombres()).where((n) => !internos.contains(n)).isEmpty)
+    if ((await datos.nombres())
+        .where((n) => !internos.contains(n) && ServicioCopias.esDocumentoUsuario(n))
+        .isEmpty)
       return null;
     return crear(motivo: 'diaria');
   }
@@ -361,15 +374,19 @@ class ServicioInstantaneas {
         final encoded = e.value['base64'];
         if (encoded is! String)
           throw StateError('Un adjunto de la instantánea no es válido.');
+        final nombreAdjunto = e.key.substring(_prefijoAdjunto.length);
+        if (!ServicioCopias.esAdjuntoUsuario(nombreAdjunto)) continue;
         adjuntos.add(
           MapEntry(
-            e.key.substring(_prefijoAdjunto.length),
+            nombreAdjunto,
             Uint8List.fromList(base64Decode(encoded)),
           ),
         );
-      } else {
+      } else if (ServicioCopias.esDocumentoUsuario(e.key)) {
         documentos.add(e);
       }
+      // Instantáneas antiguas podían contener secretos/internos
+      // (drive_dek, SEG-05): nunca se restauran.
     }
     final atomica = datos;
     if (atomica is AlmacenRestauracionAtomica) {
@@ -388,6 +405,23 @@ class ServicioInstantaneas {
       }
       for (final e in documentos) {
         await datos.guardar(e.key, e.value);
+      }
+    }
+    // Sustitución (SEG-10): lo que no venga en la instantánea se borra.
+    final restaurados = {for (final e in documentos) e.key};
+    for (final n in await datos.nombres()) {
+      if (ServicioCopias.esDocumentoUsuario(n) && !restaurados.contains(n)) {
+        await datos.borrar(n);
+      }
+    }
+    if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+      final proveedor = almacenaAdjuntos as AlmacenAdjuntosCopia;
+      final adjuntosRestaurados = {for (final e in adjuntos) e.key};
+      for (final n in await proveedor.nombresAdjuntosCopia()) {
+        if (ServicioCopias.esAdjuntoUsuario(n) &&
+            !adjuntosRestaurados.contains(n)) {
+          await proveedor.borrarAdjuntoCopia(n);
+        }
       }
     }
     return documentos.length;

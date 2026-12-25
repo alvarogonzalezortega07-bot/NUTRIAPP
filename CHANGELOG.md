@@ -3,6 +3,41 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Fase 1: privacidad, claves, Drive, acceso y borrado — 25 de diciembre de 2026
+
+Producción vigente: **0.1.363**. Esta fase no publica APK.
+
+### Corregido
+
+- **SEG-01.** La clave de datos ya no se guarda en claro junto a los
+  datos. `llave_auto.json` heredado se migra con rotación de clave y
+  recifrado completo (diario reanudable) y se borra; extraer los archivos
+  sin Keystore no descifra. Si el Keystore falla, error recuperable:
+  nunca se genera una clave nueva sobre datos existentes.
+- **SEG-02.** Sobre de Drive v2: la DEK se envuelve con la frase de copia
+  del usuario (Argon2id + AES-256-GCM + AAD). Los dos archivos de Drive
+  sin la frase no descifran. El sobre v1 se lee con aviso y se migra
+  rotando la DEK; las subidas se pausan hasta crear la frase.
+- **SEG-04.** La contraseña de acceso local envuelve la clave de datos
+  (registro v2, migración desde v1), con freno de intentos persistido,
+  rebloqueo tras 5 min en segundo plano, «Bloquear ahora» y sin bypass al
+  cerrar sesión de Google ni desde Ajustes.
+- **SEG-05.** Lista blanca de documentos/adjuntos de usuario en
+  exportaciones, instantáneas y Drive: `drive_dek` y demás secretos nunca
+  viajan; una copia que los contenga se rechaza entera.
+- **SEG-06.** Token de Drive vinculado a la identidad Firebase activa;
+  sin UI OAuth en segundo plano ni en la cola.
+- **SEG-07 / IA-44.** Operaciones serializadas por sesión: drenar antes
+  de cambiar de cuenta y cancelar las encoladas de la sesión anterior.
+- **SEG-08 / SEG-10.** Borrado real por ámbitos (historial, instantáneas,
+  originales, apartados con caducidad, copia Drive, eliminar cuenta
+  Firebase + revocar OAuth) con confirmación BORRAR; restaurar sustituye
+  y borra ausentes, con instantánea previa.
+- **SEG-16.** Política de privacidad interna versionada, consentimiento
+  previo a Google (Drive no se pide al entrar), frase de copia explicada
+  y textos de confidencialidad exactos en toda la UI.
+- Guardas de regresión por ID en la suite (SEG-01/02/04/05/06/08/10/16).
+
 ## [Sin publicar] — Fase 0: release segura — 25 de diciembre de 2026
 
 Producción vigente: **0.1.363** (build 363, `main` `6dff99e`). Esta fase

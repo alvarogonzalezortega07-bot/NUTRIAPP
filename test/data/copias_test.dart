@@ -46,7 +46,7 @@ void main() {
       await serv.generar(noviembre2026()); // versión 2
       await RepositorioMarcasCompraCifrado(a)
           .guardar('S1', {'pollo_pechuga', 'avena'});
-      await a.guardar('dato_futuro', {'cualquier': 'cosa', 'n': 42});
+      await a.guardar('drive_dek', {'dek': 'secreto-no-exportable'});
       final originalClinico = Uint8List.fromList(
         List<int>.generate(8192, (i) => i % 251),
       );
@@ -68,11 +68,11 @@ void main() {
       final copiasB = copiasPrueba(b, CanalCopiasFalso());
       final abierta = await copiasB.abrir(archivo, 'contraseña-segura');
       expect(abierta.esValido, isTrue);
-      expect(await copiasB.restaurar(abierta.valor!), 4);
+      expect(await copiasB.restaurar(abierta.valor!), 3);
 
       // Todo idéntico, documento a documento.
       for (final n in await a.nombres()) {
-        if (n == 'meta_copias') continue;
+        if (n == 'meta_copias' || n == 'drive_dek') continue;
         expect(
           jsonEncode(await b.leer(n)),
           jsonEncode(await a.leer(n)),
@@ -93,7 +93,7 @@ void main() {
         'pollo_pechuga',
         'avena',
       });
-      expect(await b.leer('dato_futuro'), {'cualquier': 'cosa', 'n': 42});
+      expect(await b.leer('drive_dek'), isNull); // SEG-05
       expect(
         await b.leerBinario('clinico_original_adjunto-test'),
         originalClinico,
@@ -148,20 +148,20 @@ void main() {
       'un fallo a mitad de restauración revierte el lote y conserva el estado anterior',
       () async {
     final destino = _dispositivo(nuevaTablet);
-    await destino.guardar('a', {'valor': 'actual'});
-    await destino.guardar('falla', {'valor': 'actual'});
+    await destino.guardar('perfil', {'valor': 'actual'});
+    await destino.guardar('evolucion', {'valor': 'actual'});
     final copias = copiasPrueba(destino, CanalCopiasFalso());
     final contenido = ContenidoCopia(DateTime(2026, 12, 9), {
-      'a': {'valor': 'copia'},
-      'falla': {'valor': Object()},
+      'perfil': {'valor': 'copia'},
+      'evolucion': {'valor': Object()},
     });
 
     await expectLater(
       copias.restaurar(contenido),
       throwsA(isA<JsonUnsupportedObjectError>()),
     );
-    expect(await destino.leer('a'), {'valor': 'actual'});
-    expect(await destino.leer('falla'), {'valor': 'actual'});
+    expect(await destino.leer('perfil'), {'valor': 'actual'});
+    expect(await destino.leer('evolucion'), {'valor': 'actual'});
   });
 
   test(
@@ -267,5 +267,38 @@ void main() {
       contains('no coinciden'),
     );
     expect(s.validarContrasena('contraseña1', 'contraseña1'), isNull);
+  });
+
+  test('SEG-05/10 copia con drive_dek se rechaza y restaurar sustituye', () async {
+    final almacen = AlmacenDocumentosMemoria();
+    await almacen.guardar('perfil', {'peso': 80});
+    await almacen.guardar('evolucion', {'viejo': true});
+    final s = copiasPrueba(almacen, CanalCopiasFalso());
+    const cifrador = CifradorCopiasArgon2(
+      memoriaKiB: 64,
+      pasadas: 1,
+      enAislado: false,
+    );
+    final maliciosa = await cifrador.cifrar(
+      utf8.encode(jsonEncode({
+        'app': 'NUTRIAPP',
+        'formato': 2,
+        'creada': '2026-12-25T00:00:00.000Z',
+        'documentos': {
+          'perfil': {'peso': 1},
+          'drive_dek': {'dek': 'x'},
+        },
+        'adjuntos': <String, String>{},
+      })),
+      'contraseña-segura',
+    );
+    expect((await s.abrir(maliciosa, 'contraseña-segura')).esValido, isFalse);
+    await s.restaurar(
+      ContenidoCopia(DateTime.utc(2026, 12, 25), {
+        'perfil': {'peso': 79},
+      }),
+    );
+    expect(await almacen.leer('perfil'), {'peso': 79});
+    expect(await almacen.leer('evolucion'), isNull);
   });
 }

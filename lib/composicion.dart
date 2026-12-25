@@ -250,9 +250,7 @@ Dependencias crearDependencias() {
       // DAT-01/DAT-02: local en cuentas/local/; Google en cuentas/google/<uid>/.
       directorio: contexto.directorioActivo,
       cifradorRespaldo: const CifradorCopiasArgon2(),
-      // Conserva llave_auto.json como respaldo si falla el Keystore.
-      // El archivo vive en la carpeta de la sesión y las reglas XML lo excluyen.
-      respaldoAutomatico: true,
+      // SEG-01: la clave nunca se guarda en claro junto a los datos.
     );
     documentos = almacen;
     gestor = almacen;
@@ -269,24 +267,50 @@ Dependencias crearDependencias() {
     repoImc = RepositorioInterpretacionImcCifrado(almacen);
     final auth = AutenticacionGoogleFirebase();
     final ajustesNativos = ServicioAjustes(repoAjustes);
+    accesoLocal = ServicioAccesoLocal(
+      almacen: AlmacenCredencialLocalArchivo(),
+      claveDatos: almacen,
+    );
     cuenta = ServicioCuenta(
       auth: auth,
       sesiones: AlmacenSesionArchivo(),
       contexto: contexto,
       almacen: almacen,
-      alCambiar: ajustesNativos.cargar,
+      alCambiar: () async {
+        // SEG-04: cambiar de sesión bloquea el acceso local; volver a
+        // local exige la contraseña, que envuelve la clave.
+        accesoLocal?.bloquear();
+        try {
+          await ajustesNativos.cargar();
+        } on Object {
+          // Local bloqueado: se cargarán tras introducir la contraseña.
+        }
+      },
     );
-    accesoLocal = ServicioAccesoLocal(almacen: AlmacenCredencialLocalArchivo());
+    final servicioInstantaneas = ServicioInstantaneas(
+      datos: documentos,
+      destino: instantaneas,
+      ejecutor: <R>(trabajo) => Isolate.run(trabajo),
+    );
+    final copiasServicio = ServicioCopias(
+      almacen: documentos,
+      cifrador: const CifradorCopiasArgon2(),
+      canal: const CanalCopiasSistema(),
+      gestor: gestor,
+      antesRestaurar: () =>
+          servicioInstantaneas.crear(motivo: 'antes_restaurar'),
+    );
     copiaDrive = ServicioCopiaDrive(
       almacen: documentos,
-      copias: ServicioCopias(
-        almacen: documentos,
-        cifrador: const CifradorCopiasArgon2(),
-        canal: const CanalCopiasSistema(),
-        gestor: gestor,
-      ),
+      copias: copiasServicio,
       auth: auth,
-      drive: ClienteDriveAppDataHttp(tokenAcceso: () => auth.tokenDrive()),
+      drive: ClienteDriveAppDataHttp(
+        tokenAcceso: () => auth.tokenDrive(
+          interactivo: false,
+          uidEsperado: contexto.sesion.uid,
+          correoEsperado: contexto.sesion.correo,
+        ),
+      ),
       sesion: () => contexto.sesion,
       hayRed: () {
         final e = red?.estado.value;
@@ -311,6 +335,8 @@ Dependencias crearDependencias() {
       cuenta: cuenta,
       copiaDrive: copiaDrive,
       accesoLocal: accesoLocal,
+      copiasServicio: copiasServicio,
+      servicioInstantaneas: servicioInstantaneas,
     );
   }
   final motorIa = crearMotorIa();
@@ -354,6 +380,10 @@ Dependencias crearDependencias() {
       cifrador: const CifradorCopiasArgon2(),
       canal: const CanalCopiasSistema(),
       gestor: gestor,
+      antesRestaurar: () => ServicioInstantaneas(
+        datos: documentos,
+        destino: instantaneas,
+      ).crear(motivo: 'antes_restaurar'),
     ),
     gestorClave: gestor,
     evolucion: evolucion,
@@ -371,11 +401,11 @@ Dependencias crearDependencias() {
     ajustes: ajustes,
     sistema: kIsWeb ? null : const SistemaAndroid(),
     red: red?.estado,
-    instantaneas: ServicioInstantaneas(
-      datos: documentos,
-      destino: instantaneas,
-      ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo),
-    ),
+    instantaneas:         ServicioInstantaneas(
+          datos: documentos,
+          destino: instantaneas,
+          ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo),
+        ),
     registro: registro,
     planificadorAvisos: kIsWeb
         ? PlanificadorAvisosMemoria(concedido: false)
@@ -406,6 +436,8 @@ Dependencias _dependenciasArmadas({
   required ServicioCuenta? cuenta,
   required ServicioCopiaDrive? copiaDrive,
   required ServicioAccesoLocal? accesoLocal,
+  ServicioCopias? copiasServicio,
+  ServicioInstantaneas? servicioInstantaneas,
 }) {
   final motorIa = crearMotorIa();
   final evolucion = ServicioEvolucion(
@@ -441,12 +473,13 @@ Dependencias _dependenciasArmadas({
       renderizarInforme: generarPdfInforme,
       exportador: const ExportadorPdfSistema(),
     ),
-    copias: ServicioCopias(
-      almacen: documentos,
-      cifrador: const CifradorCopiasArgon2(),
-      canal: const CanalCopiasSistema(),
-      gestor: gestor,
-    ),
+    copias: copiasServicio ??
+        ServicioCopias(
+          almacen: documentos,
+          cifrador: const CifradorCopiasArgon2(),
+          canal: const CanalCopiasSistema(),
+          gestor: gestor,
+        ),
     gestorClave: gestor,
     evolucion: evolucion,
     hidratacion: ServicioHidratacion(repositorio: agua, perfiles: perfiles),
@@ -463,11 +496,12 @@ Dependencias _dependenciasArmadas({
     ajustes: ajustes,
     sistema: kIsWeb ? null : const SistemaAndroid(),
     red: red?.estado,
-    instantaneas: ServicioInstantaneas(
-      datos: documentos,
-      destino: instantaneas,
-      ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo),
-    ),
+    instantaneas: servicioInstantaneas ??
+        ServicioInstantaneas(
+          datos: documentos,
+          destino: instantaneas,
+          ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo),
+        ),
     registro: registro,
     planificadorAvisos: kIsWeb
         ? PlanificadorAvisosMemoria(concedido: false)

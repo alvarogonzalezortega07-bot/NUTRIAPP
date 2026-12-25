@@ -17,16 +17,18 @@ void main() {
   tearDown(() => raiz.deleteSync(recursive: true));
 
   test(
-    'migra datos, originales y llave_auto.json a cuentas/local sin perderlos',
+    'migra datos y originales a cuentas/local; llave_auto heredado se rota y borra',
     () async {
       final clave = AlmacenClaveMemoria();
       final legado = AlmacenCifrado(
         clave: clave,
         directorio: () async => raiz,
-        respaldoAutomatico: true,
       );
       await RepositorioPerfilCifrado(legado).guardar(perfilCompletoPrueba);
       await legado.guardarBinario('informe_1', utf8.encode('pdf-sintetico'));
+      File('${raiz.path}/llave_auto.json').writeAsStringSync(
+        jsonEncode({'v': 1, 'clave': base64Encode((await clave.leer())!)}),
+      );
       Directory('${raiz.path}/modelos').createSync();
       File('${raiz.path}/modelos/marcador.txt').writeAsStringSync('modelo');
       expect(File('${raiz.path}/llave_auto.json').existsSync(), isTrue);
@@ -50,12 +52,12 @@ void main() {
       final abierto = AlmacenCifrado(
         clave: clave,
         directorio: () async => local,
-        respaldoAutomatico: true,
       );
       expect(
         (await RepositorioPerfilCifrado(abierto).cargar())!.aJson(),
         perfilCompletoPrueba.aJson(),
       );
+      expect(File('${local.path}/llave_auto.json').existsSync(), isFalse);
       expect(
         utf8.decode((await abierto.leerBinario('informe_1'))!),
         'pdf-sintetico',
@@ -63,7 +65,7 @@ void main() {
     },
   );
 
-  test('la migración es idempotente y no borra llave_auto.json', () async {
+  test('la migración de carpetas es idempotente (la rotación SEG-01 va después)', () async {
     File('${raiz.path}/llave_auto.json').writeAsStringSync(
       jsonEncode({'v': 1, 'clave': base64Encode(List<int>.filled(32, 7))}),
     );
@@ -83,24 +85,25 @@ void main() {
   });
 
   test(
-    'si el Keystore falla tras migrar, se usa llave_auto.json de cuentas/local',
+    'SEG-01 si el Keystore falla, llave_auto heredado migra y se borra',
     () async {
       final clave = AlmacenClaveMemoria();
       final legado = AlmacenCifrado(
         clave: clave,
         directorio: () async => raiz,
-        respaldoAutomatico: true,
       );
       await legado.guardar('perfil', {'edad': 41});
+      File('${raiz.path}/llave_auto.json').writeAsStringSync(
+        jsonEncode({'v': 1, 'clave': base64Encode((await clave.leer())!)}),
+      );
       final local = await RutasAlmacen.prepararLocal(raiz: raiz);
       final fallona = _ClaveQueFalla(await clave.leer());
       final b = AlmacenCifrado(
         clave: fallona,
         directorio: () async => local,
-        respaldoAutomatico: true,
       );
       expect(await b.leer('perfil'), {'edad': 41});
-      expect(File('${local.path}/llave_auto.json').existsSync(), isTrue);
+      expect(File('${local.path}/llave_auto.json').existsSync(), isFalse);
     },
   );
 
@@ -128,4 +131,6 @@ class _ClaveQueFalla implements AlmacenClave {
   Future<void> escribir(List<int> clave) async {
     if (_real == null) throw StateError('Keystore no disponible');
   }
+  @override
+  Future<void> borrar() async {}
 }

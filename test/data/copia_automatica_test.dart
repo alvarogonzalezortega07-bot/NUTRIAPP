@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -135,49 +136,35 @@ void main() {
   });
 
   test(
-      'llave_auto.json permanece en el dispositivo y recupera la misma clave si falla el Keystore',
+      'SEG-01 llave_auto.json heredado se migra con rotación y desaparece',
       () async {
     final clave = AlmacenClaveMemoria();
-    final origen = AlmacenCifrado(
-      clave: clave,
-      directorio: () async => a,
-      respaldoAutomatico: true,
-    );
+    final origen = _almacen(a, clave);
     await RepositorioPerfilCifrado(origen).guardar(perfilCompletoPrueba);
-    expect(await origen.protegida(), isTrue);
-    expect(File('${a.path}/llave_auto.json').existsSync(), isTrue);
-    // Mismo dispositivo: Keystore vacío, el archivo de respaldo sigue aquí.
-    final destino = AlmacenCifrado(
-      clave: AlmacenClaveMemoria(),
-      directorio: () async => a,
-      respaldoAutomatico: true,
+    expect(File('${a.path}/llave_auto.json').existsSync(), isFalse);
+    // Fixture sintético heredado: clave en claro junto a los datos.
+    final antigua = await clave.leer();
+    File('${a.path}/llave_auto.json').writeAsStringSync(
+      '{"v":1,"clave":"${base64Encode(antigua!)}"}',
     );
-    expect(await destino.estado(), EstadoClave.lista);
+    final destino = _almacen(a, clave);
     expect(
       (await RepositorioPerfilCifrado(destino).cargar())!.aJson(),
       perfilCompletoPrueba.aJson(),
     );
+    expect(File('${a.path}/llave_auto.json').existsSync(), isFalse);
+    expect(await clave.leer(), isNot(antigua));
   });
 
-  test(
-      'modo local: copiar la carpeta como Auto Backup no es la vía de recuperación',
-      () async {
-    final origen = AlmacenCifrado(
-      clave: AlmacenClaveMemoria(),
-      directorio: () async => a,
-      respaldoAutomatico: true,
-    );
+  test('SEG-01 extraer los archivos sin Keystore no descifra', () async {
+    final origen = _almacen(a, AlmacenClaveMemoria());
     await origen.guardar('perfil', {'peso': 80});
-    expect(File('${a.path}/llave_auto.json').existsSync(), isTrue);
-    // Un dispositivo nuevo sin copia .nutriapp no recibe estos archivos
-    // (las reglas XML excluyen cuentas/local y llave_auto.json).
-    expect(b.listSync(), isEmpty);
-    final nueva = AlmacenCifrado(
-      clave: AlmacenClaveMemoria(),
-      directorio: () async => b,
-      respaldoAutomatico: true,
+    _copiarCarpeta(a, b);
+    final extraido = _almacen(b, AlmacenClaveMemoria());
+    expect(await extraido.estado(), EstadoClave.irrecuperable);
+    await expectLater(
+      extraido.leer('perfil'),
+      throwsA(isA<ClaveNoDisponible>()),
     );
-    expect(await nueva.estado(), EstadoClave.sinDatos);
-    expect(await nueva.leer('perfil'), isNull);
   });
 }
