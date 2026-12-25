@@ -9,6 +9,7 @@
 - Publicación: `cancel-in-progress: false`; si falta un secreto de firma el run falla antes de compilar (nunca firma debug); huella del certificado comparada con la esperada `265fc82d…818c` y fallo si difiere; release inmutable `v0.1.N` creada antes que `actual` y nunca sobrescrita; manifiesto subido al final; verificación posterior descargando manifiesto y APK de ambas releases (versión, build, commit, tamaño, SHA-256 y firma). Procedimiento y rollback como build nuevo en `docs/PUBLICACION_Y_ROLLBACK.md`.
 - Pruebas: `test/ci/publicacion_segura_test.dart` fija estas invariantes; `google_services_ci_test.dart` actualizado. YAML de workflows validado localmente. Flutter/Dart no están en la VM de Cachorro: la batería autoritativa es CI del PR (formato informativo, analyze, tests, APK debug).
 - No se publica APK en esta fase. Producción sigue en **0.1.363**.
+- PR #43 a `main`: checks `calidad` y `validar` en verde (push y PR; formato, analyze, tests con la guarda de regresión QA-01…04/SEG-03 y APK debug); E2E omitido al no llevar etiqueta de E2E el commit.
 - Pendientes: vigilar en directo la primera publicación con el nuevo procedimiento; valorar *environment* de GitHub protegido para los secretos (configuración fuera del repo); artefactos E2E antiguos firmados con la clave real se tratan como sensibles hasta caducar; siguiente fase: Fase 1 (privacidad y acceso, SEG-01/02/04…).
 
 ## Contexto Gemma 4 E4B y auditoría de inferencias — 22 de diciembre de 2026
