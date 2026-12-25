@@ -101,7 +101,8 @@ void main() {
 
       // Segundo dispositivo: no tiene la DEK local; solo el sobre y la copia.
       final destino = CifradorDriveAesGcm();
-      final dekRemota = await destino.desenvolverDek(uid: uid, sobre: sobre, frase: frase);
+      final dekRemota =
+          await destino.desenvolverDek(uid: uid, sobre: sobre, frase: frase);
       final abierto = await destino.descifrarCopia(
         uid: uid,
         dek: dekRemota,

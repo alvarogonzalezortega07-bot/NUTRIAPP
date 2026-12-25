@@ -107,7 +107,8 @@ class CifradorDriveAesGcm {
         .join();
   }
 
-  Future<List<int>> _kekFrase(String frase, List<int> sal, int memoria, int pasadasKdf) async {
+  Future<List<int>> _kekFrase(
+      String frase, List<int> sal, int memoria, int pasadasKdf) async {
     final kdf = Argon2id(
       parallelism: 1,
       memory: memoria,
@@ -128,7 +129,8 @@ class CifradorDriveAesGcm {
     required String frase,
   }) async {
     if (dek.length != 32) {
-      throw ArgumentError.value(dek.length, 'dek', 'La DEK debe tener 32 bytes.');
+      throw ArgumentError.value(
+          dek.length, 'dek', 'La DEK debe tener 32 bytes.');
     }
     if (frase.length < 12) {
       throw ArgumentError.value(
@@ -190,7 +192,8 @@ class CifradorDriveAesGcm {
       final List<int> claro;
       if (v == versionLegada) {
         if (j['kdf'] != 'HKDF-SHA256' || j['info'] != infoKek) {
-          throw const CopiaDriveAlterada('El sobre de Drive no es de NUTRIAPP.');
+          throw const CopiaDriveAlterada(
+              'El sobre de Drive no es de NUTRIAPP.');
         }
         claro = await _aes.decrypt(
           SecretBox(
@@ -205,11 +208,15 @@ class CifradorDriveAesGcm {
           throw const FraseCopiaNecesaria();
         }
         if (j['kdf'] != 'Argon2id') {
-          throw const CopiaDriveAlterada('El sobre de Drive no es de NUTRIAPP.');
+          throw const CopiaDriveAlterada(
+              'El sobre de Drive no es de NUTRIAPP.');
         }
         final memoria = (j['memoria_kib'] as num?)?.toInt() ?? memoriaKib;
         final pasadasSobre = (j['pasadas'] as num?)?.toInt() ?? pasadas;
-        if (memoria < 19456 || memoria > 262144 || pasadasSobre < 1 || pasadasSobre > 10) {
+        if (memoria < 19456 ||
+            memoria > 262144 ||
+            pasadasSobre < 1 ||
+            pasadasSobre > 10) {
           throw const CopiaDriveAlterada('Parámetros de cifrado no admitidos.');
         }
         final kek = await _kekFrase(

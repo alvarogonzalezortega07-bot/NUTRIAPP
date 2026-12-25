@@ -42,7 +42,8 @@ void main() {
     expect(() => s.crear('alvaro', 'corta'), throwsArgumentError);
   });
 
-  test('SEG-04 la contraseña envuelve la clave y el bloqueo la olvida', () async {
+  test('SEG-04 la contraseña envuelve la clave y el bloqueo la olvida',
+      () async {
     final clave = GestorClaveMemoria(estadoInicial: EstadoClave.sinDatos);
     final s = ServicioAccesoLocal(
       almacen: AlmacenCredencialLocalMemoria(),
@@ -78,8 +79,8 @@ void main() {
     for (var i = 0; i < 5; i++) {
       expect(await s.entrar('alvaro', 'mala-clave'), isFalse);
     }
-    expect(
-      () => s.entrar('alvaro', 'clave-segura'),
+    await expectLater(
+      s.entrar('alvaro', 'clave-segura'),
       throwsA(isA<AccesoBloqueadoTemporalmente>()),
     );
     ahora = ahora.add(const Duration(minutes: 1));

@@ -44,7 +44,8 @@ void main() {
     almacen = AlmacenDocumentosMemoria();
     drive = ClienteDriveAppDataMemoria();
     auth = AutenticacionGoogleFalsa()
-      ..usuario = const UsuarioGoogle(uid: 'uid_abc-1', correo: 'a@ejemplo.test')
+      ..usuario =
+          const UsuarioGoogle(uid: 'uid_abc-1', correo: 'a@ejemplo.test')
       ..alcanceDrive = true;
     sesion = const SesionCuenta.google(
       uid: 'uid_abc-1',
@@ -128,7 +129,8 @@ void main() {
   test('copia alterada no restaura nada', () async {
     await almacen.guardar('perfil', {'peso': 80});
     final s = servicio();
-    await s.hacerCopiaAhora(frase: 'frase-de-copia-segura');
+    final hecha = await s.hacerCopiaAhora(frase: 'frase-de-copia-segura');
+    expect(hecha.fase, FaseCopiaDrive.lista, reason: hecha.mensaje);
     final copia = drive.archivos.entries.firstWhere(
       (e) => e.value.nombre == 'nutriapp.copia',
     );
@@ -199,14 +201,16 @@ void main() {
     final dekVieja = cifrador.nuevaDek();
     await drive.subir(
       nombre: ServicioCopiaDrive.nombreSobre,
-      bytes: await cifrador.envolverDekLegadoV1(uid: 'uid_abc-1', dek: dekVieja),
+      bytes:
+          await cifrador.envolverDekLegadoV1(uid: 'uid_abc-1', dek: dekVieja),
     );
     await drive.subir(
       nombre: ServicioCopiaDrive.nombreCopia,
       bytes: await cifrador.cifrarCopia(
         uid: 'uid_abc-1',
         dek: dekVieja,
-        claro: utf8.encode('{"app":"NUTRIAPP","formato":2,"creada":"2026-12-20T00:00:00.000Z","documentos":{"perfil":{"peso":79}},"adjuntos":{}}'),
+        claro: utf8.encode(
+            '{"app":"NUTRIAPP","formato":2,"creada":"2026-12-20T00:00:00.000Z","documentos":{"perfil":{"peso":79}},"adjuntos":{}}'),
         creada: DateTime.utc(2026, 12, 20),
       ),
     );
@@ -228,15 +232,20 @@ void main() {
     expect(dekNueva, isNot(dekVieja));
   });
 
-  test('SEG-05/06/08 DEK no viaja, token ajeno se rechaza y borrar Drive limpia', () async {
+  test(
+      'SEG-05/06/08 DEK no viaja, token ajeno se rechaza y borrar Drive limpia',
+      () async {
     await almacen.guardar('perfil', {'peso': 80});
-    await almacen.guardar('drive_dek', {'dek': 'secreto'});
+    await almacen.guardar('drive_dek', {
+      'dek': base64Encode(List<int>.filled(32, 9)),
+    });
     final s = servicio();
-    await s.hacerCopiaAhora(frase: 'frase-de-copia-segura');
+    final hecha = await s.hacerCopiaAhora(frase: 'frase-de-copia-segura');
+    expect(hecha.fase, FaseCopiaDrive.lista, reason: hecha.mensaje);
     final copia = drive.archivos.values
         .firstWhere((a) => a.nombre == ServicioCopiaDrive.nombreCopia)
         .bytes;
-    expect(utf8.decode(copia), isNot(contains('secreto')));
+    expect(utf8.decode(copia), isNot(contains('drive_dek')));
     auth.correoToken = 'otra@ejemplo.test';
     final rechazada = await s.hacerCopiaAhora();
     expect(rechazada.fase, FaseCopiaDrive.error);

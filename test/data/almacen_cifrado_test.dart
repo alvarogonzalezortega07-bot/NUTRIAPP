@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nutriapp/application/copias/gestor_clave.dart';
 import 'package:nutriapp/data/cifrado/almacen_cifrado.dart';
 import 'package:nutriapp/data/perfil/repositorio_perfil_cifrado.dart';
 import 'package:nutriapp/domain/motor/modelos.dart';
@@ -45,7 +46,7 @@ void main() {
   });
 
   test(
-      'si el Keystore falla al leer la clave, se usa su respaldo y NO se pierden datos',
+      'SEG-01 si el Keystore falla: error recuperable, datos intactos, sin clave nueva',
       () async {
     final clave = AlmacenClaveMemoria();
     final a = AlmacenCifrado(
@@ -58,15 +59,18 @@ void main() {
       clave: fallona,
       directorio: () async => dir,
     );
-    expect(await b.leer('perfil'), {'edad': 44});
-    // Y guardar sigue usando la misma clave: el original lo lee igual.
-    await b.guardar('perfil', {'edad': 45});
+    expect(await b.estado(), EstadoClave.errorTemporal);
+    await expectLater(
+      b.leer('perfil'),
+      throwsA(isA<ErrorClaveTemporal>()),
+    );
+    // Los datos siguen intactos con la clave real.
     expect(
       await AlmacenCifrado(
         clave: clave,
         directorio: () async => dir,
       ).leer('perfil'),
-      {'edad': 45},
+      {'edad': 44},
     );
   });
 
@@ -194,6 +198,7 @@ class _ClaveQueFalla implements AlmacenClave {
   Future<void> escribir(List<int> clave) async {
     if (_real == null) throw StateError('Keystore no disponible');
   }
+
   @override
   Future<void> borrar() async {}
 }

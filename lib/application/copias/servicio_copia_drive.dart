@@ -230,7 +230,8 @@ class ServicioCopiaDrive {
     }
   }
 
-  Future<void> _marcarRequiereFrase(String mensaje, {bool legado = false}) async {
+  Future<void> _marcarRequiereFrase(String mensaje,
+      {bool legado = false}) async {
     final previo = await almacen.leer(_docEstado);
     await almacen.guardar(_docEstado, {
       ...?previo,
@@ -264,7 +265,8 @@ class ServicioCopiaDrive {
         return null;
       }
       final dek = local ?? cifrador.nuevaDek();
-      final sobre = await cifrador.envolverDek(uid: uid, dek: dek, frase: frase);
+      final sobre =
+          await cifrador.envolverDek(uid: uid, dek: dek, frase: frase);
       _verificarSesion(uid);
       await drive.subir(nombre: nombreSobre, bytes: sobre);
       return dek;
@@ -284,7 +286,8 @@ class ServicioCopiaDrive {
       // Migración: DEK nueva, sobre v2 con frase y copia nueva. La DEK
       // local se actualiza solo tras subir la copia verificada.
       final dek = cifrador.nuevaDek();
-      final sobreV2 = await cifrador.envolverDek(uid: uid, dek: dek, frase: frase);
+      final sobreV2 =
+          await cifrador.envolverDek(uid: uid, dek: dek, frase: frase);
       _verificarSesion(uid);
       await drive.subir(
         nombre: nombreSobre,
@@ -356,7 +359,17 @@ class ServicioCopiaDrive {
       _verificarSesion(uid);
       final remoto = await drive.buscar(nombreCopia);
       if (remoto != null) {
-        final remota = remoto.modificado;
+        // Fecha de creación dentro de la copia, no la del servidor:
+        // comparar relojes distintos daría conflictos falsos.
+        DateTime? remota;
+        try {
+          final meta = cifrador.metadatosCopia(
+            await drive.descargar(remoto.id),
+          );
+          remota = _fecha(meta['creada']);
+        } on Object {
+          remota = remoto.modificado;
+        }
         final ultima = estado.value.ultimaCorrecta ??
             _fecha((await almacen.leer(_docEstado))?['ultima']);
         final yaAvisado =
@@ -460,7 +473,7 @@ class ServicioCopiaDrive {
     );
     try {
       await auth.tokenDrive(
-        interactivo: !automatico,
+        interactivo: true,
         uidEsperado: s.uid,
         correoEsperado: s.correo,
       );

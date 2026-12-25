@@ -96,6 +96,7 @@ class AlmacenCifrado
   static const versionesHistorial = 10;
   static const _ext = '.cifrado';
   static const _respaldo = 'llave_respaldo.json';
+
   /// Respaldo en claro heredado (SEG-01): solo se lee una vez para migrar
   /// con rotación; nunca se vuelve a escribir.
   static const _auto = 'llave_auto.json';
@@ -374,7 +375,8 @@ class AlmacenCifrado
       } on Object catch (e) {
         ultimoError = e;
         if (intento < 2) {
-          await Future<void>.delayed(Duration(milliseconds: 150 * (intento + 1)));
+          await Future<void>.delayed(
+              Duration(milliseconds: 150 * (intento + 1)));
         }
       }
     }
@@ -490,8 +492,7 @@ class AlmacenCifrado
   }
 
   Future<List<int>> _leerDiarioRotacion(File diario, List<int> antigua) async {
-    final j =
-        jsonDecode(await diario.readAsString()) as Map<String, Object?>;
+    final j = jsonDecode(await diario.readAsString()) as Map<String, Object?>;
     final claro = await AesGcm.with256bits().decrypt(
       SecretBox(
         base64Decode(j['datos']! as String),
@@ -600,7 +601,8 @@ class AlmacenCifrado
     ]..sort();
   }
 
-  Future<void> _guardarInterno(String nombre, Map<String, Object?> datos) async {
+  Future<void> _guardarInterno(
+      String nombre, Map<String, Object?> datos) async {
     await _recuperarRestauracionPendiente();
     await _guardarSinRecuperacion(nombre, datos);
   }
@@ -674,7 +676,8 @@ class AlmacenCifrado
   }
 
   /// Últimos cambios registrados, del más reciente al más antiguo.
-  Future<List<Map<String, Object?>>> _registroCambiosInterno({int maximo = 100}) async {
+  Future<List<Map<String, Object?>>> _registroCambiosInterno(
+      {int maximo = 100}) async {
     await _colaRegistro;
     final b = await _leerBinarioDeInterno(await _archivoRegistro());
     if (b == null) return const [];
@@ -730,8 +733,9 @@ class AlmacenCifrado
 
   Future<Map<String, Object?>> _descifrarArchivo(File archivo) async {
     try {
-      final texto = await archivo.readAsString();
+      // La clave primero: la migración SEG-01 recifra el archivo.
       final k = await (await _obtenerClave()).extractBytes();
+      final texto = await archivo.readAsString();
       if (texto.length < umbralAislado) return await _descifrarTexto(texto, k);
       return await Isolate.run(() => _descifrarTexto(texto, k));
     } on SecretBoxAuthenticationError {
@@ -904,10 +908,10 @@ class AlmacenCifrado
 
   Future<Uint8List?> _leerBinarioDeInterno(File f) async {
     if (!await f.exists()) return null;
+    final clave = await (await _obtenerClave()).extractBytes();
     final todo = await f.readAsBytes();
     if (todo.length < 28)
       throw const ErrorDescifrado('El archivo está dañado.');
-    final clave = await (await _obtenerClave()).extractBytes();
     try {
       return await Isolate.run(() => _descifrarBinario(todo, clave));
     } on SecretBoxAuthenticationError {
@@ -991,8 +995,7 @@ class AlmacenCifrado
   static bool _clinicoContiene(Object? clinico, String id) {
     if (clinico is! Map) return false;
     final docs = clinico['documentos'];
-    return docs is List &&
-        docs.any((d) => d is Map && d['id'] == id);
+    return docs is List && docs.any((d) => d is Map && d['id'] == id);
   }
 
   Future<void> purgarDocumentoClinico(String id) =>
@@ -1005,7 +1008,6 @@ class AlmacenCifrado
     await _borrarInterno(nombre);
   }
 
-
   // ---- API pública serializada por sesión (SEG-07) ----
 
   @override
@@ -1014,7 +1016,8 @@ class AlmacenCifrado
     Map<String, Uint8List> adjuntos = const {},
   }) =>
       _enCola(
-        () => _restaurarAtomicoEnCola(documentos: documentos, adjuntos: adjuntos),
+        () =>
+            _restaurarAtomicoEnCola(documentos: documentos, adjuntos: adjuntos),
       );
 
   Future<List<String>> nombres() => _enCola(_nombresInterno);
@@ -1196,9 +1199,8 @@ class AlmacenCifrado
       final nombre = e.uri.pathSegments.where((x) => x.isNotEmpty).last;
       if (!nombre.startsWith('apartado_')) continue;
       final marca = int.tryParse(nombre.substring('apartado_'.length));
-      final fecha = marca == null
-          ? null
-          : DateTime.fromMillisecondsSinceEpoch(marca);
+      final fecha =
+          marca == null ? null : DateTime.fromMillisecondsSinceEpoch(marca);
       if (fecha != null && fecha.isBefore(limite)) {
         await e.delete(recursive: true);
       }
@@ -1241,5 +1243,4 @@ class AlmacenCifrado
   @override
   Future<void> borrarDefinitivamente() =>
       _enCola(_borrarDefinitivamenteInterno);
-
 }

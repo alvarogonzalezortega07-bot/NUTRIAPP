@@ -63,7 +63,8 @@ class CredencialLocal {
     List<int> claveDatos,
   ) async {
     final base = await crear(usuario, contrasena);
-    final envuelta = await envolverClave(usuario.trim(), contrasena, claveDatos);
+    final envuelta =
+        await envolverClave(usuario.trim(), contrasena, claveDatos);
     return base.copiar(claveEnvuelta: envuelta);
   }
 

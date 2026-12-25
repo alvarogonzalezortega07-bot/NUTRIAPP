@@ -135,8 +135,7 @@ void main() {
     );
   });
 
-  test(
-      'SEG-01 llave_auto.json heredado se migra con rotación y desaparece',
+  test('SEG-01 llave_auto.json heredado se migra con rotación y desaparece',
       () async {
     final clave = AlmacenClaveMemoria();
     final origen = _almacen(a, clave);

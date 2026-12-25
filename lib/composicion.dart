@@ -401,11 +401,11 @@ Dependencias crearDependencias() {
     ajustes: ajustes,
     sistema: kIsWeb ? null : const SistemaAndroid(),
     red: red?.estado,
-    instantaneas:         ServicioInstantaneas(
-          datos: documentos,
-          destino: instantaneas,
-          ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo),
-        ),
+    instantaneas: ServicioInstantaneas(
+      datos: documentos,
+      destino: instantaneas,
+      ejecutor: kIsWeb ? null : <R>(trabajo) => Isolate.run(trabajo),
+    ),
     registro: registro,
     planificadorAvisos: kIsWeb
         ? PlanificadorAvisosMemoria(concedido: false)

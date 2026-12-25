@@ -1077,7 +1077,6 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     final cuenta = widget.cuenta;
     final m = ScaffoldMessenger.of(context);
     if (cuenta == null) return;
-    setState(() => _ocupado = true);
     try {
       if (!await cuenta.googleDisponible()) {
         m.showSnackBar(
@@ -1115,6 +1114,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         ),
       );
       if (ok != true) return;
+      setState(() => _ocupado = true);
       await cuenta.continuarConGoogle();
       _cuentaCambiada = true;
       await widget.copiaDrive?.cargarEstado();
@@ -1171,14 +1171,6 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       _cuentaCambiada = true;
       if (!mounted) return;
       Navigator.pop(context, true);
-      return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Has vuelto al modo local. Los datos de la cuenta Google siguen en su carpeta, sin mezclarse.',
-          ),
-        ),
-      );
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -1373,7 +1365,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                     key: const Key('boton_cambiar_frase_drive'),
                     onPressed: _ocupado ? null : _cambiarFraseDrive,
                     icon: const Icon(Icons.key_rounded),
-                    label: const Text('Crear o cambiar frase de la copia en Drive'),
+                    label: const Text(
+                        'Crear o cambiar frase de la copia en Drive'),
                   ),
                   const SizedBox(height: 6),
                   OutlinedButton.icon(
@@ -1487,8 +1480,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     try {
       var e = await d.hacerCopiaAhora();
       if (e.requiereFrase && mounted) {
-        final crear = e.sobreLegado ||
-            (e.mensaje?.contains('Crea tu frase') ?? false);
+        final crear =
+            e.sobreLegado || (e.mensaje?.contains('Crea tu frase') ?? false);
         final frase = await _pedirFraseDrive(crear: crear);
         if (frase != null) e = await d.hacerCopiaAhora(frase: frase);
       }
@@ -1523,8 +1516,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     if (d == null) return;
     final ok = await _confirmarBorrado(
       titulo: '¿Borrar la copia de Google Drive?',
-      texto:
-          'Se borrarán la copia cifrada y su sobre de la carpeta privada '
+      texto: 'Se borrarán la copia cifrada y su sobre de la carpeta privada '
           'de NUTRIAPP en tu Drive. Los datos de este dispositivo y tu '
           'cuenta no se tocan.',
     );
@@ -1571,8 +1563,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
           ),
           FilledButton(
             key: const Key('confirmar_borrado'),
-            onPressed: () =>
-                Navigator.pop(ctx, campo.text.trim() == 'BORRAR'),
+            onPressed: () => Navigator.pop(ctx, campo.text.trim() == 'BORRAR'),
             child: const Text('Borrar'),
           ),
         ],
@@ -1623,8 +1614,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     if (cuenta == null || gestor == null) return;
     final ok = await _confirmarBorrado(
       titulo: '¿Eliminar tu cuenta de NUTRIAPP?',
-      texto:
-          'Se borrará primero la copia de Drive, después tu usuario de '
+      texto: 'Se borrará primero la copia de Drive, después tu usuario de '
           'Firebase y el permiso OAuth concedido, y por último los '
           'datos de esta cuenta en el dispositivo. No se borra tu '
           'cuenta de Google, ni archivos exportados o compartidos, ni '

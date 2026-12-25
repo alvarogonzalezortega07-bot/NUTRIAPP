@@ -65,7 +65,9 @@ void main() {
     },
   );
 
-  test('la migración de carpetas es idempotente (la rotación SEG-01 va después)', () async {
+  test(
+      'la migración de carpetas es idempotente (la rotación SEG-01 va después)',
+      () async {
     File('${raiz.path}/llave_auto.json').writeAsStringSync(
       jsonEncode({'v': 1, 'clave': base64Encode(List<int>.filled(32, 7))}),
     );
@@ -131,6 +133,7 @@ class _ClaveQueFalla implements AlmacenClave {
   Future<void> escribir(List<int> clave) async {
     if (_real == null) throw StateError('Keystore no disponible');
   }
+
   @override
   Future<void> borrar() async {}
 }

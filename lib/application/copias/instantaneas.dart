@@ -308,9 +308,9 @@ class ServicioInstantaneas {
       return null;
     }
     if ((await datos.nombres())
-        .where((n) => !internos.contains(n) && ServicioCopias.esDocumentoUsuario(n))
-        .isEmpty)
-      return null;
+        .where((n) =>
+            !internos.contains(n) && ServicioCopias.esDocumentoUsuario(n))
+        .isEmpty) return null;
     return crear(motivo: 'diaria');
   }
 

@@ -20,8 +20,7 @@ class AccesoBloqueadoTemporalmente implements Exception {
   const AccesoBloqueadoTemporalmente(this.hasta);
   final DateTime hasta;
   @override
-  String toString() =>
-      'Demasiados intentos. Espera hasta las '
+  String toString() => 'Demasiados intentos. Espera hasta las '
       '${hasta.hour.toString().padLeft(2, '0')}:'
       '${hasta.minute.toString().padLeft(2, '0')} para reintentar.';
 }

@@ -253,7 +253,7 @@ void main() {
         enAislado: false,
       ),
       canal: CanalCopiasFalso(),
-      gestor: GestorClaveMemoria(),
+      gestor: GestorClaveMemoria(contrasena: 'x'),
     );
     expect(await s.gestor!.protegida(), isTrue);
     expect(await s.necesitaCopia(), isTrue);
@@ -269,7 +269,8 @@ void main() {
     expect(s.validarContrasena('contraseña1', 'contraseña1'), isNull);
   });
 
-  test('SEG-05/10 copia con drive_dek se rechaza y restaurar sustituye', () async {
+  test('SEG-05/10 copia con drive_dek se rechaza y restaurar sustituye',
+      () async {
     final almacen = AlmacenDocumentosMemoria();
     await almacen.guardar('perfil', {'peso': 80});
     await almacen.guardar('evolucion', {'viejo': true});

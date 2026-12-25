@@ -134,6 +134,5 @@ class GestorClaveMemoria implements GestorClave, ClaveDesbloqueable {
   Future<void> retirarClaveDeKeystore() async {}
 
   @override
-  Future<bool> hayDatosUsuario() async =>
-      estadoInicial != EstadoClave.sinDatos;
+  Future<bool> hayDatosUsuario() async => estadoInicial != EstadoClave.sinDatos;
 }
