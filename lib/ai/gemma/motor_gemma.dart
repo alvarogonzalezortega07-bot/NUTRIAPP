@@ -26,6 +26,10 @@ import 'proteccion_termica.dart';
 
 MotorAnalisis crearMotorIa() => MotorGemma();
 
+/// IA-16: el humo pide «OK»; se acepta solo esa palabra (con puntuación).
+bool respuestaHumoValida(String r) =>
+    RegExp(r'^\s*OK[.!]?\s*$', caseSensitive: false).hasMatch(r);
+
 /// Gemma 4 en el dispositivo (LiteRT-LM).
 /// - Al entrar en la app se descarga sola E4B (3,66 GB) desde el repositorio
 ///   oficial litert-community (Apache 2.0, sin cuenta), con la revisión y la
@@ -87,9 +91,18 @@ class MotorGemma implements MotorAnalisis {
   DateTime? _inicioDescarga;
   int _bytesInicio = 0;
   bool _pausada = false;
+  Future<void>? _seleccionEnCurso; // IA-05
+  Future<void>? _inicioEnCurso; // IA-05
+  EspecModelo? _especActiva; // IA-06
+  bool _liberarAlTerminar = false; // IA-15
+  bool _intentoE4bRegistrado = false; // IA-11
 
   LiteRtLmVariant get _runtime => _usarE2b ? _e2bRuntime : _e4bRuntime;
   EspecModelo get _fijado => _usarE2b ? gemma4E2b : gemma4E4b;
+
+  /// IA-06: especificación activa completa (candidato aceptado o fijado).
+  /// Tamaño, progreso y clave de comprobación salen siempre de aquí.
+  EspecModelo get _activa => _especActiva ?? _fijado;
   String get _nombre => _fijado.nombre;
 
   static EspecModelo _deCatalogo(LiteRtLmVariant v, String nombre) =>
@@ -155,18 +168,19 @@ class MotorGemma implements MotorAnalisis {
     );
     final dir = await _carpeta();
     _trazaE2e('directorio local resuelto');
-    final lista = [
-      for (final m in candidatos(fijado, catalogo)) _crear(m, dir),
-    ];
+    final especs = candidatos(fijado, catalogo);
+    final lista = [for (final m in especs) _crear(m, dir)];
     _trazaE2e('candidatos locales: ${lista.length}');
-    for (final d in lista) {
+    for (var i = 0; i < lista.length; i++) {
       _trazaE2e('comprobando archivo candidato');
-      if (await d.listo()) {
+      if (await lista[i].listo()) {
         _trazaE2e('archivo candidato completo');
-        return d;
+        if ((e2b ?? _usarE2b) == _usarE2b) _especActiva = especs[i];
+        return lista[i];
       }
     }
     _trazaE2e('ningun candidato completo');
+    if ((e2b ?? _usarE2b) == _usarE2b) _especActiva = fijado;
     return lista.first;
   }
 
@@ -192,36 +206,87 @@ class MotorGemma implements MotorAnalisis {
     }
   }
 
-  Future<void> _seleccionarVariante() async {
+  File _archivoIntento(Directory dir) =>
+      File('${dir.path}${Platform.pathSeparator}.intento_e4b');
+
+  /// IA-11: registrar el intento ANTES de cargar. Si el proceso muere
+  /// cargando E4B, al reiniciar cuenta como fallo (antes no contaba nada).
+  Future<void> _registrarIntentoE4b() async {
+    if (_usarE2b || _intentoE4bRegistrado) return;
+    _intentoE4bRegistrado = true;
+    try {
+      final dir = await _carpeta();
+      await dir.create(recursive: true);
+      await _archivoIntento(dir).writeAsString(
+        '${DateTime.now().toIso8601String()}|${_activa.sha256}|${_backendActual.name}',
+        flush: true,
+      );
+    } on Object {}
+  }
+
+  Future<void> _limpiarIntentoE4b() async {
+    try {
+      final f = _archivoIntento(await _carpeta());
+      if (await f.exists()) await f.delete();
+    } on Object {}
+  }
+
+  /// Al seleccionar variante, un intento sin limpiar = muerte del proceso
+  /// durante la carga: cuenta una vez y se limpia.
+  Future<void> _contarIntentoHuerfano() async {
+    try {
+      final f = _archivoIntento(await _carpeta());
+      if (!await f.exists()) return;
+      await f.delete();
+      if (!_fallaContada) {
+        _fallaContada = true;
+        await _anotarFallosE4b(await _fallosE4b() + 1);
+      }
+    } on Object {}
+  }
+
+  /// IA-05: single-flight de selección de variante.
+  Future<void> _seleccionarVariante() => _seleccionEnCurso ??=
+      _seleccionarVarianteUnaVez().whenComplete(() => _seleccionEnCurso = null);
+
+  Future<void> _seleccionarVarianteUnaVez() async {
     if (_varianteElegida) return;
     // Si ya se pasó a E2B en otra ocasión (E4B descartado), se sigue con E2B.
     _trazaE2e('comprobando modelo E4B existente');
+    await _contarIntentoHuerfano();
+    final fallos = await _fallosE4b();
+    _trazaE2e('contador de fallos E4B=$fallos');
     final e4bListo = await (await _descarga(e2b: false)).listo();
     _trazaE2e('modelo E4B existente=$e4bListo');
-    if (!e4bListo) {
-      _trazaE2e('comprobando modelo E2B existente');
+    if (fallos >= fallosParaRetroceso && !e4bListo) {
+      // Solo con fallos demostrados se retrocede; un E2B residual de una
+      // versión anterior no desplaza a un E4B viable (IA-11): se prepara
+      // E4B y E2B queda como respaldo hasta que E4B esté listo.
       final e2bListo = await (await _descarga(e2b: true)).listo();
-      _trazaE2e('modelo E2B existente=$e2bListo');
-      if (e2bListo) _usarE2b = true;
-    }
-    if (!_usarE2b) {
-      _trazaE2e('comprobando contador de fallos E4B');
-      final fallos = await _fallosE4b();
-      _trazaE2e('contador de fallos E4B=$fallos');
-      if (fallos >= fallosParaRetroceso) _usarE2b = true;
+      _usarE2b = e2bListo;
+      if (!_usarE2b) _usarE2b = true; // descargar E2B, no reintentar E4B
+    } else {
+      _usarE2b = false;
+      // Reevaluar: si E4B ya está, el contador viejo no lo descarta.
+      if (e4bListo && fallos > 0) await _anotarFallosE4b(0);
     }
     _varianteElegida = true;
   }
 
-  Future<void> _iniciar() async {
-    await _seleccionarVariante();
-    if (_iniciado) return;
-    await conTimeoutFase(
-      FlutterEdgeAi.initialize(inferenceEngines: const [LiteRtLmEngine()]),
-      fase: 'inicializar el motor de IA',
-      limite: LimitesFaseIa.inicializarRuntime,
-    );
-    _iniciado = true;
+  /// IA-05: inicialización single-flight.
+  Future<void> _iniciar() {
+    if (_iniciado) return Future<void>.value();
+    return _inicioEnCurso ??= () async {
+      await _seleccionarVariante();
+      if (_iniciado) return;
+      await conTimeoutFase(
+        FlutterEdgeAi.initialize(inferenceEngines: const [LiteRtLmEngine()]),
+        fase: 'inicializar el motor de IA',
+        limite: LimitesFaseIa.inicializarRuntime,
+      );
+      _iniciado = true;
+    }()
+        .whenComplete(() => _inicioEnCurso = null);
   }
 
   @override
@@ -237,7 +302,7 @@ class MotorGemma implements MotorAnalisis {
             'No se pudo comprobar el modelo local: ${mensajeIaParaUsuario(e)}',
       );
     }
-    final gb = _fijado.gb;
+    final gb = _activa.gb;
     if (_pausada || DescargaModeloAndroid.pausada) {
       return InfoIa(
         EstadoIa.enPausa,
@@ -246,7 +311,7 @@ class MotorGemma implements MotorAnalisis {
         tamanoGb: gb,
         detalle: 'Descarga en pausa. Los bytes ya recibidos se conservan.',
         bytes: _bytes,
-        bytesTotales: _fijado.tamano,
+        bytesTotales: _activa.tamano,
         inferencias: _inferencias,
       );
     }
@@ -265,13 +330,13 @@ class MotorGemma implements MotorAnalisis {
         tamanoGb: gb,
         detalle: DescargaModeloAndroid.ultimoError,
         bytes: _bytes,
-        bytesTotales: _fijado.tamano,
+        bytesTotales: _activa.tamano,
         restante: _restante(),
         inferencias: _inferencias,
       );
     }
     if (Platform.isAndroid) {
-      final nativo = await DescargaModeloAndroid.estadoActual(_fijado.tamano);
+      final nativo = await DescargaModeloAndroid.estadoActual(_activa.tamano);
       if (nativo != null) {
         // IA-01: la pausa persistida se refleja en memoria al reiniciar.
         if (nativo.pausada) _pausada = true;
@@ -295,12 +360,25 @@ class MotorGemma implements MotorAnalisis {
           detalle: nativo.error,
           bytes: nativo.bytes,
           bytesTotales: nativo.tamano,
-          restante: _restante(),
+          restante: _restante() ?? nativo.restante, // IA-48 ETA persistida
+          datosMoviles: nativo.datosMoviles,
           inferencias: _inferencias,
         );
       }
     }
     if (await (await _descarga()).listo()) {
+      // IA-16: un error de carga invalida «Lista» aunque hubiera marca.
+      if (_errorCarga != null) {
+        _comprobada = false;
+        return InfoIa(
+          EstadoIa.error,
+          modelo: _nombre,
+          tamanoGb: gb,
+          detalle: _errorCarga,
+          medicion: _medicion,
+          inferencias: _inferencias,
+        );
+      }
       if (_comprobada || await _comprobacionGuardada()) {
         _comprobada = true;
         return InfoIa(
@@ -350,7 +428,7 @@ class MotorGemma implements MotorAnalisis {
     final transcurrido = DateTime.now().difference(inicio).inMilliseconds;
     final avanzado = _bytes - _bytesInicio;
     if (transcurrido < 1500 || avanzado <= 0) return null;
-    final falta = (_fijado.tamano - _bytes).clamp(0, _fijado.tamano);
+    final falta = (_activa.tamano - _bytes).clamp(0, _activa.tamano);
     final ms = (falta * transcurrido / avanzado).round();
     return Duration(milliseconds: ms);
   }
@@ -393,14 +471,14 @@ class MotorGemma implements MotorAnalisis {
           _bytes = bytesParciales;
           _bytesInicio = bytesParciales;
           _inicioDescarga = DateTime.now();
-          _progreso = bytesParciales * 100 ~/ _fijado.tamano;
+          _progreso = bytesParciales * 100 ~/ _activa.tamano;
           c.add(_progreso!);
           _trazaE2e('inicio del transporte Android');
           await d.ejecutar((p) {
             _progreso = p;
             _bytes = DescargaModeloAndroid.bytesActuales > 0
                 ? DescargaModeloAndroid.bytesActuales
-                : (_fijado.tamano * p / 100).round();
+                : (_activa.tamano * p / 100).round();
             if (!c.isClosed) c.add(p);
           });
         }
@@ -410,7 +488,7 @@ class MotorGemma implements MotorAnalisis {
         if (!c.isClosed) c.add(100);
       } on FileSystemException {
         _error =
-            'Espacio insuficiente: Gemma necesita ${_fijado.gb.toStringAsFixed(1)} GB libres.';
+            'Espacio insuficiente: Gemma necesita ${_activa.gb.toStringAsFixed(1)} GB libres.';
         _estadoError = EstadoIa.sinEspacio;
         _trazaE2e('error de sistema de archivos: $_error');
         if (!c.isClosed) c.addError(StateError(_error!));
@@ -486,6 +564,7 @@ class MotorGemma implements MotorAnalisis {
       vision: vision,
     );
     await _iniciar();
+    await _registrarIntentoE4b(); // IA-11 antes de cargar
     final d = await _descarga();
     if (!await d.listo())
       throw StateError('La IA local aún se está preparando.');
@@ -557,14 +636,22 @@ class MotorGemma implements MotorAnalisis {
       _modelo = m;
       _visionCargada = vision;
       _errorCarga = null;
-      if (!_usarE2b) await _anotarFallosE4b(0);
+      if (!_usarE2b) {
+        await _anotarFallosE4b(0);
+        await _limpiarIntentoE4b();
+      }
       (_memoria ??= _Memoria(this)).escuchar();
       return m;
     } on AnalisisPausadoPorRecursos {
-      // IA-12: pausar por RAM no es un fallo del modelo ni cuenta para E2B.
+      // IA-11/IA-12: pausar por RAM no cuenta para E2B.
+      await _limpiarIntentoE4b();
+      rethrow;
+    } on AnalisisPausadoPorTemperatura {
+      await _limpiarIntentoE4b();
       rethrow;
     } on TimeoutFaseIa catch (e) {
-      // IA-13: recuperación del motor tras bloqueo nativo; la cola sigue.
+      // IA-11/IA-13: timeout no es fallo demostrado de E4B.
+      await _limpiarIntentoE4b();
       _modelo = null;
       _visionCargada = false;
       _errorCarga = e.toString();
@@ -581,6 +668,7 @@ class MotorGemma implements MotorAnalisis {
       }
       // E4B no carga (normalmente por memoria). Un fallo aislado no basta:
       // se pasa a E2B solo si falla en dos sesiones distintas.
+      await _limpiarIntentoE4b();
       var fallos = await _fallosE4b();
       if (!_fallaContada) {
         _fallaContada = true;
@@ -651,7 +739,12 @@ class MotorGemma implements MotorAnalisis {
           await _cerrarSesionPropia(propietario, s);
         }
       });
-      if (r.trim().isEmpty) throw StateError('respuesta vacía');
+      // IA-16: humo con salida esperada, no cualquier texto no vacío.
+      if (!respuestaHumoValida(r)) {
+        _comprobada = false;
+        unawaited(_borrarComprobacion());
+        throw StateError('respuesta de comprobación no válida');
+      }
       _medicion = MedicionIa(
         cargaMs: _cargaMs,
         pruebaMs: reloj.elapsedMilliseconds,
@@ -735,6 +828,12 @@ class MotorGemma implements MotorAnalisis {
     if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) return;
     if (!await (await _descarga()).listo()) return;
     if (!_comprobada && !await _comprobacionGuardada()) return;
+    // IA-14: sin precarga con calor, batería crítica o poca RAM.
+    try {
+      await _protegerAntesDeInferir();
+    } on Object {
+      return;
+    }
     try {
       await _cola.ejecutar(() async {
         final propietario = await _adquirirMutexNativo();
@@ -774,8 +873,9 @@ class MotorGemma implements MotorAnalisis {
   Future<File> _archivoComprobacion() async =>
       File('${(await _carpeta()).path}${Platform.pathSeparator}.comprobada');
 
+  /// IA-06/IA-16: huella del candidato activo + backend + runtime.
   String get _claveComprobacion =>
-      '${_fijado.sha256}|${const String.fromEnvironment('NUTRIAPP_RUNTIME_VERSION', defaultValue: 'runtime-no-especificado')}';
+      '${_activa.sha256}|${_activa.tamano}|${_backendActual.name}|${const String.fromEnvironment('NUTRIAPP_RUNTIME_VERSION', defaultValue: 'runtime-no-especificado')}';
 
   Future<bool> _comprobacionGuardada() async {
     try {
@@ -832,6 +932,11 @@ class MotorGemma implements MotorAnalisis {
   Timer? _temporizadorInactivo;
 
   void _programarLiberacion() {
+    if (_liberarAlTerminar && _generando == 0 && _cargando == null) {
+      _liberarAlTerminar = false;
+      unawaited(_liberar());
+      return;
+    }
     _temporizadorInactivo?.cancel();
     final espera = _politicaLiberacion.espera(segundoPlano: _appEnSegundoPlano);
     if (espera == Duration.zero) {
@@ -851,9 +956,12 @@ class MotorGemma implements MotorAnalisis {
       if (!await dir.exists()) return;
       await for (final e in dir.list()) {
         final nombre = e.uri.pathSegments.last;
+        // IA-08: solo modelos antiguos; metadatos y .ok se conservan.
         if (e is File &&
-            !e.path.startsWith(actual.path) &&
-            !nombre.startsWith('.')) await e.delete();
+            nombre.endsWith('.litertlm') &&
+            e.path != actual.path) {
+          await e.delete();
+        }
       }
     } on Object {
       // Limpieza opcional.
@@ -861,7 +969,13 @@ class MotorGemma implements MotorAnalisis {
   }
 
   Future<void> _liberar() async {
-    if (_generando > 0 || _cargando != null) return;
+    if (_generando > 0 || _cargando != null) {
+      // IA-15: presión de memoria durante uso = liberar al terminar,
+      // no reprogramar a 150 s ignorando el aviso de Android.
+      _liberarAlTerminar = true;
+      return;
+    }
+    _liberarAlTerminar = false;
     _temporizadorInactivo?.cancel();
     _temporizadorInactivo = null;
     final activa = _sesionActiva;
@@ -1033,7 +1147,14 @@ class MotorGemma implements MotorAnalisis {
       } finally {
         _generando--;
         await _liberarMutexNativo(propietarioMutex);
-        if (_generando == 0) _programarLiberacion();
+        if (_generando == 0) {
+          if (_liberarAlTerminar) {
+            _liberarAlTerminar = false;
+            unawaited(_liberar());
+          } else {
+            _programarLiberacion();
+          }
+        }
       }
     });
   }

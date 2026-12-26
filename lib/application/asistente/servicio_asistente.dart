@@ -35,7 +35,6 @@ class ServicioAsistente {
   final MotorAnalisis ia;
   final CacheAsistente cache;
   final Map<String, Future<String?>> _enCurso = {};
-  final VentanaConversacion _ventana = VentanaConversacion();
 
   Future<String?> enCache(String clave, String instruccion) async {
     String modelo;
@@ -76,12 +75,12 @@ class ServicioAsistente {
     if (c != null && narrativaValida(c, fuente: instruccion)) return c;
     try {
       if (!(info?.listaParaInferir ?? false)) return null;
+      // IA-24: cada redactar abre sesión nueva sin historial; no se
+      // descuentan tokens de prompts anteriores que no se envían.
       final acotada = ajustarPromptAlPresupuesto(
         instruccion,
         salida: CasoUsoIa.redaccion.tokensSalida,
-        historial: _ventana.tokensAcumulados,
       );
-      _ventana.anadir(acotada);
       // IA-17: sesión local a la tarea, sin reinicio externo.
       final t = (await ia.redactar(
         acotada,

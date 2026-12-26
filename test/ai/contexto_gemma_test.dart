@@ -346,16 +346,11 @@ void main() {
       ia: ia,
       cache: CacheAsistenteMemoria(),
     );
-    final ventana = VentanaConversacion();
+    // IA-24: sin ventana fantasma; cada turno es sesión nueva acotada.
     for (var i = 1; i <= 30; i++) {
       final turno =
           'Turno $i. Explica en español el hallazgo clínico número $i '
           'con unidades mg/dL y el contexto de microbiota intestinal.';
-      ventana.anadir(turno);
-      expect(
-        ventana.tokensAcumulados + tokensSalidaRedaccion,
-        lessThanOrEqualTo(presupuestoTotalTokens),
-      );
       final r = await asistente.comentar('turno_$i', turno);
       expect(r, isNotNull);
     }

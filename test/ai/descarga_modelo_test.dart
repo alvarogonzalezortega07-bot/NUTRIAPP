@@ -23,7 +23,13 @@ Future<(HttpServer, List<String>)> _servidor(List<int> datos) async {
     if (r != null) {
       desde = int.parse(RegExp(r'bytes=(\d+)-').firstMatch(r)!.group(1)!);
       q.response.statusCode = HttpStatus.partialContent;
+      // IA-09: un CDN correcto declara el rango exacto.
+      q.response.headers.set(
+        'content-range',
+        'bytes $desde-${datos.length - 1}/${datos.length}',
+      );
     }
+    q.response.contentLength = datos.length - desde;
     q.response.add(datos.sublist(desde));
     await q.response.close();
   });

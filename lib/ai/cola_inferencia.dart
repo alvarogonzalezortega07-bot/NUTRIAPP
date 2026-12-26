@@ -10,7 +10,16 @@ import 'prioridad_inferencia.dart';
 /// empezado. Cancelar el fondo completa esas esperas con [InferenciaCancelada]
 /// y no interrumpe una petición interactiva en curso.
 class ColaInferencia {
-  ColaInferencia();
+  ColaInferencia({DateTime Function()? reloj}) : _reloj = reloj ?? DateTime.now;
+
+  final DateTime Function() _reloj;
+
+  /// IA-20: tras 3 interactivas seguidas, el fondo en espera pasa delante;
+  /// y un fondo con >2 min de espera envejece por encima de interactivas.
+  static const maxInteractivaConsecutiva = 3;
+  static const envejecimientoFondo = Duration(minutes: 2);
+  int _consecutivasInteractiva = 0;
+  final Map<String, Future<dynamic>> _porClave = {};
 
   final Queue<_Trabajo<dynamic>> _interactiva = Queue<_Trabajo<dynamic>>();
   final Queue<_Trabajo<dynamic>> _fondo = Queue<_Trabajo<dynamic>>();
@@ -36,15 +45,27 @@ class ColaInferencia {
     Future<T> Function() tarea, {
     PrioridadInferencia? prioridad,
     TokenCancelacion? token,
+    String? clave,
   }) {
+    // IA-20: deduplicación por clave mientras está en cola o en curso.
+    if (clave != null && _porClave[clave] != null) {
+      return _porClave[clave]! as Future<T>;
+    }
     final p = prioridad ?? ZonaInferencia.actual;
     final c = Completer<T>();
+    if (clave != null) {
+      _porClave[clave] = c.future;
+      c.future.then((_) {}, onError: (_) {}).whenComplete(
+            () => _porClave.remove(clave),
+          );
+    }
     final trabajo = _Trabajo<T>(
       tarea: tarea,
       completer: c,
       prioridad: p,
       generacionFondo: _generacionFondo,
       token: token,
+      encolado: _reloj(),
     );
     if (p == PrioridadInferencia.interactiva) {
       _interactiva.add(trabajo);
@@ -72,9 +93,20 @@ class ColaInferencia {
 
   void _bombear() {
     if (_ocupada) return;
-    final siguiente = _interactiva.isNotEmpty
-        ? _interactiva.removeFirst()
-        : (_fondo.isNotEmpty ? _fondo.removeFirst() : null);
+    final fondoEnvejecido = _fondo.isNotEmpty &&
+        (_consecutivasInteractiva >= maxInteractivaConsecutiva ||
+            _reloj().difference(_fondo.first.encolado) >= envejecimientoFondo);
+    final siguiente = fondoEnvejecido
+        ? _fondo.removeFirst()
+        : _interactiva.isNotEmpty
+            ? _interactiva.removeFirst()
+            : (_fondo.isNotEmpty ? _fondo.removeFirst() : null);
+    if (siguiente != null) {
+      _consecutivasInteractiva =
+          siguiente.prioridad == PrioridadInferencia.interactiva
+              ? _consecutivasInteractiva + 1
+              : 0;
+    }
     if (siguiente == null) return;
     // IA-21: un token cancelado mientras esperaba en cola no ejecuta.
     if (siguiente.token?.cancelado == true ||
@@ -117,6 +149,7 @@ class _Trabajo<T> {
     required this.prioridad,
     required this.generacionFondo,
     this.token,
+    required this.encolado,
   });
 
   final Future<T> Function() tarea;
@@ -124,4 +157,5 @@ class _Trabajo<T> {
   final PrioridadInferencia prioridad;
   final int generacionFondo;
   final TokenCancelacion? token;
+  final DateTime encolado;
 }

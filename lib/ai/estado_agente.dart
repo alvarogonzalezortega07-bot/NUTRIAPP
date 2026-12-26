@@ -24,6 +24,8 @@ class EstadoAgente {
     this.datosMoviles = false,
     this.tamanoGb,
     this.inferencias = 0,
+    this.folio,
+    this.foliosTotales,
   });
 
   final FaseAgente fase;
@@ -38,6 +40,10 @@ class EstadoAgente {
 
   /// Inferencias reales desde el arranque (navegación debe dejarlo en 0).
   final int inferencias;
+
+  /// IA-48: progreso documental folio/total en el banner.
+  final int? folio;
+  final int? foliosTotales;
 
   String get rotulo => switch (fase) {
         FaseAgente.noDisponible => 'No disponible',
@@ -61,6 +67,11 @@ class EstadoAgente {
     }
     if (restante != null && fase == FaseAgente.descargando) {
       partes.add(_tiempo(restante!));
+    }
+    if (folio != null &&
+        foliosTotales != null &&
+        fase == FaseAgente.analizando) {
+      partes.add('folio $folio/$foliosTotales');
     }
     return partes.join(' · ');
   }

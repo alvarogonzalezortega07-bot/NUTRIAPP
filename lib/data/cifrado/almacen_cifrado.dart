@@ -937,13 +937,19 @@ class AlmacenCifrado
   /// agregado `clinico`, original e historial, caché del asistente e
   /// instantáneas que lo contengan (se retiran enteras: son inmutables).
   Future<void> _purgarDocumentoClinicoInterno(String id) async {
-    for (final nombre in ['clinico', 'clinico_original_$id', 'asistente']) {
+    for (final nombre in [
+      'clinico',
+      'clinico_doc_$id',
+      'clinico_original_$id',
+      'asistente'
+    ]) {
       _cache.remove(nombre);
       final h = await _dirHistorial(nombre);
       if (await h.exists()) await h.delete(recursive: true);
     }
     await _borrarBinarioInterno('clinico_original_$id');
     await _borrarInterno('clinico_original_$id');
+    await _borrarInterno('clinico_doc_$id'); // IA-46
     await _borrarInterno('asistente');
     final dir = Directory(
       (await directorio()).path + Platform.pathSeparator + 'instantaneas',
@@ -964,6 +970,7 @@ class AlmacenCifrado
             contiene = docs.containsKey(
                   '__nutriapp_adjunto_original__:clinico_original_$id',
                 ) ||
+                docs.containsKey('clinico_doc_$id') ||
                 _clinicoContiene(docs['clinico'], id);
           }
         }
@@ -995,7 +1002,12 @@ class AlmacenCifrado
   static bool _clinicoContiene(Object? clinico, String id) {
     if (clinico is! Map) return false;
     final docs = clinico['documentos'];
-    return docs is List && docs.any((d) => d is Map && d['id'] == id);
+    if (docs is List && docs.any((d) => d is Map && d['id'] == id)) {
+      return true;
+    }
+    // IA-46: índice v2 con ids.
+    final indice = clinico['indice'];
+    return indice is List && indice.contains(id);
   }
 
   Future<void> purgarDocumentoClinico(String id) =>

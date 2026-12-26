@@ -170,7 +170,9 @@ class ServicioCopias {
       documentosUsuario.contains(nombre) ||
       RegExp(r'^clinico_original_[A-Za-z0-9._-]+$').hasMatch(nombre) ||
       // ARQ-28: cada plan vive en su documento `plan_<id>`.
-      RegExp(r'^plan_\d{4}_\d{2}_v\d+$').hasMatch(nombre);
+      RegExp(r'^plan_\d{4}_\d{2}_v\d+$').hasMatch(nombre) ||
+      // IA-46: cada documento clínico vive en `clinico_doc_<id>`.
+      RegExp(r'^clinico_doc_[A-Za-z0-9._-]+$').hasMatch(nombre);
 
   static bool esAdjuntoUsuario(String nombre) =>
       RegExp(r'^clinico_original_[A-Za-z0-9._-]+$').hasMatch(nombre);

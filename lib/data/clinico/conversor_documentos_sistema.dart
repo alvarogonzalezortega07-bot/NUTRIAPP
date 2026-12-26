@@ -13,7 +13,11 @@ import '../../application/clinico/servicio_clinico.dart';
 class ConversorDocumentosSistema implements ConversorDocumentos {
   const ConversorDocumentosSistema();
 
-  static const _maxLado = 1600;
+  /// IA-39: lado mayor adaptativo (antes 1600) y teselas con solape
+  /// para letra pequeña/tablas densas. Pendiente medición física.
+  static const _maxLado = 2400;
+  static const _ladoTesela = 1600;
+  static const _solapeTesela = 200;
 
   @override
   Future<DocumentoAbierto> abrir(String nombre, Uint8List bytes) async {
@@ -40,14 +44,31 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
         final rot = (fmt == 'jpg' || fmt == 'jpeg')
             ? gradosDeOrientacion(orientacionJpeg(bytes))
             : 0;
-        return DocumentoEnMemoria([
-          PaginaDocumento.imagen(await _png(bytes, rotacion: rot)),
-        ]);
+        try {
+          // IA-36: GIF con todos sus fotogramas (tope 10), no solo el 1º.
+          // IA-39: imagen grande troceada en teselas con solape.
+          final imagenes = fmt == 'gif'
+              ? await _pngsGif(bytes)
+              : await _pngsConTeselas(bytes, rotacion: rot);
+          return DocumentoEnMemoria([
+            for (final png in imagenes) PaginaDocumento.imagen(png),
+          ]);
+        } on FormatoNoCompatible {
+          if (fmt == 'heic' || fmt == 'heif') {
+            // IA-36: sin códec HEIC en este dispositivo no se finge
+            // lectura: error explícito con alternativa. La matriz por
+            // fabricante queda pendiente física documentada.
+            throw const FormatoNoCompatible(
+              'Este dispositivo no puede abrir fotos HEIC/HEIF. '
+              'Conviértela a JPG o PNG y vuelve a adjuntarla.',
+            );
+          }
+          rethrow;
+        }
       case 'txt' || 'csv' || 'md' || 'rtf' || 'docx' || 'odt':
         final extraccion = await _aisladoExtraccion(nombre, bytes);
         final paginas = <PaginaDocumento>[
-          for (final texto in extraccion.paginas)
-            PaginaDocumento.texto(texto),
+          for (final texto in extraccion.paginas) PaginaDocumento.texto(texto),
         ];
         // IA-35: imágenes incrustadas como folios imagen procesables.
         for (final imagen in extraccion.imagenes) {
@@ -150,6 +171,115 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
     }
   }
 
+  Future<List<Uint8List>> _pngsGif(Uint8List bytes) async {
+    ui.Codec? codec;
+    try {
+      codec = await ui.instantiateImageCodec(
+        bytes,
+        targetWidth: _maxLado,
+        targetHeight: _maxLado,
+        allowUpscaling: false,
+      );
+      final salida = <Uint8List>[];
+      final total = codec.frameCount.clamp(1, 10);
+      for (var i = 0; i < total; i++) {
+        final frame = await codec.getNextFrame();
+        final data =
+            await frame.image.toByteData(format: ui.ImageByteFormat.png);
+        frame.image.dispose();
+        if (data != null) salida.add(data.buffer.asUint8List());
+      }
+      if (salida.isEmpty) {
+        throw const FormatoNoCompatible('No se pudo leer la imagen.');
+      }
+      return salida;
+    } on FormatoNoCompatible {
+      rethrow;
+    } on Object {
+      throw const FormatoNoCompatible('No se pudo leer la imagen.');
+    } finally {
+      codec?.dispose();
+    }
+  }
+
+  /// IA-39: si la imagen supera el lado de tesela, se trocea con solape
+  /// para que OCR/visión lean letra pequeña; si no, una sola imagen.
+  Future<List<Uint8List>> _pngsConTeselas(
+    Uint8List bytes, {
+    int rotacion = 0,
+  }) async {
+    ui.Codec? codec;
+    ui.Image? image;
+    ui.Image? rotada;
+    try {
+      codec = await ui.instantiateImageCodec(
+        bytes,
+        targetWidth: 3200,
+        targetHeight: 3200,
+        allowUpscaling: false,
+      );
+      image = (await codec.getNextFrame()).image;
+      if (rotacion != 0) rotada = await _rotar(image, rotacion);
+      final fuente = rotada ?? image;
+      final teselas = teselasDe(fuente.width, fuente.height);
+      if (teselas.length <= 1) {
+        final data = await fuente.toByteData(format: ui.ImageByteFormat.png);
+        if (data == null) {
+          throw const FormatoNoCompatible('No se pudo leer la imagen.');
+        }
+        return [data.buffer.asUint8List()];
+      }
+      final salida = <Uint8List>[];
+      for (final (x, y, w, h) in teselas) {
+        final recorder = ui.PictureRecorder();
+        final canvas = ui.Canvas(recorder);
+        canvas.drawImageRect(
+          fuente,
+          ui.Rect.fromLTWH(
+              x.toDouble(), y.toDouble(), w.toDouble(), h.toDouble()),
+          ui.Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+          ui.Paint(),
+        );
+        final pic = recorder.endRecording();
+        final recorte = await pic.toImage(w, h);
+        final data = await recorte.toByteData(format: ui.ImageByteFormat.png);
+        recorte.dispose();
+        if (data != null) salida.add(data.buffer.asUint8List());
+      }
+      return salida;
+    } on FormatoNoCompatible {
+      rethrow;
+    } on Object {
+      throw const FormatoNoCompatible(
+        'No se pudo abrir la imagen (formato no admitido '
+        'por el dispositivo). Prueba con JPG o PNG.',
+      );
+    } finally {
+      rotada?.dispose();
+      image?.dispose();
+      codec?.dispose();
+    }
+  }
+
+  /// Geometría de teselas IA-39 (pura y comprobable con fixtures).
+  static List<(int, int, int, int)> teselasDe(int ancho, int alto) {
+    if (ancho <= _ladoTesela && alto <= _ladoTesela) {
+      return [(0, 0, ancho, alto)];
+    }
+    final paso = _ladoTesela - _solapeTesela;
+    final salida = <(int, int, int, int)>[];
+    for (var y = 0; y < alto; y += paso) {
+      for (var x = 0; x < ancho; x += paso) {
+        final w = (ancho - x).clamp(0, _ladoTesela);
+        final h = (alto - y).clamp(0, _ladoTesela);
+        salida.add((x, y, w, h));
+        if (x + w >= ancho) break;
+      }
+      if (y + _ladoTesela >= alto) break;
+    }
+    return salida;
+  }
+
   Future<ui.Image> _rotar(ui.Image src, int grados) async {
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(recorder);
@@ -171,7 +301,6 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
     final outH = (grados == 90 || grados == 270) ? src.width : src.height;
     return pic.toImage(outW, outH);
   }
-
 }
 
 /// PDF: texto digital por folio solo si la correspondencia es demostrable
@@ -240,14 +369,14 @@ class _Pdf implements DocumentoAbierto {
   @override
   Future<PaginaDocumento> pagina(int indice) async {
     final directo = indice < _textos.length ? _textos[indice].trim() : '';
-    final necesitaImagen =
-        directo.length < 40 ||
+    final necesitaImagen = directo.length < 40 ||
         (indice < _conImagen.length && _conImagen[indice]);
     if (!necesitaImagen) {
       return PaginaDocumento.texto(directo);
     }
     try {
-      final r = await Printing.raster(_bytes, pages: [indice], dpi: 144).first;
+      final r = await Printing.raster(_bytes, pages: [indice], dpi: 200)
+          .first; // IA-39
       final png = await r.toPng();
       // IA-33: texto digital e imagen del mismo folio, ambos.
       return directo.isEmpty

@@ -3,6 +3,32 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Fase 6B: IA restante — 25 de diciembre de 2026
+
+Producción vigente: **0.1.363**. Esta fase no publica APK.
+
+### Corregido
+
+- **IA-03/04/05.** Ciclos del agente, estado y selección/inicialización
+  con single-flight; sondear el estado no arranca la descarga.
+- **IA-06/07/11/16.** Especificación activa completa, marca legada con
+  re-hash, intento E4B persistido antes de cargar y humo que exige «OK».
+- **IA-08/09/10.** Promoción atómica con respaldo, limpieza con lista
+  blanca, Content-Range/longitud validados y 416 contado con espera.
+- **IA-14/15.** Precarga solo con trabajo y recursos adecuados;
+  liberación diferida ante presión de memoria.
+- **IA-19/20.** Mutex con propietario estricto y executor separado;
+  cola con envejecimiento, límite de consecutivas y deduplicación.
+- **IA-24/26/27/31.** Sin ventana fantasma, hallazgos delimitados,
+  parser con cuarentena/recuperación y fecha validada.
+- **IA-38/42/45/46.** OCR privado con confianza, duplicado en error que
+  se reanuda, trabajo pesado en isolate y checkpoint incremental v2.
+- **IA-48/49/50.** ETA persistida, datos móviles, folio/total,
+  telemetría p50/p95 y huellas de narrativa/IMC completas.
+- **IA-36/39 y bloque IA-52/QA-18/UX-22.** Automatizable hecho (GIF
+  multifotograma, HEIC explícito, teselas, 200 dpi, checklist en
+  `docs/VALIDACION_FISICA_IA.md`); **no cerrados**: pendiente físico.
+
 ## [Sin publicar] — Fase 6A: arquitectura y dominio (24 ARQ) — 25 de diciembre de 2026
 
 Producción vigente: **0.1.363**. Esta fase no publica APK.

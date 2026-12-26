@@ -20,7 +20,7 @@ void main() {
     expect(p.mtimeMs, 99);
   });
 
-  test('la marca legado (solo SHA) se acepta y no exige mtime', () {
+  test('IA-07 la marca legado (solo SHA) exige re-hash una vez', () {
     final p = MarcaModelo.parsear('deadbeef')!;
     expect(p.esLegado, isTrue);
     expect(
@@ -29,8 +29,9 @@ void main() {
         tamanoArchivo: 123,
         mtimeArchivoMs: 1,
       ),
-      isTrue,
+      isFalse,
     );
+    expect(p.requiereRehash(tamanoArchivo: 123, mtimeArchivoMs: 1), isTrue);
   });
 
   test(

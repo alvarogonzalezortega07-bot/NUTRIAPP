@@ -45,6 +45,9 @@ class MarcaModelo {
     required int tamanoArchivo,
     required int mtimeArchivoMs,
   }) {
+    // IA-07: la marca legada (sin tamaño/mtime) nunca basta: un archivo
+    // modificado del mismo tamaño pasaría. Se re-hashea una vez y se migra.
+    if (esLegado) return false;
     if (sha256 != shaEsperado.toLowerCase()) return false;
     if (tamano != null && tamano != tamanoArchivo) return false;
     if (mtimeMs != null && mtimeMs != mtimeArchivoMs) return false;
@@ -56,6 +59,7 @@ class MarcaModelo {
     required int tamanoArchivo,
     required int mtimeArchivoMs,
   }) {
+    if (esLegado) return true; // IA-07
     if (tamano != null && tamano != tamanoArchivo) return true;
     if (mtimeMs != null && mtimeMs != mtimeArchivoMs) return true;
     return false;

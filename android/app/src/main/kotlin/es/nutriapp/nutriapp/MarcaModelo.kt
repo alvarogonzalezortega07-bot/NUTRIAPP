@@ -15,6 +15,8 @@ data class MarcaModelo(
         if (tamano == null || mtimeMs == null) sha256 else "$sha256|$tamano|$mtimeMs"
 
     fun coincideSinRehash(shaEsperado: String, tamanoArchivo: Long, mtimeArchivoMs: Long): Boolean {
+        // IA-07: marca legada sin tamaño/mtime exige re-hash una vez.
+        if (tamano == null || mtimeMs == null) return false
         if (!sha256.equals(shaEsperado, ignoreCase = true)) return false
         if (tamano != null && tamano != tamanoArchivo) return false
         if (mtimeMs != null && mtimeMs != mtimeArchivoMs) return false
@@ -22,6 +24,7 @@ data class MarcaModelo(
     }
 
     fun requiereRehash(tamanoArchivo: Long, mtimeArchivoMs: Long): Boolean {
+        if (tamano == null || mtimeMs == null) return true // IA-07
         if (tamano != null && tamano != tamanoArchivo) return true
         if (mtimeMs != null && mtimeMs != mtimeArchivoMs) return true
         return false

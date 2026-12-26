@@ -190,14 +190,22 @@ String ajustarSeccionesAlPresupuesto(
   return resultado;
 }
 
+/// IA-45: estimación incremental por línea (antes reestimaba todo el
+/// prefijo por línea: cuadrático en folios largos).
 String _recortarLineas(String texto, bool Function(String) cabe) {
   final lineas = texto.split('\n');
   final b = StringBuffer();
+  var tokens = 0;
   for (final linea in lineas) {
+    final extra = estimarTokens(linea) + 1;
+    // cabe() se consulta con el candidato solo si la estimación
+    // incremental no descarta ya la línea.
+    if (tokens > 0 && !cabe(b.toString())) break;
     final candidato = b.isEmpty ? linea : '${b.toString()}\n$linea';
     if (!cabe(candidato)) break;
     if (b.isNotEmpty) b.writeln();
     b.write(linea);
+    tokens += extra;
   }
   return b.toString().trimRight();
 }
@@ -311,41 +319,4 @@ bool _esFronteraSegura(String texto, int i) {
   if (digito(a) && (b == 46 || b == 44)) return false;
   if ((a == 46 || a == 44) && digito(b)) return false;
   return true;
-}
-
-/// Ventana deslizante del asistente: si el historial se acerca al tope,
-/// se descartan los turnos más antiguos (equivale a abrir sesión nueva).
-class VentanaConversacion {
-  VentanaConversacion({this.salida = tokensSalidaRedaccion});
-
-  final int salida;
-  final List<String> _turnos = [];
-
-  List<String> get turnos => List.unmodifiable(_turnos);
-
-  int get tokensAcumulados =>
-      _turnos.fold<int>(0, (n, t) => n + estimarTokens(t));
-
-  /// Añade un turno. Devuelve true si hubo que reiniciar la ventana.
-  bool anadir(String turno) {
-    var reinicio = false;
-    while (_turnos.isNotEmpty &&
-        tokensAcumulados + estimarTokens(turno) + salida >
-            presupuestoTotalTokens) {
-      _turnos.removeAt(0);
-      reinicio = true;
-    }
-    if (estimarTokens(turno) + salida > presupuestoTotalTokens) {
-      _turnos
-        ..clear()
-        ..add(ajustarPromptAlPresupuesto(turno, salida: salida));
-      return true;
-    }
-    _turnos.add(turno);
-    return reinicio;
-  }
-
-  void reiniciar() => _turnos.clear();
-
-  String get prompt => _turnos.join('\n');
 }

@@ -37,7 +37,11 @@ object MutexInferenciaGemma {
     /** Libera solo si [propietario] es el dueño (o no hay dueño registrado). */
     fun liberar(propietario: String = ""): Boolean {
         val actual = this.propietario
-        if (actual != null && propietario.isNotEmpty() && actual != propietario) {
+        // IA-19: liberar exige el token exacto del propietario.
+        if (actual != null && actual != propietario) {
+            return false
+        }
+        if (actual == null && propietario.isNotEmpty() && enCurso.get() > 0) {
             return false
         }
         if (enCurso.get() <= 0) return false

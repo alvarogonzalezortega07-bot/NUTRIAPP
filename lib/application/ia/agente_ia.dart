@@ -41,6 +41,7 @@ class AgenteIa {
   Stream<void> get cambios => _cambios.stream;
 
   bool _arrancado = false;
+  int _generacionCiclo = 0; // IA-03
   bool _pausadoPorUsuario = false;
   Future<void>? _ciclo;
   Timer? _reintento;
@@ -62,7 +63,7 @@ class AgenteIa {
     _subClinico = clinico.cambios.listen((_) => unawaited(refrescar()));
     _alRed = () => unawaited(_siHayRedReanudar());
     red?.addListener(_alRed!);
-    return _ciclo = _ejecutarCiclo();
+    return _lanzarCiclo();
   }
 
   Future<void> alVolver() async {
@@ -77,8 +78,7 @@ class AgenteIa {
     if (_intentosReintento > politicaReintentos.maxIntentos) {
       _intentosReintento = 0;
     }
-    _ciclo ??= _ejecutarCiclo();
-    await _ciclo;
+    await _lanzarCiclo();
   }
 
   /// IA-01: inicializa la pausa desde el estado nativo persistido. Si el
@@ -107,8 +107,7 @@ class AgenteIa {
     _intentosReintento = 0;
     _mensajeReintento = null;
     await ia.reanudarDescarga();
-    _ciclo = _ejecutarCiclo();
-    await _ciclo;
+    await _lanzarCiclo();
   }
 
   Future<void> cancelarAnalisis() async {
@@ -116,7 +115,14 @@ class AgenteIa {
     await ia.cancelarFondo();
   }
 
+  /// IA-14: precargar solo con intención probable (documentos pendientes);
+  /// navegar sin trabajo no carga 3,66 GB en RAM.
   Future<void> precargarInformes() async {
+    final docs = await clinico.documentos();
+    final hayTrabajo = docs.any(
+      (d) => d.estado != EstadoAnalisis.analizado && !d.excluidoPorUsuario,
+    );
+    if (!hayTrabajo) return;
     telemetria.contarPrecarga();
     await ia.precargar();
   }
@@ -140,15 +146,27 @@ class AgenteIa {
     if (info.estado == EstadoIa.sinConexion ||
         info.estado == EstadoIa.sinEspacio ||
         info.estado == EstadoIa.noInstalada) {
-      _ciclo = _ejecutarCiclo();
+      unawaited(_lanzarCiclo());
     }
   }
 
-  Future<void> _ejecutarCiclo() {
-    // Single-flight: arrancar/alVolver/red comparten el ciclo en curso.
-    return _cicloEnCurso ??= _ejecutarCicloUnaVez().whenComplete(() {
-      _cicloEnCurso = null;
+  /// IA-03: single-flight con token de generación. Todos los disparadores
+  /// (arranque, red, temporizador, reanudar) se unen al ciclo en curso y el
+  /// finally de un ciclo viejo nunca anula la referencia del nuevo.
+  Future<void> _lanzarCiclo() {
+    final enCurso = _cicloEnCurso;
+    if (enCurso != null) return enCurso;
+    final generacion = ++_generacionCiclo;
+    late final Future<void> ciclo;
+    ciclo = _ejecutarCicloUnaVez().whenComplete(() {
+      if (generacion == _generacionCiclo && identical(_cicloEnCurso, ciclo)) {
+        _cicloEnCurso = null;
+        _ciclo = null;
+      }
     });
+    _cicloEnCurso = ciclo;
+    _ciclo = ciclo;
+    return ciclo;
   }
 
   Future<void>? _cicloEnCurso;
@@ -203,6 +221,15 @@ class AgenteIa {
               a.contains('Batería') ||
               a.contains('memoria'),
         );
+        if (quedan && pausaRecuperable) {
+          // IA-49: contar causa de pausa sin datos clínicos.
+          if (clinico.avisos.any((a) => a.contains('temperatura'))) {
+            telemetria.pausasTermicas++;
+          }
+          if (clinico.avisos.any((a) => a.contains('memoria'))) {
+            telemetria.pausasRam++;
+          }
+        }
         if (quedan && pausaRecuperable && !_pausadoPorUsuario) {
           // Pausa térmica o de recursos: backoff creciente entre ciclos
           // (IA-02), sin martillear la cola.
@@ -215,8 +242,6 @@ class AgenteIa {
     } on Object {
       await refrescar();
       await _reintentarSiProcede();
-    } finally {
-      _ciclo = null;
     }
   }
 
@@ -247,7 +272,7 @@ class AgenteIa {
     );
     if (espera == null) return;
     _reintento = _crearTemporizador(espera, () {
-      _ciclo = _ejecutarCiclo();
+      unawaited(_lanzarCiclo());
     });
   }
 
@@ -306,6 +331,8 @@ class AgenteIa {
       datosMoviles: movil,
       tamanoGb: info.tamanoGb,
       inferencias: info.inferencias + telemetria.inferencias,
+      folio: clinico.progreso?.pagina,
+      foliosTotales: clinico.progreso?.total,
     );
   }
 

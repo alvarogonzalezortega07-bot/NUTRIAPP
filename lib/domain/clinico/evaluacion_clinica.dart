@@ -561,8 +561,19 @@ PerfilClinico evaluarClinica(
   DateTime? ahora,
 }) {
   final hoy = ahora ?? DateTime.now();
+  // IA-31: fecha implausible/futura (legado) no ordena: manda la subida.
+  DateTime fechaEfectiva(DocumentoClinico d) {
+    final f = d.fecha;
+    if (f == null ||
+        f.isBefore(DateTime(1900)) ||
+        f.isAfter(d.subido.add(const Duration(days: 1)))) {
+      return d.subido;
+    }
+    return f;
+  }
+
   final ordenados = [...docs]
-    ..sort((a, b) => (a.fecha ?? a.subido).compareTo(b.fecha ?? b.subido));
+    ..sort((a, b) => fechaEfectiva(a).compareTo(fechaEfectiva(b)));
   final ultimos = <String, ResultadoEvaluado>{};
   final ajustes = <AjusteDietetico, List<String>>{};
   final diagnosticos = <String>[];
@@ -584,7 +595,7 @@ PerfilClinico evaluarClinica(
     if (d.estado != EstadoAnalisis.analizado) continue;
     // ARQ-20: documento excluido por el usuario: no cuenta ni bloquea.
     if (d.excluidoPorUsuario) continue;
-    final fechaDoc = d.fecha ?? d.subido;
+    final fechaDoc = fechaEfectiva(d);
     for (final h in d.hallazgos) {
       if (h.descartado) continue;
       if (paraDieta && !hallazgoUsableEnDieta(h)) continue;
@@ -652,7 +663,7 @@ PerfilClinico evaluarClinica(
             mensaje: msj,
             documento: d.nombre,
             pagina: h.pagina,
-            fecha: d.fecha ?? d.subido,
+            fecha: fechaEfectiva(d),
             refMin: r(h.refMin),
             refMax: r(h.refMax),
             fuente: fuente,

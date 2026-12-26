@@ -40,6 +40,7 @@ class DescargaModeloAndroid implements Descarga {
   @override
   final File destino;
 
+  Future<bool>? _listoEnCurso; // IA-04
   File get _marca => File('${destino.path}.ok');
 
   /// Último error informado por Android (sin conexión, etc.).
@@ -59,7 +60,10 @@ class DescargaModeloAndroid implements Descarga {
   static int? bytesTotales;
 
   @override
-  Future<bool> listo() async {
+  Future<bool> listo() =>
+      _listoEnCurso ??= _listoUnaVez().whenComplete(() => _listoEnCurso = null);
+
+  Future<bool> _listoUnaVez() async {
     if (!await destino.exists() || await destino.length() != tamano) {
       return false;
     }
@@ -72,13 +76,6 @@ class DescargaModeloAndroid implements Descarga {
       tamanoArchivo: tamano,
       mtimeArchivoMs: mtime,
     )) {
-      if (marca.esLegado) {
-        await _marca.writeAsString(
-          MarcaModelo(sha256: sha256, tamano: tamano, mtimeMs: mtime)
-              .serializar(),
-          flush: true,
-        );
-      }
       return true;
     }
     if (!marca.requiereRehash(tamanoArchivo: tamano, mtimeArchivoMs: mtime)) {
@@ -135,6 +132,8 @@ class DescargaModeloAndroid implements Descarga {
         bool pausada,
         int bytes,
         int tamano,
+        Duration? restante,
+        bool datosMoviles,
       })?> estadoActual(int tamanoEsperado) async {
     try {
       final e =
@@ -159,6 +158,8 @@ class DescargaModeloAndroid implements Descarga {
                 pausada: pausada,
                 bytes: bytes,
                 tamano: total,
+                restante: _restanteDe(e),
+                datosMoviles: e['datosMoviles'] == true,
               );
       }
       final pct = total > 0 ? (bytes * 100 ~/ total).clamp(0, 99) : 0;
@@ -170,10 +171,17 @@ class DescargaModeloAndroid implements Descarga {
         pausada: pausada,
         bytes: bytes,
         tamano: total,
+        restante: _restanteDe(e),
+        datosMoviles: e['datosMoviles'] == true,
       );
     } on Object {
       return null;
     }
+  }
+
+  static Duration? _restanteDe(Map<Object?, Object?> e) {
+    final seg = (e['restanteSeg'] as num?)?.toInt() ?? -1;
+    return seg > 0 ? Duration(seconds: seg) : null;
   }
 
   static Future<void> pausar() async {
