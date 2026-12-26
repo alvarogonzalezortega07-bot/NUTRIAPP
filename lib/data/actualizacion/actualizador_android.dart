@@ -23,6 +23,8 @@ class FuenteActualizacionesWeb implements FuenteActualizaciones {
         'User-Agent': 'NUTRIAPP'
       }).timeout(const Duration(seconds: 20));
       if (r.statusCode != 200) return null;
+      // QA-12: manifiesto con cota (hoy <1 KiB); más es sospechoso.
+      if (r.bodyBytes.length > 64 * 1024) return null;
       final j = jsonDecode(utf8.decode(r.bodyBytes));
       return j is Map
           ? VersionDisponible.deJson(j.cast<String, Object?>())

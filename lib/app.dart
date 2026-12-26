@@ -204,7 +204,9 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     final s = d.sistema;
     if (s == null ||
         !mounted ||
-        const bool.fromEnvironment('NUTRIAPP_SIN_PREPARACION')) return;
+        const bool.fromEnvironment('NUTRIAPP_SIN_PREPARACION')) {
+      return;
+    }
     final ahora = DateTime.now().millisecondsSinceEpoch;
     if (ahora - d.ajustes.preparacionMostrada < 20 * 3600 * 1000) return;
     if (!await PantallaPreparacion.faltaAlgo(s) || !mounted) return;
@@ -244,8 +246,9 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   Future<void> _mantenimientoSinLimite() async {
     final d = widget.dependencias;
     try {
-      if (d.ajustes.general.value.copiaDiaria)
+      if (d.ajustes.general.value.copiaDiaria) {
         await d.instantaneas.diariaSiToca();
+      }
     } on Object {
       // El estado (error y reintento) queda visible en Ajustes → Copia.
     }

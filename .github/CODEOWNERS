@@ -1,0 +1,5 @@
+# QA-05: protección de rutas sensibles. Con «Require review from Code
+# Owners» activado en el ruleset de main, tocar CI o Android exige revisión
+# del propietario. Ver docs/GOBIERNO_Y_CI.md.
+.github/ @alvarogonzalezortega07-bot
+android/ @alvarogonzalezortega07-bot

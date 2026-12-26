@@ -77,8 +77,9 @@ EvaluacionImc evaluarImc({
       (pesoKg != null && pesoKg.isFinite && pesoKg > 0) ? pesoKg : null;
   final altura =
       (alturaCm != null && alturaCm.isFinite && alturaCm > 0) ? alturaCm : null;
-  if (peso == null && altura == null)
+  if (peso == null && altura == null) {
     return const EvaluacionImc.falta('Completa peso y altura');
+  }
   if (peso == null) return const EvaluacionImc.falta('Completa el peso');
   if (altura == null) return const EvaluacionImc.falta('Completa la altura');
   if (altura >= 0.9 && altura <= 2.5) {

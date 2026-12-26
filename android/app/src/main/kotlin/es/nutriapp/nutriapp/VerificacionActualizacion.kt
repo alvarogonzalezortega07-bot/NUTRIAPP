@@ -1,0 +1,128 @@
+package es.nutriapp.nutriapp
+
+import java.net.URI
+
+/**
+ * Reglas puras del actualizador (QA-10…QA-13), sin Android, para poder
+ * probarlas con tests JVM en `android/app/src/test`.
+ *
+ * QA-10: el manifiesto solo se acepta desde hosts fijados (GitHub y su CDN
+ * de releases) y cada redirección se revalida; la APK debe declarar la
+ * huella del certificado firmante (`firma_sha256`) salvo en el servidor
+ * local de pruebas E2E, donde manda la comparación con el certificado ya
+ * instalado. QA-12: cotas de tamaño. QA-13: backoff por build.
+ */
+object VerificacionActualizacion {
+
+    /** Hosts desde los que se aceptan manifiesto y APK en producción. */
+    val HOSTS_PERMITIDOS = setOf(
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+    )
+
+    /** Cota del manifiesto version.json (QA-12): hoy ocupa <1 KiB. */
+    const val MAX_MANIFIESTO_BYTES = 64 * 1024
+
+    /** Cota absoluta de la APK (QA-12): hoy ~136 MB; margen amplio. */
+    const val MAX_APK_BYTES = 600L * 1024 * 1024
+
+    /** Máximo de redirecciones seguidas, revalidando el host en cada salto. */
+    const val MAX_REDIRECCIONES = 5
+
+    /** Intentos de instalación por build antes de parar el bucle (QA-13). */
+    const val MAX_INTENTOS_INSTALACION = 5
+
+    private val HEX64 = Regex("^[0-9a-f]{64}$")
+
+    fun esHex64(s: String?): Boolean = s != null && HEX64.matches(s.lowercase())
+
+    /** Servidor local de pruebas E2E (emulador/dispositivo), nunca producción. */
+    fun esLoopback(url: String): Boolean {
+        val host = try {
+            URI(url).host
+        } catch (e: Exception) {
+            null
+        } ?: return false
+        return host == "127.0.0.1" || host == "localhost" || host == "10.0.2.2"
+    }
+
+    /**
+     * URL aceptable para manifiesto/APK: https con host fijado, o http solo
+     * hacia loopback (E2E). Cualquier otro host se rechaza aunque el
+     * manifiesto lo declare (QA-10).
+     */
+    fun urlPermitida(url: String): Boolean {
+        val uri = try {
+            URI(url)
+        } catch (e: Exception) {
+            return false
+        }
+        val host = uri.host ?: return false
+        if (uri.userInfo != null) return false
+        return when (uri.scheme) {
+            "https" -> host in HOSTS_PERMITIDOS
+            "http" -> esLoopback(url)
+            else -> false
+        }
+    }
+
+    /** Datos del manifiesto ya validados. */
+    data class Manifiesto(
+        val build: Int,
+        val apk: String,
+        val tamano: Long,
+        val sha256: String,
+        val firmaSha256: String?,
+    )
+
+    /**
+     * Valida los campos del manifiesto (QA-10/QA-12). Devuelve null si algo
+     * no cuadra: build positivo, tamaño dentro de cota, huellas hex de 64 y
+     * URL de APK permitida. Fuera de loopback, `firma_sha256` es obligatoria.
+     */
+    fun validarManifiesto(
+        build: Int,
+        apk: String?,
+        tamano: Long,
+        sha256: String?,
+        firmaSha256: String?,
+        manifiestoLoopback: Boolean,
+    ): Manifiesto? {
+        if (build <= 0) return null
+        if (apk == null || !urlPermitida(apk)) return null
+        if (tamano <= 0 || tamano > MAX_APK_BYTES) return null
+        if (!esHex64(sha256)) return null
+        if (firmaSha256 != null && !esHex64(firmaSha256)) return null
+        if (!manifiestoLoopback && firmaSha256 == null) return null
+        return Manifiesto(build, apk, tamano, sha256!!.lowercase(), firmaSha256?.lowercase())
+    }
+
+    /**
+     * Valida la cabecera Content-Range de una respuesta 206 (QA-12): el
+     * inicio debe ser exactamente lo ya descargado y el total, si viene,
+     * debe ser el tamaño del manifiesto. Formato: `bytes inicio-fin/total`.
+     */
+    fun contentRangeValido(cabecera: String?, desde: Long, tamanoTotal: Long): Boolean {
+        if (cabecera == null) return false
+        val m = Regex("^bytes (\\d+)-(\\d+)/(\\d+|\\*)$").matchEntire(cabecera.trim()) ?: return false
+        val inicio = m.groupValues[1].toLongOrNull() ?: return false
+        val fin = m.groupValues[2].toLongOrNull() ?: return false
+        if (inicio != desde || fin < inicio || fin >= tamanoTotal) return false
+        val total = m.groupValues[3]
+        return total == "*" || total.toLongOrNull() == tamanoTotal
+    }
+
+    /**
+     * Backoff exponencial por build (QA-13): 5 min, 10, 20, 40… con tope
+     * de 6 h. [fallos] es el número de fallos seguidos de ese build.
+     */
+    fun esperaBackoffMs(fallos: Int): Long {
+        if (fallos <= 0) return 0
+        val base = 5 * 60 * 1000L
+        val tope = 6 * 60 * 60 * 1000L
+        var espera = base
+        repeat(fallos - 1) { espera = minOf(espera * 2, tope) }
+        return minOf(espera, tope)
+    }
+}

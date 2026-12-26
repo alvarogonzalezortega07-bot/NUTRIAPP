@@ -309,8 +309,9 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
     _red();
     descargas++;
     final a = archivos[id];
-    if (a == null)
+    if (a == null) {
       throw const ErrorDrive('El archivo de Drive no existe.', codigo: 404);
+    }
     return Uint8List.fromList(a.bytes);
   }
 

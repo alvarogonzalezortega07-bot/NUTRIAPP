@@ -112,7 +112,9 @@ class ServicioEvolucion {
         : lista.reduce((a, b) => a.fecha.isAfter(b.fecha) ? a : b);
     if (ultima != null &&
         ultima.pesoKg == pesoKg &&
-        (ultima.alturaCm ?? alturaCm) == alturaCm) return;
+        (ultima.alturaCm ?? alturaCm) == alturaCm) {
+      return;
+    }
     final nueva = Medicion(
       fecha: fecha,
       pesoKg: pesoKg,

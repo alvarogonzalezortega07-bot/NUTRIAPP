@@ -211,8 +211,9 @@ class _HojaAvisosState extends State<_HojaAvisos> {
             FutureBuilder<PlanMensual?>(
               future: planDelMes,
               builder: (context, s) {
-                if (s.connectionState != ConnectionState.done)
+                if (s.connectionState != ConnectionState.done) {
                   return const SizedBox.shrink();
+                }
                 final p = s.data;
                 return _Aviso(
                   icono: Icons.restaurant_menu_rounded,

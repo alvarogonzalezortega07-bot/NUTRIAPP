@@ -437,9 +437,10 @@ class _PanelSaludState extends State<PanelSalud> {
         );
       }
     } on Object catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() => _resultado =
             mensajeErrorUsuario(e, 'No se pudo leer Health Connect'));
+      }
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }

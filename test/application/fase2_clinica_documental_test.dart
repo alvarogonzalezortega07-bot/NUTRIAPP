@@ -1,6 +1,8 @@
 /// Guardas de regresión Fase 2: IA-28, IA-29, IA-30, IA-32, IA-33,
 /// IA-34, IA-35, IA-37, IA-40, IA-41 e IA-43. Corpus sintético, sin
 /// datos sanitarios reales.
+library;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
