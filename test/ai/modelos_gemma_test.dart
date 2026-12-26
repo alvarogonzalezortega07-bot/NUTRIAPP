@@ -24,7 +24,8 @@ void main() {
     const otro = EspecModelo(
       nombre: 'Gemma 4 E4B',
       repositorio: 'litert-community/gemma-4-E4B-it-litert-lm',
-      revision: 'abc',
+      // IA-06: revisión realista (≥7); una incompleta se descarta.
+      revision: 'abc1234def5678',
       archivo: 'gemma-4-E4B-it.litertlm',
       sha256:
           'ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff',
