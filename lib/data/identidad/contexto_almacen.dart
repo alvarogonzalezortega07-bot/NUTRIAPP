@@ -32,6 +32,17 @@ class ContextoAlmacen {
 
   /// Nombre de la clave en el Keystore. El modo local conserva el nombre
   /// histórico para no invalidar instalaciones existentes.
+  /// SEG-20: propietario para registros/instantáneas sin exponer el uid
+  /// en claro: local o una huella corta de la cuenta Google.
+  String get propietarioRegistro {
+    if (!sesion.esGoogle) return 'perfil_local';
+    var h = 0x811c9dc5;
+    for (final c in (sesion.uid ?? '').codeUnits) {
+      h = ((h ^ c) * 0x01000193) & 0xffffffff;
+    }
+    return 'google_${h.toRadixString(16).padLeft(8, '0')}';
+  }
+
   String get nombreClave {
     if (sesion.esGoogle) {
       return 'nutriapp_clave_datos_google_${sesion.uid}';

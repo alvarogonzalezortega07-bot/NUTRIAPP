@@ -34,6 +34,9 @@ import 'presentation/widgets/barra_superior.dart';
 import 'presentation/widgets/estilo.dart';
 import 'presentation/widgets/fondo_ecosistema.dart';
 import 'presentation/pantallas/avisos.dart';
+import 'data/plataforma/privacidad_visual.dart';
+
+bool? _privacidadAplicada;
 
 class NutriApp extends StatelessWidget {
   const NutriApp({super.key, required this.dependencias, this.reloj});
@@ -64,6 +67,11 @@ class NutriApp extends StatelessWidget {
           builder: (context, visual, _) {
             // Apariencia elegida en Ajustes: modo, brillo, animaciones y contraste.
             estiloActual = visual;
+            // SEG-14: FLAG_SECURE según la opción guardada (solo al cambiar).
+            if (_privacidadAplicada != visual.privacidadVisual) {
+              _privacidadAplicada = visual.privacidadVisual;
+              unawaited(PrivacidadVisual.aplicar(visual.privacidadVisual));
+            }
             return MediaQuery(
               data: MediaQuery.of(context).copyWith(
                 // UX-02: escala del sistema combinada con el ajuste
@@ -95,6 +103,12 @@ class NutriApp extends StatelessWidget {
         omitir: omitirAccesoLocalEnE2e(),
         app: Arranque(
           gestor: dependencias.gestorClave,
+          esGoogle: dependencias.cuenta?.sesion.esGoogle ?? false,
+          alCerrarSesion: dependencias.cuenta == null
+              ? null
+              : () async {
+                  await dependencias.cuenta!.continuarSinCuenta();
+                },
           app: Armazon(
             reloj: reloj ?? DateTime.now,
             dependencias: dependencias,
@@ -458,12 +472,14 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
           servicio: widget.dependencias.dietas,
           informes: widget.dependencias.informes,
           visible: _activa == Carpeta.misDietas,
+          alIrDieta: () => _abrir(Carpeta.dietaActual),
         );
       case Carpeta.suplementacion:
         return PantallaSuplementacion(
           servicio: ServicioSuplementacion(widget.dependencias.dietas),
           reloj: widget.reloj,
           visible: _activa == Carpeta.suplementacion,
+          alIrDieta: () => _abrir(Carpeta.dietaActual),
         );
       case Carpeta.evolucion:
         return PantallaEvolucion(
@@ -476,6 +492,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
           servicio: widget.dependencias.compra,
           reloj: widget.reloj,
           visible: _activa == Carpeta.compra,
+          alIrDieta: () => _abrir(Carpeta.dietaActual),
         );
     }
   }
@@ -521,9 +538,13 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
                     if (_activa != Carpeta.inicio &&
                         widget.dependencias.red != null)
                       AvisoSinConexion(red: widget.dependencias.red!),
-                    if (_activa != Carpeta.inicio &&
-                        widget.dependencias.agente != null)
-                      BannerAgenteIa(agente: widget.dependencias.agente!),
+                    // UX-07: la descarga de la IA también se ve en la
+                    // portada (el banner solo aparece si hay actividad).
+                    if (widget.dependencias.agente != null)
+                      BannerAgenteIa(
+                        agente: widget.dependencias.agente!,
+                        soloActividad: _activa == Carpeta.inicio,
+                      ),
                     Expanded(
                       // ARQ-35: IndexedStack perezoso: cada carpeta se
                       // monta al visitarla y conserva su estado; las

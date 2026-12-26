@@ -1,5 +1,13 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Fase 6 bloque C · SEG y UX restantes — 26 de diciembre de 2026
+
+- Rama: `cachorro/fase6c-seg-ux`. Base: `main` `d5f2ba6b2397446de53c7051031e44d6035a7a86` (Fase 6B, PR #50; producción **0.1.363** intacta, sin publicar APK).
+- Alcance: 19 IDs — SEG-09, 13, 14, 17, 18, 19, 20 y UX-06, 07, 08, 12, 13, 14, 15, 16, 17, 18, 20, 21 — con guardas en `test/presentation/fase6c_seg_ux_test.dart` (25 tests). Acumulado auditoría: **125/146** si CI verde y fusión.
+- Decisiones: Drive determinista + precondición `version`/412 + aviso dispositivo nuevo; `sesion.json` sin correo/nombre (legado se lee); notificaciones privadas sin kcal; compartir cancelado no cuenta; FLAG_SECURE opcional (defecto off); AAD v2 documentos/binarios con lectura v1; clave memoria caduca 15 min; contraseñas nuevas 12+ (existentes siguen); receptores validados; propietario real con huella; compra en barra; rótulo buscar alimentos sin rediseñar portada; compra optimista; evolución editable con fecha y color por objetivo; ajustes en orden e idioma fijo; panel actualización completo; buscador debounce/coma/kcal-100g; tokens + `docs/GUIA_TEXTOS.md` + `docs/SEGURIDAD.md`; interior ancho máximo 1100; slider/sondeo/caché acotados; sustitución confirmada.
+- Pendiente exacto: resto auditoría 21 IDs (QA restantes + IA-36/39 + bloque IA-52/QA-18/UX-22 físico), re-auditoría final, batería final y respaldo `respaldo-vNNN`; validación física en Xiaomi 18 Pro / Pad 6S Pro (FLAG_SECURE, TalkBack, barra con 7 accesos); `esquema_datos` del workflow sigue pendiente (403 workflows).
+- Verificación: formato, analyze sin errores/warnings y batería local; CI autoritativa del PR (`calidad` + `validar`), sin `[apk]`/`[e2e]`.
+
 ## Fase 6 bloque B · IA restante — 25 de diciembre de 2026
 
 - Rama: `cachorro/fase6b-ia`. Base: `main` `bea79dc8f27d7d2e98fd5bb4fd95bf8c9692f937` (Fase 6A, PR #49; producción **0.1.363** intacta, sin publicar APK).

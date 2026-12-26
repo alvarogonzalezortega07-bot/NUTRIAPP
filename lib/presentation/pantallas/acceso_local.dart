@@ -34,14 +34,29 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
   final _confirmacion = TextEditingController();
   String? _error;
   bool _ocupado = false;
+  bool _verContrasena = false;
 
   @override
   void dispose() {
+    // SEG-14: los secretos no quedan en los controladores.
+    _contrasena.clear();
+    _confirmacion.clear();
     _usuario.dispose();
     _contrasena.dispose();
     _confirmacion.dispose();
     super.dispose();
   }
+
+  Widget _ojo(Key clave) => IconButton(
+        key: clave,
+        tooltip: _verContrasena ? 'Ocultar contraseña' : 'Mostrar contraseña',
+        icon: Icon(
+          _verContrasena
+              ? Icons.visibility_off_rounded
+              : Icons.visibility_rounded,
+        ),
+        onPressed: () => setState(() => _verContrasena = !_verContrasena),
+      );
 
   Future<void> _enviar() async {
     setState(() {
@@ -195,6 +210,19 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
                           'La contraseña abre la clave de cifrado de tus datos locales.',
                   style: const TextStyle(fontSize: 13.5, height: 1.35),
                 ),
+                const SizedBox(height: 10),
+                // UX-08: antes de crear/entrar se explica el recorrido y
+                // la descarga opcional de la IA, sin sorpresas.
+                const Text(
+                  'Pasos: 1) tu acceso, 2) tu perfil nutricional, '
+                  '3) tu primera dieta. La IA local (Gemma, unos 3,66 GB) '
+                  'se descarga una sola vez y puedes pausarla; con datos '
+                  'móviles la app te avisa antes. En modo local todo queda '
+                  'cifrado en este dispositivo; con Google, tus datos van '
+                  'en una carpeta separada y la copia en Drive es opcional.',
+                  key: Key('explicacion_acceso'),
+                  style: TextStyle(fontSize: 12.5, height: 1.35),
+                ),
                 if (widget.avisoGoogle != null) ...[
                   const SizedBox(height: 12),
                   Text(
@@ -218,12 +246,20 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
                 TextField(
                   key: const Key('campo_contrasena_local'),
                   controller: _contrasena,
-                  autofillHints: const [AutofillHints.password],
-                  obscureText: true,
+                  autofillHints: [
+                    widget.crear
+                        ? AutofillHints.newPassword
+                        : AutofillHints.password,
+                  ],
+                  obscureText: !_verContrasena,
                   textInputAction: widget.crear
                       ? TextInputAction.next
                       : TextInputAction.done,
-                  decoration: const InputDecoration(labelText: 'Contraseña'),
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: 'Contraseña',
+                    suffixIcon: _ojo(const Key('ojo_contrasena_local')),
+                  ),
                 ),
                 if (widget.crear) ...[
                   const SizedBox(height: 10),
@@ -231,10 +267,25 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
                     key: const Key('campo_confirmacion_local'),
                     controller: _confirmacion,
                     autofillHints: const [AutofillHints.newPassword],
-                    obscureText: true,
-                    decoration: const InputDecoration(
+                    obscureText: !_verContrasena,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
                       labelText: 'Repite la contraseña',
+                      suffixIcon: _ojo(const Key('ojo_confirmacion_local')),
                     ),
+                  ),
+                ],
+                if (widget.crear) ...[
+                  const SizedBox(height: 10),
+                  // UX-08: requisitos visibles antes de pulsar, en vivo.
+                  Text(
+                    [
+                      '${_usuario.text.trim().isEmpty ? '○' : '✓'} Usuario escrito',
+                      '${_contrasena.text.length >= 12 ? '✓' : '○'} Contraseña de al menos 12 caracteres',
+                      '${_confirmacion.text.isNotEmpty && _contrasena.text == _confirmacion.text ? '✓' : '○'} Las dos contraseñas coinciden',
+                    ].join('\n'),
+                    key: const Key('requisitos_acceso'),
+                    style: const TextStyle(fontSize: 12.5, height: 1.4),
                   ),
                 ],
                 if (_error != null) ...[
@@ -314,6 +365,10 @@ class _PuertaAccesoState extends State<PuertaAcceso>
   bool _crear = false;
   String? _avisoGoogle;
   String? _error;
+
+  /// SEG-19: si resolver la sesión Google falla, el usuario puede
+  /// entrar en modo local sin quedar bloqueado en el arranque.
+  bool _forzarLocal = false;
   DateTime? _enSegundoPlano;
 
   static const rebloqueo = Duration(minutes: 5);
@@ -378,7 +433,7 @@ class _PuertaAccesoState extends State<PuertaAcceso>
       return;
     }
     final cuenta = widget.cuenta;
-    if (cuenta != null) {
+    if (cuenta != null && !_forzarLocal) {
       final sesion = await cuenta.iniciar();
       if (sesion.esGoogle) {
         if (mounted) {
@@ -437,6 +492,19 @@ class _PuertaAccesoState extends State<PuertaAcceso>
                     _resolver();
                   },
                   child: const Text('Reintentar'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  key: const Key('entrar_local_puerta'),
+                  onPressed: () {
+                    setState(() {
+                      _forzarLocal = true;
+                      _error = null;
+                      _cargando = true;
+                    });
+                    _resolver();
+                  },
+                  child: const Text('Entrar en modo local'),
                 ),
               ],
             ),

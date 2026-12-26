@@ -11,14 +11,16 @@ class CanalCopiasSistema implements CanalCopias {
   const CanalCopiasSistema();
 
   @override
-  Future<void> exportar(Uint8List bytes, String nombreArchivo) async {
-    await SharePlus.instance.share(
+  Future<bool> exportar(Uint8List bytes, String nombreArchivo) async {
+    final r = await SharePlus.instance.share(
       ShareParams(
         files: [XFile.fromData(bytes, mimeType: 'application/octet-stream')],
         fileNameOverrides: [nombreArchivo],
         subject: 'Copia de seguridad de NUTRIAPP',
       ),
     );
+    // SEG-13: solo cuenta como guardada si la hoja terminó en éxito.
+    return r.status == ShareResultStatus.success;
   }
 
   @override

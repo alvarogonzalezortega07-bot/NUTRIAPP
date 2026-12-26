@@ -74,7 +74,8 @@ void main() {
         plan,
       );
       expect(l.length, plan.comidas.length);
-      expect(l.first.texto, contains('kcal'));
+      // SEG-13: sin kcal en la notificación (pantalla bloqueada).
+      expect(l.first.texto, isNot(contains('kcal')));
     });
 
     test(

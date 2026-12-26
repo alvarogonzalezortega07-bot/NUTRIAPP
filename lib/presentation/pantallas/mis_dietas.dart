@@ -17,6 +17,7 @@ class PantallaMisDietas extends StatefulWidget {
     required this.servicio,
     required this.informes,
     this.visible = true,
+    this.alIrDieta,
   });
 
   final ServicioDietas servicio;
@@ -24,6 +25,9 @@ class PantallaMisDietas extends StatefulWidget {
 
   /// ARQ-35: con estado conservado, al volver a verse recarga datos.
   final bool visible;
+
+  /// UX-12: CTA del archivo vacío.
+  final VoidCallback? alIrDieta;
 
   @override
   State<PantallaMisDietas> createState() => _PantallaMisDietasState();
@@ -63,19 +67,33 @@ class _PantallaMisDietasState extends State<PantallaMisDietas> {
         if (planes.isEmpty) {
           return ListView(
             padding: const EdgeInsets.all(16),
-            children: const [
-              Aparicion(
+            children: [
+              const Aparicion(
                 orden: 0,
                 child: CabeceraCarpeta(carpeta: Carpeta.misDietas),
               ),
-              Padding(
-                padding: EdgeInsets.all(32),
+              const Padding(
+                padding: EdgeInsets.fromLTRB(32, 32, 32, 8),
                 child: Text(
-                  'Aún no hay dietas archivadas. Genera la primera desde DIETA ACTUAL.',
+                  'Aún no hay dietas archivadas. Genera la primera y '
+                  'quedará guardada aquí por meses.',
                   key: Key('archivo_vacio'),
                   textAlign: TextAlign.center,
                 ),
               ),
+              if (widget.alIrDieta != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 32),
+                  child: FilledButton.icon(
+                    key: const Key('cta_misdietas_dieta'),
+                    onPressed: widget.alIrDieta,
+                    icon: const Icon(Icons.restaurant_rounded),
+                    label: const Text('Generar mi primera dieta'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                  ),
+                ),
             ],
           );
         }

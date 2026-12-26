@@ -56,6 +56,53 @@ class HologramaIa extends StatelessWidget {
                   ),
                 ),
               ),
+              // UX-07: rótulo visible (antes solo lo sabía TalkBack). Es
+              // una píldora accesible sobre la plataforma, sin mover ni
+              // rediseñar la portada cerrada.
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: Center(
+                    child: Container(
+                      key: const Key('rotulo_buscar_alimentos'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xCC06213F),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: neonCian.withValues(alpha: 0.8),
+                        ),
+                      ),
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.search_rounded,
+                                size: 14, color: Colors.white),
+                            SizedBox(width: 4),
+                            Text(
+                              'BUSCAR ALIMENTOS',
+                              style: TextStyle(
+                                fontFamily: 'Montserrat',
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.6,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         );

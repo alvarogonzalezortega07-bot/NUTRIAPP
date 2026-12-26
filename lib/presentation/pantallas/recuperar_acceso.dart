@@ -7,10 +7,21 @@ import '../tema/carpetas.dart';
 /// Arranque: si hay datos cifrados y falta la clave del Keystore, pide la
 /// contraseña de copias. En modo local Auto Backup no restaura esos datos.
 class Arranque extends StatefulWidget {
-  const Arranque({super.key, required this.gestor, required this.app});
+  const Arranque({
+    super.key,
+    required this.gestor,
+    required this.app,
+    this.esGoogle = false,
+    this.alCerrarSesion,
+  });
 
   final GestorClave gestor;
   final Widget app;
+
+  /// SEG-19: si la sesión es Google, la recuperación se guía también
+  /// hacia Drive/cerrar sesión, no solo hacia la contraseña local.
+  final bool esGoogle;
+  final Future<void> Function()? alCerrarSesion;
 
   @override
   State<Arranque> createState() => _ArranqueState();
@@ -21,9 +32,11 @@ class _ArranqueState extends State<Arranque> {
   final _pw = TextEditingController();
   String? _error;
   bool _ocupado = false;
+  bool _ver = false;
 
   @override
   void dispose() {
+    _pw.clear(); // SEG-14
     _pw.dispose();
     super.dispose();
   }
@@ -164,10 +177,20 @@ class _ArranqueState extends State<Arranque> {
                   TextField(
                     key: const Key('contrasena_recuperar'),
                     controller: _pw,
-                    obscureText: true,
+                    obscureText: !_ver,
+                    autofillHints: const [AutofillHints.password],
                     decoration: InputDecoration(
                       labelText: 'Contraseña de la copia exportada',
                       errorText: _error,
+                      suffixIcon: IconButton(
+                        key: const Key('ojo_recuperar'),
+                        tooltip:
+                            _ver ? 'Ocultar contraseña' : 'Mostrar contraseña',
+                        icon: Icon(_ver
+                            ? Icons.visibility_off_rounded
+                            : Icons.visibility_rounded),
+                        onPressed: () => setState(() => _ver = !_ver),
+                      ),
                     ),
                     onSubmitted: (_) => _recuperar(),
                   ),
@@ -203,8 +226,33 @@ class _ArranqueState extends State<Arranque> {
                     child: const Text('Reintentar'),
                   ),
                 ],
+                if (widget.esGoogle) ...[
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Estás en tu cuenta Google: si tienes copia en Drive, '
+                    'puedes empezar y restaurarla desde Ajustes → Copia de '
+                    'seguridad. Cerrar sesión no borra la copia de Drive.',
+                    key: Key('guia_recuperacion_google'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12.5),
+                  ),
+                  if (widget.alCerrarSesion != null)
+                    TextButton(
+                      key: const Key('cerrar_sesion_recuperacion'),
+                      onPressed: _ocupado
+                          ? null
+                          : () async {
+                              await widget.alCerrarSesion!();
+                              if (mounted) {
+                                setState(
+                                    () => _estado = widget.gestor.estado());
+                              }
+                            },
+                      child: const Text('Cerrar sesión de Google'),
+                    ),
+                ],
                 const SizedBox(height: 12),
-                Text(
+                const Text(
                   'Si empiezas sin estos datos, se apartan durante 30 días '
                   'y luego se borran. También puedes borrarlos ahora '
                   'definitivamente.',

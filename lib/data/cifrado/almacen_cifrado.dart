@@ -84,7 +84,16 @@ class AlmacenCifrado
     required this.clave,
     required this.directorio,
     this.cifradorRespaldo,
+    this.propietario,
+    this.reloj = DateTime.now,
   });
+
+  /// SEG-20: propietario real del espacio activo para el registro de
+  /// cambios (antes siempre `perfil_local`, también en Google).
+  final String Function()? propietario;
+
+  /// Reloj inyectable para la caducidad de la clave en memoria (SEG-17).
+  final DateTime Function() reloj;
 
   final AlmacenClave clave;
   final Future<Directory> Function() directorio;
@@ -92,7 +101,11 @@ class AlmacenCifrado
   /// Cifra la clave de datos con la contraseña (Argon2id + AES-256-GCM).
   final CifradorCopias? cifradorRespaldo;
 
-  static const _version = 1;
+  /// SEG-17: v2 liga el cifrado a su contexto con AAD (nombre del
+  /// documento); v1 (sin AAD) se sigue leyendo y se reescribe como v2
+  /// en la siguiente escritura. Compatibilidad total con datos previos.
+  static const _version = 2;
+  static const _versionLegada = 1;
   static const versionesHistorial = 10;
   static const _ext = '.cifrado';
   static const _respaldo = 'llave_respaldo.json';
@@ -302,6 +315,7 @@ class AlmacenCifrado
   void invalidarSesion() {
     _generacion++;
     _claveEnMemoria = null;
+    _claveUsadaEn = null;
     _cache.clear();
     _migracionComprobada = false;
     requiereContrasenaParaClave = false;
@@ -312,18 +326,35 @@ class AlmacenCifrado
   List<int>? _claveEnMemoria;
   bool _migracionComprobada = false;
 
+  /// SEG-17: la clave en memoria caduca tras 15 min sin uso (y con ella
+  /// la caché de documentos descifrados). Con contraseña de acceso, al
+  /// caducar hay que volver a desbloquear; con Keystore se relee.
+  static const caducidadClaveMemoria = Duration(minutes: 15);
+  DateTime? _claveUsadaEn;
+
+  void _tocarClave() => _claveUsadaEn = reloj();
+
+  bool get _claveCaducada {
+    final t = _claveUsadaEn;
+    return _claveEnMemoria != null &&
+        t != null &&
+        reloj().difference(t) > caducidadClaveMemoria;
+  }
+
   @override
   bool requiereContrasenaParaClave = false;
 
   @override
   void fijarClaveEnMemoria(List<int> clave) {
     _claveEnMemoria = List.of(clave);
+    _tocarClave();
     _cache.clear();
   }
 
   @override
   void olvidarClave() {
     _claveEnMemoria = null;
+    _claveUsadaEn = null;
     _cache.clear();
   }
 
@@ -344,14 +375,17 @@ class AlmacenCifrado
 
   Future<void> _escribirClave(List<int> k) async {
     _claveEnMemoria = List.of(k);
+    _tocarClave();
     _cache.clear();
     if (!requiereContrasenaParaClave) await clave.escribir(k);
   }
 
   Future<SecretKey> _obtenerClave() async {
+    if (_claveCaducada) olvidarClave();
     final enMemoria = _claveEnMemoria;
     if (enMemoria != null) {
       await _migrarSiHaceFalta(enMemoria);
+      _tocarClave();
       return SecretKey(_claveEnMemoria!);
     }
     if (requiereContrasenaParaClave) {
@@ -361,6 +395,7 @@ class AlmacenCifrado
     }
     final k = await _obtenerClaveSinCache();
     _claveEnMemoria = await k.extractBytes();
+    _tocarClave();
     return k;
   }
 
@@ -440,6 +475,7 @@ class AlmacenCifrado
     }
     await _recifrarEspacio(raiz, antigua, nueva);
     _claveEnMemoria = List.of(nueva);
+    _tocarClave();
     _cache.clear();
     if (!requiereContrasenaParaClave) {
       await clave.escribir(nueva);
@@ -526,12 +562,13 @@ class AlmacenCifrado
         final texto = await e.readAsString();
         Map<String, Object?> datos;
         try {
-          datos = await _descifrarTexto(texto, nueva);
+          datos = await _descifrarTexto(texto, nueva, _contextoDocumento(e));
           continue; // ya rotado
         } on Object {
-          datos = await _descifrarTexto(texto, antigua);
+          datos = await _descifrarTexto(texto, antigua, _contextoDocumento(e));
         }
-        final contenido = await _cifrarTexto(jsonEncode(datos), nueva);
+        final contenido =
+            await _cifrarTexto(jsonEncode(datos), nueva, _contextoDocumento(e));
         final tmp = File('${e.path}.tmp');
         await tmp.writeAsString(contenido, flush: true);
         await tmp.rename(e.path);
@@ -540,12 +577,12 @@ class AlmacenCifrado
         if (todo.length < 28) continue;
         Uint8List claro;
         try {
-          claro = await _descifrarBinario(todo, nueva);
+          claro = await _descifrarBinario(todo, nueva, nombre);
           continue;
         } on Object {
-          claro = await _descifrarBinario(todo, antigua);
+          claro = await _descifrarBinario(todo, antigua, nombre);
         }
-        final cifrado = await _cifrarBinario(claro, nueva);
+        final cifrado = await _cifrarBinario(claro, nueva, nombre);
         final tmp = File('${e.path}.tmp');
         await tmp.writeAsBytes(cifrado, flush: true);
         await tmp.rename(e.path);
@@ -553,12 +590,22 @@ class AlmacenCifrado
     }
   }
 
-  static Future<Uint8List> _cifrarBinario(List<int> datos, List<int> k) async {
+  /// SEG-17: binarios v2 con cabecera `NA2` y AAD por nombre de archivo;
+  /// el formato legado (nonce+mac+datos, sin AAD) se sigue leyendo.
+  static const _magiaBinarioV2 = [0x4E, 0x41, 0x32]; // «NA2»
+
+  static Future<Uint8List> _cifrarBinario(
+    List<int> datos,
+    List<int> k, [
+    String contexto = '',
+  ]) async {
     final caja = await AesGcm.with256bits().encrypt(
       datos,
       secretKey: SecretKeyData(k),
+      aad: utf8.encode('NUTRIAPP-BIN-v2:$contexto'),
     );
     final b = BytesBuilder(copy: false)
+      ..add(_magiaBinarioV2)
       ..add(caja.nonce)
       ..add(caja.mac.bytes)
       ..add(caja.cipherText);
@@ -567,15 +614,22 @@ class AlmacenCifrado
 
   static Future<Uint8List> _descifrarBinario(
     List<int> todo,
-    List<int> k,
-  ) async {
+    List<int> k, [
+    String contexto = '',
+  ]) async {
+    final v2 = todo.length > 31 &&
+        todo[0] == _magiaBinarioV2[0] &&
+        todo[1] == _magiaBinarioV2[1] &&
+        todo[2] == _magiaBinarioV2[2];
+    final base = v2 ? 3 : 0;
     final claro = await AesGcm.with256bits().decrypt(
       SecretBox(
-        todo.sublist(28),
-        nonce: todo.sublist(0, 12),
-        mac: Mac(todo.sublist(12, 28)),
+        todo.sublist(base + 28),
+        nonce: todo.sublist(base, base + 12),
+        mac: Mac(todo.sublist(base + 12, base + 28)),
       ),
       secretKey: SecretKeyData(k),
+      aad: v2 ? utf8.encode('NUTRIAPP-BIN-v2:$contexto') : const <int>[],
     );
     return Uint8List.fromList(claro);
   }
@@ -616,8 +670,8 @@ class AlmacenCifrado
     // Documentos grandes: cifrado en otro isolate (interfaz fluida).
     final json = jsonEncode(datos);
     final contenido = json.length >= umbralAislado
-        ? await Isolate.run(() => _cifrarTexto(json, k))
-        : await _cifrarTexto(json, k);
+        ? await Isolate.run(() => _cifrarTexto(json, k, nombre))
+        : await _cifrarTexto(json, k, nombre);
     final archivo = await _archivo(nombre);
     final existia = await archivo.exists();
     final anterior = existia ? await _archivarVersion(nombre, archivo) : null;
@@ -657,7 +711,7 @@ class AlmacenCifrado
           'fecha': DateTime.now().toIso8601String(),
           'documento': nombre,
           'tipo': tipo,
-          'propietario': 'perfil_local',
+          'propietario': propietario?.call() ?? 'perfil_local',
           if (versionAnterior != null) 'version_anterior': versionAnterior,
         });
         final recorte = lista.length > maxRegistro
@@ -731,13 +785,15 @@ class AlmacenCifrado
   /// hacen en otro isolate para no congelar la interfaz.
   static const umbralAislado = 24 * 1024;
 
-  Future<Map<String, Object?>> _descifrarArchivo(File archivo) async {
+  Future<Map<String, Object?>> _descifrarArchivo(
+      File archivo, String nombre) async {
     try {
       // La clave primero: la migración SEG-01 recifra el archivo.
       final k = await (await _obtenerClave()).extractBytes();
       final texto = await archivo.readAsString();
-      if (texto.length < umbralAislado) return await _descifrarTexto(texto, k);
-      return await Isolate.run(() => _descifrarTexto(texto, k));
+      if (texto.length < umbralAislado)
+        return await _descifrarTexto(texto, k, nombre);
+      return await Isolate.run(() => _descifrarTexto(texto, k, nombre));
     } on SecretBoxAuthenticationError {
       throw const ErrorDescifrado(
         'El archivo está dañado o se cifró con otra clave.',
@@ -747,9 +803,26 @@ class AlmacenCifrado
     }
   }
 
+  /// Contexto AAD de un documento: su nombre lógico. En el historial
+  /// (`historial/<nombre>/<marca>.cifrado`) el nombre es la carpeta.
+  static String _contextoDocumento(File e) {
+    final partes = e.uri.pathSegments;
+    if (partes.length >= 3 && partes[partes.length - 3] == 'historial') {
+      return partes[partes.length - 2];
+    }
+    final base = partes.last;
+    return base.endsWith(_ext)
+        ? base.substring(0, base.length - _ext.length)
+        : base;
+  }
+
+  static List<int> _aadDocumento(String nombre) =>
+      utf8.encode('NUTRIAPP-DOC-v2:$nombre');
+
   static Future<Map<String, Object?>> _descifrarTexto(
     String texto,
     List<int> k,
+    String nombre,
   ) async {
     final envoltorio = jsonDecode(texto) as Map<String, Object?>;
     final caja = SecretBox(
@@ -757,17 +830,23 @@ class AlmacenCifrado
       nonce: base64Decode(envoltorio['nonce']! as String),
       mac: Mac(base64Decode(envoltorio['mac']! as String)),
     );
+    final v = (envoltorio['v'] as num?)?.toInt() ?? _versionLegada;
     final claro = await AesGcm.with256bits().decrypt(
       caja,
       secretKey: SecretKeyData(k),
+      // SEG-17: v2 exige el AAD del documento (un archivo renombrado o
+      // trasplantado a otro documento no descifra); v1 legado sin AAD.
+      aad: v >= 2 ? _aadDocumento(nombre) : const <int>[],
     );
     return jsonDecode(utf8.decode(claro)) as Map<String, Object?>;
   }
 
-  static Future<String> _cifrarTexto(String json, List<int> k) async {
+  static Future<String> _cifrarTexto(
+      String json, List<int> k, String nombre) async {
     final caja = await AesGcm.with256bits().encrypt(
       utf8.encode(json),
       secretKey: SecretKeyData(k),
+      aad: _aadDocumento(nombre),
     );
     return jsonEncode({
       'v': _version,
@@ -806,13 +885,13 @@ class AlmacenCifrado
       return _copia(c.datos)! as Map<String, Object?>;
     }
     try {
-      final datos = await _descifrarArchivo(archivo);
+      final datos = await _descifrarArchivo(archivo, nombre);
       _cache[nombre] = (fecha: st.modified, tamano: st.size, datos: datos);
       return _copia(datos)! as Map<String, Object?>;
     } on ErrorDescifrado {
       for (final v in await _versionesInterno(nombre)) {
         try {
-          final datos = await _descifrarArchivo(v);
+          final datos = await _descifrarArchivo(v, nombre);
           await v.copy(archivo.path); // repara el archivo principal
           return datos;
         } on ErrorDescifrado {
@@ -899,7 +978,9 @@ class AlmacenCifrado
   /// [f] de forma atómica. Formato: nonce (12 B) + mac (16 B) + cifrado.
   Future<void> _escribirBinarioInterno(File f, Uint8List datos) async {
     final clave = await (await _obtenerClave()).extractBytes();
-    final cifrado = await Isolate.run(() => _cifrarBinario(datos, clave));
+    final contexto = f.uri.pathSegments.last;
+    final cifrado =
+        await Isolate.run(() => _cifrarBinario(datos, clave, contexto));
     await f.parent.create(recursive: true);
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsBytes(cifrado, flush: true);
@@ -913,7 +994,8 @@ class AlmacenCifrado
     if (todo.length < 28)
       throw const ErrorDescifrado('El archivo está dañado.');
     try {
-      return await Isolate.run(() => _descifrarBinario(todo, clave));
+      final contexto = f.uri.pathSegments.last;
+      return await Isolate.run(() => _descifrarBinario(todo, clave, contexto));
     } on SecretBoxAuthenticationError {
       throw const ErrorDescifrado(
         'El archivo está dañado o se cifró con otra clave.',
@@ -1151,6 +1233,7 @@ class AlmacenCifrado
       final k = await _cifrador.descifrar(await f.readAsBytes(), contrasena);
       if (k.length != 32) return false;
       _claveEnMemoria = List.of(k);
+      _tocarClave();
       _cache.clear();
       // Si aún existe el respaldo en claro heredado, rota ahora (SEG-01).
       await _migrarSiHaceFalta(k);

@@ -34,8 +34,9 @@ class BarraInferior extends StatelessWidget {
             key: Key('barra_${c.name}'),
             carpeta: c,
             alto: alto,
-            activa: c == activa ||
-                (c == Carpeta.perfil && activa == Carpeta.evolucion),
+            // UX-06: cada apartado marca solo el suyo (evolución ya no
+            // marca perfil como activa).
+            activa: c == activa,
             alPulsar: () => alSeleccionar(c),
           ),
         );
@@ -52,7 +53,9 @@ class BarraInferior extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: EdgeInsets.fromLTRB(6, alto * 0.10, 6, 6),
+          // UX-06: ocho destinos; margen mínimo para que cada objetivo
+          // alcance 48 dp en pantallas de 390 dp.
+          padding: EdgeInsets.fromLTRB(2, alto * 0.10, 2, 6),
           child: SizedBox(
             height: alto,
             child: Stack(
@@ -65,7 +68,7 @@ class BarraInferior extends StatelessWidget {
                   children: [
                     for (final c in Carpeta.barraIzquierda) elemento(c),
                     Expanded(
-                      flex: 11,
+                      flex: 10,
                       child: _BotonInicio(
                         alto: alto,
                         activa: portada,

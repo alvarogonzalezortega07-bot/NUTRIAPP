@@ -150,7 +150,15 @@ enum Carpeta {
     informes,
     suplementacion,
   ];
-  static const List<Carpeta> barraDerecha = [dietaActual, misDietas, evolucion];
+
+  /// UX-06: los siete apartados están en la barra (compra faltaba y
+  /// nunca marcaba estado activo).
+  static const List<Carpeta> barraDerecha = [
+    dietaActual,
+    misDietas,
+    compra,
+    evolucion,
+  ];
 
   /// Fondo suave del interior de cada apartado, acorde con su tema.
   Color get fondoInterior =>

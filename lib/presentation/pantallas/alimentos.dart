@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import '../widgets/estado_async.dart';
 import '../widgets/errores_usuario.dart';
@@ -10,6 +12,7 @@ import '../tema/carpetas.dart';
 import '../../application/asistente/instrucciones.dart';
 import '../widgets/comentario_ia.dart';
 import '../widgets/tarjeta_valoracion.dart';
+import '../tema/tokens.dart';
 
 /// Buscador de la base nutricional completa (módulo 10) con análisis de
 /// cualquier alimento para la cantidad indicada.
@@ -39,6 +42,7 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
   Set<Alergeno> _alergenos = const {};
   String? _error;
   List<AlimentoCompleto> _resultados = const [];
+  Timer? _debounce;
 
   /// Alérgenos del perfil presentes en [a]; null si no se conocen
   /// (fuera de la base de 326) y el perfil tiene exclusiones.
@@ -59,6 +63,7 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
 
   @override
   void dispose() {
+    _debounce?.cancel();
     _consulta.dispose();
     super.dispose();
   }
@@ -85,10 +90,15 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
     }
   }
 
+  /// UX-16: debounce — no se busca síncrono en cada tecla.
   void _buscar(String q) {
-    final b = _buscador;
-    if (b == null) return;
-    setState(() => _resultados = b.buscar(q));
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 250), () {
+      final b = _buscador;
+      if (b == null || !mounted) return;
+      setState(() => _resultados = b.buscar(q));
+    });
+    setState(() {}); // ayuda/resultados según longitud al instante
   }
 
   @override
@@ -118,9 +128,22 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search_rounded),
+                labelText: 'Buscar alimento',
                 hintText: b == null
                     ? 'Cargando base nutricional…'
-                    : 'Buscar entre ${b.base.alimentos.length} alimentos',
+                    : 'Entre ${b.base.alimentos.length} alimentos, en español',
+                // UX-16: limpiar en un toque.
+                suffixIcon: _consulta.text.isEmpty
+                    ? null
+                    : IconButton(
+                        key: const Key('limpiar_busqueda_alimento'),
+                        tooltip: 'Limpiar búsqueda',
+                        icon: const Icon(Icons.clear_rounded),
+                        onPressed: () {
+                          _consulta.clear();
+                          _buscar('');
+                        },
+                      ),
               ),
               onChanged: _buscar,
             ),
@@ -146,7 +169,7 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
                           child: Padding(
                             padding: EdgeInsets.all(24),
                             child: Text(
-                              'Sin resultados en la base USDA. Prueba otro nombre o búscalo en inglés.',
+                              'Sin resultados. Prueba con otra palabra en español o con menos letras (por ejemplo, «pollo» o «arroz»).',
                               key: Key('sin_resultados'),
                               textAlign: TextAlign.center,
                             ),
@@ -193,7 +216,10 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
                                   key: Key('alergeno_${a.fdcId}'),
                                 ),
                                 trailing: Text(
-                                  kcal == null ? 's/d' : '${kcal.round()} kcal',
+                                  // UX-16: unidad completa.
+                                  kcal == null
+                                      ? 'sin dato'
+                                      : '${kcal.round()} kcal/100 g',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -227,9 +253,9 @@ class _Ayuda extends StatelessWidget {
       padding: EdgeInsets.all(24),
       child: Text(
         'Escribe al menos dos letras para analizar cualquier alimento: verás '
-        'si es recomendable para la salud y por qué. Puedes buscar en español '
-        '(pollo, arroz integral, judía verde) o en inglés. Los datos proceden de '
-        'USDA FoodData Central (SR Legacy, dominio público CC0).',
+        'si es recomendable para la salud y por qué, con valores por 100 g. '
+        'Busca en español (pollo, arroz integral, judía verde). Los datos '
+        'proceden de USDA FoodData Central (SR Legacy, dominio público CC0).',
         textAlign: TextAlign.center,
         style: TextStyle(color: ColoresApp.textoSecundario),
       ),
@@ -266,10 +292,13 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
   }
 
   String _formato(double v) {
-    if (v >= 100) return v.toStringAsFixed(0);
-    if (v >= 10) return v.toStringAsFixed(1);
-    return v.toStringAsFixed(2);
+    // UX-16/UX-17: coma decimal española.
+    if (v >= 100) return formatoDecimalEs(v, 0);
+    if (v >= 10) return formatoDecimalEs(v, 1);
+    return formatoDecimalEs(v, 2);
   }
+
+  double _ultimaCantidadValida = 100;
 
   @override
   Widget build(BuildContext context) {
@@ -277,7 +306,10 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
     final base = widget.base;
     final g = double.tryParse(_gramos.text.replaceAll(',', '.'));
     final gramosValidos = g != null && g > 0 && g <= 5000;
-    final cantidad = g ?? 100;
+    if (gramosValidos) _ultimaCantidadValida = g;
+    // UX-16: cantidad inválida avisa pero no oculta los nutrientes:
+    // se siguen viendo con la última cantidad válida.
+    final cantidad = gramosValidos ? g : _ultimaCantidadValida;
     final grupos = <String, List<DefinicionNutriente>>{};
     for (final clave in base.nutrientes) {
       final d = definicionesNutrientes[clave];
@@ -348,55 +380,64 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 12),
-          if (gramosValidos)
-            for (final e in grupos.entries)
-              Card(
-                color: Colors.white,
-                margin: const EdgeInsets.only(bottom: 10),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Text(
-                        e.key.toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          letterSpacing: 1.3,
-                          fontWeight: FontWeight.w800,
-                          color: ColoresApp.textoSecundario,
+          if (!gramosValidos)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                'Mostrando ${formatoDecimalEs(cantidad, 0)} g (última '
+                'cantidad válida).',
+                key: const Key('cantidad_no_valida_aviso'),
+                style: const TextStyle(fontSize: 12),
+              ),
+            ),
+          for (final e in grupos.entries)
+            Card(
+              color: Colors.white,
+              margin: const EdgeInsets.only(bottom: 10),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      e.key.toUpperCase(),
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        letterSpacing: 1.3,
+                        fontWeight: FontWeight.w800,
+                        color: ColoresApp.textoSecundario,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    for (final d in e.value)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 3),
+                        child: Row(
+                          children: [
+                            Expanded(child: Text(d.nombre)),
+                            Text(
+                              () {
+                                final v = base.valorPara(
+                                  a,
+                                  d.clave,
+                                  cantidad,
+                                );
+                                return v == null
+                                    ? 'sin dato'
+                                    : '${_formato(v)} ${d.unidad}';
+                              }(),
+                              key: Key('valor_${d.clave}'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 6),
-                      for (final d in e.value)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 3),
-                          child: Row(
-                            children: [
-                              Expanded(child: Text(d.nombre)),
-                              Text(
-                                () {
-                                  final v = base.valorPara(
-                                    a,
-                                    d.clave,
-                                    cantidad,
-                                  );
-                                  return v == null
-                                      ? 'sin dato'
-                                      : '${_formato(v)} ${d.unidad}';
-                                }(),
-                                key: Key('valor_${d.clave}'),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
+                  ],
                 ),
               ),
+            ),
           Text(
             'Fuente: ${base.fuente}. «Sin dato» significa que la fuente no lo '
             'aporta; no equivale a cero.',

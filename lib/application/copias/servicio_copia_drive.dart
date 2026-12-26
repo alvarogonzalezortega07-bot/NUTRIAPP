@@ -372,12 +372,20 @@ class ServicioCopiaDrive {
         }
         final ultima = estado.value.ultimaCorrecta ??
             _fecha((await almacen.leer(_docEstado))?['ultima']);
-        final yaAvisado =
-            (await almacen.leer(_docEstado))?['conflicto'] == true;
-        if (!yaAvisado &&
-            ultima != null &&
+        final estadoPrevio = await almacen.leer(_docEstado);
+        // SEG-09: el aviso solo vale para ESA copia remota; si llegó otra
+        // más nueva después de avisar, se avisa de nuevo (antes el flag
+        // caducaba mal y la siguiente sobrescritura era silenciosa).
+        final yaAvisado = estadoPrevio?['conflicto'] == true &&
             remota != null &&
-            remota.isAfter(ultima.add(const Duration(seconds: 2)))) {
+            _fecha(estadoPrevio?['remota']) == remota;
+        // SEG-09: dispositivo nuevo (sin copia local previa) con copia en
+        // Drive: no sobrescribir sin aviso. Y con previa, si la remota
+        // es posterior a la última nuestra, conflicto explícito.
+        final hayConflicto = remota != null &&
+            (ultima == null ||
+                remota.isAfter(ultima.add(const Duration(seconds: 2))));
+        if (!yaAvisado && hayConflicto) {
           await almacen.guardar(_docEstado, {
             ...?await almacen.leer(_docEstado),
             'conflicto': true,
@@ -414,6 +422,9 @@ class ServicioCopiaDrive {
         nombre: nombreCopia,
         bytes: cifrado,
         idExistente: existente?.id,
+        // SEG-09: si otro dispositivo escribió tras nuestra lectura de
+        // conflicto, la precondición rechaza (412) en vez de pisar.
+        versionEsperada: existente?.version,
       );
       await _guardarDekLocal(dek);
       await _desencolar();
@@ -432,6 +443,13 @@ class ServicioCopiaDrive {
       );
       return estado.value;
     } on ErrorDrive catch (e) {
+      if (e.codigo == 412) {
+        estado.value = estado.value.copiar(
+          fase: FaseCopiaDrive.conflicto,
+          mensaje: e.mensaje,
+        );
+        return estado.value;
+      }
       if (e.sinRed || (e.codigo != null && e.codigo! >= 500)) {
         await _encolar(e.mensaje);
         return estado.value;
@@ -441,10 +459,10 @@ class ServicioCopiaDrive {
         mensaje: e.mensaje,
       );
       return estado.value;
-    } on Object catch (e) {
+    } on Object {
       estado.value = estado.value.copiar(
         fase: FaseCopiaDrive.error,
-        mensaje: '$e',
+        mensaje: 'No se pudo hacer la copia en Drive. Inténtalo de nuevo.',
       );
       return estado.value;
     }

@@ -11,7 +11,7 @@ import 'package:nutriapp/domain/identidad/sesion_cuenta.dart';
 
 class _CanalNulo implements CanalCopias {
   @override
-  Future<void> exportar(Uint8List bytes, String nombreArchivo) async {}
+  Future<bool> exportar(Uint8List bytes, String nombreArchivo) async => true;
   @override
   Future<Uint8List?> importar() async => null;
 }
@@ -140,6 +140,7 @@ void main() {
       nombre: copia.value.nombre,
       bytes: roto,
       modificado: copia.value.modificado,
+      version: copia.value.version,
     );
 
     final otro = AlmacenDocumentosMemoria();
@@ -215,6 +216,10 @@ void main() {
       ),
     );
     final s = servicio();
+    // SEG-09: dispositivo sin copia local previa: primero avisa del
+    // conflicto con la copia remota; al repetir pide la frase (SEG-02).
+    final aviso = await s.hacerCopiaAhora();
+    expect(aviso.fase, FaseCopiaDrive.conflicto);
     final pausa = await s.hacerCopiaAhora();
     expect(pausa.requiereFrase, isTrue);
     expect(pausa.sobreLegado, isTrue);

@@ -180,9 +180,14 @@ class CanalCopiasFalso implements CanalCopias {
   final List<(String, Uint8List)> exportados = [];
   Uint8List? paraImportar;
 
+  /// SEG-13: simula cancelar la hoja de compartir.
+  bool completada = true;
+
   @override
-  Future<void> exportar(Uint8List bytes, String nombreArchivo) async =>
-      exportados.add((nombreArchivo, bytes));
+  Future<bool> exportar(Uint8List bytes, String nombreArchivo) async {
+    if (completada) exportados.add((nombreArchivo, bytes));
+    return completada;
+  }
 
   @override
   Future<Uint8List?> importar() async => paraImportar;

@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -18,7 +17,16 @@ import java.util.concurrent.Executors
  * de Android repite la comprobación cada 30 min aunque la app esté cerrada.
  */
 class MainActivity : FlutterActivity() {
-    private fun esE2EModelo(): Boolean = intent?.getBooleanExtra(EXTRA_E2E_MODELO, false) == true
+    // SEG-18: el extra E2E solo se honra en el arranque explícito de
+    // laboratorio (sin acción ni datos, como `adb am start -n ... --ez`).
+    // Un lanzamiento normal (MAIN/LAUNCHER) con el extra inyectado se
+    // ignora. Impacto residual acotado: solo omite actualización y
+    // reanudación del modelo en esa sesión; no abre datos ni acceso.
+    private fun esE2EModelo(): Boolean {
+        val i = intent ?: return false
+        return i.action == null && i.data == null &&
+            i.getBooleanExtra(EXTRA_E2E_MODELO, false)
+    }
 
     companion object {
         const val EXTRA_E2E_MODELO = "nutriapp.e2e.modelo"
@@ -76,6 +84,23 @@ class MainActivity : FlutterActivity() {
                     "estadoInferencia" -> {
                         val r = ResultadoCanal(result)
                         r.success(MutexInferenciaGemma.estado())
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        // SEG-14: privacidad visual opcional (FLAG_SECURE: sin capturas
+        // ni miniatura en recientes). Lo activa el usuario en Ajustes.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/privacidad")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "flagSecure" -> {
+                        val activar = call.argument<Boolean>("activar") ?: false
+                        if (activar) {
+                            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                        } else {
+                            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+                        }
+                        result.success(activar)
                     }
                     else -> result.notImplemented()
                 }
@@ -227,10 +252,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (esE2EModelo()) {
-            Log.i("NUTRIAPP_E2E", "Arranque de transporte aislado; se omite actualización/permisos")
-            return
-        }
+        if (esE2EModelo()) return // SEG-20: sin trazas en release
         Actualizador.enPrimerPlano = true
         Actualizador.programar(this)
         // La descarga de Gemma (si falta) arranca nada más abrir la app.

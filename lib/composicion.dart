@@ -254,6 +254,7 @@ Dependencias crearDependencias() {
       // DAT-01/DAT-02: local en cuentas/local/; Google en cuentas/google/<uid>/.
       directorio: contexto.directorioActivo,
       cifradorRespaldo: const CifradorCopiasArgon2(),
+      propietario: () => contexto.propietarioRegistro,
       // SEG-01: la clave nunca se guarda en claro junto a los datos.
     );
     documentos = almacen;
@@ -295,6 +296,7 @@ Dependencias crearDependencias() {
       datos: documentos,
       destino: instantaneas,
       ejecutor: <R>(trabajo) => Isolate.run(trabajo),
+      propietario: () => contexto.propietarioRegistro,
     );
     final copiasServicio = ServicioCopias(
       almacen: documentos,

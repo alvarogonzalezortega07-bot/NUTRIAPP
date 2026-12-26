@@ -104,7 +104,7 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
   void initState() {
     super.initState();
     _leer();
-    _t = Timer.periodic(const Duration(seconds: 2), (_) => _leer());
+    _programarSondeo();
   }
 
   @override
@@ -113,11 +113,38 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
     super.dispose();
   }
 
+  int _sondeosSinCambio = 0;
+  String? _huellaInfo;
+
+  /// UX-20: sondeo con backoff (2 s → 30 s) mientras nada cambia;
+  /// vuelve a 2 s en cuanto el estado se mueve.
+  void _programarSondeo() {
+    _t?.cancel();
+    final espera = switch (_sondeosSinCambio) {
+      0 || 1 => const Duration(seconds: 2),
+      2 || 3 => const Duration(seconds: 5),
+      4 || 5 => const Duration(seconds: 10),
+      _ => const Duration(seconds: 30),
+    };
+    _t = Timer(espera, () async {
+      await _leer();
+      if (mounted) _programarSondeo();
+    });
+  }
+
   Future<void> _leer() async {
     try {
       final i = await widget.clinico.ia.info();
+      final huella = '${i.estado}|${i.progreso}|${i.modelo}';
+      if (huella == _huellaInfo) {
+        _sondeosSinCambio++;
+      } else {
+        _huellaInfo = huella;
+        _sondeosSinCambio = 0;
+      }
       if (mounted) setState(() => _info = i);
     } on Object {
+      _sondeosSinCambio++;
       // Plataforma sin IA local.
     }
   }
@@ -408,6 +435,24 @@ class _Dato extends StatelessWidget {
       );
 }
 
+/// SEG-13: el diagnóstico copiable no lleva nombres de archivo
+/// clínicos, correos, rutas ni errores crudos. Se sustituyen por
+/// marcadores antes de mostrar/copiar.
+String sanitizarDiagnostico(String texto) {
+  var t = texto;
+  t = t.replaceAll(
+    RegExp(r'[\w.\- ]+\.(pdf|jpe?g|png|webp|docx?|xlsx?|csv|txt|nutriapp)',
+        caseSensitive: false),
+    '[archivo]',
+  );
+  t = t.replaceAll(
+    RegExp(r'[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}'),
+    '[correo]',
+  );
+  t = t.replaceAll(RegExp(r'(/[^\s:]+)+'), '[ruta]');
+  return t;
+}
+
 /// Informe técnico (sin datos sanitarios) para copiar y enviar.
 class PantallaDiagnostico extends StatefulWidget {
   const PantallaDiagnostico({super.key, this.clinico, this.actualizacion});
@@ -438,8 +483,8 @@ class _PantallaDiagnosticoState extends State<PantallaDiagnostico> {
         l.add(
           '— Actualizaciones —\n${await a.instalador.diagnostico() ?? 'sin datos'}',
         );
-      } on Object catch (e) {
-        l.add('— Actualizaciones — error: $e');
+      } on Object {
+        l.add('— Actualizaciones — error al leer el estado.');
       }
     }
     final c = widget.clinico;
@@ -450,19 +495,23 @@ class _PantallaDiagnosticoState extends State<PantallaDiagnostico> {
         final m = i.medicion;
         l.add(
           '— IA local —\nModelo: ${i.modelo} · estado: ${i.estado.name} (${i.rotulo})'
-          '${i.progreso == null ? '' : ' · ${i.progreso} %'}${i.detalle == null ? '' : '\nDetalle: ${i.detalle}'}'
+          '${i.progreso == null ? '' : ' · ${i.progreso} %'}'
           '${m == null ? '' : '\nCarga: ${m.cargaMs} ms · comprobación: ${m.pruebaMs} ms · ${m.motor}'}',
         );
         l.add(
           '— Informes —\nDocumentos: ${docs.length} · '
           'analizados: ${docs.where((d) => d.completo).length}',
         );
-        if (c.avisos.isNotEmpty) l.add('Avisos:\n${c.avisos.join('\n')}');
-      } on Object catch (e) {
-        l.add('— IA local — error: $e');
+        if (c.avisos.isNotEmpty) {
+          l.add('Avisos: ${c.avisos.length} (sin detalle clínico)');
+        }
+      } on Object {
+        l.add('— IA local — error al leer el estado.');
       }
     }
-    if (mounted) setState(() => _texto = l.join('\n\n'));
+    if (mounted) {
+      setState(() => _texto = sanitizarDiagnostico(l.join('\n\n')));
+    }
   }
 
   @override
@@ -509,7 +558,7 @@ class _PantallaDiagnosticoState extends State<PantallaDiagnostico> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Revísalo antes de enviarlo: es estado técnico, pero puede contener nombres de archivo o avisos.',
+                  'Sin datos sanitarios ni nombres de archivo. Revísalo antes de enviarlo.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12,

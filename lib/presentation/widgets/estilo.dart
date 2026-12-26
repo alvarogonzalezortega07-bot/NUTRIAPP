@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../application/ajustes/servicio_ajustes.dart';
 import '../tema/carpetas.dart';
+import '../tema/tokens.dart';
 import 'iconos_color.dart';
 
 export 'iconos_color.dart';
@@ -1190,7 +1191,7 @@ class DisposicionApartado extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, r) {
-        if (r.maxWidth < 760) {
+        if (r.maxWidth < Tokens.anchoTableta) {
           return Column(
             children: [
               MenuApartado(
@@ -1208,7 +1209,7 @@ class DisposicionApartado extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              width: r.maxWidth >= 1100 ? 270 : 240,
+              width: r.maxWidth >= Tokens.anchoAncho ? 240 : 210,
               child: SingleChildScrollView(
                 key: claveMenu,
                 padding: const EdgeInsets.fromLTRB(14, 12, 6, 16),
@@ -1368,16 +1369,30 @@ class MarcoApartado extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, r) {
-        final panel = PanelInterior(carpeta: carpeta, child: child);
+        final esTableta = r.maxWidth >= Tokens.anchoTableta &&
+            MediaQuery.sizeOf(context).height >= 520;
+        final anchoLateral =
+            esTableta ? (r.maxWidth >= Tokens.anchoAncho ? 240.0 : 210.0) : 0.0;
+        // UX-18: contenido con ancho máximo legible (sin estirarse a
+        // toda la tableta), alineado arriba con altura completa.
+        final anchoPanel =
+            (r.maxWidth - anchoLateral).clamp(0.0, Tokens.anchoMaximoContenido);
+        final panel = Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: anchoPanel,
+            height: r.maxHeight,
+            child: PanelInterior(carpeta: carpeta, child: child),
+          ),
+        );
         // Móvil, o móvil en horizontal (poco alto): solo el panel de contenido.
-        if (r.maxWidth < 760 || MediaQuery.sizeOf(context).height < 520)
-          return panel;
+        if (!esTableta) return panel;
         final c = carpeta;
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              width: r.maxWidth >= 1100 ? 270 : 240,
+              width: anchoLateral, // UX-18: menos decoración, más contenido
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(14, 12, 6, 16),
                 child: Column(
@@ -1398,7 +1413,8 @@ class MarcoApartado extends StatelessWidget {
                               horizontal: 10,
                               vertical: 8,
                             ),
-                            decoration: decoracionSeleccion(14),
+                            decoration: decoracionCristal(neonCian,
+                                radio: 14), // UX-18: rótulo, no botón
                             child: Row(
                               children: [
                                 Icon(c.icono, color: Colors.white, size: 22),

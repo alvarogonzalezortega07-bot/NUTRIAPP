@@ -158,7 +158,12 @@ class ServicioInstantaneas {
     required this.destino,
     this.reloj = DateTime.now,
     this.ejecutor,
+    this.propietario,
   });
+
+  /// SEG-20: propietario real del espacio (huella de cuenta en Google);
+  /// sin él, el histórico `perfil_local` de las pruebas/web.
+  final String Function()? propietario;
 
   final AlmacenDocumentos datos;
   final AlmacenInstantaneas destino;
@@ -250,7 +255,8 @@ class ServicioInstantaneas {
       }
       final creada = ahora.toIso8601String();
       final (comprimido, huella) = await _ejecutar(
-        () => _empaquetar(docs, creada),
+        () => _empaquetar(
+            docs, creada, propietario?.call() ?? Instantanea.propietarioLocal),
       );
       var id = _id(ahora);
       final existentes = {for (final i in await destino.indice()) i.id};
@@ -270,6 +276,7 @@ class ServicioInstantaneas {
         bytes: comprimido.length,
         motivo: motivo,
         verificada: verificada,
+        propietario: propietario?.call() ?? Instantanea.propietarioLocal,
       );
       await destino.guardarIndice([...await destino.indice(), inst]);
       await _retencion();
@@ -465,7 +472,8 @@ String _hexSha256(List<int> b) => const DartSha256()
 
 /// Serializa los documentos de forma canónica y calcula su huella. Solo
 /// datos puros: se puede ejecutar en otro isolate.
-(Uint8List, String) _empaquetar(Map<String, Object?> docs, String creada) {
+(Uint8List, String) _empaquetar(
+    Map<String, Object?> docs, String creada, String propietario) {
   final claro = Uint8List.fromList(
     utf8.encode(
       jsonEncode(
@@ -473,7 +481,7 @@ String _hexSha256(List<int> b) => const DartSha256()
           'app': 'NUTRIAPP',
           'formato': 1,
           'creada': creada,
-          'propietario': Instantanea.propietarioLocal,
+          'propietario': propietario,
           'documentos': docs,
         }),
       ),

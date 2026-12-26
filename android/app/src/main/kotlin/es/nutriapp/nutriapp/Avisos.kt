@@ -121,11 +121,20 @@ object Avisos {
             val abrir = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             val pi = PendingIntent.getActivity(ctx, 9000 + id, abrir, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            // SEG-13: en pantalla bloqueada solo se ve el aviso genérico;
+            // el texto completo exige desbloquear (VISIBILITY_PRIVATE).
+            val publica = android.app.Notification.Builder(ctx, CANAL)
+                .setSmallIcon(R.drawable.ic_aviso)
+                .setContentTitle("NUTRIAPP")
+                .setContentText("Tienes un recordatorio")
+                .build()
             val n = android.app.Notification.Builder(ctx, CANAL)
                 .setSmallIcon(R.drawable.ic_aviso)
                 .setContentTitle(a.getString("titulo"))
                 .setContentText(a.getString("texto"))
                 .setStyle(android.app.Notification.BigTextStyle().bigText(a.getString("texto")))
+                .setVisibility(android.app.Notification.VISIBILITY_PRIVATE)
+                .setPublicVersion(publica)
                 .setAutoCancel(true)
                 .setContentIntent(pi)
                 .build()
@@ -137,13 +146,21 @@ object Avisos {
 
 class ReceptorAviso : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        Avisos.disparar(context, intent.getIntExtra(Avisos.EXTRA_ID, -1))
+        // SEG-18: receptor no exportado; aun así se valida la acción y el id.
+        if (intent.action != null) return
+        val id = intent.getIntExtra(Avisos.EXTRA_ID, -1)
+        if (id < 0) return
+        Avisos.disparar(context, id)
     }
 }
 
 /** Reprograma los avisos tras reiniciar el móvil o actualizar la app. */
 class ReceptorArranqueAvisos : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // SEG-18: solo acciones del sistema declaradas en el manifiesto.
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED &&
+            intent.action != Intent.ACTION_MY_PACKAGE_REPLACED
+        ) return
         Avisos.reprogramarTodo(context)
     }
 }
