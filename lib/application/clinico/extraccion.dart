@@ -82,7 +82,9 @@ bool fechaDocumentoValida(DateTime f, {DateTime? subida}) {
     try {
       final v = jsonDecode(r.substring(i, f + 1));
       if (v is Map) return (v.cast<String, Object?>(), false);
-    } on Object {}
+    } on Object {
+      // QA-07: fallo tolerado a propósito (best-effort, ver contexto).
+    }
   }
   var candidato = r.substring(i);
   for (var intento = 0; intento < 8; intento++) {
@@ -90,7 +92,9 @@ bool fechaDocumentoValida(DateTime f, {DateTime? subida}) {
     try {
       final v = jsonDecode(cerrado);
       if (v is Map) return (v.cast<String, Object?>(), true);
-    } on Object {}
+    } on Object {
+      // QA-07: fallo tolerado a propósito (best-effort, ver contexto).
+    }
     final corte = candidato.lastIndexOf('},');
     final corte2 = candidato.lastIndexOf('",');
     final c = corte > corte2 ? corte : corte2;

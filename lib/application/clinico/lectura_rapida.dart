@@ -246,8 +246,9 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
         .toList();
     var valido = true;
     for (final w in palabras) {
-      if (_relleno.contains(w) || identificarAnalito(w) == a)
+      if (_relleno.contains(w) || identificarAnalito(w) == a) {
         continue; // «(HbA1c)»
+      }
       if (convertir(a, 1, w) != null && w != '') {
         unidad = w; // «Glucosa (mg/dL) 95»
         continue;
@@ -269,8 +270,11 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
       unidad = u.group(1)!.replaceAll(RegExp(r'[.]$'), '');
       tras = tras.substring(u.end);
     }
-    if (unidad == null && a.clave == 'hba1c' && tras.trimLeft().startsWith('%'))
+    if (unidad == null &&
+        a.clave == 'hba1c' &&
+        tras.trimLeft().startsWith('%')) {
       unidad = '%';
+    }
     if (unidad == null) {
       dudas = true; // sin unidad no se adivina
       continue;
@@ -299,8 +303,9 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
         }
       }
     }
-    if (resultados.any((h) => h.analito == a.clave))
+    if (resultados.any((h) => h.analito == a.clave)) {
       continue; // primera aparición
+    }
     resultados.add(
       Hallazgo(
         tipo: TipoHallazgo.resultado,

@@ -3,6 +3,35 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Fase 6D: QA/CI/deuda — 26 de diciembre de 2026
+
+Producción vigente: **0.1.363**. Esta fase no publica APK. Cierra 18
+hallazgos: QA-05…QA-17 y QA-19…QA-23 (QA-18 es validación física y QA-24
+se cerró como ARQ-27). Acumulado al fusionar sobre 6C (PR #51): **143/146**.
+
+### Corregido
+
+- **QA-10/11/12/13.** Actualizador autenticado: hosts fijados de GitHub,
+  redirecciones revalidadas, `firma_sha256` obligatoria, verificación de
+  paquete/versionCode/certificado antes de instalar, re-hash de la APK
+  cacheada, cotas de tamaño, Content-Range exacto, backoff por build y
+  tope de intentos. Reglas puras con tests JVM
+  (`VerificacionActualizacion.kt`) y espejo Dart.
+- **QA-05/06/07/08/09.** CODEOWNERS para `.github/**` y `android/**`,
+  Flutter 3.50.4 fijado (`.flutter-version`), wrapper Gradle 9.5.0 y
+  SDK/NDK versionados, Dependabot, analyze a 0 infos y formato limpio.
+  Los cambios de workflows (actions por SHA, runner fijado,
+  `pub get --enforce-lockfile`, puertas bloqueantes, artefactos en vez de
+  ramas de estado, `esquema_datos=perfil3_medicion3_plan3`) van en parche
+  para subida web: la GitHub App no tiene permiso de workflows.
+- **QA-14/15/16/17.** Primeros tests Kotlin, ratchet contra tests de
+  cadena de fuente, golden versionado y comparado, E2E con datos
+  sembrados, negativos de hash/tamaño/downgrade y servidor con Range.
+- **QA-19/20/21/22/23.** `archive` fijado y plan de dependencias,
+  versión única 0.1.363 en pubspec, R8+shrink en release, CLAUDE.md solo
+  reglas (historial aparte), `__pycache__` fuera del repo y firebase/
+  documentado como no desplegado.
+
 ## [Sin publicar] — Fase 6C: SEG y UX restantes — 26 de diciembre de 2026
 
 Producción vigente: **0.1.363**. Esta fase no publica APK.

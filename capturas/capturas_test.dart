@@ -32,7 +32,10 @@ Future<void> _fuentes() async {
   final montserrat = FontLoader('Montserrat');
   for (final n in ['Bold', 'ExtraBold', 'Black', 'BlackItalic']) {
     final f = File('assets/fonts/Montserrat-$n.ttf');
-    if (f.existsSync()) montserrat.addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
+    if (f.existsSync()) {
+      montserrat
+          .addFont(Future.value(ByteData.sublistView(f.readAsBytesSync())));
+    }
   }
   await montserrat.load();
   final iconos = File('${dir.path}/MaterialIcons-Regular.otf');
@@ -61,13 +64,21 @@ void main() {
         backgroundColor: const Color(0xFF061B3B),
         body: Column(children: [
           const SizedBox(height: 16),
-          Wrap(spacing: 18, runSpacing: 12, alignment: WrapAlignment.center, children: [
-            for (final c in Carpeta.values)
-              Column(mainAxisSize: MainAxisSize.min, children: [
-                IconoBarraColor(carpeta: c, tamano: 120, activo: c == Carpeta.dietaActual),
-                Text(c.etiquetaCorta, style: const TextStyle(color: Colors.white)),
+          Wrap(
+              spacing: 18,
+              runSpacing: 12,
+              alignment: WrapAlignment.center,
+              children: [
+                for (final c in Carpeta.values)
+                  Column(mainAxisSize: MainAxisSize.min, children: [
+                    IconoBarraColor(
+                        carpeta: c,
+                        tamano: 120,
+                        activo: c == Carpeta.dietaActual),
+                    Text(c.etiquetaCorta,
+                        style: const TextStyle(color: Colors.white)),
+                  ]),
               ]),
-          ]),
           const Spacer(),
           BarraInferior(activa: Carpeta.dietaActual, alSeleccionar: (_) {}),
         ]),
@@ -75,7 +86,8 @@ void main() {
     ));
     await t.runAsync(() async {
       for (final c in Carpeta.values) {
-        await precacheImage(AssetImage(IconoBarraColor.recurso3d(c)), t.element(find.byType(Scaffold)));
+        await precacheImage(AssetImage(IconoBarraColor.recurso3d(c)),
+            t.element(find.byType(Scaffold)));
       }
     });
     await t.pump();
@@ -102,7 +114,8 @@ void main() {
     // Espera a que se decodifiquen las ilustraciones antes de capturar.
     await t.runAsync(() async {
       for (final c in Carpeta.values) {
-        await precacheImage(AssetImage(c.imagen), t.element(find.byType(Scaffold)));
+        await precacheImage(
+            AssetImage(c.imagen), t.element(find.byType(Scaffold)));
       }
     });
     await _captura(t, '00_iconos');
@@ -159,7 +172,8 @@ void main() {
   ]) {
     testWidgets('portada $nombre', (t) async {
       await tamanoPrueba(t, tam);
-      t.view.padding = FakeViewPadding(top: 24, bottom: tam.height > tam.width ? 16 : 0);
+      t.view.padding =
+          FakeViewPadding(top: 24, bottom: tam.height > tam.width ? 16 : 0);
       addTearDown(t.view.resetPadding);
       final perfiles = RepositorioPerfilMemoria(perfilCompletoPrueba);
       final planes = RepositorioPlanesMemoria();
@@ -194,7 +208,11 @@ void main() {
       await t.tap(find.byKey(const Key('boton_ajustes')));
       await t.pumpAndSettle();
       await _captura(t, 'interior_${nombre}_ajustes');
-      for (final k in ['seccion_copias', 'integracion_health_connect', 'aviso_comidas']) {
+      for (final k in [
+        'seccion_copias',
+        'integracion_health_connect',
+        'aviso_comidas'
+      ]) {
         await t.ensureVisible(find.byKey(Key(k)));
         await t.pumpAndSettle();
         await _captura(t, 'interior_${nombre}_ajustes_$k');

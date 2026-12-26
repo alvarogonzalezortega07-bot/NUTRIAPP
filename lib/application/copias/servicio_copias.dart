@@ -55,10 +55,11 @@ class AlmacenDocumentosMemoria
     required Map<String, Map<String, Object?>> documentos,
     Map<String, Uint8List> adjuntos = const {},
   }) async {
-    if (adjuntos.isNotEmpty)
+    if (adjuntos.isNotEmpty) {
       throw StateError(
         'El almacén en memoria no admite adjuntos de restauración.',
       );
+    }
     final siguientes = Map<String, Map<String, Object?>>.from(this.documentos);
     for (final entrada in documentos.entries) {
       siguientes[entrada.key] =
@@ -226,8 +227,9 @@ class ServicioCopias {
       for (final n in await proveedor.nombresAdjuntosCopia()) {
         if (!esAdjuntoUsuario(n)) continue;
         final bytes = await proveedor.leerAdjuntoCopia(n);
-        if (bytes == null)
+        if (bytes == null) {
           throw StateError('No se pudo leer el adjunto "$n"; copia cancelada.');
+        }
         adjuntos[n] = base64Encode(bytes);
       }
     }

@@ -1,5 +1,7 @@
 /// Guardas de regresión Fase 6 bloque A (aplicación/datos):
 /// ARQ-20/25/28/31/33.
+library;
+
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';

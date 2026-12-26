@@ -10,6 +10,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -37,6 +38,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * (JobScheduler, también tras reiniciar el móvil). Android verifica la firma
  * antes de reemplazar la app y conserva todos sus datos.
  */
+private typealias Manifiesto = VerificacionActualizacion.Manifiesto
+
 object Actualizador {
     const val URL_MANIFIESTO =
         "https://github.com/alvarogonzalezortega07-bot/NUTRIAPP-actualizaciones/releases/latest/download/version.json"
@@ -49,10 +52,12 @@ object Actualizador {
         URL_MANIFIESTO
     }
 
-    /** Solo https; http únicamente hacia el propio dispositivo (pruebas E2E). */
-    private fun urlPermitida(u: String) =
-        u.startsWith("https://") || u.startsWith("http://127.0.0.1:") || u.startsWith("http://localhost:") ||
-            u.startsWith("http://10.0.2.2:")
+    /** QA-10: https solo desde hosts fijados; http solo loopback (E2E). */
+    private fun urlPermitida(u: String) = VerificacionActualizacion.urlPermitida(u)
+
+    /** QA-13: parada limpia pedida por JobScheduler (onStopJob). */
+    @Volatile
+    var cancelado = false
     private const val ID_PERIODICO = 7101
     private const val ID_INMEDIATO = 7102
     private const val PREFS = "actualizador"
@@ -128,7 +133,11 @@ object Actualizador {
      */
     fun ejecutarOEsperar(c: Context) {
         if (enCurso.get()) {
-            while (enCurso.get()) Thread.sleep(1000)
+            // QA-13: espera acotada, nunca activa sin timeout.
+            val limite = System.currentTimeMillis() + 10 * 60 * 1000L
+            while (enCurso.get() && System.currentTimeMillis() < limite && !cancelado) {
+                Thread.sleep(1000)
+            }
             return
         }
         ejecutar(c)
@@ -136,9 +145,18 @@ object Actualizador {
 
     fun ejecutar(c: Context) {
         if (!enCurso.compareAndSet(false, true)) return
+        cancelado = false
         try {
             val m = leerManifiesto(urlManifiesto(c)) ?: run {
                 estado(c, "No se pudo consultar la última versión (sin conexión)")
+                return
+            }
+            // QA-13: backoff solo para el build que falló; un build nuevo
+            // (o corregido) se intenta en el acto.
+            val p0 = prefs(c)
+            if (p0.getInt("fallos_para", 0) == m.build &&
+                System.currentTimeMillis() < p0.getLong("proximo_intento", 0)
+            ) {
                 return
             }
             val instalada = buildInstalado(c)
@@ -147,12 +165,22 @@ object Actualizador {
                 .putInt("ultima_publicada", m.build)
                 .apply()
             if (m.build <= instalada) {
+                prefs(c).edit().putInt("fallos_build", 0).putLong("proximo_intento", 0).apply()
                 limpiar(c, null)
                 pendiente = null
                 estado(c, "Al día: v$instalada instalada, v${m.build} publicada")
                 return
             }
+            // QA-13: si la instalación de este build ya falló demasiadas
+            // veces, se para el bucle hasta que haya un build mayor.
+            val intentos = prefs(c).getInt("intentos_${m.build}", 0)
+            if (intentos >= VerificacionActualizacion.MAX_INTENTOS_INSTALACION) {
+                estado(c, "v${m.build}: instalación detenida tras $intentos intentos fallidos")
+                return
+            }
             val apk = descargar(c, m)
+            // QA-10: paquete, versionCode y certificado antes de instalar.
+            verificarApk(c, apk, m)
             if (!c.packageManager.canRequestPackageInstalls()) {
                 estado(c, "v${m.build} descargada; falta el permiso «Instalar apps desconocidas» para NUTRIAPP")
                 pedirPermisoUnaVez(c, m.build)
@@ -169,6 +197,22 @@ object Actualizador {
                 instalar(c, apk, m.build)
             }
         } catch (e: Exception) {
+            // QA-13: registra el fallo y programa el backoff.
+            val p = prefs(c)
+            val para = p.getInt("ultima_publicada", 0)
+            val fallos = if (p.getInt("fallos_para", 0) == para) {
+                p.getInt("fallos_build", 0) + 1
+            } else {
+                1
+            }
+            p.edit()
+                .putInt("fallos_para", para)
+                .putInt("fallos_build", fallos)
+                .putLong(
+                    "proximo_intento",
+                    System.currentTimeMillis() + VerificacionActualizacion.esperaBackoffMs(fallos),
+                )
+                .apply()
             estado(c, "Error: ${e.javaClass.simpleName} ${e.message ?: ""}")
         } finally {
             enCurso.set(false)
@@ -196,34 +240,115 @@ object Actualizador {
 
     // ---------------- Detalles ----------------
 
-    private class Manifiesto(val build: Int, val apk: String, val tamano: Long, val sha256: String)
-
     private fun leerManifiesto(url: String): Manifiesto? = try {
-        val con = abrir(url)
-        try {
-            if (con.responseCode != 200) null else {
-                val j = JSONObject(con.inputStream.bufferedReader().readText())
-                val apk = j.getString("apk")
-                val sha = j.getString("sha256").lowercase(Locale.ROOT)
-                if (!urlPermitida(apk) || !Regex("^[0-9a-f]{64}$").matches(sha)) null
-                else Manifiesto(j.getInt("build"), apk, j.getLong("tamano"), sha)
+        if (!urlPermitida(url)) null else {
+            val con = abrirSiguiendoRedirecciones(url)
+            try {
+                if (con.responseCode != 200) null else {
+                    // QA-12: manifiesto leído con cota de tamaño.
+                    val bytes = leerConCota(con, VerificacionActualizacion.MAX_MANIFIESTO_BYTES)
+                    val j = JSONObject(String(bytes, Charsets.UTF_8))
+                    VerificacionActualizacion.validarManifiesto(
+                        build = j.optInt("build", 0),
+                        apk = j.optString("apk").ifBlank { null },
+                        tamano = j.optLong("tamano", 0),
+                        sha256 = j.optString("sha256").ifBlank { null },
+                        firmaSha256 = j.optString("firma_sha256").ifBlank { null },
+                        manifiestoLoopback = VerificacionActualizacion.esLoopback(url),
+                    )
+                }
+            } finally {
+                con.disconnect()
             }
-        } finally {
-            con.disconnect()
         }
     } catch (e: Exception) {
         null
     }
 
+    /** Lee el cuerpo entero abortando si supera [cota] bytes (QA-12). */
+    private fun leerConCota(con: HttpURLConnection, cota: Int): ByteArray {
+        val salida = java.io.ByteArrayOutputStream()
+        con.inputStream.use { entrada ->
+            val buf = ByteArray(8192)
+            while (true) {
+                val n = entrada.read(buf)
+                if (n < 0) break
+                if (salida.size() + n > cota) throw IllegalStateException("respuesta demasiado grande")
+                salida.write(buf, 0, n)
+            }
+        }
+        return salida.toByteArray()
+    }
+
     private fun abrir(url: String, desde: Long = 0): HttpURLConnection {
         val con = URL(url).openConnection() as HttpURLConnection
-        con.instanceFollowRedirects = true
+        // QA-10: redirecciones manuales para revalidar el host en cada salto.
+        con.instanceFollowRedirects = false
         con.connectTimeout = 20000
         con.readTimeout = 60000
         con.setRequestProperty("User-Agent", "NUTRIAPP")
         con.setRequestProperty("Cache-Control", "no-cache")
         if (desde > 0) con.setRequestProperty("Range", "bytes=$desde-")
         return con
+    }
+
+    /**
+     * Abre [url] siguiendo como mucho MAX_REDIRECCIONES saltos, exigiendo
+     * urlPermitida en cada destino (QA-10). Devuelve la conexión final sin
+     * leer; el llamante la desconecta.
+     */
+    private fun abrirSiguiendoRedirecciones(url: String, desde: Long = 0): HttpURLConnection {
+        var actual = url
+        repeat(VerificacionActualizacion.MAX_REDIRECCIONES + 1) {
+            if (!urlPermitida(actual)) throw IllegalStateException("host no permitido: $actual")
+            val con = abrir(actual, desde)
+            val codigo = con.responseCode
+            if (codigo in 301..308 && codigo != 304) {
+                val destino = con.getHeaderField("Location")
+                    ?: throw IllegalStateException("redirección sin destino")
+                con.disconnect()
+                actual = URL(URL(actual), destino).toString()
+            } else {
+                return con
+            }
+        }
+        throw IllegalStateException("demasiadas redirecciones")
+    }
+
+    /** Huella SHA-256 del certificado firmante de un paquete. */
+    private fun huellaCertificado(firmas: Array<android.content.pm.Signature>?): String? {
+        val firma = firmas?.firstOrNull() ?: return null
+        return MessageDigest.getInstance("SHA-256").digest(firma.toByteArray())
+            .joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * QA-10: antes de instalar, la APK descargada debe ser este paquete,
+     * con versionCode igual al build del manifiesto y mayor que el
+     * instalado, firmada con el mismo certificado que la app instalada y,
+     * si el manifiesto declara firma_sha256, también con esa huella.
+     */
+    private fun verificarApk(c: Context, archivo: File, m: Manifiesto) {
+        val pm = c.packageManager
+        val flags = PackageManager.GET_SIGNING_CERTIFICATES
+        val infoApk = pm.getPackageArchiveInfo(archivo.absolutePath, flags)
+            ?: throw IllegalStateException("APK ilegible: no se instala")
+        if (infoApk.packageName != c.packageName) {
+            throw IllegalStateException("paquete distinto (${infoApk.packageName}): no se instala")
+        }
+        if (infoApk.longVersionCode.toInt() != m.build || m.build <= buildInstalado(c)) {
+            throw IllegalStateException("versionCode incoherente (${infoApk.longVersionCode}): no se instala")
+        }
+        val huellaApk = huellaCertificado(infoApk.signingInfo?.apkContentsSigners)
+            ?: throw IllegalStateException("APK sin firma: no se instala")
+        val instalada = pm.getPackageInfo(c.packageName, flags)
+        val huellaInstalada = huellaCertificado(instalada.signingInfo?.apkContentsSigners)
+        if (huellaInstalada != null && huellaApk != huellaInstalada) {
+            throw IllegalStateException("certificado distinto del instalado: no se instala")
+        }
+        if (m.firmaSha256 != null && huellaApk != m.firmaSha256) {
+            throw IllegalStateException("certificado distinto del manifiesto: no se instala")
+        }
     }
 
     fun buildInstalado(c: Context): Int =
@@ -241,19 +366,45 @@ object Actualizador {
     private fun descargar(c: Context, m: Manifiesto): File {
         val destino = File(carpeta(c), "nutriapp-${m.build}.apk")
         val marca = File(carpeta(c), "nutriapp-${m.build}.ok")
-        if (destino.exists() && marca.exists() && destino.length() == m.tamano) return destino
+        if (destino.exists() && marca.exists() && destino.length() == m.tamano) {
+            // QA-11: la APK cacheada se re-hashea siempre antes de usarla;
+            // la marca .ok ya no basta.
+            if (sha256De(destino) == m.sha256) return destino
+            destino.delete()
+            marca.delete()
+        }
         limpiar(c, destino)
         if (destino.length() > m.tamano) destino.delete()
         estado(c, "Descargando v${m.build}…")
         var desde = destino.length()
-        val con = abrir(m.apk, desde)
+        val con = abrirSiguiendoRedirecciones(m.apk, desde)
         try {
             val codigo = con.responseCode
-            val anadir = codigo == 206 && desde > 0
+            // QA-12: un 206 solo se acepta con Content-Range exacto.
+            val anadir = codigo == 206 && desde > 0 &&
+                VerificacionActualizacion.contentRangeValido(
+                    con.getHeaderField("Content-Range"), desde, m.tamano,
+                )
             if (codigo != 200 && codigo != 206) throw IllegalStateException("HTTP $codigo")
+            if (codigo == 206 && !anadir) throw IllegalStateException("Content-Range incoherente")
             if (!anadir) desde = 0
             FileOutputStream(destino, anadir).use { salida ->
-                con.inputStream.use { it.copyTo(salida, 256 * 1024) }
+                con.inputStream.use { entrada ->
+                    // QA-12: nunca se escriben más bytes que el tamaño
+                    // declarado; QA-13: parada limpia si el trabajo cesa.
+                    val buf = ByteArray(256 * 1024)
+                    var escritos = desde
+                    while (true) {
+                        if (cancelado) throw IllegalStateException("descarga interrumpida; se reanudará")
+                        val n = entrada.read(buf)
+                        if (n < 0) break
+                        escritos += n
+                        if (escritos > m.tamano) {
+                            throw IllegalStateException("descarga mayor que el manifiesto: descartada")
+                        }
+                        salida.write(buf, 0, n)
+                    }
+                }
             }
         } finally {
             con.disconnect()
@@ -261,8 +412,18 @@ object Actualizador {
         if (destino.length() != m.tamano) {
             throw IllegalStateException("descarga incompleta (${destino.length()}/${m.tamano}); se reanudará")
         }
+        val hex = sha256De(destino)
+        if (hex != m.sha256) {
+            destino.delete()
+            throw IllegalStateException("huella SHA-256 distinta: descarga descartada")
+        }
+        marca.writeText(hex)
+        return destino
+    }
+
+    private fun sha256De(archivo: File): String {
         val md = MessageDigest.getInstance("SHA-256")
-        destino.inputStream().use { e ->
+        archivo.inputStream().use { e ->
             val buf = ByteArray(1 shl 20)
             while (true) {
                 val n = e.read(buf)
@@ -270,13 +431,7 @@ object Actualizador {
                 md.update(buf, 0, n)
             }
         }
-        val hex = md.digest().joinToString("") { "%02x".format(it) }
-        if (hex != m.sha256) {
-            destino.delete()
-            throw IllegalStateException("huella SHA-256 distinta: descarga descartada")
-        }
-        marca.writeText(hex)
-        return destino
+        return md.digest().joinToString("") { "%02x".format(it) }
     }
 
     fun permisoConcedido(c: Context) = c.packageManager.canRequestPackageInstalls()
@@ -323,6 +478,9 @@ object Actualizador {
 
     fun instalar(c: Context, archivo: File, build: Int) {
         if (!archivo.exists()) return
+        // QA-13: cada intento cuenta; el bucle se corta en ejecutar().
+        val clave = "intentos_$build"
+        prefs(c).edit().putInt(clave, prefs(c).getInt(clave, 0) + 1).apply()
         val pi = c.packageManager.packageInstaller
         // Cancela sesiones propias que hubieran quedado a medias.
         pi.mySessions.forEach { s ->
@@ -405,7 +563,12 @@ class TrabajoActualizacion : JobService() {
         return true
     }
 
-    override fun onStopJob(params: JobParameters): Boolean = true
+    override fun onStopJob(params: JobParameters): Boolean {
+        // QA-13: el hilo en curso se detiene en el siguiente bloque en vez
+        // de seguir tras onStopJob; Android reprograma el trabajo.
+        Actualizador.cancelado = true
+        return true
+    }
 }
 
 /** Tras reiniciar el móvil o tras actualizarse: reprograma la comprobación. */

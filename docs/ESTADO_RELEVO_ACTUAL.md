@@ -1,5 +1,14 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Fase 6 bloque D · QA/CI/deuda — 26 de diciembre de 2026
+
+- Rama: `cachorro/fase6d-qa`. Base: `main` `865d0dc2bd1ad064064ace5382d4b0fd274ad538` (Fase 6C, PR #51; producción **0.1.363** intacta, sin publicar APK).
+- Alcance: 18 IDs QA-05,06,07,08,09,10,11,12,13,14,15,16,17,19,20,21,22,23 con guardas en `test/ci/fase6d_qa_test.dart`, `test/presentation/golden_fase6d_test.dart` y tests JVM Kotlin. Acumulado fusionado al cerrar 6D: **143/146** (125 + 18).
+- **6C publicado y fusionado** el 26-12-2026: PR #51, `main` `865d0dc2bd1ad064064ace5382d4b0fd274ad538`, CI `calidad`+`validar` verde en push y PR. Al cerrar 6D quedan IA-36, IA-39 y bloque físico IA-52/QA-18/UX-22. Conflictos 6C/6D resueltos conservando ambas cosas (6D manda en verificación del actualizador; 6C en seguridad/UX).
+- Decisiones: actualizador con hosts fijados/redirecciones revalidadas/`firma_sha256` obligatoria/verificación paquete+versionCode+certificado/re-hash/cotas/Content-Range/backoff por build; analyze 0 infos y formato limpio (puertas bloqueantes en el parche de workflows); R8+shrink en release ejercido en PR; golden comparado; E2E con semilla y negativos; CLAUDE solo reglas.
+- **Workflows pendientes de subida web** (403 sin permiso workflows): parche con los 14 workflows — actions por SHA, `ubuntu-24.04`, `flutter-version-file`, `pub get --enforce-lockfile`, sin `flutter create`, formato/analyze bloqueantes, tests Kotlin + release R8 en PR, artefactos en vez de ramas `ci-status`/`e2e-status`/`firebase-status`, web y firebase solo manuales, matriz E2E API 30/33/34/35, `workflow_dispatch` con notas y **`esquema_datos=perfil3_medicion3_plan3`** en `ci.yml`. También por web: `android/gradlew`, `android/gradlew.bat`, `android/gradle/wrapper/gradle-wrapper.jar` (binarios) y el golden PNG si el conector no lo sube. Ajustes de ruleset a activar por Álvaro en `docs/GOBIERNO_Y_CI.md` (checks `calidad`+`validar` obligatorios y Code Owners).
+- Verificación: formato, analyze 0, batería local completa y CI del PR (`calidad` + `validar`); E2E omitido al no llevar etiqueta. Tests Kotlin y R8 se ejercen en CI tras subir el parche de workflows; hasta entonces quedan verificados por compilación Dart y revisión, no ejecutados.
+
 ## Fase 6 bloque C · SEG y UX restantes — 26 de diciembre de 2026
 
 - Rama: `cachorro/fase6c-seg-ux`. Base: `main` `d5f2ba6b2397446de53c7051031e44d6035a7a86` (Fase 6B, PR #50; producción **0.1.363** intacta, sin publicar APK).

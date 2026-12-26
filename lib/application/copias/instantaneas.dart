@@ -97,10 +97,11 @@ class AlmacenInstantaneasMemoria implements AlmacenInstantaneas {
       _indice = List.of(lista);
   @override
   Future<void> crear(String id, Uint8List contenido) async {
-    if (archivos.containsKey(id))
+    if (archivos.containsKey(id)) {
       throw StateError(
         'La instantánea $id ya existe y no se puede sobrescribir.',
       );
+    }
     archivos[id] = Uint8List.fromList(contenido);
   }
 
@@ -246,10 +247,11 @@ class ServicioInstantaneas {
         for (final n in await proveedor.nombresAdjuntosCopia()) {
           if (!ServicioCopias.esAdjuntoUsuario(n)) continue;
           final bytes = await proveedor.leerAdjuntoCopia(n);
-          if (bytes == null)
+          if (bytes == null) {
             throw StateError(
               'No se pudo leer el adjunto "$n"; instantánea cancelada.',
             );
+          }
           docs[_prefijoAdjunto + n] = {'base64': base64Encode(bytes)};
         }
       }
@@ -288,8 +290,9 @@ class ServicioInstantaneas {
           error: verificada ? null : 'La verificación ha fallado.',
         ).aJson(),
       );
-      if (!verificada)
+      if (!verificada) {
         throw StateError('La copia se creó pero no superó la verificación.');
+      }
       return inst;
     } on Object catch (e) {
       await datos.guardar(
@@ -317,7 +320,9 @@ class ServicioInstantaneas {
     if ((await datos.nombres())
         .where((n) =>
             !internos.contains(n) && ServicioCopias.esDocumentoUsuario(n))
-        .isEmpty) return null;
+        .isEmpty) {
+      return null;
+    }
     return crear(motivo: 'diaria');
   }
 
@@ -365,8 +370,9 @@ class ServicioInstantaneas {
   /// restaurados.
   Future<int> restaurar(String id) async {
     final docs = await contenido(id);
-    if (docs == null)
+    if (docs == null) {
       throw StateError('La instantánea no existe o está dañada.');
+    }
     await crear(motivo: 'antes_restaurar');
     final almacenaAdjuntos = datos;
     final adjuntos = <MapEntry<String, Uint8List>>[];
@@ -379,8 +385,9 @@ class ServicioInstantaneas {
           );
         }
         final encoded = e.value['base64'];
-        if (encoded is! String)
+        if (encoded is! String) {
           throw StateError('Un adjunto de la instantánea no es válido.');
+        }
         final nombreAdjunto = e.key.substring(_prefijoAdjunto.length);
         if (!ServicioCopias.esAdjuntoUsuario(nombreAdjunto)) continue;
         adjuntos.add(

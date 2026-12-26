@@ -257,7 +257,7 @@ class _ArranqueState extends State<Arranque> {
                   'y luego se borran. También puedes borrarlos ahora '
                   'definitivamente.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12.5),
+                  style: TextStyle(fontSize: 12.5),
                 ),
                 TextButton(
                   key: const Key('boton_empezar_cero'),

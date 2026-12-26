@@ -1,7 +1,10 @@
 name: nutriapp
 description: "NUTRIAPP: dietas individualizadas y seguimiento nutricional con IA local."
 publish_to: "none"
-version: 0.1.0+1
+# QA-20: fuente única de versión de desarrollo = última producción
+# publicada. CI de producción la sustituye por 0.1.N con --build-name/
+# --build-number y NUTRIAPP_VERSION; ningún workflow fija otra a mano.
+version: 0.1.363+363
 
 environment:
   sdk: ^3.5.0
@@ -29,7 +32,8 @@ dependencies:
   # Lectura rápida del texto de cada folio en el móvil (sin internet).
   google_mlkit_text_recognition: ^0.17.1
   # Lectura de documentos Word/ODT (ya la usa el paquete pdf).
-  archive: any
+  # QA-19: fijado (antes `any`); subir con Dependabot y tests.
+  archive: ^4.7.1
   # Identidad Google (plan Spark). Sin Firestore, Storage ni Functions.
   firebase_core: ^4.13.0
   firebase_auth: ^6.5.7

@@ -37,10 +37,11 @@ class AlmacenInstantaneasCifrado implements AlmacenInstantaneas {
   @override
   Future<void> crear(String id, Uint8List contenido) async {
     final f = await almacen.archivoEn(_carpeta, '$id.bin');
-    if (await f.exists())
+    if (await f.exists()) {
       throw StateError(
         'La instantánea $id ya existe y no se puede sobrescribir.',
       );
+    }
     await almacen.escribirBinarioEn(f, contenido);
   }
 

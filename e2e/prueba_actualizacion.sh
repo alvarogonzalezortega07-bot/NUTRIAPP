@@ -51,6 +51,9 @@ LOGV=$!
 adb install -r e2e-apk/nutriapp-1000.apk >> "$RES" 2>&1
 [ "$(version)" = 1000 ] && paso "Instalada v1000" ok || paso "Instalada v1000" ko
 publicar 1000
+# QA-17: datos sembrados antes de actualizar; deben sobrevivir a 1001/1002.
+adb shell mkdir -p /sdcard/Android/data/$PKG/files >/dev/null 2>&1
+adb shell "echo semilla-e2e-qa17 > /sdcard/Android/data/$PKG/files/semilla_e2e.txt" >/dev/null 2>&1
 
 # 2) Sin permiso: al abrir, Android muestra su pantalla para concederlo.
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
@@ -95,6 +98,28 @@ adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 12
 captura 05_abre_tras_actualizar
 adb shell pidof $PKG >/dev/null && paso "La app abre tras actualizarse" ok || paso "La app abre tras actualizarse" ko
+
+# 6) QA-17 negativos: hash erróneo, downgrade y tamaño falso NO instalan.
+negativo() { # $1 = descripción; el manifiesto ya está publicado en srv/
+  adb shell am kill $PKG >/dev/null 2>&1; sleep 2
+  adb shell cmd jobscheduler run -f $PKG 7101 >> "$RES" 2>&1
+  sleep 60
+  [ "$(version)" = 1002 ] && paso "$1: sigue en v1002" ok || paso "$1: sigue en v1002" ko
+}
+cp e2e-apk/nutriapp-1002.apk srv/nutriapp-1003.apk
+printf '{"version":"0.1.1003","build":1003,"apk":"http://10.0.2.2:8765/nutriapp-1003.apk","tamano":%s,"sha256":"%s"}\n' \
+  "$(stat -c%s srv/nutriapp-1003.apk)" "$(printf '0%.0s' $(seq 64))" > srv/version.json
+negativo "Negativo hash SHA-256 erróneo"
+# Build distinto (1004) para que el backoff por build (QA-13) no lo oculte.
+printf '{"version":"0.1.1004","build":1004,"apk":"http://10.0.2.2:8765/nutriapp-1003.apk","tamano":123,"sha256":"%s"}\n' \
+  "$(sha256sum srv/nutriapp-1003.apk | cut -d' ' -f1)" > srv/version.json
+negativo "Negativo tamaño falso"
+publicar 1001
+negativo "Negativo downgrade a v1001"
+# La semilla sigue ahí tras actualizar y tras los negativos.
+adb shell cat /sdcard/Android/data/$PKG/files/semilla_e2e.txt 2>/dev/null | grep -q semilla-e2e-qa17 \
+  && paso "Datos sembrados conservados tras actualizar" ok \
+  || paso "Datos sembrados conservados tras actualizar" ko
 
 echo "" >> "$RES"
 echo "Versión final instalada: $(version)" >> "$RES"

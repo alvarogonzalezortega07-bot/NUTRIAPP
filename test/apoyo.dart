@@ -107,8 +107,9 @@ class MotorIaFalso implements MotorAnalisis {
 class ConversorFalso implements ConversorDocumentos {
   @override
   Future<DocumentoAbierto> abrir(String nombre, Uint8List bytes) async {
-    if (nombre.endsWith('.exe'))
+    if (nombre.endsWith('.exe')) {
       throw const FormatoNoCompatible('Formato no compatible.');
+    }
     final n =
         int.tryParse(RegExp(r'_(\d+)\.').firstMatch(nombre)?.group(1) ?? '1') ??
             1;
@@ -142,13 +143,16 @@ ServicioClinico clinicoPrueba({
       reloj: noviembre2026,
     );
 
+/// QA-15: única lectura de fuente compartida por los tests.
+String leerFuente(String ruta) => File(ruta).readAsStringSync();
+
 final BaseAlimentos basePrueba = BaseAlimentos.deJson(
-  jsonDecode(File('assets/alimentos/alimentos_usda.json').readAsStringSync())
+  jsonDecode(leerFuente('assets/alimentos/alimentos_usda.json'))
       as Map<String, Object?>,
 );
 
 final BaseCompleta baseCompletaPrueba = BaseCompleta.deJson(
-  jsonDecode(File('assets/alimentos/base_completa.json').readAsStringSync())
+  jsonDecode(leerFuente('assets/alimentos/base_completa.json'))
       as Map<String, Object?>,
 );
 

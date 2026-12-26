@@ -22,8 +22,9 @@ class ServicioSuplementacion {
   Future<ResultadoSuplementacion> evaluar(DateTime fecha) async {
     final plan = await dietas.planDelMes(fecha);
     final perfil = await dietas.perfiles.cargar();
-    if (plan == null || perfil == null)
+    if (plan == null || perfil == null) {
       return const ResultadoSuplementacion(null, []);
+    }
     final cob = await dietas.coberturaMicros(plan);
     // Las analíticas de INFORMES CLÍNICOS (validadas por el motor) prevalecen.
     final clinico = await dietas.clinico?.call();
