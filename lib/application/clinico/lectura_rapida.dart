@@ -346,7 +346,6 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
   );
 }
 
-
 const _administrativo = [
   'paciente',
   'fecha',
@@ -394,10 +393,8 @@ int _lineasSinContabilizar(String texto) {
         .trim()
         .replaceFirst(RegExp(r'^[*•·\-–>\s]+'), '')
         .replaceFirst(RegExp(r'^[sp]\s*-\s*'), '');
-    final palabras = l
-        .split(RegExp(r'[^a-z]+'))
-        .where((w) => w.length >= 3)
-        .toList();
+    final palabras =
+        l.split(RegExp(r'[^a-z]+')).where((w) => w.length >= 3).toList();
     if (palabras.length < 4) continue;
     if (_nombreAlInicio(l) != null) continue;
     final normalizada = normalizarTexto(l);

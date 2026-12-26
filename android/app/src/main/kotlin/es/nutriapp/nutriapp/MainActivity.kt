@@ -25,11 +25,17 @@ class MainActivity : FlutterActivity() {
     }
 
     private val fondo = Executors.newSingleThreadExecutor()
+    // IA-19: la espera del mutex (hasta 120 s) no bloquea térmica/recursos.
+    private val fondoMutex = Executors.newSingleThreadExecutor()
     private val principal = Handler(Looper.getMainLooper())
 
-    private fun enFondo(result: MethodChannel.Result, trabajo: () -> Any?) {
+    private fun enFondo(
+        result: MethodChannel.Result,
+        executor: java.util.concurrent.ExecutorService = fondo,
+        trabajo: () -> Any?,
+    ) {
         val r = ResultadoCanal(result)
-        fondo.execute {
+        executor.execute {
             try {
                 val valor = trabajo()
                 principal.post { r.success(valor) }
@@ -56,7 +62,7 @@ class MainActivity : FlutterActivity() {
                         val espera = (call.argument<Number>("timeoutMs") ?: 120_000).toLong()
                         val propietario = call.argument<String>("propietario") ?: ""
                         // tryAcquire puede esperar: nunca en el hilo de UI.
-                        enFondo(result) { MutexInferenciaGemma.adquirir(espera, propietario) }
+                        enFondo(result, fondoMutex) { MutexInferenciaGemma.adquirir(espera, propietario) }
                     }
                     "liberarInferencia" -> {
                         val r = ResultadoCanal(result)
@@ -251,6 +257,7 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         fondo.shutdownNow()
+        fondoMutex.shutdownNow()
         super.onDestroy()
     }
 }

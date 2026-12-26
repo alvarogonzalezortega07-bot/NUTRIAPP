@@ -66,11 +66,24 @@ const gemma4E2b = EspecModelo(
 /// del catálogo con el que pudo descargarse una versión anterior de la app
 /// (si coincide en archivo pero no en huella). Así un modelo ya verificado en
 /// el dispositivo se sigue usando y no se vuelve a descargar.
+/// IA-06: un candidato del catálogo solo vale como especificación ACTIVA
+/// completa (repositorio, revisión, huella SHA-256 de 64 hex y tamaño > 0).
+/// Si se acepta, tamaño/progreso/clave salen de él, nunca mezclados con el
+/// fijado; si está incompleto se descarta y manda el fijado.
+bool especCompleta(EspecModelo m) =>
+    m.nombre.isNotEmpty &&
+    m.repositorio.contains('/') &&
+    m.revision.length >= 7 &&
+    RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(m.sha256) &&
+    m.tamano > 0 &&
+    m.archivo.isNotEmpty;
+
 List<EspecModelo> candidatos(EspecModelo fijado, EspecModelo? catalogo) => [
       fijado,
       if (catalogo != null &&
           catalogo != fijado &&
-          catalogo.archivo == fijado.archivo)
+          catalogo.archivo == fijado.archivo &&
+          especCompleta(catalogo))
         catalogo,
     ];
 

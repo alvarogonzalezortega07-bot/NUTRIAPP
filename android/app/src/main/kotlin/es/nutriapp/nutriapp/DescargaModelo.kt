@@ -98,12 +98,8 @@ object DescargaModelo {
         val marca = MarcaModelo.leer(s.marca) ?: return false
         if (!marca.sha256.equals(s.sha, ignoreCase = true)) return false
         if (marca.tamano != null && marca.tamano != s.tamano) return false
-        if (marca.mtimeMs == null) {
-            try {
-                MarcaModelo.escribir(s.marca, s.sha, s.tamano, s.destino.lastModified())
-            } catch (_: Exception) {
-            }
-        }
+        // IA-07: legado o mtime distinto no es «listo» sin re-hash en fondo.
+        if (marca.mtimeMs == null || marca.mtimeMs != s.destino.lastModified()) return false
         return true
     }
 
@@ -241,8 +237,15 @@ object DescargaModelo {
             if (p.getBoolean(CLAVE_SOLICITADA, false)) completar(c)
             return mapOf("listo" to true, "bytes" to s.tamano, "ruta" to s.destino.path)
         }
-        if (p.getBoolean(CLAVE_SOLICITADA, false) && !p.getBoolean(CLAVE_PAUSADA, false) && !enCurso.get()) asegurar(c)
+        // IA-04: estado() es puro: sondear no arranca la descarga.
         val hechos = if (enCurso.get() && bytes > 0) bytes else (if (s.parte.exists()) s.parte.length() else 0L)
+        // IA-48: velocidad persistida (ETA tras reiniciar) y red móvil.
+        val velocidad = p.getLong("velocidad_bps", 0L)
+        val restanteSeg = if (velocidad > 0 && s.tamano > hechos) (s.tamano - hechos) / velocidad else -1L
+        val cm = c.getSystemService(android.net.ConnectivityManager::class.java)
+        val caps = try { cm?.getNetworkCapabilities(cm.activeNetwork) } catch (_: Exception) { null }
+        val movil = caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) == true &&
+            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) != true
         return mapOf(
             "listo" to false,
             "bytes" to hechos,
@@ -255,6 +258,9 @@ object DescargaModelo {
             "ocupado" to enCurso.get(),
             "error" to p.getString("error", null),
             "codigo" to p.getString("codigo", null),
+            "velocidadBps" to velocidad,
+            "restanteSeg" to restanteSeg,
+            "datosMoviles" to movil,
         )
     }
 
@@ -353,7 +359,14 @@ object DescargaModelo {
                     tramo(c, s, progreso)
                     break
                 } catch (e: SinReanudar) {
+                    // IA-10: 416 cuenta como intento, con espera y tope.
                     s.parte.delete()
+                    intentos++
+                    if (intentos >= MAX_REINTENTOS_RED) {
+                        falloFinal(c, "El servidor no permite reanudar la descarga.", "sin_conexion")
+                        return false
+                    }
+                    Thread.sleep(minOf(30_000L, 3_000L * intentos))
                 } catch (e: Exception) {
                     intentos++
                     Log.w(TAG_DESCARGA_MODELO, "fallo de transporte; reintento $intentos", e)
@@ -385,14 +398,26 @@ object DescargaModelo {
                 }
                 return false
             }
-            s.destino.delete()
-            if (!s.parte.renameTo(s.destino)) throw IllegalStateException("no se pudo mover el modelo")
+            // IA-08: promoción con respaldo, sin ventana sin archivo.
+            val respaldo = File(s.destino.path + ".anterior")
+            if (respaldo.exists()) respaldo.delete()
+            val habiaDestino = s.destino.exists()
+            if (habiaDestino && !s.destino.renameTo(respaldo)) {
+                throw IllegalStateException("no se pudo respaldar el modelo anterior")
+            }
+            if (!s.parte.renameTo(s.destino)) {
+                if (habiaDestino && respaldo.exists()) respaldo.renameTo(s.destino)
+                throw IllegalStateException("no se pudo mover el modelo")
+            }
+            if (respaldo.exists()) respaldo.delete()
             MarcaModelo.escribir(s.marca, s.sha, s.tamano, s.destino.lastModified())
             completar(c)
             informe(c)
             // Modelos anteriores (otra versión o variante): fuera.
+            // IA-08: lista blanca: solo modelos .litertlm antiguos; nunca
+            // metadatos (.comprobada, .fallos_e4b, .ok de otra variante).
             s.destino.parentFile?.listFiles()?.forEach {
-                if (!it.path.startsWith(s.destino.path)) it.delete()
+                if (it.isFile && it.name.endsWith(".litertlm") && it.path != s.destino.path) it.delete()
             }
             return true
         } catch (e: Exception) {
@@ -433,12 +458,26 @@ object DescargaModelo {
                 if (++saltos > 10) throw IllegalStateException("demasiadas redirecciones")
                 continue
             }
-            if (code == 416) throw SinReanudar()
+            if (code == 416) {
+                if (desde == s.tamano) return
+                throw SinReanudar() // IA-10: contado por el llamador
+            }
             if (code != 200 && code != 206) throw IllegalStateException("HTTP $code")
             if (desde > 0 && code == 200) {
                 // El servidor no admite reanudar: se empieza de cero.
                 s.parte.delete()
                 desde = 0
+            }
+            // IA-09: Content-Range/Content-Length exactos del tramo.
+            if (code == 206) {
+                val rango = con.getHeaderField("Content-Range")?.trim()
+                val esperado = "bytes $desde-${s.tamano - 1}/${s.tamano}"
+                if (rango != esperado) throw IllegalStateException("Content-Range no válido")
+                val len = con.contentLengthLong
+                if (len >= 0 && len != s.tamano - desde) throw IllegalStateException("Content-Length no válido")
+            } else {
+                val len = con.contentLengthLong
+                if (len >= 0 && len != s.tamano) throw IllegalStateException("Content-Length no válido")
             }
             break
         }
@@ -447,11 +486,14 @@ object DescargaModelo {
                 con.inputStream.use { entrada ->
                     val buf = ByteArray(1 shl 20)
                     var total = desde
+                    val inicioTramo = System.currentTimeMillis()
                     var ultimo = 0L
                     var ultimoInforme = 0L
                     while (!cancelar) {
                         val n = entrada.read(buf)
                         if (n < 0) break
+                        // IA-09: cota durante la recepción.
+                        if (total + n > s.tamano) throw IllegalStateException("descarga supera el tamaño esperado")
                         salida.write(buf, 0, n)
                         total += n
                         bytes = total
@@ -461,6 +503,10 @@ object DescargaModelo {
                             progreso(total, s.tamano)
                             if (ahora - ultimoInforme > 5000) {
                                 ultimoInforme = ahora
+                                // IA-48: velocidad para ETA tras reiniciar.
+                                val transcurrido = (ahora - inicioTramo).coerceAtLeast(1L)
+                                val bps = (total - desde) * 1000L / transcurrido
+                                if (bps > 0) prefs(c).edit().putLong("velocidad_bps", bps).apply()
                                 informe(c)
                             }
                         }
@@ -470,7 +516,7 @@ object DescargaModelo {
         } finally {
             con.disconnect()
         }
-        if (!cancelar && s.parte.length() < s.tamano) throw IllegalStateException("conexión cortada")
+        if (!cancelar && s.parte.length() != s.tamano) throw IllegalStateException("conexión cortada")
     }
 
     private fun huella(f: File): String {

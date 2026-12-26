@@ -32,6 +32,7 @@ class DescargaVerificada implements Descarga {
   final int tamano;
   final String sha256;
 
+  Future<bool>? _listoEnCurso; // IA-04 single-flight revalidación
   File get _parte => File('${destino.path}.parte');
   File get _verificado => File('${destino.path}.ok');
 
@@ -39,7 +40,10 @@ class DescargaVerificada implements Descarga {
   /// Si tamaño + mtime + marca coinciden, no se re-hashean los 3,66 GB.
   /// Si el tamaño o el mtime cambiaron, se re-verifica SHA-256 en un aislado.
   @override
-  Future<bool> listo() async {
+  Future<bool> listo() =>
+      _listoEnCurso ??= _listoUnaVez().whenComplete(() => _listoEnCurso = null);
+
+  Future<bool> _listoUnaVez() async {
     if (!await destino.exists() || await destino.length() != tamano) {
       return false;
     }
@@ -52,9 +56,6 @@ class DescargaVerificada implements Descarga {
       tamanoArchivo: tamano,
       mtimeArchivoMs: mtime,
     )) {
-      if (marca.esLegado) {
-        await _escribirMarca(mtime);
-      }
       return true;
     }
     if (!marca.requiereRehash(tamanoArchivo: tamano, mtimeArchivoMs: mtime)) {
@@ -107,7 +108,18 @@ class DescargaVerificada implements Descarga {
         await _tramo(progreso);
         break;
       } on _SinReanudar {
+        // IA-10: 416/200-sin-rango cuenta como intento con espera; un
+        // servidor que siempre responde 416 no crea un bucle apretado.
         if (await _parte.exists()) await _parte.delete();
+        intentos++;
+        if (intentos > 12) {
+          throw const HttpException(
+            'El servidor no permite reanudar la descarga.',
+          );
+        }
+        await Future<void>.delayed(
+          Duration(seconds: (2 * intentos).clamp(2, 30)),
+        );
       } on Object {
         intentos++;
         if (intentos > 12) rethrow;
@@ -123,8 +135,7 @@ class DescargaVerificada implements Descarga {
         'El modelo descargado no supera la verificación SHA-256.',
       );
     }
-    if (await destino.exists()) await destino.delete();
-    await _parte.rename(destino.path);
+    await promoverAtomico(_parte, destino); // IA-08
     await _escribirMarca(
       (await destino.lastModified()).millisecondsSinceEpoch,
     );
@@ -163,7 +174,8 @@ class DescargaVerificada implements Descarga {
       }
       if (r.statusCode == 416) {
         await r.drain<void>();
-        return;
+        if (desde == tamano) return;
+        throw const _SinReanudar(); // IA-10: se cuenta y se espera
       }
       if (r.statusCode != 200 && r.statusCode != 206) {
         await r.drain<void>();
@@ -171,10 +183,25 @@ class DescargaVerificada implements Descarga {
           'Respuesta ${r.statusCode} del servidor de modelos',
         );
       }
-      final salida = _parte.openWrite(mode: FileMode.append);
+      // IA-09: validar Content-Range/Content-Length antes de escribir.
+      validarRespuestaDescarga(
+        codigo: r.statusCode,
+        desde: desde,
+        tamano: tamano,
+        contentRange: r.headers.value('content-range'),
+        contentLength: r.contentLength,
+      );
+      final salida =
+          _parte.openWrite(mode: desde > 0 ? FileMode.append : FileMode.write);
       var ultimo = -1;
       try {
         await for (final trozo in r.timeout(const Duration(seconds: 60))) {
+          // IA-09: cota durante la recepción, no solo al final.
+          if (desde + trozo.length > tamano) {
+            throw const HttpException(
+              'La descarga supera el tamaño esperado del modelo.',
+            );
+          }
           salida.add(trozo);
           desde += trozo.length;
           final pct = (desde * 99 ~/ tamano).clamp(0, 99);
@@ -187,11 +214,63 @@ class DescargaVerificada implements Descarga {
         await salida.flush();
         await salida.close();
       }
-      if (desde < tamano) throw const HttpException('Descarga interrumpida');
+      if (desde != tamano) throw const HttpException('Descarga interrumpida');
     } finally {
       cliente.close(force: true);
     }
   }
+}
+
+/// IA-09: la respuesta debe declarar exactamente el tramo pedido.
+/// 206 exige `Content-Range: bytes desde-(tamano-1)/tamano`; 200 solo
+/// desde cero y con longitud total coherente si la declara.
+void validarRespuestaDescarga({
+  required int codigo,
+  required int desde,
+  required int tamano,
+  String? contentRange,
+  int contentLength = -1,
+}) {
+  if (codigo == 206) {
+    final m = RegExp(r'^bytes (\d+)-(\d+)/(\d+)$')
+        .firstMatch((contentRange ?? '').trim());
+    if (m == null ||
+        int.parse(m.group(1)!) != desde ||
+        int.parse(m.group(2)!) != tamano - 1 ||
+        int.parse(m.group(3)!) != tamano) {
+      throw const HttpException('Content-Range no válido en la descarga.');
+    }
+    if (contentLength >= 0 && contentLength != tamano - desde) {
+      throw const HttpException('Content-Length no válido en la descarga.');
+    }
+  } else if (codigo == 200) {
+    if (desde != 0) {
+      throw const HttpException('El servidor no admite reanudar.');
+    }
+    if (contentLength >= 0 && contentLength != tamano) {
+      throw const HttpException('Content-Length no válido en la descarga.');
+    }
+  } else {
+    throw HttpException('Respuesta $codigo del servidor de modelos');
+  }
+}
+
+/// IA-08: promoción sin ventana sin archivo: respaldo del destino, renombrado
+/// y restauración si el renombrado falla.
+Future<void> promoverAtomico(File parte, File destino) async {
+  final respaldo = File('${destino.path}.anterior');
+  if (await respaldo.exists()) await respaldo.delete();
+  final habiaDestino = await destino.exists();
+  if (habiaDestino) await destino.rename(respaldo.path);
+  try {
+    await parte.rename(destino.path);
+  } on Object {
+    if (habiaDestino && await respaldo.exists()) {
+      await respaldo.rename(destino.path);
+    }
+    rethrow;
+  }
+  if (await respaldo.exists()) await respaldo.delete();
 }
 
 class _SinReanudar implements Exception {

@@ -8,6 +8,7 @@ import '../../ai/presupuesto_tokens.dart';
 import '../../ai/validacion_narrativa.dart';
 import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
+import '../../domain/clinico/pipeline_documental.dart';
 import '../../domain/dieta/plan.dart';
 import '../../domain/evolucion/medicion.dart';
 import '../../domain/motor/imc.dart';
@@ -141,30 +142,37 @@ class ServicioInterpretacionImc {
   }
 
   /// Huella de los datos que intervienen en el análisis.
+  /// IA-50: huella con valores, diagnósticos, medicación, todas las
+  /// mediciones y modelo+prompt. Reanalizar invalida el texto antiguo.
   static String huellaDe(
     PerfilNutricional? p,
     List<Medicion> m,
-    PerfilClinico? pc,
-  ) {
+    PerfilClinico? pc, {
+    String modelo = '',
+  }) {
     final partes = [
+      modelo,
       p?.pesoKg,
       p?.alturaCm,
       p?.edad,
       p?.sexo?.name,
       p?.objetivo?.name,
       p?.masaLibreGrasaKg,
-      m.length,
-      if (m.isNotEmpty) m.last.fecha.toIso8601String(),
-      if (m.isNotEmpty) m.last.grasaPct,
+      for (final x in m)
+        '${x.fecha.toIso8601String()}:${x.pesoKg}:${x.grasaPct}:${x.masaMuscularKg}',
+      for (final r in pc?.resultados ?? const [])
+        '${r.analito.clave}:${r.valor}:${r.nivel.name}',
+      ...?pc?.diagnosticos,
+      ...?pc?.medicaciones,
       for (final DocumentoClinico d
           in pc?.documentos ?? const <DocumentoClinico>[])
-        '${d.id}:${d.paginasAnalizadas}:${d.estado.name}',
+        '${d.id}:${d.paginasAnalizadas}:${d.estado.name}:${d.huellaArchivo}',
     ].join('|');
     // IA-25: huella fuerte SHA-256 con versión de prompt/modelo de
     // validación; sustituye al FNV-1a de 32 bits. Las interpretaciones
     // guardadas con la huella antigua quedan marcadas desactualizadas.
     return const DartSha256()
-        .hashSync(utf8.encode('ia25-2026.12.1|imc|$partes'))
+        .hashSync(utf8.encode('ia50-2026.12.1|imc|$partes'))
         .bytes
         .map((x) => x.toRadixString(16).padLeft(2, '0'))
         .join();
@@ -180,10 +188,15 @@ class ServicioInterpretacionImc {
       if (await planVigente?.call() == null) RequisitoInterpretacion.dieta,
       if (!(await _iaLista())) RequisitoInterpretacion.ia,
     ];
+    String modelo = '';
+    try {
+      modelo = (await ia.info()).modelo;
+    } on Object {}
     return EstadoInterpretacion(
       imc: imc,
       interpretacion: previa,
-      actualizada: previa != null && previa.huella == huellaDe(p, m, pc),
+      actualizada:
+          previa != null && previa.huella == huellaDe(p, m, pc, modelo: modelo),
       faltan: faltan,
     );
   }
@@ -228,10 +241,14 @@ class ServicioInterpretacionImc {
         if (texto.isNotEmpty &&
             respetaImc(texto, r.valor) &&
             narrativaValida(texto, fuente: instruccion)) {
+          String modelo = '';
+          try {
+            modelo = (await ia.info()).modelo;
+          } on Object {}
           final i = InterpretacionImc(
             texto: texto,
             fecha: reloj(),
-            huella: huellaDe(p, m, pc),
+            huella: huellaDe(p, m, pc, modelo: modelo),
             imc: r.valor,
           );
           await repositorio.guardar(i);
@@ -322,7 +339,13 @@ String instruccionImc(
       );
     }
     if (pc.diagnosticos.isNotEmpty)
-      b.writeln('Diagnósticos: ${pc.diagnosticos.join('; ')}');
+      b.writeln(
+        envolverHallazgosNoConfiables('Diagnósticos', pc.diagnosticos),
+      );
+    if (pc.medicaciones.isNotEmpty)
+      b.writeln(
+        envolverHallazgosNoConfiables('Medicación', pc.medicaciones),
+      );
   }
   return b.toString();
 }

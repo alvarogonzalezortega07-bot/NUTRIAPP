@@ -1,5 +1,14 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Fase 6 bloque B · IA restante — 25 de diciembre de 2026
+
+- Rama: `cachorro/fase6b-ia`. Base: `main` `bea79dc8f27d7d2e98fd5bb4fd95bf8c9692f937` (Fase 6A, PR #49; producción **0.1.363** intacta, sin publicar APK).
+- Alcance: de los 28 IDs del bloque cierran **25**: IA-03, 04, 05, 06, 07, 08, 09, 10, 11, 14, 15, 16, 19, 20, 24, 26, 27, 31, 38, 42, 45, 46, 48, 49 y 50, con guardas en `test/ai/fase6b_ia_test.dart`. Acumulado auditoría: **106/146**.
+- No cerrados (automatizable hecho, físico pendiente): IA-36, IA-39 y bloque IA-52/QA-18/UX-22 (cuenta como 1). Checklist y evidencia exigida en `docs/VALIDACION_FISICA_IA.md`.
+- Decisiones: single-flight agente/estado/selección/inicio; especificación activa completa; marca legada re-hashea una vez; promoción con respaldo y limpieza `.litertlm`; Content-Range exacto y cota en recepción; 416 contado; intento E4B persistido y E2B residual sin mandar; precarga con intención+recursos; liberación diferida; humo «OK»; mutex propietario+executor separado; cola con aging/dedup; sin ventana fantasma; hallazgos delimitados; parser cuarentena/truncado; fecha plausible; OCR privado con confianza→visión; duplicado en error reanuda; lectura rápida en isolate; **clínico cifrado v2** incremental por documento (migración v1, copia y purga actualizadas); ETA persistida/datos móviles/folio-total; telemetría p50/p95; huellas narrativa/IMC con valores+modelo.
+- Pendiente exacto: validación física IA-36/39 y bloque IA-52/QA-18/UX-22 en Xiaomi 18 Pro / Pad 6S Pro; resto Fase 6C (QA/SEG/UX restantes) y re-auditoría final con respaldo; `esquema_datos` del workflow sigue pendiente (403 workflows).
+- Verificación: formato, analyze sin errores/warnings y batería local; CI autoritativa del PR (`calidad` + `validar`, APK debug), E2E omitido al no llevar etiqueta. Corrección tras primer CI en rojo (push `a03595f`): fixture de revisión IA-06 realista en `modelos_gemma_test` y test de sustitución fijando Opción 1 (ARQ-24 preselecciona por fecha; fallaba también en `main` el 26-12).
+
 ## Fase 6 bloque A · Arquitectura y dominio (24 ARQ) — 25 de diciembre de 2026
 
 - Rama: `cachorro/fase6a-arq`. Base: `main` `4098a1f1f3158a9af17e12aba6dc6b3ebe35f05d` (Fase 5, PR #48; producción **0.1.363** intacta, sin publicar APK).

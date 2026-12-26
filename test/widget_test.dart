@@ -470,6 +470,10 @@ void main() {
         .firstWhere((c) => c.tipo == TipoComida.almuerzo)
         .alternativas[0]
         .raciones[0];
+    // ARQ-24 preselecciona la opción según la fecha absoluta: se fija
+    // la Opción 1 para que la prueba no dependa del día de ejecución.
+    await tester.tap(find.byKey(const Key('alt_almuerzo_0')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sustituir_almuerzo_0')));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('hoja_sustitucion')), findsOneWidget);

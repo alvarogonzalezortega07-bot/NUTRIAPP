@@ -6,11 +6,15 @@ enum EtapaIa {
   descarga,
   verificacion,
   humo,
+  carga,
   ocr,
+  folio,
   inferencia,
   consolidacion,
   guardado,
   liberacionRam,
+  termica,
+  ram,
 }
 
 class MuestraEtapa {
@@ -27,6 +31,8 @@ class TelemetriaIa {
   final List<MuestraEtapa> _muestras = [];
   int inferencias = 0;
   int precargas = 0;
+  int pausasTermicas = 0;
+  int pausasRam = 0;
 
   List<MuestraEtapa> get muestras => List.unmodifiable(_muestras);
 
@@ -68,9 +74,13 @@ class TelemetriaIa {
     return v[i];
   }
 
+  /// IA-49: resumen local sin datos clínicos, exportable en diagnóstico
+  /// con p50/p95 por etapa (carga, OCR, folio, térmica, RAM…).
   Map<String, Object?> resumen() => {
         'inferencias': inferencias,
         'precargas': precargas,
+        'pausas_termicas': pausasTermicas,
+        'pausas_ram': pausasRam,
         for (final e in EtapaIa.values) ...{
           '${e.name}_n': _muestras.where((m) => m.etapa == e).length,
           '${e.name}_p50': percentil(e, 0.50),

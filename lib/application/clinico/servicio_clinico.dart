@@ -1,4 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:isolate';
+
+import 'package:cryptography/dart.dart';
 import 'dart:typed_data';
 
 import '../../ai/cancelacion_ia.dart';
@@ -66,8 +70,25 @@ abstract interface class ConversorDocumentos {
 /// Lee el texto de una imagen en el propio dispositivo (reconocimiento
 /// óptico de caracteres, sin internet). Es cientos de veces más rápido que
 /// pedir a la IA que «mire» la imagen.
+/// IA-38: resultado OCR con confianza (0–1) y líneas dudosas.
+class ResultadoOcr {
+  const ResultadoOcr(this.texto, {this.confianza, this.lineasDudosas = 0});
+  final String texto;
+  final double? confianza;
+  final int lineasDudosas;
+
+  /// Valores críticos con OCR dudoso exigen verificación visual.
+  bool get requiereVision =>
+      (confianza != null && confianza! < 0.70) || lineasDudosas > 0;
+}
+
 abstract interface class LectorTexto {
   Future<String> leer(Uint8List imagen);
+}
+
+/// OCR que además informa confianza (IA-38).
+abstract interface class LectorTextoConConfianza implements LectorTexto {
+  Future<ResultadoOcr> leerConConfianza(Uint8List imagen);
 }
 
 /// Archivo elegido por el usuario.
@@ -89,13 +110,17 @@ abstract interface class RepositorioClinico {
   Future<void> guardarOriginal(String id, String nombre, Uint8List bytes);
   Future<Uint8List?> original(String id);
   Future<(String, DateTime)?> narrativa();
-  Future<void> guardarNarrativa(String texto, DateTime fecha);
+
+  /// IA-50: huella de datos+modelo+prompt con la que se redactó.
+  Future<String?> huellaNarrativa() async => null;
+  Future<void> guardarNarrativa(String texto, DateTime fecha, {String? huella});
 }
 
 class RepositorioClinicoMemoria implements RepositorioClinico {
   final Map<String, DocumentoClinico> docs = {};
   final Map<String, Uint8List> originales = {};
   (String, DateTime)? _narrativa;
+  String? _huellaNarrativa;
 
   @override
   Future<List<DocumentoClinico>> listar() async =>
@@ -126,8 +151,17 @@ class RepositorioClinicoMemoria implements RepositorioClinico {
   Future<(String, DateTime)?> narrativa() async => _narrativa;
 
   @override
-  Future<void> guardarNarrativa(String texto, DateTime fecha) async =>
-      _narrativa = (texto, fecha);
+  Future<String?> huellaNarrativa() async => _huellaNarrativa;
+
+  @override
+  Future<void> guardarNarrativa(
+    String texto,
+    DateTime fecha, {
+    String? huella,
+  }) async {
+    _narrativa = (texto, fecha);
+    _huellaNarrativa = huella;
+  }
 }
 
 /// Progreso del análisis del documento en curso.
@@ -136,6 +170,12 @@ class ProgresoAnalisis {
   final String documento;
   final int pagina;
   final int total;
+}
+
+/// IA-45: lectura rápida en isolate sin capturar el servicio.
+Future<LecturaRapida> _lecturaRapidaAislada(String texto, int pagina) {
+  final args = (texto, pagina);
+  return Isolate.run(() => lecturaRapida(args.$1, args.$2));
 }
 
 /// INFORMES CLÍNICOS: al adjuntar o pedir reanudar, prepara Gemma y analiza
@@ -293,8 +333,16 @@ class ServicioClinico {
     return Future<void>.value();
   }
 
-  /// Precarga el modelo en INFORMES sin inferir.
-  Future<void> precargarSinInferencia() => ia.precargar();
+  /// IA-14: precarga solo si hay trabajo probable (pendientes/error);
+  /// entrar a mirar no carga el modelo. El motor además exige
+  /// térmica/batería/RAM adecuadas.
+  Future<void> precargarSinInferencia() async {
+    final docs = await repositorio.listar();
+    final hayTrabajo = docs.any(
+      (d) => d.estado != EstadoAnalisis.analizado && !d.excluidoPorUsuario,
+    );
+    if (hayTrabajo) await ia.precargar();
+  }
 
   /// Cancela el análisis en curso y conserva checkpoints y originales.
   Future<void> cancelarAnalisis() async {
@@ -417,6 +465,13 @@ class ServicioClinico {
         );
         if (duplicado.isNotEmpty) {
           final d = duplicado.first;
+          // IA-42: duplicado en error se reanuda de verdad (pasa a
+          // pendiente y entra en cola), no solo se promete.
+          if (d.estado == EstadoAnalisis.error && !d.excluidoPorUsuario) {
+            await repositorio.guardar(
+              d.copiar(estado: EstadoAnalisis.pendiente),
+            );
+          }
           _avisos.add(
             d.estado == EstadoAnalisis.analizado
                 ? '«${a.nombre}»: ya estaba analizado (misma huella y versión del pipeline). Se reutiliza el resultado.'
@@ -919,12 +974,23 @@ class ServicioClinico {
         var fuenteVision = texto ?? '';
         if (imagen != null && ocr != null) {
           String? ocrTexto;
+          var ocrDudoso = false;
           try {
-            ocrTexto = (await ocr!.leer(imagen)).trim();
+            final lector = ocr!;
+            final rOcr = lector is LectorTextoConConfianza
+                ? await lector.leerConConfianza(imagen)
+                : ResultadoOcr(await lector.leer(imagen));
+            ocrTexto = rOcr.texto.trim();
+            ocrDudoso = rOcr.requiereVision; // IA-38
           } on Object {
             ocrTexto = null; // si falla el OCR, la IA mira la imagen
           }
-          if (texto == null) {
+          if (ocrDudoso && ocrTexto != null && ocrTexto.length >= 40) {
+            // Confianza baja: visión verifica los valores críticos.
+            forzarVision = true;
+            fuenteVision = ocrTexto;
+            texto = ocrTexto;
+          } else if (texto == null) {
             texto = ocrTexto;
             fuenteVision = ocrTexto ?? '';
           } else if (ocrTexto != null && ocrTexto.length >= 40) {
@@ -949,7 +1015,11 @@ class ServicioClinico {
             (texto.length >= 40 || imagen == null)) {
           // Lectura rápida del motor: si el folio solo trae analítica bien
           // alineada (o nada útil para la dieta), no hace falta la IA.
-          final rapida = lecturaRapida(texto, n);
+          // IA-45: folios grandes fuera del isolate de UI.
+          final textoRapida = texto;
+          final rapida = textoRapida.length > 4000
+              ? await _lecturaRapidaAislada(textoRapida, n)
+              : lecturaRapida(textoRapida, n);
           // Un folio OCR muy extenso no se descarta por no coincidir con el
           // formato de analítica rápida: puede contener narrativa o tablas;
           // Gemma debe revisar todos sus fragmentos.
@@ -1244,7 +1314,13 @@ class ServicioClinico {
           desde,
           desde: desde,
           hasta: hasta,
+          subida: reloj(),
         );
+        // IA-27: truncado con cuarentena en el primer intento: un
+        // reintento pidiendo solo JSON antes de aceptar lo parcial.
+        if (r != null && r.truncado && r.descartados > 0 && intento == 0) {
+          continue;
+        }
         if (r != null) return r;
       } on InferenciaCancelada {
         rethrow;
@@ -1328,7 +1404,7 @@ class ServicioClinico {
           ),
         );
         token.comprobar();
-        final r = interpretarPagina(respuesta, pagina);
+        final r = interpretarPagina(respuesta, pagina, subida: reloj());
         if (r != null) {
           // IA-29: fundamentar contra OCR/texto digital si lo hay; si no,
           // todo queda pendiente de confirmación del usuario.
@@ -1368,7 +1444,44 @@ class ServicioClinico {
 
   /// Resumen redactado por la IA a partir de los datos ya validados por el
   /// motor (nunca de datos sin validar).
-  Future<(String, DateTime)?> narrativa() => repositorio.narrativa();
+  /// IA-50: narrativa desactualizada (datos/modelo/prompt distintos)
+  /// no se presenta como actual.
+  Future<(String, DateTime)?> narrativa() async {
+    final n = await repositorio.narrativa();
+    if (n == null) return null;
+    final huella = await repositorio.huellaNarrativa();
+    if (huella == null) return null; // legado sin huella: desactualizada
+    final p = await perfil();
+    String modelo;
+    try {
+      modelo = (await ia.info()).modelo;
+    } on Object {
+      modelo = 'sin-modelo';
+    }
+    return huella == huellaNarrativaDe(p, modelo) ? n : null;
+  }
+
+  static const versionPromptNarrativa = 'ia50-2026.12.1';
+
+  static String huellaNarrativaDe(PerfilClinico p, String modelo) {
+    final partes = [
+      versionPromptNarrativa,
+      modelo,
+      for (final r in p.resultados)
+        '${r.analito.clave}:${r.valor}:${r.nivel.name}:${r.fecha?.toIso8601String()}',
+      ...p.diagnosticos,
+      ...p.medicaciones,
+      for (final a in p.alergenos) a.name,
+      for (final e in p.ajustes.entries) '${e.key.name}:${e.value.join(',')}',
+      for (final d in p.documentos)
+        '${d.id}:${d.paginasAnalizadas}:${d.estado.name}:${d.huellaArchivo}',
+    ].join('|');
+    return const DartSha256()
+        .hashSync(utf8.encode(partes))
+        .bytes
+        .map((x) => x.toRadixString(16).padLeft(2, '0'))
+        .join();
+  }
 
   Future<void> _actualizarNarrativa() async {
     try {
@@ -1387,7 +1500,17 @@ class ServicioClinico {
           .trim();
       // IA-25: narrativa sin grounding no se guarda ni se muestra.
       if (texto.isNotEmpty && narrativaValida(texto, fuente: instruccion)) {
-        await repositorio.guardarNarrativa(texto, reloj());
+        String modelo;
+        try {
+          modelo = (await ia.info()).modelo;
+        } on Object {
+          modelo = 'sin-modelo';
+        }
+        await repositorio.guardarNarrativa(
+          texto,
+          reloj(),
+          huella: huellaNarrativaDe(p, modelo),
+        );
         _avisar();
       }
     } on Object {
@@ -1416,10 +1539,11 @@ String instruccionNarrativa(PerfilClinico p) {
       '… y ${p.resultados.length - 40} resultados más ya validados por el motor.',
     );
   }
+  // IA-26: hallazgos delimitados como dato no confiable.
   if (p.diagnosticos.isNotEmpty)
-    b.writeln('Diagnósticos: ${p.diagnosticos.join('; ')}');
+    b.writeln(envolverHallazgosNoConfiables('Diagnósticos', p.diagnosticos));
   if (p.medicaciones.isNotEmpty)
-    b.writeln('Medicación: ${p.medicaciones.join('; ')}');
+    b.writeln(envolverHallazgosNoConfiables('Medicación', p.medicaciones));
   if (p.alergenos.isNotEmpty) {
     b.writeln(
       'Alergias/intolerancias: ${p.alergenos.map((a) => a.etiqueta).join(', ')}',
