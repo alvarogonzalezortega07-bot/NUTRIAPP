@@ -17,6 +17,7 @@ class PantallaCompra extends StatefulWidget {
     required this.servicio,
     required this.reloj,
     this.visible = true,
+    this.alIrDieta,
   });
 
   final ServicioCompra servicio;
@@ -24,6 +25,9 @@ class PantallaCompra extends StatefulWidget {
 
   /// ARQ-35: con estado conservado, al volver a verse recarga datos.
   final bool visible;
+
+  /// UX-12: CTA del estado vacío hacia DIETA ACTUAL.
+  final VoidCallback? alIrDieta;
 
   @override
   State<PantallaCompra> createState() => _PantallaCompraState();
@@ -68,17 +72,26 @@ class _PantallaCompraState extends State<PantallaCompra> {
   Future<void> _marcar(String id, bool valor) async {
     final l = _lista;
     if (l == null) return;
+    // UX-12: optimista — la marca se ve al instante, sin recarga
+    // completa; si guardar falla, se revierte y se avisa.
+    final previos = l.adquiridos;
+    final nuevos = {...previos};
+    if (valor) {
+      nuevos.add(id);
+    } else {
+      nuevos.remove(id);
+    }
+    setState(() => _lista = l.conAdquiridos(nuevos));
     try {
       await widget.servicio.marcar(l, id, valor);
     } on Object catch (e) {
       if (mounted) {
-        setState(
-          () => _error = mensajeErrorUsuario(e, 'No se pudo guardar la marca'),
-        );
+        setState(() {
+          _lista = _lista?.conAdquiridos(previos);
+          _error = mensajeErrorUsuario(e, 'No se pudo guardar la marca');
+        });
       }
-      return;
     }
-    await _cargar();
   }
 
   @override
@@ -99,11 +112,28 @@ class _PantallaCompraState extends State<PantallaCompra> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
-          child: Text(
-            'No hay DIETA - ${mesesTexto[f.month - 1]} ${f.year}. '
-            'Genera tu plan en DIETA ACTUAL y aquí aparecerá la lista.',
-            key: const Key('compra_vacia'),
-            textAlign: TextAlign.center,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'No hay dieta de ${mesesTexto[f.month - 1]} ${f.year}. '
+                'Genera tu plan y aquí aparecerá la lista de la compra.',
+                key: const Key('compra_vacia'),
+                textAlign: TextAlign.center,
+              ),
+              if (widget.alIrDieta != null) ...[
+                const SizedBox(height: 16),
+                FilledButton.icon(
+                  key: const Key('cta_compra_dieta'),
+                  onPressed: widget.alIrDieta,
+                  icon: const Icon(Icons.restaurant_rounded),
+                  label: const Text('Ir a Dieta actual'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
       );
@@ -137,7 +167,9 @@ class _PantallaCompraState extends State<PantallaCompra> {
               for (final p in periodos)
                 ButtonSegment(
                   value: p.clave,
-                  label: Text(p.clave == 'MES' ? 'Mes' : p.clave),
+                  label: Text(p.clave == 'MES'
+                      ? 'Mes completo'
+                      : 'Semana ${p.clave.substring(1)}'),
                 ),
             ],
             selected: {l.periodo.clave},

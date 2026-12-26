@@ -20,6 +20,7 @@ class PantallaSuplementacion extends StatefulWidget {
     required this.servicio,
     required this.reloj,
     this.visible = true,
+    this.alIrDieta,
   });
 
   final ServicioSuplementacion servicio;
@@ -27,6 +28,9 @@ class PantallaSuplementacion extends StatefulWidget {
 
   /// ARQ-35: con estado conservado, al volver a verse recarga datos.
   final bool visible;
+
+  /// UX-12: CTA sin plan.
+  final VoidCallback? alIrDieta;
 
   @override
   State<PantallaSuplementacion> createState() => _PantallaSuplementacionState();
@@ -76,19 +80,32 @@ class _PantallaSuplementacionState extends State<PantallaSuplementacion> {
         }
         final plan = r.plan;
         if (plan == null) {
-          return const Center(
+          return Center(
             child: Padding(
-              padding: EdgeInsets.all(32),
+              padding: const EdgeInsets.all(32),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text('💊', style: TextStyle(fontSize: 56)),
-                  SizedBox(height: 12),
-                  Text(
-                    'Genera la dieta del mes en DIETA ACTUAL para evaluar tu suplementación.',
+                  const Text('💊', style: TextStyle(fontSize: 56)),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'Genera la dieta del mes para evaluar tu suplementación '
+                    'con lo que realmente comes.',
                     key: Key('suplementos_sin_plan'),
                     textAlign: TextAlign.center,
                   ),
+                  if (widget.alIrDieta != null) ...[
+                    const SizedBox(height: 16),
+                    FilledButton.icon(
+                      key: const Key('cta_suple_dieta'),
+                      onPressed: widget.alIrDieta,
+                      icon: const Icon(Icons.restaurant_rounded),
+                      label: const Text('Ir a Dieta actual'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

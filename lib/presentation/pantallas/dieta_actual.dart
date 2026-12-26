@@ -182,6 +182,32 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
       ),
     );
     if (elegida == null || !mounted) return;
+    // UX-21: confirmar antes de guardar la nueva versión (antes un
+    // toque en la lista sustituía sin vuelta atrás visible).
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('¿Sustituir este alimento?'),
+        content: Text(
+          '${original.nombre} (${original.gramos.round()} g) pasará a '
+          '${elegida.alimento.nombre} (${elegida.gramos.round()} g). '
+          'Se guardará una versión nueva del plan; la anterior se '
+          'conserva en Mis dietas.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            key: const Key('confirmar_sustitucion'),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Sustituir'),
+          ),
+        ],
+      ),
+    );
+    if (confirmar != true || !mounted) return;
     final mensajero = ScaffoldMessenger.of(context);
     try {
       await _sustituirConfirmado(plan, c, a, r, elegida, mensajero);
@@ -327,7 +353,8 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
           const SizedBox(height: 12),
           FutureBuilder(
             key: ValueKey('micros_${plan.id}'),
-            future: _microsDe(plan),
+            future: _microsDe(
+                plan), // UX-20: futuro memorizado por plan (CacheFuturo)
             builder: (context, s) => s.hasData
                 ? PanelMicronutrientes(coberturas: s.data!)
                 : const SizedBox.shrink(),

@@ -92,7 +92,9 @@ class CopiaNoValida implements Exception {
 
 /// Salida y entrada del archivo (compartir/guardar y elegir archivo).
 abstract interface class CanalCopias {
-  Future<void> exportar(Uint8List bytes, String nombreArchivo);
+  /// `true` solo si el usuario completó el guardado/compartido;
+  /// cancelar la hoja del sistema devuelve `false` (SEG-13).
+  Future<bool> exportar(Uint8List bytes, String nombreArchivo);
 
   /// null si el usuario cancela.
   Future<Uint8List?> importar();
@@ -133,7 +135,9 @@ class ServicioCopias {
   final CanalCopias canal;
   final DateTime Function() reloj;
 
-  static const minimoContrasena = 8;
+  /// SEG-17: mínimo para contraseñas NUEVAS de copia (las copias
+  /// antiguas con 8+ se siguen abriendo: abrir no valida longitud).
+  static const minimoContrasena = 12;
   static const diasRecordatorio = 30;
   static const _meta = 'meta_copias';
   static const _formato = 2;
@@ -259,7 +263,16 @@ class ServicioCopias {
       ]);
     }
     final nombre = nombreArchivo(reloj());
-    await canal.exportar(bytes, nombre);
+    final completada = await canal.exportar(bytes, nombre);
+    if (!completada) {
+      // SEG-13: cancelar compartir no marca la copia como hecha.
+      return const Resultado.error([
+        ErrorValidacion(
+          'copia',
+          'Has cancelado el guardado: la copia no se ha guardado.',
+        ),
+      ]);
+    }
     await almacen.guardar(_meta, {'ultima': reloj().toIso8601String()});
     return Resultado.ok(nombre);
   }

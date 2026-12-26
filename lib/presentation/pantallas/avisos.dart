@@ -31,7 +31,7 @@ Future<void> mostrarAvisos(
   );
 }
 
-class _HojaAvisos extends StatelessWidget {
+class _HojaAvisos extends StatefulWidget {
   const _HojaAvisos({
     required this.actualizacion,
     required this.clinico,
@@ -45,6 +45,19 @@ class _HojaAvisos extends StatelessWidget {
   final Future<PlanMensual?> planDelMes;
   final ValueChanged<Carpeta> alAbrir;
   final VoidCallback alAjustes;
+
+  @override
+  State<_HojaAvisos> createState() => _HojaAvisosState();
+}
+
+class _HojaAvisosState extends State<_HojaAvisos> {
+  // UX-20: futuro creado una vez, no en cada build.
+  late final Future<InfoIa> _infoIa = widget.clinico.infoIa();
+
+  ServicioActualizacion get actualizacion => widget.actualizacion;
+  Future<PlanMensual?> get planDelMes => widget.planDelMes;
+  ValueChanged<Carpeta> get alAbrir => widget.alAbrir;
+  VoidCallback get alAjustes => widget.alAjustes;
 
   (IconData, Color, String) _actualizacion() => switch (actualizacion.fase) {
         FaseActualizacion.desactivada => (
@@ -131,7 +144,7 @@ class _HojaAvisos extends StatelessWidget {
                   : null,
             ),
             FutureBuilder<InfoIa>(
-              future: clinico.infoIa(),
+              future: _infoIa,
               builder: (context, s) {
                 final i = s.data;
                 if (i == null) return const SizedBox.shrink();

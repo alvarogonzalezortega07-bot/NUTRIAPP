@@ -8,6 +8,7 @@ class VersionDisponible {
     required this.url,
     required this.tamano,
     required this.sha256,
+    this.notas,
   });
 
   final String version;
@@ -15,6 +16,9 @@ class VersionDisponible {
   final String url;
   final int tamano;
   final String sha256;
+
+  /// UX-15: novedades publicadas en el manifiesto (opcional).
+  final String? notas;
 
   static VersionDisponible? deJson(Map<String, Object?> j) {
     final b = (j['build'] as num?)?.toInt();
@@ -30,6 +34,7 @@ class VersionDisponible {
       url: url,
       tamano: t,
       sha256: h,
+      notas: (j['notas'] ?? j['novedades']) as String?,
     );
   }
 }
@@ -136,8 +141,8 @@ class ServicioActualizacion {
       ultimaComprobacion = DateTime.now();
       try {
         await instalador.comprobarNativo();
-      } on Object catch (e) {
-        ultimoError = '$e';
+      } on Object {
+        ultimoError = 'No se pudo comprobar si hay una versión nueva.';
       }
       return;
     }
@@ -173,9 +178,10 @@ class ServicioActualizacion {
         _poner(FaseActualizacion.requiereToque);
         await instalador.instalar(_ruta!);
       }
-    } on Object catch (e) {
+    } on Object {
       _progreso = null;
-      ultimoError = '$e';
+      ultimoError =
+          'No se pudo descargar la actualización. Se reintentará solo.';
       _poner(FaseActualizacion.error);
     } finally {
       _comprobando = false;
@@ -204,8 +210,8 @@ class ServicioActualizacion {
     if (r == null || _fase != FaseActualizacion.lista) return;
     try {
       await instalador.instalar(r);
-    } on Object catch (e) {
-      ultimoError = '$e';
+    } on Object {
+      ultimoError = 'Android no pudo instalarla todavía.';
       _poner(FaseActualizacion.requiereToque);
     }
   }

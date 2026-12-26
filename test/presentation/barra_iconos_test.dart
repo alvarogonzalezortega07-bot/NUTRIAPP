@@ -31,7 +31,9 @@ void main() {
           ),
         );
         final accesos = [...Carpeta.barraIzquierda, ...Carpeta.barraDerecha];
-        expect(accesos.length, 6);
+        // UX-06: siete apartados en la barra (compra incluida).
+        expect(accesos.length, 7);
+        expect(accesos, contains(Carpeta.compra));
         for (final c in accesos) {
           expect(find.byKey(Key('icono_barra_${c.name}')), findsOneWidget);
           final icono = t.widget<IconoBarraColor>(

@@ -46,6 +46,9 @@ void main() {
       find.byKey(const Key('campo_confirmacion_local')),
       'clave-segura',
     );
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('boton_acceso_local')));
     await tester.pumpAndSettle();
     expect(find.text('ARMAZON'), findsOneWidget);
@@ -76,6 +79,9 @@ void main() {
       find.byKey(const Key('campo_contrasena_local')),
       'incorrecta',
     );
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('boton_acceso_local')));
     await tester.pumpAndSettle();
     expect(find.text('Usuario o contraseña incorrectos.'), findsOneWidget);
@@ -85,6 +91,9 @@ void main() {
       find.byKey(const Key('campo_contrasena_local')),
       'clave-segura',
     );
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('boton_acceso_local')));
     await tester.pumpAndSettle();
     expect(find.text('ARMAZON'), findsOneWidget);

@@ -111,6 +111,7 @@ class PreferenciasVisuales {
     this.animaciones = true,
     this.resplandor = true,
     this.altoContraste = false,
+    this.privacidadVisual = false,
   });
 
   final ModoVisual modo;
@@ -121,12 +122,16 @@ class PreferenciasVisuales {
   final bool resplandor;
   final bool altoContraste;
 
+  /// SEG-14: FLAG_SECURE (sin capturas ni miniatura en recientes).
+  final bool privacidadVisual;
+
   PreferenciasVisuales copiar({
     ModoVisual? modo,
     double? intensidad,
     bool? animaciones,
     bool? resplandor,
     bool? altoContraste,
+    bool? privacidadVisual,
   }) =>
       PreferenciasVisuales(
         modo: modo ?? this.modo,
@@ -134,6 +139,7 @@ class PreferenciasVisuales {
         animaciones: animaciones ?? this.animaciones,
         resplandor: resplandor ?? this.resplandor,
         altoContraste: altoContraste ?? this.altoContraste,
+        privacidadVisual: privacidadVisual ?? this.privacidadVisual,
       );
 
   Map<String, Object?> aJson() => {
@@ -142,6 +148,7 @@ class PreferenciasVisuales {
         'animaciones': animaciones,
         'resplandor': resplandor,
         'alto_contraste': altoContraste,
+        'privacidad_visual': privacidadVisual,
       };
 
   static PreferenciasVisuales deJson(Map<String, Object?> j) =>
@@ -154,6 +161,7 @@ class PreferenciasVisuales {
         animaciones: j['animaciones'] != false,
         resplandor: j['resplandor'] != false,
         altoContraste: j['alto_contraste'] == true,
+        privacidadVisual: j['privacidad_visual'] == true,
       );
 }
 

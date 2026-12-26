@@ -1,5 +1,6 @@
 import '../../domain/evolucion/medicion.dart';
 import '../../domain/motor/modelos.dart';
+import '../../domain/perfil/perfil.dart' show Objetivo;
 import '../perfil/repositorio_perfil.dart';
 
 abstract interface class RepositorioMediciones {
@@ -149,6 +150,15 @@ class ServicioEvolucion {
       await perfiles.guardar(p.copiar(pesoKg: () => nuevoPeso));
     }
   }
+
+  /// UX-13: objetivo del perfil para colorear la tendencia según lo
+  /// que el usuario busca (bajar no siempre es «bien»).
+  Future<Objetivo?> objetivo() async => (await perfiles.cargar())?.objetivo;
+
+  /// UX-13: edita una medición conservando su identidad (mismo id):
+  /// sustituye la anterior, no crea otra.
+  Future<void> editar(Medicion m, {bool actualizarPerfil = true}) =>
+      anadir(m, actualizarPerfil: actualizarPerfil);
 
   Future<(ResumenEvolucion?, Sexo?)> resumen() async {
     final p = await perfiles.cargar();

@@ -398,7 +398,9 @@ void main() {
     await tester.tap(ficha);
     await tester.pumpAndSettle();
     expect(find.byWidgetPredicate((w) => clave(w, 'marcado_')), findsOneWidget);
-    await tester.tap(find.text('Mes'));
+    await tester.ensureVisible(find.text('Mes completo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mes completo'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Mes completo (días 1–30)'), findsOneWidget);
   });
@@ -479,6 +481,10 @@ void main() {
     expect(find.byKey(const Key('hoja_sustitucion')), findsOneWidget);
     expect(find.text('Sustituir ${original.nombre}'), findsOneWidget);
     await tester.tap(find.byKey(const Key('sustituto_0')));
+    await tester.pumpAndSettle();
+    // UX-21: la sustitución se confirma antes de crear la versión 2.
+    expect(find.byKey(const Key('confirmar_sustitucion')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('confirmar_sustitucion')));
     await tester.pumpAndSettle();
     final lista = await planes.listar();
     expect(lista.length, 2);
@@ -693,6 +699,8 @@ void main() {
       canal.exportados.single.$1,
       'NUTRIAPP_COPIA_2026-11-26_0000.nutriapp',
     );
+    await tester.ensureVisible(find.byKey(const Key('seccion_copias')));
+    await tester.pumpAndSettle();
     expect(find.textContaining('Última copia: 26/11/2026'), findsOneWidget);
 
     // Se pierde el perfil y se restaura desde la copia.

@@ -3,6 +3,38 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Fase 6C: SEG y UX restantes — 26 de diciembre de 2026
+
+Producción vigente: **0.1.363**. Esta fase no publica APK.
+
+### Corregido
+
+- **SEG-09.** Drive determinista ante duplicados, precondición por
+  `version` (412 si otro dispositivo escribió), aviso en dispositivo
+  nuevo y flag de conflicto ligado a la copia remota concreta.
+- **SEG-13.** `sesion.json` solo método+uid, notificaciones sin kcal y
+  privadas en pantalla bloqueada, diagnóstico saneado, cancelar
+  compartir no marca la copia como hecha, errores sin traza cruda.
+- **SEG-14.** Privacidad visual opcional (FLAG_SECURE), ojo de
+  contraseña y limpieza de controladores de secretos.
+- **SEG-17.** AAD v2 en documentos/binarios (v1 se sigue leyendo),
+  clave en memoria caduca a los 15 min, opciones seguras explícitas,
+  contraseñas nuevas de 12+ y política en `docs/SEGURIDAD.md`.
+- **SEG-18/19/20.** Receptores validados y exportados mínimos, extra
+  E2E acotado, arranque con salida a modo local y recuperación guiada
+  Google, sin logs en release y propietario real en registros.
+- **UX-06/07/08.** Compra en la barra con estado activo, evolución ya
+  no marca perfil, rótulo «Buscar alimentos», selector ≥48 dp, banner
+  de descarga IA en portada y acceso con requisitos/ojo/explicación.
+- **UX-12/13.** CTA en vacíos, compra optimista, «Semana N», editar
+  medición con fecha, gráfica táctil con resumen y color por objetivo.
+- **UX-14/15/16.** Ajustes en orden, idioma fijo, copias por mecanismo,
+  panel de actualización completo (buscar/instalar/novedades/permiso
+  real) y buscador con debounce, limpiar, kcal/100 g y coma decimal.
+- **UX-17/18/20/21.** Tokens y guía de textos, interior con ancho
+  máximo y breakpoints únicos, slider diferido, sondeo con backoff,
+  caché de imágenes acotada y confirmación de sustitución/restauración.
+
 ## [Sin publicar] — Fase 6B: IA restante — 25 de diciembre de 2026
 
 Producción vigente: **0.1.363**. Esta fase no publica APK.

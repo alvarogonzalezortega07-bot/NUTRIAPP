@@ -41,6 +41,10 @@ private const val TAG_DESCARGA_MODELO = "GemmaDownload"
  *   trabajo programado de JobScheduler.
  */
 object DescargaModelo {
+    // SEG-20: trazas solo en compilaciones depurables.
+    internal fun esDebug(ctx: Context): Boolean =
+        (ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
     private const val PREFS = "descarga_modelo"
     private const val ID_TRABAJO = 7202
     private const val CLAVE_SOLICITADA = "solicitada_por_usuario"
@@ -196,12 +200,12 @@ object DescargaModelo {
         if (p.getBoolean(CLAVE_PAUSADA, false)) return
         if (listo(s) || enCurso.get()) return
         try {
-            Log.i(TAG_DESCARGA_MODELO, "solicitud aceptada; iniciando servicio")
+            if (esDebug(c)) Log.i(TAG_DESCARGA_MODELO, "solicitud aceptada; iniciando servicio")
             val i = Intent(c, ServicioDescargaModelo::class.java)
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
         } catch (e: Exception) {
             // Android no deja iniciar servicios en segundo plano: trabajo programado.
-            Log.e(TAG_DESCARGA_MODELO, "no se pudo iniciar el servicio; se programa reintento", e)
+            if (esDebug(c)) Log.e(TAG_DESCARGA_MODELO, "no se pudo iniciar el servicio; se programa reintento", e)
             programarTrabajo(c)
         }
     }
@@ -369,7 +373,7 @@ object DescargaModelo {
                     Thread.sleep(minOf(30_000L, 3_000L * intentos))
                 } catch (e: Exception) {
                     intentos++
-                    Log.w(TAG_DESCARGA_MODELO, "fallo de transporte; reintento $intentos", e)
+                    if (esDebug(c)) Log.w(TAG_DESCARGA_MODELO, "fallo de transporte; reintento $intentos", e)
                     error(c, "Sin conexión o corte de red: se reintenta (${e.message ?: e.javaClass.simpleName})", "sin_conexion")
                     if (intentos >= MAX_REINTENTOS_RED) {
                         error(c, "Sin conexión: la descarga se reanudará sola donde se quedó.", "sin_conexion")
@@ -450,7 +454,7 @@ object DescargaModelo {
             con.setRequestProperty("User-Agent", "NUTRIAPP")
             if (desde > 0) con.setRequestProperty("Range", "bytes=$desde-")
             val code = con.responseCode
-            Log.i(TAG_DESCARGA_MODELO, "respuesta HTTP=$code; offset=$desde")
+            if (esDebug(c)) Log.i(TAG_DESCARGA_MODELO, "respuesta HTTP=$code; offset=$desde")
             if (code in 300..399) {
                 val loc = con.getHeaderField("Location") ?: throw IllegalStateException("redirección sin destino")
                 con.disconnect()
@@ -560,7 +564,7 @@ class ServicioDescargaModelo : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        Log.i(TAG_DESCARGA_MODELO, "servicio recibido; solicitada=${DescargaModelo.solicitada(this)}")
+        if (DescargaModelo.esDebug(this)) Log.i(TAG_DESCARGA_MODELO, "servicio recibido; solicitada=${DescargaModelo.solicitada(this)}")
         if (!DescargaModelo.solicitada(this) || DescargaModelo.pausada(this)) {
             stopSelf(startId)
             return START_NOT_STICKY
@@ -573,7 +577,7 @@ class ServicioDescargaModelo : Service() {
                 startForeground(DescargaModelo.ID_NOTIF, n)
             }
         } catch (e: Exception) {
-            Log.e(TAG_DESCARGA_MODELO, "Android rechazó startForeground", e)
+            if (DescargaModelo.esDebug(this)) Log.e(TAG_DESCARGA_MODELO, "Android rechazó startForeground", e)
             DescargaModelo.programarTrabajo(this)
             stopSelf()
             return START_NOT_STICKY
@@ -601,7 +605,7 @@ class ServicioDescargaModelo : Service() {
             return START_NOT_STICKY
         }
         trabajando = true
-        Log.i(TAG_DESCARGA_MODELO, "descarga iniciada en primer plano")
+        if (DescargaModelo.esDebug(this)) Log.i(TAG_DESCARGA_MODELO, "descarga iniciada en primer plano")
         val nm = getSystemService(NotificationManager::class.java)
         Thread {
             val ok = DescargaModelo.ejecutar(applicationContext) { hechos, total ->
@@ -612,7 +616,7 @@ class ServicioDescargaModelo : Service() {
                 }
             }
             trabajando = false
-            Log.i(TAG_DESCARGA_MODELO, "descarga terminada; verificada=$ok")
+            if (DescargaModelo.esDebug(this)) Log.i(TAG_DESCARGA_MODELO, "descarga terminada; verificada=$ok")
             if (!ok && !DescargaModelo.listoAhora(applicationContext)) DescargaModelo.programarTrabajo(applicationContext)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()

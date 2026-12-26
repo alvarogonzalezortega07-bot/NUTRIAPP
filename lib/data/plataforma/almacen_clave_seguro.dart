@@ -8,7 +8,18 @@ import '../identidad/contexto_almacen.dart';
 /// Clave guardada en el almacén seguro del sistema (Android Keystore).
 class AlmacenClaveSeguro implements AlmacenClave {
   AlmacenClaveSeguro([FlutterSecureStorage? almacen, this.contexto])
-      : _almacen = almacen ?? const FlutterSecureStorage();
+      : _almacen = almacen ??
+            const FlutterSecureStorage(
+              // SEG-17: opciones explícitas. `resetOnError: false` es
+              // innegociable: un error del Keystore nunca debe borrar la
+              // clave (SEG-01). No se activa EncryptedSharedPreferences
+              // ni se cambian algoritmos: hacerlo huérfanaría la clave
+              // de las instalaciones existentes (ver docs/SEGURIDAD.md).
+              aOptions: AndroidOptions(
+                encryptedSharedPreferences: false,
+                resetOnError: false,
+              ),
+            );
 
   final FlutterSecureStorage _almacen;
   final ContextoAlmacen? contexto;

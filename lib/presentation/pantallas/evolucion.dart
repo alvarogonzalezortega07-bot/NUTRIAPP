@@ -12,10 +12,11 @@ import '../../application/asistente/instrucciones.dart';
 import '../widgets/comentario_ia.dart';
 import '../widgets/estado_async.dart';
 import '../widgets/cabecera_carpeta.dart';
+import '../../domain/perfil/perfil.dart' show Objetivo;
+import '../tema/tokens.dart';
 
-String _n(double v, [int d = 1]) => v.toStringAsFixed(d).replaceAll('.', ',');
-String _f(DateTime f) =>
-    '${f.day.toString().padLeft(2, '0')}/${f.month.toString().padLeft(2, '0')}/${f.year}';
+String _n(double v, [int d = 1]) => formatoDecimalEs(v, d); // UX-17
+String _f(DateTime f) => formatoFechaEs(f); // UX-17
 
 /// Carpeta EVOLUCIÓN Y PROGRESO (módulo 13, seguimiento básico).
 class PantallaEvolucion extends StatefulWidget {
@@ -40,6 +41,7 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
   List<Medicion>? _m;
   ResumenEvolucion? _r;
   Sexo? _sexo;
+  Objetivo? _objetivo;
   Object? _errorCarga;
 
   @override
@@ -58,11 +60,13 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
     try {
       final m = await widget.servicio.listar();
       final (r, sexo) = await widget.servicio.resumen();
+      final objetivo = await widget.servicio.objetivo();
       if (mounted) {
         setState(() {
           _m = m;
           _r = r;
           _sexo = sexo;
+          _objetivo = objetivo;
           _errorCarga = null;
         });
       }
@@ -78,6 +82,20 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
       showDragHandle: true,
       builder: (ctx) =>
           _HojaMedicion(servicio: widget.servicio, fecha: widget.reloj()),
+    );
+    if (guardado == true) await _cargar();
+  }
+
+  Future<void> _editar(Medicion m) async {
+    final guardado = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => _HojaMedicion(
+        servicio: widget.servicio,
+        fecha: m.fecha,
+        existente: m,
+      ),
     );
     if (guardado == true) await _cargar();
   }
@@ -126,7 +144,7 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
       padding: const EdgeInsets.all(16),
       children: [
         if (r != null)
-          Aparicion(orden: 0, child: _Cifras(r: r))
+          Aparicion(orden: 0, child: _Cifras(r: r, objetivo: _objetivo))
         else
           const SizedBox.shrink(),
         const SizedBox(height: 10),
@@ -187,6 +205,8 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
             child: _LineaTiempo(
               mediciones: m,
               alBorrar: _borrar,
+              alEditar: _editar,
+              objetivo: _objetivo,
               color: c.colorOscuro,
             ),
           ),
@@ -196,10 +216,25 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
   }
 }
 
+/// UX-13: color de una variación de peso según el objetivo: bajar es
+/// favorable solo si se busca bajar; subir, si se busca subir/ganar.
+/// Sin objetivo o mantenimiento: neutro (no se juzga).
+Color colorVariacionPeso(double cambio, Objetivo? objetivo) {
+  if (cambio == 0) return ColoresApp.textoSecundario;
+  final favorable = switch (objetivo) {
+    Objetivo.bajarPeso => cambio < 0,
+    Objetivo.subirPeso || Objetivo.ganarMusculo => cambio > 0,
+    _ => null,
+  };
+  if (favorable == null) return const Color(0xFF2F46D6);
+  return favorable ? Tokens.colorOk : Tokens.colorAviso;
+}
+
 /// Tres cifras grandes con flechas de tendencia.
 class _Cifras extends StatelessWidget {
-  const _Cifras({required this.r});
+  const _Cifras({required this.r, this.objetivo});
   final ResumenEvolucion r;
+  final Objetivo? objetivo;
 
   @override
   Widget build(BuildContext context) {
@@ -281,7 +316,7 @@ class _Cifras extends StatelessWidget {
           'DESDE EL INICIO',
           '${r.cambioKg > 0 ? '+' : ''}${_n(r.cambioKg)} kg',
           baja ? '▼' : '▲',
-          baja ? const Color(0xFF14A05A) : const Color(0xFFF08C00),
+          colorVariacionPeso(r.cambioKg, objetivo),
           const Key('cifra_cambio'),
         ),
         const SizedBox(width: 8),
@@ -511,12 +546,16 @@ class _LineaTiempo extends StatelessWidget {
   const _LineaTiempo({
     required this.mediciones,
     required this.alBorrar,
+    required this.alEditar,
     required this.color,
+    this.objetivo,
   });
 
   final List<Medicion> mediciones;
   final Future<void> Function(Medicion) alBorrar;
+  final Future<void> Function(Medicion) alEditar;
   final Color color;
+  final Objetivo? objetivo;
 
   @override
   Widget build(BuildContext context) {
@@ -548,9 +587,7 @@ class _LineaTiempo extends StatelessWidget {
               final d = previa == null ? null : x.pesoKg - previa.pesoKg;
               final cd = d == null
                   ? ColoresApp.textoSecundario
-                  : (d <= 0
-                      ? const Color(0xFF14A05A)
-                      : const Color(0xFFF08C00));
+                  : colorVariacionPeso(d, objetivo);
               return Row(
                 key: Key('medicion_${x.id}'),
                 children: [
@@ -617,6 +654,12 @@ class _LineaTiempo extends StatelessWidget {
                       ),
                     ),
                   IconButton(
+                    key: Key('editar_medicion_${x.id}'),
+                    tooltip: 'Editar medición del ${_f(x.fecha)}',
+                    icon: const Icon(Icons.edit_rounded, size: 20),
+                    onPressed: () => alEditar(x),
+                  ),
+                  IconButton(
                     tooltip: 'Eliminar',
                     icon: const Icon(Icons.delete_outline_rounded, size: 20),
                     onPressed: () => alBorrar(x),
@@ -630,16 +673,31 @@ class _LineaTiempo extends StatelessWidget {
   }
 }
 
-class _Grafica extends StatelessWidget {
+class _Grafica extends StatefulWidget {
   const _Grafica({required this.mediciones});
 
   final List<Medicion> mediciones;
 
   @override
+  State<_Grafica> createState() => _GraficaState();
+}
+
+class _GraficaState extends State<_Grafica> {
+  Medicion? _tocada;
+
+  @override
   Widget build(BuildContext context) {
-    final serie = seriePeso(mediciones);
-    final porFecha = {for (final x in mediciones) x.fecha: x};
+    final serie = seriePeso(widget.mediciones);
+    final porFecha = {for (final x in widget.mediciones) x.fecha: x};
     final m = [for (final p in serie.puntos) porFecha[p.$1]!];
+    final pesos = [for (final x in m) x.pesoKg];
+    final resumen = m.isEmpty
+        ? 'Gráfica de peso sin mediciones'
+        : 'Gráfica de peso: ${m.length} mediciones, de '
+            '${_n(m.first.pesoKg)} kg el ${_f(m.first.fecha)} a '
+            '${_n(m.last.pesoKg)} kg el ${_f(m.last.fecha)}. '
+            'Mínimo ${_n(pesos.reduce(math.min))} kg, '
+            'máximo ${_n(pesos.reduce(math.max))} kg.';
     return Card(
       key: const Key('grafica_peso'),
       color: Colors.white,
@@ -649,7 +707,7 @@ class _Grafica extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text(
-              'PESO (kg)',
+              'PESO (kg) · toca un punto para verlo',
               style: TextStyle(
                 fontSize: 11.5,
                 letterSpacing: 1.3,
@@ -659,23 +717,64 @@ class _Grafica extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Semantics(
-              label: m.isEmpty
-                  ? 'Gráfica de peso sin mediciones'
-                  : 'Gráfica de peso: ${m.length} mediciones, de '
-                      '${_n(m.first.pesoKg)} kg el ${_f(m.first.fecha)} a '
-                      '${_n(m.last.pesoKg)} kg el ${_f(m.last.fecha)}',
+              label: resumen,
               child: ExcludeSemantics(
                 child: SizedBox(
                   height: 170,
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: 1),
-                    duration: const Duration(milliseconds: 700),
-                    curve: Curves.easeOutCubic,
-                    builder: (context, t, _) => CustomPaint(
-                      painter: _PintorPeso(m, t),
-                      size: Size.infinite,
+                  child: LayoutBuilder(
+                    builder: (context, r) => GestureDetector(
+                      key: const Key('grafica_peso_tactil'),
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (d) {
+                        if (m.isEmpty) return;
+                        // UX-13: punto más cercano al toque (eje X).
+                        const izq = 38.0;
+                        final ancho = r.maxWidth - izq - 6;
+                        final t0 = m.first.fecha;
+                        final dt =
+                            m.last.fecha.difference(t0).inMinutes.toDouble();
+                        var mejor = m.first;
+                        var dist = double.infinity;
+                        for (final x in m) {
+                          final px = izq +
+                              (dt == 0
+                                  ? ancho / 2
+                                  : x.fecha.difference(t0).inMinutes /
+                                      dt *
+                                      ancho);
+                          final dd = (px - d.localPosition.dx).abs();
+                          if (dd < dist) {
+                            dist = dd;
+                            mejor = x;
+                          }
+                        }
+                        setState(() => _tocada = mejor);
+                      },
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: 1),
+                        duration: const Duration(milliseconds: 700),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, t, _) => CustomPaint(
+                          painter: _PintorPeso(m, t),
+                          size: Size.infinite,
+                        ),
+                      ),
                     ),
                   ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                _tocada == null
+                    ? resumen
+                    : '${_n(_tocada!.pesoKg)} kg · ${_f(_tocada!.fecha)}',
+                key: const Key('grafica_peso_resumen'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: ColoresApp.textoSecundario,
                 ),
               ),
             ),
@@ -783,10 +882,17 @@ class _PintorPeso extends CustomPainter {
 }
 
 class _HojaMedicion extends StatefulWidget {
-  const _HojaMedicion({required this.servicio, required this.fecha});
+  const _HojaMedicion({
+    required this.servicio,
+    required this.fecha,
+    this.existente,
+  });
 
   final ServicioEvolucion servicio;
   final DateTime fecha;
+
+  /// UX-13: medición a editar (mismo id al guardar).
+  final Medicion? existente;
 
   @override
   State<_HojaMedicion> createState() => _HojaMedicionState();
@@ -801,6 +907,22 @@ class _HojaMedicionState extends State<_HojaMedicion> {
   final _visceral = TextEditingController();
   bool _perfil = true;
   List<String> _errores = const [];
+  late DateTime _fecha = widget.fecha;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existente;
+    if (e != null) {
+      String v(double? x) => x == null ? '' : _n(x);
+      _peso.text = _n(e.pesoKg);
+      _cintura.text = v(e.cinturaCm);
+      _cadera.text = v(e.caderaCm);
+      _grasa.text = v(e.grasaPct);
+      _musculo.text = v(e.masaMuscularKg);
+      _visceral.text = e.grasaVisceral?.toString() ?? '';
+    }
+  }
 
   @override
   void dispose() {
@@ -810,9 +932,11 @@ class _HojaMedicionState extends State<_HojaMedicion> {
     super.dispose();
   }
 
+  /// UX-13: texto no numérico no se ignora en silencio: NaN hace que
+  /// la validación lo señale como error visible.
   double? _v(TextEditingController c) => c.text.trim().isEmpty
       ? null
-      : double.tryParse(c.text.trim().replaceAll(',', '.'));
+      : (double.tryParse(c.text.trim().replaceAll(',', '.')) ?? double.nan);
 
   Future<void> _guardar() async {
     final peso = _v(_peso);
@@ -828,18 +952,23 @@ class _HojaMedicionState extends State<_HojaMedicion> {
       setState(() => _errores = e);
       return;
     }
-    await widget.servicio.anadir(
-      Medicion(
-        fecha: widget.fecha,
-        pesoKg: peso!,
-        cinturaCm: _v(_cintura),
-        caderaCm: _v(_cadera),
-        grasaPct: _v(_grasa),
-        masaMuscularKg: _v(_musculo),
-        grasaVisceral: _v(_visceral)?.round(),
-      ),
-      actualizarPerfil: _perfil,
+    final nueva = Medicion(
+      idPropio: widget.existente?.idPropio,
+      fecha: _fecha,
+      pesoKg: peso!,
+      cinturaCm: _v(_cintura),
+      caderaCm: _v(_cadera),
+      grasaPct: _v(_grasa),
+      masaMuscularKg: _v(_musculo),
+      grasaVisceral: _v(_visceral)?.round(),
+      origen: widget.existente?.origen ?? 'manual',
+      alturaCm: widget.existente?.alturaCm,
     );
+    if (widget.existente != null) {
+      await widget.servicio.editar(nueva, actualizarPerfil: _perfil);
+    } else {
+      await widget.servicio.anadir(nueva, actualizarPerfil: _perfil);
+    }
     if (mounted) Navigator.pop(context, true);
   }
 
@@ -869,8 +998,38 @@ class _HojaMedicionState extends State<_HojaMedicion> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Nueva medición · ${_f(widget.fecha)}',
+              widget.existente == null ? 'Nueva medición' : 'Editar medición',
               style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
+            ),
+            const SizedBox(height: 8),
+            // UX-13: fecha elegible (pasada o hoy, nunca futura).
+            OutlinedButton.icon(
+              key: const Key('fecha_medicion'),
+              onPressed: () async {
+                final hoy = DateTime.now();
+                final elegida = await showDatePicker(
+                  context: context,
+                  initialDate: _fecha.isAfter(hoy) ? hoy : _fecha,
+                  firstDate: DateTime(2015),
+                  lastDate: hoy,
+                  locale: const Locale('es', 'ES'),
+                );
+                if (elegida != null && mounted) {
+                  setState(() => _fecha = DateTime(
+                        elegida.year,
+                        elegida.month,
+                        elegida.day,
+                        _fecha.hour,
+                        _fecha.minute,
+                      ));
+                }
+              },
+              icon: const Icon(Icons.calendar_month_rounded),
+              label: Text('Fecha: ${_f(_fecha)}'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                alignment: Alignment.centerLeft,
+              ),
             ),
             const SizedBox(height: 12),
             _campo(_peso, 'campo_peso_medicion', 'Peso *', 'kg'),

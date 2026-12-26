@@ -28,12 +28,11 @@ Future<void> main() async {
     });
     return;
   }
-  // Caché de imágenes holgada: con el límite por defecto (100 MB) la portada
-  // (marcos, ilustraciones y fondo en alta resolución) expulsaba imágenes y
-  // las volvía a decodificar al navegar, con tirones y bloqueos.
+  // UX-20: caché de imágenes acotada (128 MB): suficiente para la
+  // portada sin retener 320 MB en dispositivos de 8 GB.
   PaintingBinding.instance.imageCache
-    ..maximumSizeBytes = 320 << 20
-    ..maximumSize = 400;
+    ..maximumSizeBytes = 128 << 20
+    ..maximumSize = 200;
   final dependencias = crearDependencias();
   runApp(NutriApp(dependencias: dependencias));
 }

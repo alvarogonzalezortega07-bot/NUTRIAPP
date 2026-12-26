@@ -94,21 +94,25 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
 
   PerfilNutricional? _perfil;
   int _seccionActiva = 0;
+
+  /// UX-20: intensidad en curso del slider (se guarda al soltar).
+  double? _intensidadEnCurso;
   final _nombre = TextEditingController();
   final _correo = TextEditingController();
   final _scroll = ScrollController();
   final _secciones = {for (final s in _menu) s.$2: GlobalKey()};
 
+  /// UX-14: el menú sigue exactamente el orden del contenido.
   static const _menu = [
     (Icons.settings_rounded, 'GENERAL'),
-    (Icons.shield_rounded, 'CUENTA Y SEGURIDAD'),
     (Icons.palette_rounded, 'APARIENCIA Y VISUALIZACIÓN'),
-    (Icons.memory_rounded, 'IA Y ANÁLISIS'),
+    (Icons.shield_rounded, 'CUENTA Y SEGURIDAD'),
     (Icons.cloud_upload_rounded, 'COPIA DE SEGURIDAD'),
     (Icons.link_rounded, 'INTEGRACIONES'),
     (Icons.notifications_rounded, 'NOTIFICACIONES'),
     (Icons.language_rounded, 'IDIOMA Y REGIÓN'),
     (Icons.accessibility_new_rounded, 'ACCESIBILIDAD'),
+    (Icons.memory_rounded, 'IA Y ANÁLISIS'),
     (Icons.info_rounded, 'INFORMACIÓN'),
   ];
 
@@ -236,77 +240,11 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   }
 
   Future<String?> _pedirContrasena({required bool nueva}) {
-    final a = TextEditingController();
-    final b = TextEditingController();
-    String? error;
     return showDialog<String>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => AlertDialog(
-          title: Text(
-            nueva ? 'Contraseña de la copia' : 'Contraseña de la copia',
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (nueva)
-                  const Text(
-                    'Protege la copia con una contraseña. Guárdala en lugar '
-                    'seguro: sin ella no se puede recuperar la copia.',
-                    style: TextStyle(fontSize: 13),
-                  ),
-                const SizedBox(height: 10),
-                TextField(
-                  key: const Key('contrasena_copia'),
-                  controller: a,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Contraseña'),
-                ),
-                if (nueva) ...[
-                  const SizedBox(height: 8),
-                  TextField(
-                    key: const Key('contrasena_copia_2'),
-                    controller: b,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Repite la contraseña',
-                    ),
-                  ),
-                ],
-                if (error != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      error!,
-                      key: const Key('error_contrasena'),
-                      style: const TextStyle(color: Color(0xFFC62828)),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              key: const Key('confirmar_contrasena'),
-              onPressed: () {
-                final e = nueva
-                    ? widget.copias.validarContrasena(a.text, b.text)
-                    : (a.text.isEmpty ? 'Escribe la contraseña.' : null);
-                if (e != null) {
-                  set(() => error = e);
-                } else {
-                  Navigator.pop(ctx, a.text);
-                }
-              },
-              child: const Text('Aceptar'),
-            ),
-          ],
-        ),
+      builder: (_) => _DialogoContrasenaCopia(
+        nueva: nueva,
+        validar: widget.copias.validarContrasena,
       ),
     );
   }
@@ -357,9 +295,11 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         title: const Text('¿Restaurar esta copia?'),
         content: Text(
           'Copia del ${_fecha(c.creada)} con '
-          '${c.documentos.length} documentos. Los datos con el mismo nombre '
-          'en este dispositivo se reemplazarán por los de la copia; el resto '
-          'se conserva.',
+          '${c.documentos.length} documentos. Se sustituirán los datos '
+          'de esta sesión por los de la copia (lo que no venga en la '
+          'copia se retira). Antes se guarda una instantánea de tus '
+          'datos actuales, recuperable en Copia de seguridad. La otra '
+          'sesión (local o Google) no se toca.',
         ),
         actions: [
           TextButton(
@@ -677,6 +617,8 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
             FilaAjuste(
               icono: Icons.track_changes_rounded,
               etiqueta: 'Objetivo principal',
+              nota: 'El mismo de tu Perfil nutricional: cambiarlo aquí '
+                  'lo cambia allí (una sola fuente).',
               control: DropdownButtonFormField<Objetivo>(
                 key: ValueKey('ajuste_objetivo_${_perfil?.objetivo}'),
                 initialValue: _perfil?.objetivo,
@@ -832,7 +774,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                       ),
                       decoration: decoracionValor(),
                       child: Text(
-                        '${(v.intensidad * 100).round()} %',
+                        '${((_intensidadEnCurso ?? v.intensidad) * 100).round()} %',
                         style: const TextStyle(fontWeight: FontWeight.w900),
                       ),
                     ),
@@ -840,10 +782,15 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                 ),
                 Slider(
                   key: const Key('ajuste_intensidad'),
-                  value: v.intensidad,
+                  value: _intensidadEnCurso ?? v.intensidad,
                   divisions: 20,
-                  onChanged: (x) =>
-                      _guardarVisual((p) => p.copiar(intensidad: x)),
+                  // UX-20: arrastrar no guarda ni reconstruye todo en
+                  // cada paso; se persiste una vez al soltar.
+                  onChanged: (x) => setState(() => _intensidadEnCurso = x),
+                  onChangeEnd: (x) {
+                    _intensidadEnCurso = null;
+                    _guardarVisual((p) => p.copiar(intensidad: x));
+                  },
                 ),
                 const Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -959,9 +906,26 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
           ),
           _fila(
             Icons.verified_user_rounded,
-            'Datos cifrados en el dispositivo (AES-256-GCM)',
+            'Datos cifrados en el dispositivo',
             const Icon(Icons.verified_rounded, color: Color(0xFF1E9E1A)),
           ),
+          if (widget.ajustes != null)
+            ValueListenableBuilder(
+              valueListenable: widget.ajustes!.visual,
+              builder: (context, v, _) => SwitchListTile(
+                key: const Key('ajuste_privacidad_visual'),
+                contentPadding: EdgeInsets.zero,
+                secondary: const Icon(Icons.visibility_off_rounded),
+                title: const Text('Privacidad visual'),
+                subtitle: const Text(
+                  'Oculta la app en «recientes» y bloquea las capturas '
+                  'de pantalla mientras está activada.',
+                ),
+                value: v.privacidadVisual,
+                onChanged: (x) =>
+                    _guardarVisual((p) => p.copiar(privacidadVisual: x)),
+              ),
+            ),
           if (cuenta != null) ...[
             const SizedBox(height: 8),
             Text(
@@ -986,16 +950,18 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                   backgroundColor: const Color(0xFF1252C4),
                 ),
               ),
-            if (!google) const SizedBox(height: 6),
-            OutlinedButton.icon(
-              key: const Key('continuar_sin_cuenta'),
-              onPressed: _ocupado ? null : _continuarSinCuenta,
-              icon: const Icon(Icons.person_off_rounded),
-              label: Text(google ? 'Cerrar sesión' : 'Continuar sin cuenta'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(46),
+            // UX-14: en modo local no se ofrece «continuar sin cuenta»
+            // (ya estás sin cuenta); solo cerrar sesión en Google.
+            if (google)
+              OutlinedButton.icon(
+                key: const Key('continuar_sin_cuenta'),
+                onPressed: _ocupado ? null : _continuarSinCuenta,
+                icon: const Icon(Icons.logout_rounded),
+                label: const Text('Cerrar sesión de Google'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(46),
+                ),
               ),
-            ),
           ],
           const Divider(height: 20),
           const Text(
@@ -1223,6 +1189,11 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const Text(
+            '1 · En este dispositivo',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
+          ),
+          const SizedBox(height: 4),
           Text(
             widget.cuenta?.sesion.esGoogle == true
                 ? 'Datos de esta cuenta en el dispositivo'
@@ -1260,7 +1231,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
             ),
             const Divider(height: 18),
             const Text(
-              'Copia cifrada para guardar fuera del móvil',
+              '2 · Archivo cifrado para guardar fuera del móvil',
               style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
             ),
           ],
@@ -1322,13 +1293,13 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               widget.cuenta?.sesion.esGoogle == true) ...[
             const Divider(height: 18),
             const Text(
-              'Copia cifrada en tu Google Drive',
+              '3 · Copia cifrada en tu Google Drive',
               style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13),
             ),
             const SizedBox(height: 6),
             const Text(
               'Se cifra en el móvil con tu frase de copia y se guarda en la carpeta '
-              'privada de NUTRIAPP de tu cuenta (appDataFolder). Google guarda el '
+              'privada de NUTRIAPP en tu cuenta. Google guarda el '
               'archivo cifrado y metadatos (tamaño y fecha), pero no puede leer su '
               'contenido. Sin tu frase no hay recuperación, ni con la cuenta Google.',
               style: TextStyle(fontSize: 12),
@@ -1744,27 +1715,14 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         color: const Color(0xFF1252C4),
         child: Column(
           children: [
-            FilaAjuste(
-              icono: Icons.translate_rounded,
-              etiqueta: 'Idioma',
-              nota: 'Por ahora, solo castellano.',
-              control: DropdownButtonFormField<String>(
-                key: const Key('ajuste_idioma'),
-                initialValue: g.idioma,
-                isExpanded: true,
-                icon: const Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: Color(0xFF092A43),
-                ),
-                items: [
-                  for (final e in PreferenciasGenerales.idiomas.entries)
-                    DropdownMenuItem(
-                        value: e.key, child: Text('🇪🇸 ${e.value}')),
-                ],
-                onChanged: (i) {
-                  if (i != null) _guardarGeneral((p) => p.copiar(idioma: i));
-                },
-              ),
+            // UX-14: un solo idioma no es un desplegable.
+            const ListTile(
+              key: Key('ajuste_idioma'),
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.translate_rounded),
+              title: Text('Idioma'),
+              subtitle: Text('Castellano (España). Es el único idioma '
+                  'disponible por ahora.'),
             ),
             FilaAjuste(
               icono: Icons.place_rounded,
@@ -1991,31 +1949,52 @@ class _DiagnosticoActualizacionState extends State<_DiagnosticoActualizacion>
     }
   }
 
+  bool _buscando = false;
+
+  Future<void> _buscarAhora() async {
+    setState(() => _buscando = true);
+    try {
+      await widget.servicio.comprobar();
+      await _leer();
+    } finally {
+      if (mounted) setState(() => _buscando = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.servicio;
     final h = s.ultimaComprobacion;
     String dos(int n) => n.toString().padLeft(2, '0');
+    // UX-15: permiso sin leer = «comprobando», nunca «activas».
+    final tituloPermiso = switch (_permiso) {
+      null => 'Actualizaciones: comprobando el permiso…',
+      false => 'Actualizaciones automáticas: falta 1 permiso',
+      true => 'Actualizaciones automáticas: activas',
+    };
+    final estado = switch (s.fase) {
+      FaseActualizacion.desactivada => 'Desactivadas en esta compilación',
+      FaseActualizacion.alDia => 'Estás en la última versión publicada',
+      FaseActualizacion.descargando =>
+        'Descargando ${s.disponible?.version ?? ''} (${s.progreso ?? 0} %)',
+      FaseActualizacion.lista =>
+        '${s.disponible?.version ?? ''} lista: se instala al salir, '
+            'o ahora si lo pides',
+      FaseActualizacion.requiereToque =>
+        '${s.disponible?.version ?? ''}: Android pide tu confirmación',
+      FaseActualizacion.error => 'Hubo una incidencia; se reintenta sola',
+    };
     final lineas = [
-      if (!s.instalador.nativo) ...[
-        'Estado: ${switch (s.fase) {
-          FaseActualizacion.desactivada => 'desactivadas en esta compilación',
-          FaseActualizacion.alDia => 'al día',
-          FaseActualizacion.descargando =>
-            'descargando v${s.disponible?.build} (${s.progreso ?? 0} %)',
-          FaseActualizacion.lista =>
-            'v${s.disponible?.build} lista: se instala al salir',
-          FaseActualizacion.requiereToque =>
-            'v${s.disponible?.build}: Android pide confirmar',
-          FaseActualizacion.error => 'incidencia',
-        }}',
-        if (h != null)
-          'Última comprobación: ${dos(h.hour)}:${dos(h.minute)} · publicada: v${s.ultimaPublicada ?? '?'}',
-      ],
-      if (s.ultimoError != null) 'Detalle: ${s.ultimoError}',
+      estado,
+      if (h != null)
+        'Última comprobación: ${dos(h.hour)}:${dos(h.minute)}'
+            '${s.ultimaPublicada == null ? '' : ' · última publicada: compilación ${s.ultimaPublicada}'}',
+      if (s.ultimoError != null) s.ultimoError!,
       if (_sistema != null) _sistema!,
     ];
+    final notas = s.disponible?.notas;
     return Column(
+      key: const Key('panel_actualizacion'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ListTile(
@@ -2028,26 +2007,63 @@ class _DiagnosticoActualizacionState extends State<_DiagnosticoActualizacion>
                 ? const Color(0xFFE5384F)
                 : const Color(0xFF14A05A),
           ),
-          title: Text(
-            _permiso == false
-                ? 'Actualizaciones automáticas: falta 1 permiso'
-                : 'Actualizaciones automáticas: activas',
-          ),
+          title: Text(tituloPermiso),
           subtitle: Text(
             lineas.join('\n'),
             style: const TextStyle(fontSize: 11.5),
           ),
         ),
-        if (_permiso == false)
+        if (notas != null && notas.trim().isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: FilledButton.icon(
-              key: const Key('boton_permiso_actualizar'),
-              onPressed: () => s.instalador.pedirPermiso(),
-              icon: const Icon(Icons.security_update_good_rounded),
-              label: const Text('ACTIVAR: «PERMITIR DE ESTA FUENTE»'),
+            child: Text(
+              'Novedades: $notas',
+              key: const Key('novedades_actualizacion'),
+              style: const TextStyle(fontSize: 12.5),
             ),
           ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                key: const Key('buscar_actualizacion_ahora'),
+                onPressed: _buscando ? null : _buscarAhora,
+                icon: const Icon(Icons.refresh_rounded),
+                label: Text(_buscando ? 'Buscando…' : 'Buscar ahora'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
+              ),
+              if (s.fase == FaseActualizacion.lista ||
+                  s.fase == FaseActualizacion.requiereToque)
+                FilledButton.icon(
+                  key: const Key('instalar_actualizacion_ahora'),
+                  onPressed: () async {
+                    await s.actualizarAhora();
+                    await _leer();
+                  },
+                  icon: const Icon(Icons.system_update_rounded),
+                  label: const Text('Instalar ahora'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                ),
+              if (_permiso == false)
+                FilledButton.icon(
+                  key: const Key('boton_permiso_actualizar'),
+                  onPressed: () => s.instalador.pedirPermiso(),
+                  icon: const Icon(Icons.security_update_good_rounded),
+                  label: const Text('Permitir instalar actualizaciones'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -2102,6 +2118,119 @@ class _Avatar extends StatelessWidget {
                 ),
         ),
       ),
+    );
+  }
+}
+
+/// Diálogo de contraseña de copia (SEG-14): los controladores viven en el
+/// estado del diálogo y se limpian y liberan al desmontarlo, nunca durante
+/// la animación de cierre.
+class _DialogoContrasenaCopia extends StatefulWidget {
+  const _DialogoContrasenaCopia({required this.nueva, required this.validar});
+
+  final bool nueva;
+  final String? Function(String, String) validar;
+
+  @override
+  State<_DialogoContrasenaCopia> createState() =>
+      _DialogoContrasenaCopiaState();
+}
+
+class _DialogoContrasenaCopiaState extends State<_DialogoContrasenaCopia> {
+  final _a = TextEditingController();
+  final _b = TextEditingController();
+  String? _error;
+  var _ver = false;
+
+  @override
+  void dispose() {
+    _a.clear();
+    _b.clear();
+    _a.dispose();
+    _b.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final nueva = widget.nueva;
+    return AlertDialog(
+      title: const Text('Contraseña de la copia'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (nueva)
+              const Text(
+                'Protege la copia con una contraseña de al menos 12 '
+                'caracteres. Guárdala en lugar seguro: sin ella no se '
+                'puede recuperar la copia.',
+                style: TextStyle(fontSize: 13),
+              ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('contrasena_copia'),
+              controller: _a,
+              obscureText: !_ver,
+              autofillHints: [
+                nueva ? AutofillHints.newPassword : AutofillHints.password,
+              ],
+              decoration: InputDecoration(
+                labelText: 'Contraseña',
+                suffixIcon: IconButton(
+                  key: const Key('ojo_contrasena_copia'),
+                  tooltip: _ver ? 'Ocultar contraseña' : 'Mostrar contraseña',
+                  icon: Icon(_ver
+                      ? Icons.visibility_off_rounded
+                      : Icons.visibility_rounded),
+                  onPressed: () => setState(() => _ver = !_ver),
+                ),
+              ),
+            ),
+            if (nueva) ...[
+              const SizedBox(height: 8),
+              TextField(
+                key: const Key('contrasena_copia_2'),
+                controller: _b,
+                obscureText: !_ver,
+                autofillHints: const [AutofillHints.newPassword],
+                decoration: const InputDecoration(
+                  labelText: 'Repite la contraseña',
+                ),
+              ),
+            ],
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _error!,
+                  key: const Key('error_contrasena'),
+                  style: const TextStyle(color: Color(0xFFC62828)),
+                ),
+              ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton(
+          key: const Key('confirmar_contrasena'),
+          onPressed: () {
+            final e = nueva
+                ? widget.validar(_a.text, _b.text)
+                : (_a.text.isEmpty ? 'Escribe la contraseña.' : null);
+            if (e != null) {
+              setState(() => _error = e);
+            } else {
+              Navigator.pop(context, _a.text);
+            }
+          },
+          child: const Text('Aceptar'),
+        ),
+      ],
     );
   }
 }

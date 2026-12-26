@@ -263,12 +263,13 @@ void main() {
 
   test('validación de la contraseña', () {
     final s = copiasPrueba(AlmacenDocumentosMemoria(), CanalCopiasFalso());
-    expect(s.validarContrasena('corta', 'corta'), contains('8 caracteres'));
+    expect(s.validarContrasena('corta', 'corta'),
+        contains('12 caracteres')); // SEG-17
     expect(
-      s.validarContrasena('contraseña1', 'contraseña2'),
+      s.validarContrasena('contraseña12', 'contraseña34'),
       contains('no coinciden'),
     );
-    expect(s.validarContrasena('contraseña1', 'contraseña1'), isNull);
+    expect(s.validarContrasena('contraseña12', 'contraseña12'), isNull);
   });
 
   test('SEG-05/10 copia con drive_dek se rechaza y restaurar sustituye',

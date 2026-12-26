@@ -86,7 +86,7 @@ List<AvisoProgramado> calcularAvisos(
           titulo: '${t.etiqueta} · NUTRIAPP',
           texto: comida == null
               ? 'Es la hora de tu ${t.etiqueta.toLowerCase()}. Consulta tu dieta actual.'
-              : 'Es la hora de tu ${t.etiqueta.toLowerCase()} (${comida.kcalObjetivo} kcal en tu plan). Toca para ver las opciones.',
+              : 'Es la hora de tu ${t.etiqueta.toLowerCase()}. Toca para ver las opciones de tu plan.',
           hora: h,
           minuto: m,
         ),

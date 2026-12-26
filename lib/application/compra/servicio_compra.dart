@@ -49,6 +49,14 @@ class ListaCompra {
   final PeriodoCompra periodo;
   final List<ArticuloCompra> articulos;
   final Set<String> adquiridos;
+
+  /// UX-12: copia con marcas nuevas para actualización optimista.
+  ListaCompra conAdquiridos(Set<String> nuevos) => ListaCompra(
+        plan: plan,
+        periodo: periodo,
+        articulos: articulos,
+        adquiridos: nuevos,
+      );
 }
 
 /// Casos de uso de LISTA DE LA COMPRA. Fuente exclusiva: versión vigente

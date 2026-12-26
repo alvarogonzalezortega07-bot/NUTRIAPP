@@ -47,7 +47,8 @@ void main() {
       await tester.ensureVisible(find.byKey(const Key('continuar_con_google')));
       await tester.pumpAndSettle();
       expect(find.text('Continuar con Google'), findsOneWidget);
-      expect(find.byKey(const Key('continuar_sin_cuenta')), findsOneWidget);
+      expect(find.byKey(const Key('continuar_sin_cuenta')),
+          findsNothing); // UX-14: en local no se ofrece
 
       await tester.tap(find.byKey(const Key('continuar_con_google')));
       await tester.pumpAndSettle();

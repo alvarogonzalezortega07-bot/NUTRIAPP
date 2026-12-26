@@ -5,10 +5,38 @@ import 'package:http/http.dart' as http;
 
 /// Archivo en Drive `appDataFolder`.
 class ArchivoDrive {
-  const ArchivoDrive({required this.id, required this.nombre, this.modificado});
+  const ArchivoDrive({
+    required this.id,
+    required this.nombre,
+    this.modificado,
+    this.version,
+  });
   final String id;
   final String nombre;
   final DateTime? modificado;
+
+  /// SEG-09: `version` de Drive (crece en cada escritura). Es la
+  /// precondición optimista: si cambió desde que leímos, otro
+  /// dispositivo escribió y no se sobrescribe en silencio.
+  final String? version;
+}
+
+/// SEG-09: elección determinista entre duplicados con el mismo nombre
+/// (dos dispositivos pueden crearlos): el modificado más reciente;
+/// a igualdad, mayor `version`; a igualdad, menor id. Nunca «el
+/// primero que devuelva la API», que variaba entre llamadas.
+ArchivoDrive? elegirArchivoDrive(List<ArchivoDrive> candidatos) {
+  if (candidatos.isEmpty) return null;
+  final ordenados = [...candidatos]..sort((a, b) {
+      final ma = a.modificado, mb = b.modificado;
+      if (ma != null && mb != null && ma != mb) return mb.compareTo(ma);
+      if ((ma == null) != (mb == null)) return ma == null ? 1 : -1;
+      final va = int.tryParse(a.version ?? '') ?? -1;
+      final vb = int.tryParse(b.version ?? '') ?? -1;
+      if (va != vb) return vb.compareTo(va);
+      return a.id.compareTo(b.id);
+    });
+  return ordenados.first;
 }
 
 class ErrorDrive implements Exception {
@@ -27,6 +55,10 @@ abstract interface class ClienteDriveAppData {
     required String nombre,
     required Uint8List bytes,
     String? idExistente,
+
+    /// SEG-09: versión leída antes de preparar la subida. Si el archivo
+    /// cambió entretanto, la subida se rechaza con código 412.
+    String? versionEsperada,
   });
   Future<Uint8List> descargar(String id);
 
@@ -60,24 +92,26 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
       "name = '$nombre' and '$_alcanceEspacio' in parents",
     );
     final uri = Uri.parse(
-      '$_base/files?spaces=$_alcanceEspacio&q=$q&fields=files(id,name,modifiedTime)&pageSize=10',
+      '$_base/files?spaces=$_alcanceEspacio&q=$q&fields=files(id,name,modifiedTime,version)&orderBy=modifiedTime desc&pageSize=100',
     );
     final r = await _enviar(
       () async => _cliente.get(uri, headers: await _cabeceras()),
     );
     final j = jsonDecode(r.body);
     if (j is! Map || j['files'] is! List) return null;
-    final archivos =
-        (j['files'] as List).whereType<Map<Object?, Object?>>().toList();
-    if (archivos.isEmpty) return null;
-    final f = archivos.first;
-    return ArchivoDrive(
-      id: f['id']! as String,
-      nombre: f['name']! as String,
-      modificado: f['modifiedTime'] is String
-          ? DateTime.tryParse(f['modifiedTime']! as String)
-          : null,
-    );
+    final archivos = [
+      for (final f in (j['files'] as List).whereType<Map<Object?, Object?>>())
+        if (f['id'] is String && f['name'] is String)
+          ArchivoDrive(
+            id: f['id']! as String,
+            nombre: f['name']! as String,
+            modificado: f['modifiedTime'] is String
+                ? DateTime.tryParse(f['modifiedTime']! as String)
+                : null,
+            version: f['version']?.toString(),
+          ),
+    ];
+    return elegirArchivoDrive(archivos);
   }
 
   @override
@@ -85,7 +119,26 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
     required String nombre,
     required Uint8List bytes,
     String? idExistente,
+    String? versionEsperada,
   }) async {
+    if (idExistente != null && versionEsperada != null) {
+      // SEG-09: precondición — releer metadatos justo antes de escribir.
+      final uriMeta = Uri.parse(
+        '$_base/files/$idExistente?fields=id,name,modifiedTime,version',
+      );
+      final rm = await _enviar(
+        () async => _cliente.get(uriMeta, headers: await _cabeceras()),
+      );
+      final jm = jsonDecode(rm.body);
+      final actual = jm is Map ? jm['version']?.toString() : null;
+      if (actual != null && actual != versionEsperada) {
+        throw const ErrorDrive(
+          'La copia de Drive cambió en otro dispositivo. '
+          'Restáurala o vuelve a intentarlo para sustituirla.',
+          codigo: 412,
+        );
+      }
+    }
     const frontera = 'nutriapp_drive_v1';
     final meta = jsonEncode({
       'name': nombre,
@@ -105,7 +158,7 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
     final http.Response r;
     if (idExistente == null) {
       final uri = Uri.parse(
-        '$_subida/files?uploadType=multipart&fields=id,name,modifiedTime',
+        '$_subida/files?uploadType=multipart&fields=id,name,modifiedTime,version',
       );
       r = await _enviar(
         () async => _cliente.post(
@@ -116,7 +169,7 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
       );
     } else {
       final uri = Uri.parse(
-        '$_subida/files/$idExistente?uploadType=multipart&fields=id,name,modifiedTime',
+        '$_subida/files/$idExistente?uploadType=multipart&fields=id,name,modifiedTime,version',
       );
       r = await _enviar(
         () async => _cliente.patch(
@@ -133,6 +186,7 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
       modificado: j['modifiedTime'] is String
           ? DateTime.tryParse(j['modifiedTime']! as String)
           : null,
+      version: j['version']?.toString(),
     );
   }
 
@@ -183,7 +237,8 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
 
 /// Drive en memoria para pruebas (sin red).
 class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
-  final Map<String, ({String nombre, Uint8List bytes, DateTime modificado})>
+  final Map<String,
+          ({String nombre, Uint8List bytes, DateTime modificado, int version})>
       archivos = {};
   int _n = 0;
   bool fallarSiguiente = false;
@@ -202,16 +257,16 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
   @override
   Future<ArchivoDrive?> buscar(String nombre) async {
     _red();
-    for (final e in archivos.entries) {
-      if (e.value.nombre == nombre) {
-        return ArchivoDrive(
-          id: e.key,
-          nombre: nombre,
-          modificado: e.value.modificado,
-        );
-      }
-    }
-    return null;
+    return elegirArchivoDrive([
+      for (final e in archivos.entries)
+        if (e.value.nombre == nombre)
+          ArchivoDrive(
+            id: e.key,
+            nombre: nombre,
+            modificado: e.value.modificado,
+            version: '${e.value.version}',
+          ),
+    ]);
   }
 
   @override
@@ -219,17 +274,34 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
     required String nombre,
     required Uint8List bytes,
     String? idExistente,
+    String? versionEsperada,
   }) async {
     _red();
+    final previo = idExistente == null ? null : archivos[idExistente];
+    if (versionEsperada != null &&
+        previo != null &&
+        '${previo.version}' != versionEsperada) {
+      throw const ErrorDrive(
+        'La copia de Drive cambió en otro dispositivo.',
+        codigo: 412,
+      );
+    }
     subidas++;
     final id = idExistente ?? 'file_${++_n}';
     final ahora = DateTime.now().toUtc();
+    final version = (previo?.version ?? 0) + 1;
     archivos[id] = (
       nombre: nombre,
       bytes: Uint8List.fromList(bytes),
       modificado: ahora,
+      version: version,
     );
-    return ArchivoDrive(id: id, nombre: nombre, modificado: ahora);
+    return ArchivoDrive(
+      id: id,
+      nombre: nombre,
+      modificado: ahora,
+      version: '$version',
+    );
   }
 
   @override

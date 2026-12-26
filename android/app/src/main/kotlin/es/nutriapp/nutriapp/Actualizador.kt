@@ -369,7 +369,10 @@ object Actualizador {
     fun estado(c: Context, texto: String) {
         val hora = SimpleDateFormat("dd/MM HH:mm", Locale.getDefault()).format(Date())
         prefs(c).edit().putString("estado", "$hora · $texto").apply()
-        android.util.Log.i("NUTRIAPP-ACT", texto)
+        // SEG-20: sin trazas en release (el estado queda en Ajustes).
+        if ((c.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            android.util.Log.i("NUTRIAPP-ACT", texto)
+        }
     }
 
     fun diagnostico(c: Context): String {
@@ -408,6 +411,10 @@ class TrabajoActualizacion : JobService() {
 /** Tras reiniciar el móvil o tras actualizarse: reprograma la comprobación. */
 class ReceptorArranque : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // SEG-18: solo BOOT_COMPLETED / MY_PACKAGE_REPLACED del sistema.
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED &&
+            intent.action != Intent.ACTION_MY_PACKAGE_REPLACED
+        ) return
         Actualizador.programar(context)
         DescargaModelo.reanudar(context)
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
@@ -427,6 +434,9 @@ class ReceptorInstalacion : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        // SEG-18: receptor no exportado; se exige el extra de estado del
+        // instalador y ninguna acción ajena.
+        if (intent.action != null || !intent.hasExtra(PackageInstaller.EXTRA_STATUS)) return
         val estado = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
         val mensaje = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: ""
         when (estado) {

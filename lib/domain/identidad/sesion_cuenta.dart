@@ -26,11 +26,12 @@ class SesionCuenta {
 
   PoliticaCopia get politica => PoliticaCopia(metodo, uidGoogle: uid);
 
+  /// SEG-13: en disco solo método y uid. Correo y nombre viven en la
+  /// sesión de Firebase y en memoria; `sesion.json` no los deja en claro.
+  /// [deJson] sigue aceptando el formato legado con correo/nombre.
   Map<String, Object?> aJson() => {
         'metodo': esGoogle ? 'google' : 'local',
         if (uid != null) 'uid': uid,
-        if (correo != null) 'correo': correo,
-        if (nombre != null) 'nombre': nombre,
       };
 
   static SesionCuenta deJson(Map<String, Object?> j) {

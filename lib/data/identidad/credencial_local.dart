@@ -143,11 +143,11 @@ class CredencialLocal {
         'El usuario local no puede estar vacío.',
       );
     }
-    if (contrasena.length < 8) {
+    if (contrasena.length < 12) {
       throw ArgumentError.value(
         contrasena.length,
         'contrasena',
-        'Usa al menos 8 caracteres.',
+        'Usa al menos 12 caracteres.',
       );
     }
   }

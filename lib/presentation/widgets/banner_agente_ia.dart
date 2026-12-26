@@ -9,9 +9,14 @@ import '../tema/carpetas.dart';
 /// Estado único del agente: progreso, tamaño, tiempo restante, pausa y aviso
 /// de datos móviles. No forma parte del diseño cerrado de la portada.
 class BannerAgenteIa extends StatefulWidget {
-  const BannerAgenteIa({super.key, required this.agente});
+  const BannerAgenteIa(
+      {super.key, required this.agente, this.soloActividad = false});
 
   final AgenteIa agente;
+
+  /// UX-07: en la portada solo aparece con descarga/pausa/error, para
+  /// no alterar su diseño cerrado cuando la IA ya está lista.
+  final bool soloActividad;
 
   @override
   State<BannerAgenteIa> createState() => _BannerAgenteIaState();
@@ -41,6 +46,13 @@ class _BannerAgenteIaState extends State<BannerAgenteIa> {
   Widget build(BuildContext context) {
     final e = _e;
     if (e == null || e.fase == FaseAgente.noDisponible) {
+      return const SizedBox.shrink();
+    }
+    if (widget.soloActividad &&
+        e.fase != FaseAgente.descargando &&
+        e.fase != FaseAgente.verificando &&
+        e.fase != FaseAgente.enPausa &&
+        e.fase != FaseAgente.error) {
       return const SizedBox.shrink();
     }
     final pct = e.progreso;

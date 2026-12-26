@@ -105,8 +105,9 @@ const resumenesPortada = <Carpeta, String>{
   Carpeta.evolucion: 'Peso, medidas, tendencias y logros',
 };
 
-/// Acciones rápidas de cada apartado en su vista rápida (todas abren el
-/// apartado, donde se realizan con los datos reales).
+/// Accesos rápidos de cada apartado en su vista rápida (UX-07: se
+/// rotulan como acceso al apartado, no como acción ya realizada;
+/// dentro se hacen con los datos reales).
 const accionesPortada = <Carpeta, List<(IconData, String)>>{
   Carpeta.perfil: [
     (Icons.monitor_weight_rounded, 'Ver métricas'),
@@ -320,10 +321,18 @@ class PantallaInicio extends StatelessWidget {
                             ),
                           ),
                           Positioned(
-                            left: d.estado.right - d.estado.height,
+                            // UX-07: objetivo táctil mínimo de 48 dp.
+                            left: d.estado.right -
+                                (d.estado.height + 8 < 48
+                                    ? 48
+                                    : d.estado.height + 8),
                             top: d.estado.top - 4,
-                            width: d.estado.height + 8,
-                            height: d.estado.height + 8,
+                            width: d.estado.height + 8 < 48
+                                ? 48
+                                : d.estado.height + 8,
+                            height: d.estado.height + 8 < 48
+                                ? 48
+                                : d.estado.height + 8,
                             child: _SelectorVista(interactiva: interactiva),
                           ),
                         ],
@@ -416,7 +425,7 @@ class PantallaInicio extends StatelessWidget {
               ),
               const SizedBox(height: 14),
               Text(
-                'ACCIONES RÁPIDAS',
+                'ACCESO RÁPIDO AL APARTADO',
                 style: TextStyle(
                   fontFamily: 'Montserrat',
                   fontWeight: FontWeight.w800,
