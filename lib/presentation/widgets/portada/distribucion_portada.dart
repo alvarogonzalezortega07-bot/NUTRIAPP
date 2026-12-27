@@ -216,8 +216,9 @@ class DistribucionPortada {
     // accesibilidad de 48); si hace falta, las carpetas ceden ese espacio.
     const altoPlat = 1390.0 - 1326.0, minPlat = 50.0;
     var sy = math.min(b, s0 * 1.6);
-    if (altoPlat * sy < minPlat)
+    if (altoPlat * sy < minPlat) {
       sy = math.min(sy, (disp - minPlat) / (y1d - y0d - altoPlat));
+    }
     final sobra =
         disp - ((y1d - y0d - altoPlat) * sy + math.max(altoPlat * sy, minPlat));
     final y1 = cab.fin + g * 0.3 + sobra * 0.5;

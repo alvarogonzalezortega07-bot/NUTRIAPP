@@ -1,5 +1,7 @@
 /// Guardas de regresión Fase 6 bloque A (presentación):
 /// ARQ-12/24/26/29/30/32/35.
+library;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nutriapp/application/compra/servicio_compra.dart';

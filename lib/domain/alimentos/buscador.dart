@@ -133,11 +133,13 @@ class _Termino {
     final directo = _diccionario[t];
     if (directo != null) return directo;
     String? singular;
-    if (t.endsWith('es') && t.length > 4)
+    if (t.endsWith('es') && t.length > 4) {
       singular = t.substring(0, t.length - 2);
+    }
     if (singular == null || !_diccionario.containsKey(singular)) {
-      if (t.endsWith('s') && t.length > 3)
+      if (t.endsWith('s') && t.length > 3) {
         singular = t.substring(0, t.length - 1);
+      }
     }
     return _diccionario[singular] ?? [t];
   }

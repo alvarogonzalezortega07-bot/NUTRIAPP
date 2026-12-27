@@ -20,20 +20,42 @@ class VersionDisponible {
   /// UX-15: novedades publicadas en el manifiesto (opcional).
   final String? notas;
 
+  /// Hosts fijados del manifiesto y la APK (QA-10), espejo de
+  /// VerificacionActualizacion.kt.
+  static const hostsPermitidos = {
+    'github.com',
+    'objects.githubusercontent.com',
+    'release-assets.githubusercontent.com',
+  };
+
+  /// Cota absoluta de la APK declarada (QA-12).
+  static const maxApkBytes = 600 * 1024 * 1024;
+
+  static bool _hex64(String? s) =>
+      s != null && RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(s);
+
   static VersionDisponible? deJson(Map<String, Object?> j) {
     final b = (j['build'] as num?)?.toInt();
     final url = j['apk'] as String?;
     final t = (j['tamano'] as num?)?.toInt();
     final h = j['sha256'] as String?;
-    if (b == null || url == null || t == null || h == null || h.length != 64)
-      return null;
-    if (!url.startsWith('https://')) return null; // solo descargas seguras
+    final firma = j['firma_sha256'] as String?;
+    if (b == null || b <= 0 || url == null || t == null) return null;
+    if (t <= 0 || t > maxApkBytes) return null; // QA-12
+    if (!_hex64(h) || !_hex64(firma)) return null; // QA-10: firma obligatoria
+    final uri = Uri.tryParse(url);
+    if (uri == null ||
+        uri.scheme != 'https' ||
+        !hostsPermitidos.contains(uri.host) ||
+        uri.userInfo.isNotEmpty) {
+      return null; // QA-10: host fijado, sin credenciales en la URL
+    }
     return VersionDisponible(
       version: j['version'] as String? ?? '0.1.$b',
       build: b,
       url: url,
       tamano: t,
-      sha256: h,
+      sha256: h!.toLowerCase(),
       notas: (j['notas'] ?? j['novedades']) as String?,
     );
   }
@@ -147,7 +169,9 @@ class ServicioActualizacion {
       return;
     }
     if (_fase == FaseActualizacion.lista ||
-        _fase == FaseActualizacion.requiereToque) return;
+        _fase == FaseActualizacion.requiereToque) {
+      return;
+    }
     _comprobando = true;
     try {
       final v = await fuente.ultima();

@@ -151,8 +151,9 @@ class PintorConexiones extends CustomPainter {
     double inicio(List<MapEntry<Carpeta, Rect>> col) => arriba.isNotEmpty
         ? yFila
         : col.map((e) => e.value.top + e.value.height / 2).fold(c.dy, math.min);
-    if (izquierda.isNotEmpty)
+    if (izquierda.isNotEmpty) {
       seg(Offset(xL, inicio(izquierda)), Offset(xL, c.dy));
+    }
     if (derecha.isNotEmpty) seg(Offset(xR, inicio(derecha)), Offset(xR, c.dy));
     // Del bus al chip «IA».
     seg(Offset(xL, c.dy), Offset(c.dx - rc * 1.05, c.dy));

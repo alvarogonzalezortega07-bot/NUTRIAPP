@@ -1,6 +1,8 @@
 /// Guardas de regresión Fase 6 bloque A: ARQ-11/12/13/15/16/17/18/
 /// 20/21/22/23/24/25/26/31/34/36/37. Cada test nombra su hallazgo;
 /// valores esperados calculados a mano.
+library;
+
 import 'dart:convert';
 import 'dart:io';
 

@@ -24,8 +24,10 @@ if (archivoFirma.exists()) {
 
 android {
     namespace = "es.nutriapp.nutriapp"
-    compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // QA-06: SDK/NDK fijados en el repo (valores de Flutter 3.50.4), no
+    // delegados a lo que traiga el Flutter del ejecutor.
+    compileSdk = 36
+    ndkVersion = "28.2.13676358"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -35,8 +37,8 @@ android {
     defaultConfig {
         applicationId = "es.nutriapp.nutriapp"
         // LiteRT-LM (Gemma 4 local) exige Android 11 (API 30) o superior.
-        minSdk = maxOf(flutter.minSdkVersion, 30)
-        targetSdk = flutter.targetSdkVersion
+        minSdk = 30
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         // Solo la prueba E2E define otro manifiesto de actualizaciones.
@@ -63,7 +65,12 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
-            // Reglas para ML Kit (solo se usa el alfabeto latino).
+            // QA-21: R8 + reducción de recursos para bajar el tamaño de la
+            // APK universal (~136 MB en 0.1.363). Las reglas de
+            // proguard-rules.pro conservan Firebase/ML Kit/LiteRT-LM y el
+            // código propio; CI compila release en cada PR para ejercerlo.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -83,13 +90,17 @@ dependencies {
     // Health Connect (lectura de peso y composición corporal de Fitdays y otras apps).
     implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    // QA-14: tests JVM del código Kotlin propio (actualizador).
+    testImplementation("junit:junit:4.13.2")
 }
 
-// El lint interno de AGP se bloquea al analizar el Javadoc de algunos
-// complementos (p. ej. file_selector_android). «lintVital» solo analiza; no
-// cambia el APK. La app no tiene código Java/Kotlin propio que revisar.
+// QA-07: lintVital bloqueante para el código propio (:app, ~2.000 líneas
+// Kotlin). Solo se desactiva en subproyectos de complementos, donde AGP se
+// bloquea al analizar su Javadoc (p. ej. file_selector_android).
 rootProject.subprojects {
-    tasks.matching { it.name.startsWith("lintVital") }.configureEach {
-        enabled = false
+    if (name != "app") {
+        tasks.matching { it.name.startsWith("lintVital") }.configureEach {
+            enabled = false
+        }
     }
 }

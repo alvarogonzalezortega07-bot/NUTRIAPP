@@ -1,0 +1,25 @@
+# QA-09: actualizaciones de dependencias revisadas por PR (nunca automerge).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: pub
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    ignore:
+      # Runtime IA fijado a la versión publicada; subir solo con validación
+      # física (ver pubspec.yaml).
+      - dependency-name: flutter_edge_ai
+      - dependency-name: flutter_edge_ai_litertlm
+      # Capado por incompatibilidad win32 con flutter_secure_storage 9.
+      - dependency-name: share_plus
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

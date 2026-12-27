@@ -35,7 +35,7 @@ import 'package:nutriapp/presentation/widgets/portada/holograma_ia.dart';
 
 import '../apoyo.dart';
 
-String leer(String ruta) => File(ruta).readAsStringSync();
+String leer(String ruta) => leerFuente(ruta);
 
 void main() {
   group('SEG-09 Drive determinista y precondición', () {
@@ -196,7 +196,7 @@ void main() {
       final kt = Directory('android/app/src/main/kotlin/es/nutriapp/nutriapp')
           .listSync()
           .whereType<File>()
-          .map((f) => f.readAsStringSync())
+          .map((f) => leer(f.path))
           .join('\n');
       final lineas = kt.split('\n');
       for (var i = 0; i < lineas.length; i++) {
@@ -328,9 +328,11 @@ void main() {
     test('UX-15 notas del manifiesto y panel con buscar/instalar', () {
       final v = VersionDisponible.deJson({
         'build': 364,
-        'apk': 'https://ejemplo.test/app.apk',
+        'apk':
+            'https://github.com/alvarogonzalezortega07-bot/NUTRIAPP-actualizaciones/releases/download/actual/app.apk',
         'tamano': 10,
         'sha256': 'a' * 64,
+        'firma_sha256': 'b' * 64, // QA-10: firma obligatoria
         'notas': 'Mejoras de copia',
       });
       expect(v?.notas, 'Mejoras de copia');
@@ -359,8 +361,7 @@ void main() {
           .listSync(recursive: true)
           .whereType<File>()
           .where((f) => f.path.endsWith('.dart'))) {
-        literales +=
-            RegExp(r'Color\(0x').allMatches(f.readAsStringSync()).length;
+        literales += RegExp(r'Color\(0x').allMatches(leer(f.path)).length;
       }
       // Techo Fase 6C: bajarlo al migrar a tokens, nunca subirlo.
       expect(literales, lessThanOrEqualTo(635), reason: '$literales');

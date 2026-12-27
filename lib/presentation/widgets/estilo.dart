@@ -735,7 +735,7 @@ class PanelConfort extends StatelessWidget {
                     if (subtitulo != null)
                       Text(
                         subtitulo!,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontSize: 11.5,
                           color: Color(0xFF28536A),
                         ),
@@ -866,7 +866,7 @@ class FichaDato extends StatelessWidget {
                   etiqueta,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF2B3F5C),
@@ -925,7 +925,7 @@ class FichaDato extends StatelessWidget {
               ),
               child: Text(
                 estado!,
-                style: TextStyle(
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
@@ -1386,7 +1386,7 @@ class MarcoApartado extends StatelessWidget {
           ),
         );
         // Móvil, o móvil en horizontal (poco alto): solo el panel de contenido.
-        if (!esTableta) return panel;
+        if (!esTableta || r.maxWidth < 760) return panel;
         final c = carpeta;
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1422,7 +1422,7 @@ class MarcoApartado extends StatelessWidget {
                                 Expanded(
                                   child: Text(
                                     c.etiquetaCorta.toUpperCase(),
-                                    style: TextStyle(
+                                    style: const TextStyle(
                                       fontFamily: 'Montserrat',
                                       fontWeight: FontWeight.w800,
                                       fontSize: 13,
@@ -1436,7 +1436,7 @@ class MarcoApartado extends StatelessWidget {
                           const SizedBox(height: 10),
                           Text(
                             c.descripcion,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 13,
                               color: Color(0xFF28536A),
                             ),
@@ -1619,7 +1619,7 @@ class FilaAjuste extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     nota!,
-                    style: TextStyle(
+                    style: const TextStyle(
                       fontSize: 11,
                       color: Color(0xFF28536A),
                     ),

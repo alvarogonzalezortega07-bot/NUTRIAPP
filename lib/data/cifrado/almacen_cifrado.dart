@@ -231,8 +231,9 @@ class AlmacenCifrado
   }) async {
     await _revertirRestauracionPendiente();
     for (final nombre in [...documentos.keys, ...adjuntos.keys]) {
-      if (!_nombreAdjuntoValido(nombre))
+      if (!_nombreAdjuntoValido(nombre)) {
         throw ArgumentError.value(nombre, 'nombre');
+      }
     }
     final raiz = await directorio();
     final transaccion = Directory(
@@ -252,8 +253,9 @@ class AlmacenCifrado
         final (tipo, nombre, archivo) = destinos[i];
         final existia = await archivo.exists();
         final copiaNombre = 'original_$i.bin';
-        if (existia)
+        if (existia) {
           await archivo.copy(_archivoTransaccion(raiz, copiaNombre).path);
+        }
         entradas.add({
           'tipo': tipo,
           'nombre': nombre,
@@ -935,7 +937,7 @@ class AlmacenCifrado
   Future<List<String>> _nombresAdjuntosInterno() async {
     await _recuperarRestauracionPendiente();
     final dir = Directory(
-      (await directorio()).path + Platform.pathSeparator + 'originales',
+      '${(await directorio()).path}${Platform.pathSeparator}originales',
     );
     if (!await dir.exists()) return const [];
     return [
@@ -954,14 +956,16 @@ class AlmacenCifrado
       nombre != '..';
 
   Future<Uint8List?> _leerAdjuntoInterno(String nombre) async {
-    if (!_nombreAdjuntoValido(nombre))
+    if (!_nombreAdjuntoValido(nombre)) {
       throw ArgumentError.value(nombre, 'nombre');
+    }
     return _leerBinarioInterno(nombre);
   }
 
   Future<void> _guardarAdjuntoInterno(String nombre, Uint8List bytes) async {
-    if (!_nombreAdjuntoValido(nombre))
+    if (!_nombreAdjuntoValido(nombre)) {
       throw ArgumentError.value(nombre, 'nombre');
+    }
     await _guardarBinarioInterno(nombre, bytes);
   }
 
@@ -969,8 +973,9 @@ class AlmacenCifrado
     String nombre,
     Uint8List bytes,
   ) async {
-    if (!_nombreAdjuntoValido(nombre))
+    if (!_nombreAdjuntoValido(nombre)) {
       throw ArgumentError.value(nombre, 'nombre');
+    }
     await _escribirBinarioInterno(await _archivoBinario(nombre), bytes);
   }
 
@@ -991,8 +996,9 @@ class AlmacenCifrado
     if (!await f.exists()) return null;
     final clave = await (await _obtenerClave()).extractBytes();
     final todo = await f.readAsBytes();
-    if (todo.length < 28)
+    if (todo.length < 28) {
       throw const ErrorDescifrado('El archivo está dañado.');
+    }
     try {
       final contexto = f.uri.pathSegments.last;
       return await Isolate.run(() => _descifrarBinario(todo, clave, contexto));
@@ -1034,7 +1040,7 @@ class AlmacenCifrado
     await _borrarInterno('clinico_doc_$id'); // IA-46
     await _borrarInterno('asistente');
     final dir = Directory(
-      (await directorio()).path + Platform.pathSeparator + 'instantaneas',
+      '${(await directorio()).path}${Platform.pathSeparator}instantaneas',
     );
     if (!await dir.exists()) return;
     final retiradas = <String>{};
@@ -1096,8 +1102,9 @@ class AlmacenCifrado
       _enCola(() => _purgarDocumentoClinicoInterno(id));
 
   Future<void> _borrarAdjuntoInterno(String nombre) async {
-    if (!_nombreAdjuntoValido(nombre))
+    if (!_nombreAdjuntoValido(nombre)) {
       throw ArgumentError.value(nombre, 'nombre');
+    }
     await _borrarBinarioInterno(nombre);
     await _borrarInterno(nombre);
   }
@@ -1114,6 +1121,7 @@ class AlmacenCifrado
             _restaurarAtomicoEnCola(documentos: documentos, adjuntos: adjuntos),
       );
 
+  @override
   Future<List<String>> nombres() => _enCola(_nombresInterno);
 
   @override
@@ -1124,6 +1132,7 @@ class AlmacenCifrado
   Future<Map<String, Object?>?> leer(String nombre) =>
       _enCola(() => _leerInterno(nombre));
 
+  @override
   Future<void> borrar(String nombre) => _enCola(() => _borrarInterno(nombre));
 
   @override
@@ -1321,8 +1330,10 @@ class AlmacenCifrado
     await clave.borrar();
   }
 
+  @override
   Future<EstadoClave> estado() => _enCola(_estadoInterno);
 
+  @override
   Future<bool> protegida() => _enCola(_protegidaInterno);
 
   @override
@@ -1333,6 +1344,7 @@ class AlmacenCifrado
   Future<bool> recuperar(String contrasena) =>
       _enCola(() => _recuperarInterno(contrasena));
 
+  @override
   Future<void> empezarDeCero() => _enCola(_empezarDeCeroInterno);
 
   @override

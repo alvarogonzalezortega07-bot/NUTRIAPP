@@ -736,8 +736,9 @@ class ServicioClinico {
     final generacion = _generacion(doc.id);
     try {
       final bytes = await repositorio.original(doc.id);
-      if (bytes == null)
+      if (bytes == null) {
         throw StateError('No se encuentra el archivo original.');
+      }
       final abierto = await conversor.abrir(doc.nombre, bytes);
       final total = abierto.total;
       if (total > maxPaginasDocumento) {
@@ -1540,10 +1541,12 @@ String instruccionNarrativa(PerfilClinico p) {
     );
   }
   // IA-26: hallazgos delimitados como dato no confiable.
-  if (p.diagnosticos.isNotEmpty)
+  if (p.diagnosticos.isNotEmpty) {
     b.writeln(envolverHallazgosNoConfiables('Diagnósticos', p.diagnosticos));
-  if (p.medicaciones.isNotEmpty)
+  }
+  if (p.medicaciones.isNotEmpty) {
     b.writeln(envolverHallazgosNoConfiables('Medicación', p.medicaciones));
+  }
   if (p.alergenos.isNotEmpty) {
     b.writeln(
       'Alergias/intolerancias: ${p.alergenos.map((a) => a.etiqueta).join(', ')}',

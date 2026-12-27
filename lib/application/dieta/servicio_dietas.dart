@@ -296,8 +296,9 @@ class ServicioDietas {
     final gen = GeneradorDietas(base);
     final par = gen.parametrosDesdePerfil(perfil);
     var parametros = par.valor;
-    if (!par.esValido || parametros == null)
+    if (!par.esValido || parametros == null) {
       return Resultado.error(par.errores);
+    }
     final pc = evaluarClinica(docs, paraDieta: true, sexo: perfil.sexo);
     if (!pc.vacio) {
       parametros = aplicarClinica(

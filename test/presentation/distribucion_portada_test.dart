@@ -182,8 +182,9 @@ void main() {
       // (en vertical sigue las proporciones del diseño de referencia: la más
       // alta, ver abajo).
       for (final c in d.carpetas.entries) {
-        if (c.key == Carpeta.dietaActual || d.modo == ModoPortada.vertical)
+        if (c.key == Carpeta.dietaActual || d.modo == ModoPortada.vertical) {
           continue;
+        }
         final a = c.value.width * c.value.height;
         expect(
           dietaR.width * dietaR.height,

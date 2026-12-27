@@ -12,3 +12,12 @@
 -dontwarn com.google.firebase.**
 -dontwarn com.google.android.gms.**
 -dontwarn com.google.android.gms.auth.**
+
+# QA-21 (R8 activo): conservar el código propio (canales, receptores y
+# servicios se referencian desde el manifiesto y Flutter) y el runtime de
+# IA local, que usa JNI/reflexión.
+-keep class es.nutriapp.nutriapp.** { *; }
+-keep class com.google.ai.edge.litertlm.** { *; }
+-keep class com.google.mlkit.** { *; }
+-dontwarn com.google.ai.edge.litertlm.**
+-keepattributes Signature,Exceptions,InnerClasses,EnclosingMethod

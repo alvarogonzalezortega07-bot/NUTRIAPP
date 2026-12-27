@@ -35,7 +35,9 @@ double _topeRobot(DistribucionPortada d, Rect dieta) {
   if (inf == null ||
       inf.left > der ||
       inf.right < izq ||
-      inf.bottom > dieta.top + 1) return double.negativeInfinity;
+      inf.bottom > dieta.top + 1) {
+    return double.negativeInfinity;
+  }
   return inf.bottom + 2;
 }
 

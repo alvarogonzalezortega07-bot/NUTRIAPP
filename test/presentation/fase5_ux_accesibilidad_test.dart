@@ -2,7 +2,6 @@
 library;
 
 import 'package:flutter_test/flutter_test.dart';
-import 'dart:ui' show SemanticsFlag;
 
 import 'package:material_ui/material_ui.dart';
 import 'package:nutriapp/ai/errores_ia.dart';
@@ -104,7 +103,7 @@ void main() {
     );
     expect(find.text('Cargando tu dieta…'), findsOneWidget);
     final nodo = tester.getSemantics(find.byType(EstadoCarga));
-    expect(nodo.hasFlag(SemanticsFlag.isLiveRegion), isTrue);
+    expect(nodo.flagsCollection.isLiveRegion, isTrue);
   });
 
   testWidgets('UX-02 escala de texto grande sin desborde en estado vacío',

@@ -158,8 +158,9 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         mejor = i;
       }
     }
-    if (mejor != _seccionActiva && mounted)
+    if (mejor != _seccionActiva && mounted) {
       setState(() => _seccionActiva = mejor);
+    }
   }
 
   bool _navegando = false;

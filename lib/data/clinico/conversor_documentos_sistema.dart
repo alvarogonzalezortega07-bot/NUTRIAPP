@@ -154,8 +154,9 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
       }
       final fuente = rotada ?? image;
       final data = await fuente.toByteData(format: ui.ImageByteFormat.png);
-      if (data == null)
+      if (data == null) {
         throw const FormatoNoCompatible('No se pudo leer la imagen.');
+      }
       return data.buffer.asUint8List();
     } on FormatoNoCompatible {
       rethrow;

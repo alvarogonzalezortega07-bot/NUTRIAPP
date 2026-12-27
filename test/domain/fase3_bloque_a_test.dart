@@ -1,6 +1,8 @@
 /// Guardas de regresión Fase 3 bloque A: ARQ-02/03/04/06/07/14.
 /// Valores esperados calculados a mano; la base es la real del asset,
 /// como en generador_test.dart.
+library;
+
 import 'dart:convert';
 import 'dart:io';
 

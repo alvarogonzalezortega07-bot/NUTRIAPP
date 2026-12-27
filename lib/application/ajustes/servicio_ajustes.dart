@@ -76,11 +76,13 @@ class ServicioAjustes {
       inicioAutomaticoHecho.value = d['inicio_automatico'] == true;
       preparacionMostrada = (d['preparacion_mostrada'] as num?)?.toInt() ?? 0;
       final v = d['visual'];
-      if (v is Map)
+      if (v is Map) {
         visual.value = PreferenciasVisuales.deJson(v.cast<String, Object?>());
+      }
       final g = d['general'];
-      if (g is Map)
+      if (g is Map) {
         general.value = PreferenciasGenerales.deJson(g.cast<String, Object?>());
+      }
     } on Object {
       // Sin ajustes guardados: valores por defecto.
     }
@@ -281,8 +283,9 @@ class PreferenciasGenerales {
     final h = j['horas_comidas'];
     if (h is Map) {
       for (final e in h.entries) {
-        if (e.value is String && horasPorDefecto.containsKey(e.key))
+        if (e.value is String && horasPorDefecto.containsKey(e.key)) {
           horas[e.key as String] = e.value as String;
+        }
       }
     }
     return PreferenciasGenerales(

@@ -36,10 +36,14 @@ class LectorTextoMlKit implements LectorTextoConConfianza {
     try {
       final n = await f.length();
       if (n > 0) await f.writeAsBytes(Uint8List(n), flush: true);
-    } on Object {}
+    } on Object {
+      // QA-07: fallo tolerado a propósito (best-effort, ver contexto).
+    }
     try {
       if (await f.exists()) await f.delete();
-    } on Object {}
+    } on Object {
+      // QA-07: fallo tolerado a propósito (best-effort, ver contexto).
+    }
   }
 
   @override

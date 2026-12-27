@@ -920,7 +920,7 @@ void main() {
 }
 
 class _PerfilQueFalla extends RepositorioPerfilMemoria {
-  _PerfilQueFalla(PerfilNutricional p) : super(p);
+  _PerfilQueFalla(PerfilNutricional super.p);
   bool fallar = false;
   int guardados = 0;
   @override

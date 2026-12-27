@@ -152,8 +152,9 @@ const _urato = 'ACR 2020, gota (saturación del urato 6,8 mg/dL)';
 String _n(double v) {
   final d = v >= 100 ? 0 : (v >= 10 ? 1 : 2);
   var s = v.toStringAsFixed(d);
-  if (s.contains('.'))
+  if (s.contains('.')) {
     s = s.replaceAll(RegExp(r'0+$'), '').replaceAll(RegExp(r'\.$'), '');
+  }
   return s.replaceAll('.', ',');
 }
 
@@ -483,13 +484,14 @@ Nivel? _porRango(double v, double? min, double? max) {
       }
       return (Nivel.normal, '${_n(v)} mL/min/1,73 m²: ≥ 60.', _kdigo, {});
   }
-  if (lab == null)
+  if (lab == null) {
     return (
       Nivel.normal,
       '$txt: sin rango de referencia en el documento.',
       null,
       {},
     );
+  }
   return lab == Nivel.normal
       ? (Nivel.normal, '$txt: dentro del rango del laboratorio.', null, {})
       : (
@@ -823,8 +825,9 @@ ParametrosDieta aplicarClinica(
         sodio > 600) {
       excluir.add(a.id);
     }
-    if (aj.contains(AjusteDietetico.limitarPurinas) && _purinas(a))
+    if (aj.contains(AjusteDietetico.limitarPurinas) && _purinas(a)) {
       excluir.add(a.id);
+    }
   }
   var reparto = par.reparto;
   var limiteProteinaG = par.limiteProteinaG;

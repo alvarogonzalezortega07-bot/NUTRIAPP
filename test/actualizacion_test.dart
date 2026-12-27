@@ -58,17 +58,20 @@ void main() {
     expect(buildDeVersion('desarrollo'), 0);
   });
 
-  test('manifiesto: solo descargas https con huella SHA-256 completa', () {
+  test('manifiesto: host fijado, firma y huella completas (QA-10)', () {
     final ok = {
       'version': '0.1.70',
       'build': 70,
-      'apk': 'https://g/a.apk',
+      'apk': 'https://github.com/x/y/releases/download/actual/app.apk',
       'tamano': 9,
       'sha256': 'b' * 64,
+      'firma_sha256': 'c' * 64,
     };
     expect(VersionDisponible.deJson(ok)!.build, 70);
-    expect(VersionDisponible.deJson({...ok, 'apk': 'http://g/a.apk'}), isNull);
+    expect(VersionDisponible.deJson({...ok, 'apk': 'http://github.com/a.apk'}),
+        isNull);
     expect(VersionDisponible.deJson({...ok, 'sha256': 'corta'}), isNull);
+    expect(VersionDisponible.deJson({...ok}..remove('firma_sha256')), isNull);
   });
 
   test('misma versión o anterior: no descarga nada', () async {

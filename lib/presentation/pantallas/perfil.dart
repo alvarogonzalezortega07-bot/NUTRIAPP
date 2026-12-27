@@ -189,7 +189,9 @@ class _PantallaPerfilState extends State<PantallaPerfil>
   Future<void> _registrarHistorial() async {
     final peso = _perfil.pesoKg, altura = _perfil.alturaCm;
     if (peso == null ||
-        (peso == _pesoRegistrado && altura == _alturaRegistrada)) return;
+        (peso == _pesoRegistrado && altura == _alturaRegistrada)) {
+      return;
+    }
     if (!evaluarImc(pesoKg: peso, alturaCm: altura).calculado) return;
     try {
       await widget.evolucion?.registrarDesdePerfil(

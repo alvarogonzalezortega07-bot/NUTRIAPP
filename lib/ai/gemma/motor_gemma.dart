@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/services.dart';
@@ -221,14 +220,18 @@ class MotorGemma implements MotorAnalisis {
         '${DateTime.now().toIso8601String()}|${_activa.sha256}|${_backendActual.name}',
         flush: true,
       );
-    } on Object {}
+    } on Object {
+      // QA-07: fallo tolerado a propósito (best-effort, ver contexto).
+    }
   }
 
   Future<void> _limpiarIntentoE4b() async {
     try {
       final f = _archivoIntento(await _carpeta());
       if (await f.exists()) await f.delete();
-    } on Object {}
+    } on Object {
+      // QA-07: fallo tolerado a propósito (best-effort, ver contexto).
+    }
   }
 
   /// Al seleccionar variante, un intento sin limpiar = muerte del proceso
@@ -242,7 +245,9 @@ class MotorGemma implements MotorAnalisis {
         _fallaContada = true;
         await _anotarFallosE4b(await _fallosE4b() + 1);
       }
-    } on Object {}
+    } on Object {
+      // QA-07: fallo tolerado a propósito (best-effort, ver contexto).
+    }
   }
 
   /// IA-05: single-flight de selección de variante.
@@ -554,8 +559,9 @@ class MotorGemma implements MotorAnalisis {
 
   Future<InferenceModel> _cargarModelo({required bool vision}) async {
     // La prueba E2E (emulador) solo comprueba la descarga, no carga 3,7 GB.
-    if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO'))
+    if (const bool.fromEnvironment('NUTRIAPP_E2E_MODELO')) {
       throw StateError('E2E: modelo no cargado');
+    }
     final generacion = ++_generacionCarga;
     // IA-12: presupuesto de RAM antes de cargar, por variante y visión.
     await _proteccionRecursos.comprobar(
@@ -566,8 +572,9 @@ class MotorGemma implements MotorAnalisis {
     await _iniciar();
     await _registrarIntentoE4b(); // IA-11 antes de cargar
     final d = await _descarga();
-    if (!await d.listo())
+    if (!await d.listo()) {
       throw StateError('La IA local aún se está preparando.');
+    }
     final reloj = Stopwatch()..start();
     try {
       // Gemma carga el codificador visual en GPU al habilitar imágenes. La

@@ -564,15 +564,15 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                                   child: ShaderMask(
                                     // Borde inferior fundido (sin corte seco junto al título).
                                     blendMode: BlendMode.dstIn,
-                                    shaderCallback: (r) => LinearGradient(
+                                    shaderCallback: (r) => const LinearGradient(
                                       begin: Alignment.topCenter,
                                       end: Alignment.bottomCenter,
-                                      colors: const [
+                                      colors: [
                                         Colors.white,
                                         Colors.white,
                                         Colors.transparent,
                                       ],
-                                      stops: const [0, 1, 1],
+                                      stops: [0, 1, 1],
                                     ).createShader(r),
                                     child: ClipRect(
                                       child: Stack(

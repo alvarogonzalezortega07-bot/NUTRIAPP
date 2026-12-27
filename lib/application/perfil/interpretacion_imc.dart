@@ -191,7 +191,9 @@ class ServicioInterpretacionImc {
     String modelo = '';
     try {
       modelo = (await ia.info()).modelo;
-    } on Object {}
+    } on Object {
+      // QA-07: fallo tolerado a propósito (best-effort, ver contexto).
+    }
     return EstadoInterpretacion(
       imc: imc,
       interpretacion: previa,
@@ -244,7 +246,9 @@ class ServicioInterpretacionImc {
           String modelo = '';
           try {
             modelo = (await ia.info()).modelo;
-          } on Object {}
+          } on Object {
+            // QA-07: fallo tolerado a propósito (best-effort, ver contexto).
+          }
           final i = InterpretacionImc(
             texto: texto,
             fecha: reloj(),
@@ -301,15 +305,17 @@ String instruccionImc(
       'IMC calculado: ${_n(r.valor)} kg/m² (${r.categoria.etiqueta}), con peso '
       '${_n(r.pesoKg)} kg y altura ${_n(r.alturaCm, 0)} cm.',
     );
-  if (estricta)
+  if (estricta) {
     b.writeln(
       'IMPORTANTE: si mencionas el IMC, escribe exactamente ${_n(r.valor)}.',
     );
+  }
   if (p?.edad != null) b.writeln('Edad: ${p!.edad} años.');
   if (p?.sexo != null) b.writeln('Sexo: ${p!.sexo!.name}.');
   if (p?.objetivo != null) b.writeln('Objetivo: ${p!.objetivo!.etiqueta}.');
-  if (p?.masaLibreGrasaKg != null)
+  if (p?.masaLibreGrasaKg != null) {
     b.writeln('Masa libre de grasa: ${_n(p!.masaLibreGrasaKg!)} kg.');
+  }
   if (m.isNotEmpty) {
     final u = m.last;
     b.writeln(
@@ -322,12 +328,14 @@ String instruccionImc(
         'Tendencia de peso desde la primera medición: ${d >= 0 ? '+' : ''}${_n(d)} kg.',
       );
     }
-    if (u.grasaPct != null)
+    if (u.grasaPct != null) {
       b.writeln(
         'Grasa corporal (estimación de báscula): ${_n(u.grasaPct!)} %.',
       );
-    if (u.masaMuscularKg != null)
+    }
+    if (u.masaMuscularKg != null) {
       b.writeln('Masa muscular (estimación): ${_n(u.masaMuscularKg!)} kg.');
+    }
   } else {
     b.writeln('Sin historial de mediciones.');
   }
@@ -338,14 +346,16 @@ String instruccionImc(
         '- ${x.analito.nombre}: ${x.mensaje} (${x.nivel.etiqueta}; ${x.documento}, pág. ${x.pagina})',
       );
     }
-    if (pc.diagnosticos.isNotEmpty)
+    if (pc.diagnosticos.isNotEmpty) {
       b.writeln(
         envolverHallazgosNoConfiables('Diagnósticos', pc.diagnosticos),
       );
-    if (pc.medicaciones.isNotEmpty)
+    }
+    if (pc.medicaciones.isNotEmpty) {
       b.writeln(
         envolverHallazgosNoConfiables('Medicación', pc.medicaciones),
       );
+    }
   }
   return b.toString();
 }

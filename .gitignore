@@ -29,3 +29,7 @@ google-services.json
 
 # Capturas visuales generadas en CI
 capturas/salida/
+
+# QA-23: bytecode Python nunca versionado
+__pycache__/
+*.pyc
