@@ -9,6 +9,7 @@ import 'dart:math' as math;
 import '../alimentos/alimento.dart';
 import '../dieta/generador.dart';
 import '../motor/modelos.dart';
+import 'alergenos_texto.dart';
 import 'analitos.dart';
 import 'documento_clinico.dart';
 import 'pipeline_documental.dart';
@@ -16,6 +17,11 @@ import 'revision_hallazgos.dart';
 
 enum Nivel {
   normal('En rango'),
+
+  /// RA-08: sin rango de referencia ni umbral de guía no se valora.
+  /// Nunca «En rango» (verde) sin referencia: un potasio de 6,5 sin
+  /// rango se veía normal y no generaba aviso.
+  sinValorar('Sin valorar'),
   atencion('A vigilar'),
   alerta('Fuera de rango');
 
@@ -121,6 +127,10 @@ class PerfilClinico {
     required this.ajustes,
     required this.recomendaciones,
     required this.sinIdentificar,
+    this.alergiasSinResolver = const [],
+    this.embarazoDetectado = false,
+    this.lactanciaDetectada = false,
+    this.dialisisDetectada = false,
   });
 
   final List<DocumentoClinico> documentos;
@@ -137,9 +147,26 @@ class PerfilClinico {
   /// unidad no reconocidos): se muestran, no influyen en la dieta.
   final List<Hallazgo> sinIdentificar;
 
+  /// RA-01: alergias/intolerancias vigentes que no se resuelven a un
+  /// alérgeno UE. Bloquean generar y sustituir hasta resolverlas.
+  final List<String> alergiasSinResolver;
+
+  /// RA-10: embarazo/lactancia detectados en los informes (aunque el
+  /// perfil no lo declare): neutralizan déficit y ayuno.
+  final bool embarazoDetectado;
+  final bool lactanciaDetectada;
+
+  /// RA-07: diálisis mencionada en los informes: no se aplica el
+  /// límite proteico renal 0,8 g/kg sin confirmación profesional.
+  final bool dialisisDetectada;
+
   bool get vacio => documentos.isEmpty;
   int get enRango => resultados.where((r) => r.nivel == Nivel.normal).length;
-  int get aVigilar => resultados.where((r) => r.nivel != Nivel.normal).length;
+  int get aVigilar => resultados
+      .where((r) => r.nivel == Nivel.atencion || r.nivel == Nivel.alerta)
+      .length;
+  int get sinValorar =>
+      resultados.where((r) => r.nivel == Nivel.sinValorar).length;
 }
 
 const _ada = 'ADA, Standards of Care in Diabetes 2026';
@@ -166,6 +193,178 @@ Nivel? _porRango(double v, double? min, double? max) {
   return Nivel.normal;
 }
 
+/// RA-08: valores críticos absolutos de los analitos sin umbral de
+/// guía propio en el motor (dependían solo del rango del
+/// laboratorio). Devuelve alerta/atención o null si el valor no es
+/// crítico por sí mismo (entonces manda el rango, o «sin valorar»).
+/// Umbrales conservadores de uso clínico habitual; el mensaje
+/// siempre remite al profesional, no diagnostica.
+(Nivel, String, String?, Set<AjusteDietetico>)? _criticoAbsoluto(
+  String clave,
+  double v,
+  String txt,
+) {
+  switch (clave) {
+    case 'potasio':
+      if (v >= 6.0) {
+        return (
+          Nivel.alerta,
+          '$txt: potasio muy alto (≥ 6,0 mmol/L): requiere '
+              'valoración médica urgente.',
+          null,
+          {},
+        );
+      }
+      if (v > 5.5) {
+        return (
+          Nivel.atencion,
+          '$txt: potasio alto (> 5,5 mmol/L). Coméntalo con tu médico.',
+          null,
+          {},
+        );
+      }
+      if (v <= 2.8) {
+        return (
+          Nivel.alerta,
+          '$txt: potasio muy bajo (≤ 2,8 mmol/L): requiere '
+              'valoración médica urgente.',
+          null,
+          {},
+        );
+      }
+      if (v < 3.5) {
+        return (
+          Nivel.atencion,
+          '$txt: potasio bajo (< 3,5 mmol/L). Coméntalo con tu médico.',
+          null,
+          {},
+        );
+      }
+    case 'sodio':
+      if (v >= 155 || v <= 120) {
+        return (
+          Nivel.alerta,
+          '$txt: sodio en rango crítico (≤ 120 o ≥ 155 mmol/L): '
+              'requiere valoración médica urgente.',
+          null,
+          {},
+        );
+      }
+      if (v > 145 || v < 130) {
+        return (
+          Nivel.atencion,
+          '$txt: sodio fuera del intervalo habitual (130–145 '
+              'mmol/L). Coméntalo con tu médico.',
+          null,
+          {},
+        );
+      }
+    case 'creatinina':
+      if (v >= 3.0) {
+        return (
+          Nivel.alerta,
+          '$txt: creatinina muy elevada (≥ 3,0 mg/dL): posible '
+              'deterioro renal importante. Requiere valoración médica.',
+          null,
+          {},
+        );
+      }
+      if (v > 1.5) {
+        return (
+          Nivel.atencion,
+          '$txt: creatinina elevada (> 1,5 mg/dL). Coméntalo con '
+              'tu médico.',
+          null,
+          {},
+        );
+      }
+    case 'hemoglobina':
+      if (v < 7) {
+        return (
+          Nivel.alerta,
+          '$txt: hemoglobina muy baja (< 7 g/dL, anemia grave): '
+              'requiere valoración médica urgente.',
+          null,
+          {},
+        );
+      }
+      if (v < 10) {
+        return (
+          Nivel.atencion,
+          '$txt: hemoglobina baja (< 10 g/dL, anemia). Coméntalo '
+              'con tu médico; no se asume ferropenia sin ferritina.',
+          null,
+          {},
+        );
+      }
+      if (v >= 20) {
+        return (
+          Nivel.alerta,
+          '$txt: hemoglobina muy alta (≥ 20 g/dL): requiere '
+              'valoración médica.',
+          null,
+          {},
+        );
+      }
+      if (v > 18.5) {
+        return (
+          Nivel.atencion,
+          '$txt: hemoglobina alta (> 18,5 g/dL). Coméntalo con tu médico.',
+          null,
+          {},
+        );
+      }
+    case 'tsh':
+      if (v > 50) {
+        return (
+          Nivel.alerta,
+          '$txt: TSH muy elevada (> 50 µUI/mL): posible '
+              'hipotiroidismo importante. Requiere valoración médica.',
+          null,
+          {},
+        );
+      }
+      if (v > 10 || v < 0.1) {
+        return (
+          Nivel.atencion,
+          '$txt: TSH fuera del intervalo habitual. Coméntalo con '
+              'tu médico.',
+          null,
+          {},
+        );
+      }
+    case 'vitamina_b12':
+      if (v < 100) {
+        return (
+          Nivel.alerta,
+          '$txt: vitamina B12 muy baja (< 100 pg/mL, deficiencia '
+              'probable). Requiere valoración médica.',
+          null,
+          {AjusteDietetico.reforzarB12},
+        );
+      }
+      if (v < 150) {
+        return (
+          Nivel.atencion,
+          '$txt: vitamina B12 baja (< 150 pg/mL). Coméntalo con '
+              'tu médico.',
+          null,
+          {AjusteDietetico.reforzarB12},
+        );
+      }
+      if (v > 2000) {
+        return (
+          Nivel.atencion,
+          '$txt: vitamina B12 muy alta (> 2.000 pg/mL). Coméntalo '
+              'con tu médico.',
+          null,
+          {},
+        );
+      }
+  }
+  return null;
+}
+
 /// Evalúa un valor con umbrales de guías cuando existen; si no, con el
 /// rango de referencia del laboratorio. [sexo] aplica los umbrales
 /// que dependen de él (ARQ-21: HDL < 40 H / < 50 M); sin sexo se
@@ -180,9 +379,25 @@ Nivel? _porRango(double v, double? min, double? max) {
   double? max, {
   Sexo? sexo,
 }) {
-  final lab = _porRango(v, min, max);
   final u = a.unidad;
   final txt = '${_n(v)} $u';
+  // RA-08: un valor no finito nunca es «normal».
+  if (!v.isFinite) {
+    return (
+      Nivel.sinValorar,
+      'Valor no válido (no finito): no se puede valorar.',
+      null,
+      {},
+    );
+  }
+  final lab = _porRango(v, min, max);
+  // RA-08: umbrales absolutos de seguridad para los analitos que
+  // dependen del rango del laboratorio. Un valor crítico es alerta
+  // aunque falte el rango (o aunque el rango impreso lo diera por
+  // bueno); sin rango y sin umbral crítico, «sin valorar», jamás
+  // «en rango».
+  final critico = _criticoAbsoluto(a.clave, v, txt);
+  if (critico != null) return critico;
   switch (a.clave) {
     case 'glucosa':
       if (v >= 126) {
@@ -408,6 +623,25 @@ Nivel? _porRango(double v, double? min, double? max) {
           {},
         );
       }
+      if (lab == null && v > 300) {
+        return (
+          Nivel.atencion,
+          '$txt: elevada sin rango de referencia (> 300 µg/L): '
+              'puede indicar inflamación o sobrecarga de hierro. '
+              'Coméntalo con tu médico.',
+          _oms,
+          {},
+        );
+      }
+      if (lab == null) {
+        return (
+          Nivel.sinValorar,
+          '$txt: sin déficit de hierro (< 15 µg/L lo indicaría), '
+              'pero sin rango de referencia no se valora el resto.',
+          _oms,
+          {},
+        );
+      }
       return (Nivel.normal, '$txt: sin déficit de hierro.', _oms, {});
     case 'vitamina_d':
       if (v < 12) {
@@ -444,7 +678,24 @@ Nivel? _porRango(double v, double? min, double? max) {
           {AjusteDietetico.reforzarB12},
         );
       }
-      break;
+      if (lab == Nivel.atencion) {
+        return (
+          Nivel.atencion,
+          '$txt: por encima del rango del laboratorio. '
+              'Coméntalo con tu médico.',
+          null,
+          {},
+        );
+      }
+      if (lab == Nivel.normal) {
+        return (
+          Nivel.normal,
+          '$txt: dentro del rango del laboratorio.',
+          null,
+          {},
+        );
+      }
+      break; // sin rango: cae a «sin valorar» (RA-08)
     case 'acido_urico':
       if (v > 6.8) {
         return (
@@ -464,10 +715,28 @@ Nivel? _porRango(double v, double? min, double? max) {
       }
       return (Nivel.normal, '$txt: ≤ 6,8.', _urato, {});
     case 'filtrado_glomerular':
-      if (v < 60) {
+      if (v < 15) {
+        // RA-07: G5. En diálisis las necesidades proteicas suelen
+        // ser MAYORES: no se aplica el 0,8 g/kg sin confirmación
+        // profesional. Solo se limita el sodio y se avisa.
         return (
           Nivel.alerta,
-          '${_n(v)} mL/min/1,73 m²: filtrado < 60 (categoría G3 o inferior).',
+          '${_n(v)} mL/min/1,73 m²: filtrado < 15 (categoría G5). '
+              'No se aplica el límite proteico renal sin confirmación '
+              'profesional (en diálisis la proteína necesaria suele '
+              'ser mayor). Coméntalo con tu nefrólogo.',
+          _kdigo,
+          {AjusteDietetico.limitarSodio},
+        );
+      }
+      if (v < 60) {
+        final estadio = v >= 45 ? 'G3a' : (v >= 30 ? 'G3b' : 'G4');
+        return (
+          Nivel.alerta,
+          '${_n(v)} mL/min/1,73 m²: filtrado < 60 (categoría '
+              '$estadio). Ajuste renal provisional: la enfermedad '
+              'renal crónica exige confirmación (valor repetido '
+              '≥ 3 meses) y descartar lesión aguda o diálisis.',
           _kdigo,
           {AjusteDietetico.proteinaRenal, AjusteDietetico.limitarSodio},
         );
@@ -485,9 +754,12 @@ Nivel? _porRango(double v, double? min, double? max) {
       return (Nivel.normal, '${_n(v)} mL/min/1,73 m²: ≥ 60.', _kdigo, {});
   }
   if (lab == null) {
+    // RA-08: sin rango = sin valorar, nunca normal.
     return (
-      Nivel.normal,
-      '$txt: sin rango de referencia en el documento.',
+      Nivel.sinValorar,
+      '$txt: sin rango de referencia en el documento: no se puede '
+          'valorar. No equivale a un valor normal; coméntalo con tu '
+          'médico si tienes dudas.',
       null,
       {},
     );
@@ -585,6 +857,23 @@ PerfilClinico evaluarClinica(
   final fechaDiagnostico = <String, DateTime>{};
   final fechaAlergeno = <Alergeno, DateTime>{};
   final sinIdentificar = <Hallazgo>[];
+  // RA-01/RA-07/RA-10: estado recogido durante el recorrido.
+  final alergiasSinResolver = <String>[];
+  var embarazo = false;
+  var lactancia = false;
+  var dialisis = false;
+  final egfrHistorial = <(double, DateTime)>[];
+
+  void detectarContexto(String texto) {
+    final n = normalizarTexto(texto);
+    if (n.contains('embaraz') ||
+        n.contains('gestante') ||
+        n.contains('gestacion')) {
+      embarazo = true;
+    }
+    if (n.contains('lactancia') || n.contains('amamant')) lactancia = true;
+    if (n.contains('dialisis')) dialisis = true;
+  }
 
   void anadir(Set<AjusteDietetico> s, String motivo) {
     for (final a in s) {
@@ -600,8 +889,24 @@ PerfilClinico evaluarClinica(
     final fechaDoc = fechaEfectiva(d);
     for (final h in d.hallazgos) {
       if (h.descartado) continue;
-      if (paraDieta && !hallazgoUsableEnDieta(h)) continue;
-      if (h.negado || hallazgoNegado(h.texto)) {
+      final negado = h.negado || hallazgoNegado(h.texto);
+      // RA-01: la alergia sin resolver se recoge siempre (bloquea
+      // generar/sustituir), aunque esté pendiente o confirmada.
+      if (!negado &&
+          (h.tipo == TipoHallazgo.alergia ||
+              h.tipo == TipoHallazgo.intolerancia) &&
+          h.alergeno == null &&
+          alergenosEnTexto(h.texto).isEmpty &&
+          !alergiasSinResolver.contains(h.texto)) {
+        alergiasSinResolver.add(h.texto);
+      }
+      // RA-06: «no se descarta…» ni afirma ni revoca: queda
+      // pendiente (hallazgoBloqueaDieta) hasta que el usuario lo
+      // confirme o lo descarte.
+      if (!negado && !h.confirmado && negacionAmbigua(h.texto)) continue;
+      // La negación debe poder revocar también en modo dieta.
+      if (paraDieta && !negado && !hallazgoUsableEnDieta(h)) continue;
+      if (negado) {
         // ARQ-20: revocación. La negación posterior retira lo
         // anterior del mismo tipo; no se limita a ignorarse.
         switch (h.tipo) {
@@ -619,11 +924,18 @@ PerfilClinico evaluarClinica(
               return revocado;
             });
           case TipoHallazgo.alergia || TipoHallazgo.intolerancia:
-            final al = h.alergeno;
-            if (al != null) {
+            // RA-01: también se resuelve desde el texto (hallazgos
+            // legados sin campo alergeno: «sin alergia al pistacho»
+            // revoca frutos de cáscara).
+            final resueltos = {
+              if (h.alergeno != null) h.alergeno!,
+              ...alergenosEnTexto(h.texto),
+            };
+            for (final al in resueltos) {
               alergenosDirectos.remove(al);
               fechaAlergeno.remove(al);
             }
+            alergiasSinResolver.remove(h.texto);
           case TipoHallazgo.medicacion:
             final n = normalizarTexto(h.texto);
             medicaciones.removeWhere(
@@ -632,6 +944,15 @@ PerfilClinico evaluarClinica(
           case TipoHallazgo.resultado || TipoHallazgo.recomendacion:
             break;
         }
+        // Una negación posterior también apaga el contexto RA-07/10.
+        final n = normalizarTexto(h.texto);
+        if (n.contains('embaraz') || n.contains('gestante')) {
+          embarazo = false;
+        }
+        if (n.contains('lactancia') || n.contains('amamant')) {
+          lactancia = false;
+        }
+        if (n.contains('dialisis')) dialisis = false;
         continue;
       }
       switch (h.tipo) {
@@ -640,7 +961,7 @@ PerfilClinico evaluarClinica(
           final v = h.valor;
           final conv =
               (a == null || v == null) ? null : convertir(a, v, h.unidad ?? '');
-          if (a == null || conv == null || conv.isNaN || conv <= 0) {
+          if (a == null || conv == null || !conv.isFinite || conv <= 0) {
             sinIdentificar.add(h);
             break;
           }
@@ -672,7 +993,11 @@ PerfilClinico evaluarClinica(
             documentoId: d.id,
           );
           anadir(aj, '${a.nombre}: $msj');
+          if (a.clave == 'filtrado_glomerular') {
+            egfrHistorial.add((conv, fechaDoc));
+          }
         case TipoHallazgo.diagnostico:
+          detectarContexto(h.texto);
           if (!diagnosticos.contains(h.texto)) diagnosticos.add(h.texto);
           fechaDiagnostico[h.texto] = fechaDoc;
           final n = normalizarTexto(h.texto);
@@ -684,14 +1009,22 @@ PerfilClinico evaluarClinica(
             }
           }
         case TipoHallazgo.medicacion:
+          detectarContexto(h.texto);
           if (!medicaciones.contains(h.texto)) medicaciones.add(h.texto);
         case TipoHallazgo.alergia || TipoHallazgo.intolerancia:
-          final detectado = h.alergeno;
-          if (detectado != null) {
+          // RA-01: hallazgos legados sin campo alergeno se resuelven
+          // ahora con el catálogo completo («alergia al pistacho» →
+          // frutos de cáscara; «al marisco» → crustáceos + moluscos).
+          final detectados = {
+            if (h.alergeno != null) h.alergeno!,
+            ...alergenosEnTexto(h.texto),
+          };
+          for (final detectado in detectados) {
             alergenosDirectos.add(detectado);
             fechaAlergeno[detectado] = fechaDoc;
           }
         case TipoHallazgo.recomendacion:
+          detectarContexto(h.texto);
           if (!recomendaciones.contains(h.texto)) recomendaciones.add(h.texto);
       }
     }
@@ -744,6 +1077,77 @@ PerfilClinico evaluarClinica(
       );
     }
   }
+  // RA-07: eGFR/diálisis. El límite proteico renal no se aplica en
+  // diálisis ni en G5 sin confirmación profesional, caduca si el
+  // único eGFR < 60 tiene más de 12 meses sin confirmación ni
+  // diagnóstico renal vigente, y una sola medición se declara
+  // provisional (cronicidad = repetido ≥ 3 meses, KDIGO).
+  final egfr = ultimos['filtrado_glomerular'];
+  final diagnosticoRenal = diagnosticos.any((d) {
+    final n = normalizarTexto(d);
+    return n.contains('enfermedad renal') || n.contains('insuficiencia renal');
+  });
+  if (dialisis) {
+    if (ajustes.remove(AjusteDietetico.proteinaRenal) != null) {
+      anadir({AjusteDietetico.limitarSodio}, 'Diálisis detectada (RA-07)');
+    }
+    recomendaciones.add(
+      'Diálisis detectada en tus informes: no se aplica el límite '
+      'proteico renal de 0,8 g/kg (en diálisis la proteína necesaria '
+      'suele ser mayor). La dieta debe supervisarla tu nefrólogo o '
+      'dietista renal.',
+    );
+  } else if (egfr != null &&
+      egfr.valor < 15 &&
+      ajustes.containsKey(AjusteDietetico.proteinaRenal)) {
+    ajustes.remove(AjusteDietetico.proteinaRenal);
+    recomendaciones.add(
+      'Filtrado glomerular en categoría G5 (< 15): no se aplica el '
+      'límite proteico renal sin confirmación profesional. '
+      'Coméntalo con tu nefrólogo.',
+    );
+  }
+  if (egfr != null && egfr.valor < 60 && egfr.valor >= 15) {
+    final bajos = egfrHistorial.where((e) => e.$1 < 60).toList();
+    final confirmado = bajos.length >= 2 &&
+        bajos.last.$2.difference(bajos.first.$2).inDays >= 90;
+    if (!confirmado && !diagnosticoRenal) {
+      recomendaciones.add(
+        'Ajuste renal provisional (RA-07): un solo filtrado < 60 sin '
+        'valor confirmatorio repetido ≥ 3 meses. Repite la analítica '
+        'y coméntalo con tu médico; una lesión aguda transitoria no '
+        'debe restringir la dieta indefinidamente.',
+      );
+    }
+    final fechaEgfr = egfr.fecha;
+    if (fechaEgfr != null &&
+        hoy.difference(fechaEgfr).inDays > 365 &&
+        !diagnosticoRenal &&
+        ajustes.containsKey(AjusteDietetico.proteinaRenal)) {
+      ajustes.remove(AjusteDietetico.proteinaRenal);
+      recomendaciones.add(
+        'Ajuste renal caducado (RA-07): el último filtrado < 60 es '
+        'de hace más de 12 meses y no hay confirmación ni diagnóstico '
+        'renal vigente, así que deja de aplicarse el límite '
+        'proteico. Adjunta una analítica reciente.',
+      );
+    }
+  }
+  // RA-10: aviso visible cuando el contexto viene de los informes.
+  if (embarazo) {
+    recomendaciones.add(
+      'Embarazo detectado en tus informes (RA-10): no se aplica '
+      'déficit calórico ni ayuno. La dieta en el embarazo debe '
+      'supervisarla un profesional sanitario.',
+    );
+  }
+  if (lactancia) {
+    recomendaciones.add(
+      'Lactancia detectada en tus informes (RA-10): no se aplica '
+      'déficit calórico ni ayuno. Coméntalo con un profesional '
+      'sanitario.',
+    );
+  }
   final resultados = ultimos.values.toList()
     ..sort((a, b) => b.nivel.index.compareTo(a.nivel.index));
   return PerfilClinico(
@@ -755,6 +1159,10 @@ PerfilClinico evaluarClinica(
     ajustes: ajustes,
     recomendaciones: recomendaciones,
     sinIdentificar: sinIdentificar,
+    alergiasSinResolver: alergiasSinResolver,
+    embarazoDetectado: embarazo,
+    lactanciaDetectada: lactancia,
+    dialisisDetectada: dialisis,
   );
 }
 

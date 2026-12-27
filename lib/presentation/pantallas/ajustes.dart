@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 import '../widgets/errores_usuario.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -277,7 +278,15 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
 
   Future<void> _restaurar() async {
     final m = ScaffoldMessenger.of(context);
-    final bytes = await widget.copias.canal.importar();
+    final Uint8List? bytes;
+    try {
+      bytes = await widget.copias.canal.importar();
+    } on Object catch (e) {
+      // RA-14: archivo demasiado grande o ilegible, sin tumbar la pantalla.
+      m.showSnackBar(SnackBar(
+          content: Text(mensajeErrorUsuario(e, 'No se pudo abrir la copia'))));
+      return;
+    }
     if (bytes == null || !mounted) return;
     final pw = await _pedirContrasena(nueva: false);
     if (pw == null || !mounted) return;

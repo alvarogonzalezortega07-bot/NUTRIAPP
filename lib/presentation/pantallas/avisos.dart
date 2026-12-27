@@ -5,6 +5,7 @@ import '../../application/actualizacion/servicio_actualizacion.dart';
 import '../../application/clinico/servicio_clinico.dart';
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
+import '../tema/tokens.dart';
 import '../widgets/estilo.dart';
 
 /// Panel de la campana: estado real de lo que importa ahora mismo
@@ -82,12 +83,12 @@ class _HojaAvisosState extends State<_HojaAvisos> {
           ),
         FaseActualizacion.requiereToque => (
             Icons.lock_open_rounded,
-            const Color(0xFFD62B3B),
+            Tokens.colorError,
             'Falta conceder el permiso de actualizaciones (Ajustes).',
           ),
         FaseActualizacion.error => (
             Icons.error_outline_rounded,
-            const Color(0xFFD62B3B),
+            Tokens.colorError,
             'No se pudo comprobar si hay versión nueva. Se reintentará sola.',
           ),
       };
@@ -146,6 +147,14 @@ class _HojaAvisosState extends State<_HojaAvisos> {
             FutureBuilder<InfoIa>(
               future: _infoIa,
               builder: (context, s) {
+                // UX2-03: error de estado IA visible en avisos.
+                if (s.hasError) {
+                  return const _Aviso(
+                    icono: Icons.memory_rounded,
+                    color: Tokens.colorError,
+                    texto: 'No se pudo comprobar el estado de la IA local.',
+                  );
+                }
                 final i = s.data;
                 if (i == null) return const SizedBox.shrink();
                 final (ic, co, tx) = switch (i.estado) {
@@ -186,12 +195,12 @@ class _HojaAvisosState extends State<_HojaAvisos> {
                     ),
                   EstadoIa.sinEspacio => (
                       Icons.memory_rounded,
-                      const Color(0xFFD62B3B),
+                      Tokens.colorError,
                       i.detalle ?? 'Espacio insuficiente para ${i.modelo}.',
                     ),
                   EstadoIa.error => (
                       Icons.memory_rounded,
-                      const Color(0xFFD62B3B),
+                      Tokens.colorError,
                       'La IA local tuvo un error: ${i.detalle ?? 'se reintentará'}.',
                     ),
                   EstadoIa.enPausa => (
@@ -213,6 +222,18 @@ class _HojaAvisosState extends State<_HojaAvisos> {
               builder: (context, s) {
                 if (s.connectionState != ConnectionState.done) {
                   return const SizedBox.shrink();
+                }
+                // UX2-03: error ≠ «dieta pendiente de generar».
+                if (s.hasError) {
+                  return _Aviso(
+                    icono: Icons.restaurant_menu_rounded,
+                    color: Tokens.colorError,
+                    texto: 'No se pudo comprobar tu dieta de este mes.',
+                    alPulsar: () {
+                      Navigator.pop(context);
+                      alAbrir(Carpeta.dietaActual);
+                    },
+                  );
                 }
                 final p = s.data;
                 return _Aviso(

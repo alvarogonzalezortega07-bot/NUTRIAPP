@@ -115,6 +115,9 @@ class AlmacenCifrado
   static const _auto = 'llave_auto.json';
   static const _diarioRotacion = '.rotacion_clave.json';
   static const _marcaRespaldoInvalidado = 'respaldo_clave_invalidado.json';
+
+  /// RA-02: informe de archivos en cuarentena tras la migración.
+  static const marcaCuarentenaMigracion = 'cuarentena_migracion.json';
   static const _directorioTransaccion = '.restauracion_nutriapp';
   Completer<void>? _restauracionEnCurso;
 
@@ -556,39 +559,76 @@ class AlmacenCifrado
     List<int> nueva,
   ) async {
     if (!await raiz.exists()) return;
+    // RA-02: cuarentena por archivo. Un archivo corrupto (que el
+    // diseño normal tolera con fallback) no bloquea la rotación ni
+    // el acceso al resto de documentos sanos: se aparta con sufijo
+    // `.cuarentena` (bytes conservados), se deja informe y la
+    // migración completa.
+    final cuarentena = <String>[];
     await for (final e in raiz.list(recursive: true)) {
       if (e is! File) continue;
       final nombre = e.uri.pathSegments.last;
       if (nombre == _diarioRotacion || nombre.endsWith('.tmp')) continue;
-      if (e.path.endsWith(_ext)) {
-        final texto = await e.readAsString();
-        Map<String, Object?> datos;
-        try {
-          datos = await _descifrarTexto(texto, nueva, _contextoDocumento(e));
-          continue; // ya rotado
-        } on Object {
-          datos = await _descifrarTexto(texto, antigua, _contextoDocumento(e));
+      if (!e.path.endsWith(_ext) && !e.path.endsWith('.bin')) continue;
+      try {
+        if (e.path.endsWith(_ext)) {
+          final texto = await e.readAsString();
+          Map<String, Object?> datos;
+          try {
+            datos = await _descifrarTexto(texto, nueva, _contextoDocumento(e));
+            continue; // ya rotado
+          } on Object {
+            datos =
+                await _descifrarTexto(texto, antigua, _contextoDocumento(e));
+          }
+          final contenido = await _cifrarTexto(
+              jsonEncode(datos), nueva, _contextoDocumento(e));
+          final tmp = File('${e.path}.tmp');
+          await tmp.writeAsString(contenido, flush: true);
+          await tmp.rename(e.path);
+        } else {
+          final todo = await e.readAsBytes();
+          if (todo.length < 28) {
+            throw const ErrorDescifrado('Binario truncado en migración.');
+          }
+          Uint8List claro;
+          try {
+            claro = await _descifrarBinario(todo, nueva, nombre);
+            continue;
+          } on Object {
+            claro = await _descifrarBinario(todo, antigua, nombre);
+          }
+          final cifrado = await _cifrarBinario(claro, nueva, nombre);
+          final tmp = File('${e.path}.tmp');
+          await tmp.writeAsBytes(cifrado, flush: true);
+          await tmp.rename(e.path);
         }
-        final contenido =
-            await _cifrarTexto(jsonEncode(datos), nueva, _contextoDocumento(e));
-        final tmp = File('${e.path}.tmp');
-        await tmp.writeAsString(contenido, flush: true);
-        await tmp.rename(e.path);
-      } else if (e.path.endsWith('.bin')) {
-        final todo = await e.readAsBytes();
-        if (todo.length < 28) continue;
-        Uint8List claro;
+      } on Object {
+        cuarentena.add(
+          e.path.startsWith(raiz.path)
+              ? e.path.substring(raiz.path.length + 1)
+              : nombre,
+        );
         try {
-          claro = await _descifrarBinario(todo, nueva, nombre);
-          continue;
+          await e.rename('${e.path}.cuarentena');
         } on Object {
-          claro = await _descifrarBinario(todo, antigua, nombre);
+          // Si ni apartarlo se puede, el informe lo deja constancia y
+          // el resto de la migración sigue igualmente.
         }
-        final cifrado = await _cifrarBinario(claro, nueva, nombre);
-        final tmp = File('${e.path}.tmp');
-        await tmp.writeAsBytes(cifrado, flush: true);
-        await tmp.rename(e.path);
       }
+    }
+    if (cuarentena.isNotEmpty) {
+      final informe = File(
+        '${raiz.path}${Platform.pathSeparator}$marcaCuarentenaMigracion',
+      );
+      await informe.writeAsString(
+        jsonEncode({
+          'fecha': DateTime.now().toIso8601String(),
+          'motivo': 'archivos_no_descifrables_en_migracion_seg01',
+          'archivos': cuarentena,
+        }),
+        flush: true,
+      );
     }
   }
 

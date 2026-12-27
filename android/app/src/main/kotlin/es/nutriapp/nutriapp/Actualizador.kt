@@ -369,7 +369,15 @@ object Actualizador {
         if (destino.exists() && marca.exists() && destino.length() == m.tamano) {
             // QA-11: la APK cacheada se re-hashea siempre antes de usarla;
             // la marca .ok ya no basta.
-            if (sha256De(destino) == m.sha256) return destino
+            if (VerificacionActualizacion.apkCacheadaValida(
+                    existe = true,
+                    marcaExiste = true,
+                    tamanoArchivo = destino.length(),
+                    tamanoEsperado = m.tamano,
+                    sha256Recalculado = sha256De(destino),
+                    sha256Esperado = m.sha256,
+                )
+            ) return destino
             destino.delete()
             marca.delete()
         }

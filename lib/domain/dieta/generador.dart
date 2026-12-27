@@ -217,7 +217,7 @@ class GeneradorDietas {
         'Turnos rotatorios: el plan no cambia las kcal por los '
             'turnos; adapta los horarios de las comidas a tu turno '
             'y coméntalo con un profesional si duermes de día.',
-      if (p.interesAyuno)
+      if (p.interesAyuno && !p.embarazo && !p.lactancia && datos.edad >= 18)
         'Ayuno intermitente: el objetivo calórico no cambia; '
             'concentra las comidas del plan en tu ventana. No es '
             'recomendable sin supervisión si tomas medicación o '
@@ -227,6 +227,37 @@ class GeneradorDietas {
             'número de comidas en PERFIL para que la ventana sea '
             'realista.',
     ];
+    // RA-10: cribado embarazo/lactancia y menores. Sin supervisión
+    // profesional no se aplica déficit ni ayuno en embarazo o
+    // lactancia, ni déficit/ayuno a menores (las categorías de IMC
+    // y las fórmulas son de adulto). Se neutraliza y se avisa, no
+    // se bloquea la dieta ni se aplica en silencio.
+    final menor = datos.edad < 18;
+    if (p.embarazo || p.lactancia) {
+      final situacion = p.embarazo ? 'embarazo' : 'lactancia';
+      avisos.add(
+        'Guardarraíl $situacion (RA-10): no se aplica déficit '
+        'calórico ni ayuno durante el $situacion; se calcula con el '
+        'gasto total sin reducción. La dieta debe supervisarla un '
+        'profesional sanitario.',
+      );
+      if (ajuste < 0) ajuste = 0;
+    }
+    if (menor) {
+      avisos.add(
+        'Guardarraíl menor de edad (RA-10): ${datos.edad} años. '
+        'Esta app está diseñada para adultos (IMC y fórmulas de '
+        'adulto); no se aplica déficit calórico ni ayuno y la dieta '
+        'debe supervisarla un profesional sanitario/pediátrico.',
+      );
+      if (ajuste < 0) ajuste = 0;
+    }
+    if (p.interesAyuno && (p.embarazo || p.lactancia || menor)) {
+      avisos.add(
+        'Ayuno no aplicado (RA-10): no es recomendable en embarazo, '
+        'lactancia ni en menores sin supervisión profesional.',
+      );
+    }
     final imcTxt = imc.toStringAsFixed(1).replaceAll('.', ',');
     if (ajuste < 0 && imc < 18.5) {
       avisos.add(

@@ -1,5 +1,22 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Re-auditoría crítica — 27 de diciembre de 2026
+
+- Rama: `cachorro/reaudit-correcciones` sobre cabeza PR #66 `bdf3328`
+  (main `2c93e56`, 143/146 declarados, producción **0.1.363** intacta).
+- Verificado: PR #43–#52 fusionados; workflows+wrapper solo en PR #66;
+  local duplicaba PR #66 byte a byte; sin secretos/datos/modelos versionados.
+- Guardas 146: 131 con ID, 6 sin ID en nombre, 6 insuficientes
+  (ARQ-32, IA-44, UX-10, UX-11, QA-08, QA-11), 3 físicos
+  (IA-36, IA-39, IA-52/QA-18/UX-22). El 143/146 no se sostiene como guardas.
+- Nuevos: 52 RA + 31 UX2/QA2/CI2 (9 altos). Corregidos aquí
+  RA-01/02/03/04/05/06/07/08/09/10/13/14/16/17/20/21/22/24 y UX2-01/02/03
+  con 46 tests nuevos; formato limpio y analyze sin issues.
+- Pendiente: resto de hallazgos nuevos por severidad, workflows CI2 por
+  subida web agrupada, ruleset Settings (CI2-01/QA-05), Dependabot
+  #53–#65, validación física y `respaldo-vNNN` solo tras fusionar todo
+  con CI verde. No declarar perfecto lo no ejecutado en dispositivo.
+
 ## Workflows QA subidos por web — 27 de diciembre de 2026
 
 - Rama: `cachorro/workflows-qa`, commit `67cd667d7ad331d6817a932c49cc7a9e66472b08` sobre `main` `2c93e5628f3cd0376ef87bd3566c27ce4c38d3e5` (Fase 6D, PR #52; acumulado **143/146**; producción **0.1.363** intacta, sin publicar APK).

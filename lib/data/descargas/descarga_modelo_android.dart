@@ -24,7 +24,15 @@ class DescargaModeloAndroid implements Descarga {
     required this.destino,
     required this.tamano,
     required this.sha256,
+    this.limiteSinProgreso = const Duration(minutes: 10),
+    this.intervaloSondeo = const Duration(seconds: 1),
   });
+
+  /// RA-24: si el estado nativo no cambia (bytes/verificando/servicio)
+  /// durante este tiempo, el servicio murió sin marcar terminal: error
+  /// recuperable en vez de sondear para siempre.
+  final Duration limiteSinProgreso;
+  final Duration intervaloSondeo;
 
   static const canal = MethodChannel('nutriapp/modelo');
   static const _trazaE2e = bool.fromEnvironment('NUTRIAPP_E2E_MODELO');
@@ -238,6 +246,9 @@ class DescargaModeloAndroid implements Descarga {
     });
     _logE2e('MethodChannel iniciar respondio');
     var ultimo = -1;
+    // RA-24: latido de progreso.
+    var ultimoLatido = DateTime.now();
+    String? firmaEstado;
     while (true) {
       final e = await _estado();
       if (ultimo < 0) _logE2e('primer estado nativo recibido');
@@ -269,6 +280,17 @@ class DescargaModeloAndroid implements Descarga {
         throw StateError(mensaje);
       }
       final b = (e['bytes'] as num?)?.toInt() ?? 0;
+      final firma =
+          '$b|${e['verificando']}|${e['solicitada']}|${e['codigo']}|${e['error']}';
+      if (firma != firmaEstado) {
+        firmaEstado = firma;
+        ultimoLatido = DateTime.now();
+      } else if (DateTime.now().difference(ultimoLatido) > limiteSinProgreso) {
+        codigo = 'sin_progreso';
+        ultimoError =
+            'La descarga no avanza y el servicio no responde. Se reintentará sola.';
+        throw StateError(ultimoError!);
+      }
       bytesActuales = b;
       bytesTotales = tamano;
       final pct = (b * 100 ~/ tamano).clamp(0, 99);
@@ -276,7 +298,7 @@ class DescargaModeloAndroid implements Descarga {
         ultimo = pct;
         progreso(pct);
       }
-      await Future<void>.delayed(const Duration(seconds: 1));
+      await Future<void>.delayed(intervaloSondeo);
     }
   }
 }

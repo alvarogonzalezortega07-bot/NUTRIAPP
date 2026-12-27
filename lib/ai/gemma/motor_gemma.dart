@@ -1085,7 +1085,6 @@ class MotorGemma implements MotorAnalisis {
     final vigilancia = Platform.isAndroid
         ? _proteccionTermica.vigilar(() => detener(porTemperatura: true))
         : null;
-    final reloj = Stopwatch()..start();
     Future<Never> detenerPorTiempo() async {
       await detener();
       throw TimeoutException(
@@ -1095,13 +1094,25 @@ class MotorGemma implements MotorAnalisis {
     }
 
     try {
-      await enviar().timeout(limite, onTimeout: detenerPorTiempo);
-      final restante = limite - reloj.elapsed;
-      if (restante <= Duration.zero) await detenerPorTiempo();
-      final respuesta = await s.getResponse().timeout(
-            restante,
-            onTimeout: detenerPorTiempo,
-          );
+      // RA-04: al vencer se para la generación y se espera el fin REAL
+      // de enviar/getResponse antes de salir: cerrar la sesión con la
+      // generación nativa viva permitía sesiones concurrentes.
+      final vigilada = vigilarTarea<String>(
+        () async {
+          await enviar();
+          return s.getResponse();
+        },
+        fase: 'completar la respuesta',
+        limite: limite,
+        alVencer: detener,
+      );
+      final String respuesta;
+      try {
+        respuesta = await vigilada.resultado;
+      } on TimeoutFaseIa {
+        await vigilada.finReal;
+        await detenerPorTiempo();
+      }
       if (pausaTermica) throw const AnalisisPausadoPorTemperatura();
       return respuesta;
     } on Object {
@@ -1116,54 +1127,73 @@ class MotorGemma implements MotorAnalisis {
 
   /// Una generación cada vez (el modelo es único en el dispositivo).
   /// Las peticiones interactivas adelantan al análisis documental en cola.
-  /// IA-13: watchdog de tarea completa; un bloqueo nativo no ocupa la cola
-  /// para siempre y la sesión del propietario se detiene al vencer.
+  /// IA-13: watchdog de tarea completa; la sesión del propietario se
+  /// detiene al vencer. RA-04: al vencer, el llamador recibe el timeout
+  /// pero la cola y el mutex NO se liberan hasta que la tarea nativa
+  /// termina de verdad (el timeout de Dart no la cancela): nunca hay
+  /// dos sesiones concurrentes sobre el mismo motor.
   Future<String> _enCola(
     Future<String> Function() tarea, {
     bool vision = false,
   }) {
-    return _cola.ejecutar(() async {
-      await _protegerAntesDeInferir(
-        vision: vision,
-        modeloYaCargado: _modelo != null && !_modelo!.isClosed,
-      );
-      final propietarioMutex = await _adquirirMutexNativo();
-      _generando++;
-      _temporizadorInactivo?.cancel();
-      try {
-        return await tarea().timeout(
-          LimitesFaseIa.tareaCompleta,
-          onTimeout: () async {
-            _generacionCarga++;
-            final activa = _sesionActiva;
-            if (activa != null) {
-              try {
-                await activa.sesion
-                    .stopGeneration()
-                    .timeout(const Duration(seconds: 5));
-              } on Object {
-                // La sesión pudo terminar justo antes.
+    final resultado = Completer<String>();
+    unawaited(
+      _cola.ejecutar(() async {
+        String? propietarioMutex;
+        var contada = false;
+        try {
+          await _protegerAntesDeInferir(
+            vision: vision,
+            modeloYaCargado: _modelo != null && !_modelo!.isClosed,
+          );
+          propietarioMutex = await _adquirirMutexNativo();
+          _generando++;
+          contada = true;
+          _temporizadorInactivo?.cancel();
+          final vigilada = vigilarTarea<String>(
+            tarea,
+            fase: 'completar la inferencia',
+            limite: LimitesFaseIa.tareaCompleta,
+            alVencer: () async {
+              _generacionCarga++;
+              final activa = _sesionActiva;
+              if (activa != null) {
+                try {
+                  await activa.sesion
+                      .stopGeneration()
+                      .timeout(const Duration(seconds: 5));
+                } on Object {
+                  // La sesión pudo terminar justo antes.
+                }
               }
+            },
+          );
+          try {
+            resultado.complete(await vigilada.resultado);
+          } on Object catch (e, st) {
+            resultado.completeError(e, st);
+          }
+          // RA-04: fin real antes de liberar cola/mutex.
+          await vigilada.finReal;
+        } on Object catch (e, st) {
+          if (!resultado.isCompleted) resultado.completeError(e, st);
+        } finally {
+          if (contada) _generando--;
+          if (propietarioMutex != null) {
+            await _liberarMutexNativo(propietarioMutex);
+          }
+          if (_generando == 0) {
+            if (_liberarAlTerminar) {
+              _liberarAlTerminar = false;
+              unawaited(_liberar());
+            } else {
+              _programarLiberacion();
             }
-            throw const TimeoutFaseIa(
-              'completar la inferencia',
-              LimitesFaseIa.tareaCompleta,
-            );
-          },
-        );
-      } finally {
-        _generando--;
-        await _liberarMutexNativo(propietarioMutex);
-        if (_generando == 0) {
-          if (_liberarAlTerminar) {
-            _liberarAlTerminar = false;
-            unawaited(_liberar());
-          } else {
-            _programarLiberacion();
           }
         }
-      }
-    });
+      }),
+    );
+    return resultado.future;
   }
 
   Future<int> _tokensDe(InferenceModelSession s, String texto) async {

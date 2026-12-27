@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -51,6 +52,10 @@ class ErrorDrive implements Exception {
 /// Cliente de Drive limitado a `appDataFolder` (alcance `drive.appdata`).
 abstract interface class ClienteDriveAppData {
   Future<ArchivoDrive?> buscar(String nombre);
+
+  /// RA-16: TODOS los archivos con ese nombre (duplicados incluidos),
+  /// para borrarlos todos y verificar que no queda ninguno.
+  Future<List<ArchivoDrive>> listarTodos(String nombre);
   Future<ArchivoDrive> subir({
     required String nombre,
     required Uint8List bytes,
@@ -68,11 +73,21 @@ abstract interface class ClienteDriveAppData {
 
 /// Implementación HTTP (API Drive v3). El token lo aporta el inicio de sesión.
 class ClienteDriveAppDataHttp implements ClienteDriveAppData {
-  ClienteDriveAppDataHttp({required this.tokenAcceso, http.Client? cliente})
-      : _cliente = cliente ?? http.Client();
+  ClienteDriveAppDataHttp({
+    required this.tokenAcceso,
+    http.Client? cliente,
+    this.limitePeticion = const Duration(seconds: 30),
+    this.limiteTransferencia = const Duration(minutes: 5),
+    this.maxBytesDescarga = 512 * 1024 * 1024,
+  }) : _cliente = cliente ?? http.Client();
 
   final Future<String> Function() tokenAcceso;
   final http.Client _cliente;
+
+  /// RA-17: timeouts por operación y cota de descarga en streaming.
+  final Duration limitePeticion;
+  final Duration limiteTransferencia;
+  final int maxBytesDescarga;
 
   static const _alcanceEspacio = 'appDataFolder';
   static const _base = 'https://www.googleapis.com/drive/v3';
@@ -87,31 +102,43 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
   }
 
   @override
-  Future<ArchivoDrive?> buscar(String nombre) async {
+  Future<ArchivoDrive?> buscar(String nombre) async =>
+      elegirArchivoDrive(await listarTodos(nombre));
+
+  @override
+  Future<List<ArchivoDrive>> listarTodos(String nombre) async {
     final q = Uri.encodeQueryComponent(
       "name = '$nombre' and '$_alcanceEspacio' in parents",
     );
-    final uri = Uri.parse(
-      '$_base/files?spaces=$_alcanceEspacio&q=$q&fields=files(id,name,modifiedTime,version)&orderBy=modifiedTime desc&pageSize=100',
-    );
-    final r = await _enviar(
-      () async => _cliente.get(uri, headers: await _cabeceras()),
-    );
-    final j = jsonDecode(r.body);
-    if (j is! Map || j['files'] is! List) return null;
-    final archivos = [
-      for (final f in (j['files'] as List).whereType<Map<Object?, Object?>>())
-        if (f['id'] is String && f['name'] is String)
-          ArchivoDrive(
-            id: f['id']! as String,
-            nombre: f['name']! as String,
-            modificado: f['modifiedTime'] is String
-                ? DateTime.tryParse(f['modifiedTime']! as String)
-                : null,
-            version: f['version']?.toString(),
-          ),
-    ];
-    return elegirArchivoDrive(archivos);
+    final archivos = <ArchivoDrive>[];
+    String? pagina;
+    do {
+      final uri = Uri.parse(
+        '$_base/files?spaces=$_alcanceEspacio&q=$q'
+        '&fields=nextPageToken,files(id,name,modifiedTime,version)'
+        '&orderBy=modifiedTime desc&pageSize=100'
+        '${pagina == null ? '' : '&pageToken=${Uri.encodeQueryComponent(pagina)}'}',
+      );
+      final r = await _enviar(
+        () async => _cliente.get(uri, headers: await _cabeceras()),
+      );
+      final j = jsonDecode(r.body);
+      if (j is! Map || j['files'] is! List) return archivos;
+      archivos.addAll([
+        for (final f in (j['files'] as List).whereType<Map<Object?, Object?>>())
+          if (f['id'] is String && f['name'] is String)
+            ArchivoDrive(
+              id: f['id']! as String,
+              nombre: f['name']! as String,
+              modificado: f['modifiedTime'] is String
+                  ? DateTime.tryParse(f['modifiedTime']! as String)
+                  : null,
+              version: f['version']?.toString(),
+            ),
+      ]);
+      pagina = j['nextPageToken'] as String?;
+    } while (pagina != null && pagina.isNotEmpty);
+    return archivos;
   }
 
   @override
@@ -161,6 +188,7 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
         '$_subida/files?uploadType=multipart&fields=id,name,modifiedTime,version',
       );
       r = await _enviar(
+        limite: limiteTransferencia,
         () async => _cliente.post(
           uri,
           headers: await _cabeceras(tipo: tipo),
@@ -172,6 +200,7 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
         '$_subida/files/$idExistente?uploadType=multipart&fields=id,name,modifiedTime,version',
       );
       r = await _enviar(
+        limite: limiteTransferencia,
         () async => _cliente.patch(
           uri,
           headers: await _cabeceras(tipo: tipo),
@@ -192,11 +221,52 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
 
   @override
   Future<Uint8List> descargar(String id) async {
+    // RA-17: streaming con cota y timeout total; un appDataFolder
+    // manipulado no agota la memoria ni cuelga la cola.
     final uri = Uri.parse('$_base/files/$id?alt=media');
-    final r = await _enviar(
-      () async => _cliente.get(uri, headers: await _cabeceras()),
-    );
-    return r.bodyBytes;
+    try {
+      final peticion = http.Request('GET', uri)
+        ..headers.addAll(await _cabeceras());
+      final r = await _cliente.send(peticion).timeout(limiteTransferencia);
+      if (r.statusCode == 401 || r.statusCode == 403) {
+        throw ErrorDrive(
+          'Drive rechazó el acceso. Vuelve a conceder el permiso de copia.',
+          codigo: r.statusCode,
+        );
+      }
+      if (r.statusCode < 200 || r.statusCode >= 300) {
+        throw ErrorDrive('Drive respondió ${r.statusCode}.',
+            codigo: r.statusCode);
+      }
+      if (r.contentLength != null && r.contentLength! > maxBytesDescarga) {
+        throw const ErrorDrive(
+          'El archivo de Drive es demasiado grande y no se descargará.',
+        );
+      }
+      final builder = BytesBuilder(copy: false);
+      var total = 0;
+      await for (final trozo in r.stream.timeout(limiteTransferencia)) {
+        total += trozo.length;
+        if (total > maxBytesDescarga) {
+          throw const ErrorDrive(
+            'El archivo de Drive es demasiado grande y no se descargará.',
+          );
+        }
+        builder.add(trozo);
+      }
+      return builder.takeBytes();
+    } on ErrorDrive {
+      rethrow;
+    } on TimeoutException {
+      throw const ErrorDrive(
+        'Drive tardó demasiado en responder. Se reintentará.',
+        sinRed: true,
+      );
+    } on http.ClientException catch (e) {
+      throw ErrorDrive('Sin conexión con Drive: ${e.message}', sinRed: true);
+    } on Object catch (e) {
+      throw ErrorDrive('No se pudo hablar con Drive: $e', sinRed: true);
+    }
   }
 
   @override
@@ -208,10 +278,12 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
   }
 
   Future<http.Response> _enviar(
-    Future<http.Response> Function() peticion,
-  ) async {
+    Future<http.Response> Function() peticion, {
+    Duration? limite,
+  }) async {
     try {
-      final r = await peticion();
+      // RA-17: ninguna operación Drive espera sin límite.
+      final r = await peticion().timeout(limite ?? limitePeticion);
       if (r.statusCode == 401 || r.statusCode == 403) {
         throw ErrorDrive(
           'Drive rechazó el acceso. Vuelve a conceder el permiso de copia.',
@@ -227,6 +299,11 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
       return r;
     } on ErrorDrive {
       rethrow;
+    } on TimeoutException {
+      throw const ErrorDrive(
+        'Drive tardó demasiado en responder. Se reintentará.',
+        sinRed: true,
+      );
     } on http.ClientException catch (e) {
       throw ErrorDrive('Sin conexión con Drive: ${e.message}', sinRed: true);
     } on Object catch (e) {
@@ -255,9 +332,13 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
   }
 
   @override
-  Future<ArchivoDrive?> buscar(String nombre) async {
+  Future<ArchivoDrive?> buscar(String nombre) async =>
+      elegirArchivoDrive(await listarTodos(nombre));
+
+  @override
+  Future<List<ArchivoDrive>> listarTodos(String nombre) async {
     _red();
-    return elegirArchivoDrive([
+    return [
       for (final e in archivos.entries)
         if (e.value.nombre == nombre)
           ArchivoDrive(
@@ -266,7 +347,7 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
             modificado: e.value.modificado,
             version: '${e.value.version}',
           ),
-    ]);
+    ];
   }
 
   @override

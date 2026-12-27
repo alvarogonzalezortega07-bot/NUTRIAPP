@@ -2,8 +2,10 @@ import 'dart:convert';
 
 import '../../ai/presupuesto_tokens.dart';
 import '../../domain/alimentos/alimento.dart';
+import '../../domain/clinico/alergenos_texto.dart';
 import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
+import '../../domain/clinico/revision_hallazgos.dart';
 import '../../domain/dieta/contexto_dieta.dart';
 import '../../domain/dieta/generador.dart';
 import '../../domain/dieta/plan.dart';
@@ -293,13 +295,32 @@ class ServicioDietas {
       ]);
     }
     final base = await _obtenerBase();
+    final pc = evaluarClinica(docs, paraDieta: true, sexo: perfil.sexo);
+    // RA-01: alergia sin resolver bloquea aunque esté confirmada.
+    if (pc.alergiasSinResolver.isNotEmpty) {
+      return Resultado.error([
+        ErrorValidacion(
+          'alergia_sin_resolver',
+          'Hay alergias/intolerancias no resueltas a un alérgeno '
+              'conocido (${pc.alergiasSinResolver.join(', ')}): no se '
+              'genera la dieta porque su exclusión no es garantizable. '
+              'Marca el alérgeno en PERFIL y descarta el dato en '
+              'INFORMES, o descártalo si es un error de lectura.',
+        ),
+      ]);
+    }
+    // RA-10: embarazo/lactancia detectados en los informes también
+    // neutralizan déficit/ayuno aunque el perfil no lo declare.
+    final perfilEfectivo = perfil.copiar(
+      embarazo: perfil.embarazo || pc.embarazoDetectado,
+      lactancia: perfil.lactancia || pc.lactanciaDetectada,
+    );
     final gen = GeneradorDietas(base);
-    final par = gen.parametrosDesdePerfil(perfil);
+    final par = gen.parametrosDesdePerfil(perfilEfectivo);
     var parametros = par.valor;
     if (!par.esValido || parametros == null) {
       return Resultado.error(par.errores);
     }
-    final pc = evaluarClinica(docs, paraDieta: true, sexo: perfil.sexo);
     if (!pc.vacio) {
       parametros = aplicarClinica(
         parametros,
@@ -815,110 +836,12 @@ class ServicioDietas {
   bool _clausulaPositiva(String clausula) =>
       !_clausulaNegada(clausula) && _positiva.hasMatch(clausula);
 
-  /// Sinónimos (raíz singular, sin acentos) de los 14 alérgenos UE.
-  /// «Marisco» cubre crustáceos y moluscos; «frutos secos» se resuelve
-  /// como frase en [_alergenosEnClausula].
-  static const _sinonimosAlergenos = <String, Set<Alergeno>>{
-    'gluten': {Alergeno.gluten},
-    'trigo': {Alergeno.gluten},
-    'cebada': {Alergeno.gluten},
-    'centeno': {Alergeno.gluten},
-    'espelta': {Alergeno.gluten},
-    'kamut': {Alergeno.gluten},
-    'crustaceo': {Alergeno.crustaceos},
-    'gamba': {Alergeno.crustaceos},
-    'langostino': {Alergeno.crustaceos},
-    'camaron': {Alergeno.crustaceos},
-    'cangrejo': {Alergeno.crustaceos},
-    'langosta': {Alergeno.crustaceos},
-    'bogavante': {Alergeno.crustaceos},
-    'cigala': {Alergeno.crustaceos},
-    'carabinero': {Alergeno.crustaceos},
-    'huevo': {Alergeno.huevo},
-    'yema': {Alergeno.huevo},
-    'mayonesa': {Alergeno.huevo},
-    'merengue': {Alergeno.huevo},
-    'ovoalbumina': {Alergeno.huevo},
-    'lisozima': {Alergeno.huevo},
-    'pescado': {Alergeno.pescado},
-    'atun': {Alergeno.pescado},
-    'salmon': {Alergeno.pescado},
-    'sardina': {Alergeno.pescado},
-    'merluza': {Alergeno.pescado},
-    'bacalao': {Alergeno.pescado},
-    'anchoa': {Alergeno.pescado},
-    'boqueron': {Alergeno.pescado},
-    'trucha': {Alergeno.pescado},
-    'lubina': {Alergeno.pescado},
-    'dorada': {Alergeno.pescado},
-    'rape': {Alergeno.pescado},
-    'lenguado': {Alergeno.pescado},
-    'caballa': {Alergeno.pescado},
-    'bonito': {Alergeno.pescado},
-    'cacahuete': {Alergeno.cacahuete},
-    'mani': {Alergeno.cacahuete},
-    'soja': {Alergeno.soja},
-    'soya': {Alergeno.soja},
-    'tofu': {Alergeno.soja},
-    'edamame': {Alergeno.soja},
-    'tempeh': {Alergeno.soja},
-    'miso': {Alergeno.soja},
-    'leche': {Alergeno.leche},
-    'lactosa': {Alergeno.leche},
-    'lacteo': {Alergeno.leche},
-    'queso': {Alergeno.leche},
-    'yogur': {Alergeno.leche},
-    'mantequilla': {Alergeno.leche},
-    'nata': {Alergeno.leche},
-    'caseina': {Alergeno.leche},
-    'kefir': {Alergeno.leche},
-    'cuajada': {Alergeno.leche},
-    'nuez': {Alergeno.frutosDeCascara},
-    'almendra': {Alergeno.frutosDeCascara},
-    'avellana': {Alergeno.frutosDeCascara},
-    'castana': {Alergeno.frutosDeCascara},
-    'pistacho': {Alergeno.frutosDeCascara},
-    'anacardo': {Alergeno.frutosDeCascara},
-    'macadamia': {Alergeno.frutosDeCascara},
-    'pecana': {Alergeno.frutosDeCascara},
-    'pinon': {Alergeno.frutosDeCascara},
-    'apio': {Alergeno.apio},
-    'mostaza': {Alergeno.mostaza},
-    'sesamo': {Alergeno.sesamo},
-    'tahini': {Alergeno.sesamo},
-    'ajonjoli': {Alergeno.sesamo},
-    'sulfito': {Alergeno.sulfitos},
-    'sulfuroso': {Alergeno.sulfitos},
-    'metabisulfito': {Alergeno.sulfitos},
-    'altramuz': {Alergeno.altramuces},
-    'lupino': {Alergeno.altramuces},
-    'molusco': {Alergeno.moluscos},
-    'mejillon': {Alergeno.moluscos},
-    'almeja': {Alergeno.moluscos},
-    'ostra': {Alergeno.moluscos},
-    'calamar': {Alergeno.moluscos},
-    'pulpo': {Alergeno.moluscos},
-    'sepia': {Alergeno.moluscos},
-    'chipiron': {Alergeno.moluscos},
-    'berberecho': {Alergeno.moluscos},
-    'vieira': {Alergeno.moluscos},
-    'caracol': {Alergeno.moluscos},
-    'marisco': {Alergeno.crustaceos, Alergeno.moluscos},
-  };
-
-  Set<Alergeno> _alergenosEnClausula(String clausula) {
-    final resultado = <Alergeno>{};
-    for (final token in _tokens(clausula)) {
-      resultado.addAll(_sinonimosAlergenos[_raiz(token)] ?? const {});
-    }
-    if (RegExp(r'\bfrutos? (secos?|de cascara)\b').hasMatch(clausula)) {
-      resultado.add(Alergeno.frutosDeCascara);
-    }
-    if (clausula.contains('dioxido de azufre')) {
-      resultado.add(Alergeno.sulfitos);
-    }
-    return resultado;
-  }
+  /// RA-01: catálogo único de sinónimos (domain/clinico/
+  /// alergenos_texto.dart), el mismo que usa la extracción clínica.
+  /// Antes este mapa era más completo que el de extracción y una
+  /// alergia documental a «pistacho» o «marisco» no excluía igual.
+  Set<Alergeno> _alergenosEnClausula(String clausula) =>
+      alergenosEnTexto(clausula);
 
   /// Palabras genéricas de preparación/color en los nombres de la base:
   /// no identifican un alimento («sin cocido» no excluye media base).
@@ -1018,16 +941,26 @@ class ServicioDietas {
     }
   }
 
-  /// Exclusiones vigentes para sustituir: alérgenos del plan, del perfil
-  /// y de las restricciones clínicas resueltas (ARQ-01), más los
-  /// alimentos excluidos por clínica e instrucciones (ARQ-10). Si una
-  /// restricción clínica no se resuelve, se devuelve su error para
-  /// bloquear la sustitución en vez de ignorarla.
+  /// RA-09: exclusiones y límites clínicos VIGENTES para sustituir.
+  ///
+  /// Antes la sustitución solo miraba plan/perfil/restricción
+  /// textual y validaba con sodio por defecto (2.300 mg) y sin tope
+  /// proteico: un informe nuevo tras generar el plan podía quedar
+  /// ignorado y la sustitución introducir un alérgeno clínico nuevo,
+  /// un alimento excluido por nutrientes (azúcares, saturada, sodio,
+  /// purinas) o superar el tope renal. Ahora se recalculan los
+  /// parámetros clínicos igual que en la generación
+  /// ([evaluarClinica] + [aplicarClinica] sobre los parámetros del
+  /// perfil, o los del plan si el perfil está incompleto) y sus
+  /// exclusiones/límites alimentan el motor y la validación.
+  /// Alergia sin resolver (RA-01) o revisión pendiente bloquean.
   Future<
       ({
         SustitucionInteligente motor,
         BaseAlimentos base,
         List<String> erroresClinicos,
+        double? limiteProteinaG,
+        double limiteSodioMg,
       })> _sustitucion(PlanMensual plan) async {
     final base = await _obtenerBase();
     final perfil = await perfiles.cargar();
@@ -1047,6 +980,51 @@ class ServicioDietas {
                 .toList(),
             base,
           );
+    final docs = await _documentos();
+    final pc = evaluarClinica(docs, paraDieta: true, sexo: perfil?.sexo);
+    final errores = <String>[
+      ...clinicas.errores,
+      for (final a in pc.alergiasSinResolver)
+        'Alergia/intolerancia no resuelta a un alérgeno conocido '
+            '(«$a», RA-01): no se sustituye hasta resolverla en '
+            'INFORMES/PERFIL.',
+      if (hallazgosPendientesRevision(docs).isNotEmpty)
+        'Hay datos clínicos pendientes de confirmación en INFORMES: '
+            'revísalos antes de sustituir (pueden cambiar las '
+            'exclusiones vigentes).',
+    ];
+    // Parámetros base: los del perfil si está completo; si no, los
+    // del propio plan (kcal/reparto guardados).
+    ParametrosDieta parametrosBase;
+    final desdePerfil = perfil == null
+        ? null
+        : GeneradorDietas(base).parametrosDesdePerfil(perfil).valor;
+    if (desdePerfil != null) {
+      parametrosBase = desdePerfil;
+    } else {
+      parametrosBase = ParametrosDieta(
+        kcalDia: plan.kcalObjetivo,
+        reparto: RepartoMacros(
+          pctProteina: plan.pctProteina,
+          pctGrasa: plan.pctGrasa,
+          pctCarbohidratos: plan.pctCarbohidratos,
+        ),
+        numeroComidas: plan.comidas.length,
+        alergenosExcluidos: {
+          ...plan.alergenosExcluidos,
+          ...?perfil?.alergenosExcluidos,
+        },
+      );
+    }
+    final parametrosClinicos = pc.vacio
+        ? parametrosBase
+        : aplicarClinica(
+            parametrosBase,
+            pc,
+            base,
+            pesoKg: perfil?.pesoKg,
+            alturaCm: perfil?.alturaCm,
+          );
     return (
       motor: SustitucionInteligente(
         base,
@@ -1055,11 +1033,18 @@ class ServicioDietas {
           ...?perfil?.alergenosExcluidos,
           ...clinicas.alergenos,
           ...directas.alergenos,
+          ...parametrosClinicos.alergenosExcluidos,
         },
-        alimentosExcluidos: {...clinicas.alimentos, ...directas.excluir},
+        alimentosExcluidos: {
+          ...clinicas.alimentos,
+          ...directas.excluir,
+          ...parametrosClinicos.alimentosExcluidos,
+        },
       ),
       base: base,
-      erroresClinicos: clinicas.errores,
+      erroresClinicos: errores,
+      limiteProteinaG: parametrosClinicos.limiteProteinaG,
+      limiteSodioMg: parametrosClinicos.limiteSodioMg,
     );
   }
 
@@ -1195,11 +1180,15 @@ class ServicioDietas {
           '${antes.nombre} ${antes.gramos.toStringAsFixed(0)} g sustituido por '
           '${a.nombre} ${propuesta.gramos.toStringAsFixed(0)} g',
     );
+    // RA-09: validar con los límites clínicos vigentes (tope
+    // proteico renal y sodio clínico), no con los de por defecto.
     final validado = aceptarPlanSiValido(
       Resultado.ok(nuevo),
       s.base,
       alergenosExcluidos: s.motor.alergenosExcluidos,
       alimentosExcluidos: s.motor.alimentosExcluidos,
+      limiteProteinaG: s.limiteProteinaG,
+      limiteSodioMg: s.limiteSodioMg,
     );
     if (!validado.esValido || validado.valor == null) return validado;
     await planes.guardar(validado.valor!);

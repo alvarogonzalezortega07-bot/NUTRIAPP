@@ -499,6 +499,27 @@ ExtraccionFormato _extraerZipXml(
 /// Extrae párrafos y tablas (celdas separadas por tabulador).
 String xmlOfficeATexto(String xml, {required bool esDocx}) {
   var t = xml;
+  // RA-22: el texto BORRADO en control de cambios no es vigente. Se
+  // elimina con su contenido antes de despojar etiquetas; si no, un
+  // diagnóstico/alergia que el autor eliminó contaba como hallazgo.
+  if (esDocx) {
+    t = t.replaceAll(
+      RegExp(r'<w:(del|moveFrom)\b[^>]*>.*?</w:\1>', dotAll: true),
+      '',
+    );
+    t = t.replaceAll(
+      RegExp(r'<w:del(Text|InstrText)\b[^>]*>.*?</w:del\1>', dotAll: true),
+      '',
+    );
+  } else {
+    t = t.replaceAll(
+      RegExp(
+        r'<text:(tracked-changes|changed-region|deletion)\b[^>]*>.*?</text:\1>',
+        dotAll: true,
+      ),
+      '',
+    );
+  }
   if (esDocx) {
     t = t.replaceAll(RegExp(r'<w:br\s*/>'), '\n');
     t = t.replaceAll(RegExp(r'<w:tab\s*/>'), '\t');

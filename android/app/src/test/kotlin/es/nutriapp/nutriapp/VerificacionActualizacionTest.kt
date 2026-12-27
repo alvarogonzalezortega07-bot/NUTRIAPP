@@ -100,6 +100,50 @@ class VerificacionActualizacionTest {
     }
 
     @Test
+    fun `QA-11 apk cacheada exige rehash coincidente, la marca no basta`() {
+        val sha = "a".repeat(64)
+        val otra = "b".repeat(64)
+        // Marca .ok + tamaño correcto + rehash coincidente: reutilizable.
+        assertTrue(
+            VerificacionActualizacion.apkCacheadaValida(
+                existe = true, marcaExiste = true,
+                tamanoArchivo = 1000, tamanoEsperado = 1000,
+                sha256Recalculado = sha, sha256Esperado = sha,
+            ),
+        )
+        // Marca .ok pero el archivo cambió (rehash distinto): NO vale.
+        assertFalse(
+            VerificacionActualizacion.apkCacheadaValida(
+                existe = true, marcaExiste = true,
+                tamanoArchivo = 1000, tamanoEsperado = 1000,
+                sha256Recalculado = otra, sha256Esperado = sha,
+            ),
+        )
+        // Sin rehash (null) nunca vale, aunque haya marca.
+        assertFalse(
+            VerificacionActualizacion.apkCacheadaValida(
+                existe = true, marcaExiste = true,
+                tamanoArchivo = 1000, tamanoEsperado = 1000,
+                sha256Recalculado = null, sha256Esperado = sha,
+            ),
+        )
+        assertFalse(
+            VerificacionActualizacion.apkCacheadaValida(
+                existe = true, marcaExiste = false,
+                tamanoArchivo = 1000, tamanoEsperado = 1000,
+                sha256Recalculado = sha, sha256Esperado = sha,
+            ),
+        )
+        assertFalse(
+            VerificacionActualizacion.apkCacheadaValida(
+                existe = true, marcaExiste = true,
+                tamanoArchivo = 999, tamanoEsperado = 1000,
+                sha256Recalculado = sha, sha256Esperado = sha,
+            ),
+        )
+    }
+
+    @Test
     fun `QA-13 backoff exponencial con tope`() {
         assertEquals(0L, VerificacionActualizacion.esperaBackoffMs(0))
         assertEquals(5 * 60 * 1000L, VerificacionActualizacion.esperaBackoffMs(1))

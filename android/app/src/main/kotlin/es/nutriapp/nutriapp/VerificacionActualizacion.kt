@@ -114,6 +114,24 @@ object VerificacionActualizacion {
     }
 
     /**
+     * QA-11: la APK cacheada solo se reutiliza si existe, tiene marca
+     * `.ok`, el tamaño cuadra Y el SHA-256 RECALCULADO ahora coincide
+     * con el manifiesto. La marca sola nunca basta: [sha256Recalculado]
+     * debe venir de re-hashear el archivo en esta comprobación.
+     */
+    fun apkCacheadaValida(
+        existe: Boolean,
+        marcaExiste: Boolean,
+        tamanoArchivo: Long,
+        tamanoEsperado: Long,
+        sha256Recalculado: String?,
+        sha256Esperado: String,
+    ): Boolean =
+        existe && marcaExiste && tamanoArchivo == tamanoEsperado &&
+            esHex64(sha256Recalculado) &&
+            sha256Recalculado!!.lowercase() == sha256Esperado.lowercase()
+
+    /**
      * Backoff exponencial por build (QA-13): 5 min, 10, 20, 40… con tope
      * de 6 h. [fallos] es el número de fallos seguidos de ese build.
      */

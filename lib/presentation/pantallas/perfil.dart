@@ -603,8 +603,23 @@ class _PantallaPerfilState extends State<PantallaPerfil>
       FutureBuilder<(PerfilClinico, (String, DateTime)?)>(
         future: _clinicoFuturo.obtener('clinico', () => _datosClinicos(s)),
         builder: (context, snap) {
+          // UX2-03: error/carga no se disfrazan de «sin informes».
+          if (snap.hasError) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text(
+                'No se pudo cargar el resumen de tus informes.',
+                key: Key('error_resumen_clinico_perfil'),
+              ),
+            );
+          }
           final d = snap.data;
-          if (d == null) return const SizedBox.shrink();
+          if (d == null) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('Cargando el resumen de tus informes…'),
+            );
+          }
           final (pc, n) = d;
           return Column(
             key: const Key('perfil_resumen_clinico'),
@@ -951,6 +966,28 @@ class _PantallaPerfilState extends State<PantallaPerfil>
               ),
               value: _perfil.interesAyuno,
               onChanged: (v) => _modificar(_perfil.copiar(interesAyuno: v)),
+            ),
+            // RA-10: cribado embarazo/lactancia. Con alguno activo no
+            // se aplica déficit calórico ni ayuno.
+            SwitchListTile(
+              key: const Key('embarazo'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Embarazo'),
+              subtitle: const Text(
+                'Sin déficit calórico ni ayuno; supervisión profesional.',
+              ),
+              value: _perfil.embarazo,
+              onChanged: (v) => _modificar(_perfil.copiar(embarazo: v)),
+            ),
+            SwitchListTile(
+              key: const Key('lactancia'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Lactancia'),
+              subtitle: const Text(
+                'Sin déficit calórico ni ayuno; supervisión profesional.',
+              ),
+              value: _perfil.lactancia,
+              onChanged: (v) => _modificar(_perfil.copiar(lactancia: v)),
             ),
           ],
         ),
