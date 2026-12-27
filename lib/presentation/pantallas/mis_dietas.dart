@@ -53,7 +53,9 @@ class _PantallaMisDietasState extends State<PantallaMisDietas> {
     return FutureBuilder<List<PlanMensual>>(
       future: _archivo,
       builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
+        // PERF-UI-03: con datos previos no se sustituye por spinner
+        // (conserva lista y scroll al volver a la carpeta).
+        if (snap.connectionState != ConnectionState.done && !snap.hasData) {
           return const EstadoCarga(mensaje: 'Cargando tu archivo de dietas…');
         }
         if (snap.hasError) {

@@ -45,6 +45,42 @@ Future<T> conTimeoutFase<T>(
   );
 }
 
+/// RA-04: watchdog que NO libera al vencer. Devuelve el resultado
+/// (error de timeout al vencer, tras ejecutar [alVencer], p. ej. parar
+/// la generación) y [finReal], que solo completa cuando la tarea
+/// subyacente termina DE VERDAD. Quien posea cola/mutex debe esperar
+/// [finReal] antes de liberar: el timeout de Dart no cancela la tarea
+/// nativa y liberar antes permitía dos sesiones concurrentes.
+({Future<T> resultado, Future<void> finReal}) vigilarTarea<T>(
+  Future<T> Function() tarea, {
+  required String fase,
+  required Duration limite,
+  Future<void> Function()? alVencer,
+}) {
+  final futuro = tarea();
+  final finReal = futuro.then<void>((_) {}, onError: (Object _) {});
+  var vencido = false;
+  final resultado = futuro.timeout(
+    limite,
+    onTimeout: () async {
+      vencido = true;
+      try {
+        await alVencer?.call();
+      } on Object {
+        // La parada es de mejor esfuerzo; finReal sigue mandando.
+      }
+      throw TimeoutFaseIa(fase, limite);
+    },
+  );
+  // Si venció, el error/valor tardío de la tarea no debe quedar sin
+  // escuchar (error no capturado); finReal ya lo absorbe, y este
+  // oyente evita que `resultado` tardío se reporte dos veces.
+  resultado.then((_) {}, onError: (Object _) {
+    if (!vencido) return;
+  });
+  return (resultado: resultado, finReal: finReal);
+}
+
 /// Límites por fase (conservadores frente a la medición física pendiente).
 abstract final class LimitesFaseIa {
   static const inicializarRuntime = Duration(seconds: 30);

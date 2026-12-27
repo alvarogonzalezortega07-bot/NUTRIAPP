@@ -115,6 +115,9 @@ class AlmacenCifrado
   static const _auto = 'llave_auto.json';
   static const _diarioRotacion = '.rotacion_clave.json';
   static const _marcaRespaldoInvalidado = 'respaldo_clave_invalidado.json';
+
+  /// RA-02: informe de archivos en cuarentena tras la migración.
+  static const marcaCuarentenaMigracion = 'cuarentena_migracion.json';
   static const _directorioTransaccion = '.restauracion_nutriapp';
   Completer<void>? _restauracionEnCurso;
 
@@ -413,7 +416,8 @@ class AlmacenCifrado
         ultimoError = e;
         if (intento < 2) {
           await Future<void>.delayed(
-              Duration(milliseconds: 150 * (intento + 1)));
+            Duration(milliseconds: 150 * (intento + 1)),
+          );
         }
       }
     }
@@ -556,39 +560,82 @@ class AlmacenCifrado
     List<int> nueva,
   ) async {
     if (!await raiz.exists()) return;
+    // RA-02: cuarentena por archivo. Un archivo corrupto (que el
+    // diseño normal tolera con fallback) no bloquea la rotación ni
+    // el acceso al resto de documentos sanos: se aparta con sufijo
+    // `.cuarentena` (bytes conservados), se deja informe y la
+    // migración completa.
+    final cuarentena = <String>[];
     await for (final e in raiz.list(recursive: true)) {
       if (e is! File) continue;
       final nombre = e.uri.pathSegments.last;
       if (nombre == _diarioRotacion || nombre.endsWith('.tmp')) continue;
-      if (e.path.endsWith(_ext)) {
-        final texto = await e.readAsString();
-        Map<String, Object?> datos;
-        try {
-          datos = await _descifrarTexto(texto, nueva, _contextoDocumento(e));
-          continue; // ya rotado
-        } on Object {
-          datos = await _descifrarTexto(texto, antigua, _contextoDocumento(e));
+      if (!e.path.endsWith(_ext) && !e.path.endsWith('.bin')) continue;
+      try {
+        if (e.path.endsWith(_ext)) {
+          final texto = await e.readAsString();
+          Map<String, Object?> datos;
+          try {
+            datos = await _descifrarTexto(texto, nueva, _contextoDocumento(e));
+            continue; // ya rotado
+          } on Object {
+            datos = await _descifrarTexto(
+              texto,
+              antigua,
+              _contextoDocumento(e),
+            );
+          }
+          final contenido = await _cifrarTexto(
+            jsonEncode(datos),
+            nueva,
+            _contextoDocumento(e),
+          );
+          final tmp = File('${e.path}.tmp');
+          await tmp.writeAsString(contenido, flush: true);
+          await tmp.rename(e.path);
+        } else {
+          final todo = await e.readAsBytes();
+          if (todo.length < 28) {
+            throw const ErrorDescifrado('Binario truncado en migración.');
+          }
+          Uint8List claro;
+          try {
+            claro = await _descifrarBinario(todo, nueva, nombre);
+            continue;
+          } on Object {
+            claro = await _descifrarBinario(todo, antigua, nombre);
+          }
+          final cifrado = await _cifrarBinario(claro, nueva, nombre);
+          final tmp = File('${e.path}.tmp');
+          await tmp.writeAsBytes(cifrado, flush: true);
+          await tmp.rename(e.path);
         }
-        final contenido =
-            await _cifrarTexto(jsonEncode(datos), nueva, _contextoDocumento(e));
-        final tmp = File('${e.path}.tmp');
-        await tmp.writeAsString(contenido, flush: true);
-        await tmp.rename(e.path);
-      } else if (e.path.endsWith('.bin')) {
-        final todo = await e.readAsBytes();
-        if (todo.length < 28) continue;
-        Uint8List claro;
+      } on Object {
+        cuarentena.add(
+          e.path.startsWith(raiz.path)
+              ? e.path.substring(raiz.path.length + 1)
+              : nombre,
+        );
         try {
-          claro = await _descifrarBinario(todo, nueva, nombre);
-          continue;
+          await e.rename('${e.path}.cuarentena');
         } on Object {
-          claro = await _descifrarBinario(todo, antigua, nombre);
+          // Si ni apartarlo se puede, el informe lo deja constancia y
+          // el resto de la migración sigue igualmente.
         }
-        final cifrado = await _cifrarBinario(claro, nueva, nombre);
-        final tmp = File('${e.path}.tmp');
-        await tmp.writeAsBytes(cifrado, flush: true);
-        await tmp.rename(e.path);
       }
+    }
+    if (cuarentena.isNotEmpty) {
+      final informe = File(
+        '${raiz.path}${Platform.pathSeparator}$marcaCuarentenaMigracion',
+      );
+      await informe.writeAsString(
+        jsonEncode({
+          'fecha': DateTime.now().toIso8601String(),
+          'motivo': 'archivos_no_descifrables_en_migracion_seg01',
+          'archivos': cuarentena,
+        }),
+        flush: true,
+      );
     }
   }
 
@@ -658,7 +705,9 @@ class AlmacenCifrado
   }
 
   Future<void> _guardarInterno(
-      String nombre, Map<String, Object?> datos) async {
+    String nombre,
+    Map<String, Object?> datos,
+  ) async {
     await _recuperarRestauracionPendiente();
     await _guardarSinRecuperacion(nombre, datos);
   }
@@ -668,9 +717,13 @@ class AlmacenCifrado
     Map<String, Object?> datos,
   ) async {
     final k = await (await _obtenerClave()).extractBytes();
+    // PERF-ARQ-02: guardar lo mismo no reescribe, no archiva historial
+    // ni anota registro (autoguardados y marcas repetidas).
+    final json = jsonEncode(datos);
+    final enCache = _cache[nombre];
+    if (enCache != null && jsonEncode(enCache.datos) == json) return;
     _cache.remove(nombre);
     // Documentos grandes: cifrado en otro isolate (interfaz fluida).
-    final json = jsonEncode(datos);
     final contenido = json.length >= umbralAislado
         ? await Isolate.run(() => _cifrarTexto(json, k, nombre))
         : await _cifrarTexto(json, k, nombre);
@@ -681,7 +734,11 @@ class AlmacenCifrado
     final temporal = File('${archivo.path}.tmp');
     await temporal.writeAsString(contenido, flush: true);
     await temporal.rename(archivo.path);
-    await _anotar(nombre, existia ? 'modificado' : 'creado', anterior);
+    final st = await archivo.stat();
+    _guardarEnCache(nombre, st, datos);
+    // PERF-ARQ-02: el registro (O(n) hasta 2000) no bloquea el guardado;
+    // registroCambios() espera a su cola antes de leer.
+    unawaited(_anotar(nombre, existia ? 'modificado' : 'creado', anterior));
   }
 
   // ---------------- Registro de cambios (auditoría) ----------------
@@ -732,8 +789,9 @@ class AlmacenCifrado
   }
 
   /// Últimos cambios registrados, del más reciente al más antiguo.
-  Future<List<Map<String, Object?>>> _registroCambiosInterno(
-      {int maximo = 100}) async {
+  Future<List<Map<String, Object?>>> _registroCambiosInterno({
+    int maximo = 100,
+  }) async {
     await _colaRegistro;
     final b = await _leerBinarioDeInterno(await _archivoRegistro());
     if (b == null) return const [];
@@ -788,7 +846,9 @@ class AlmacenCifrado
   static const umbralAislado = 24 * 1024;
 
   Future<Map<String, Object?>> _descifrarArchivo(
-      File archivo, String nombre) async {
+    File archivo,
+    String nombre,
+  ) async {
     try {
       // La clave primero: la migración SEG-01 recifra el archivo.
       final k = await (await _obtenerClave()).extractBytes();
@@ -845,7 +905,10 @@ class AlmacenCifrado
   }
 
   static Future<String> _cifrarTexto(
-      String json, List<int> k, String nombre) async {
+    String json,
+    List<int> k,
+    String nombre,
+  ) async {
     final caja = await AesGcm.with256bits().encrypt(
       utf8.encode(json),
       secretKey: SecretKeyData(k),
@@ -865,6 +928,22 @@ class AlmacenCifrado
   final Map<String, ({DateTime fecha, int tamano, Map<String, Object?> datos})>
       _cache = {};
 
+  /// PERF-ARQ-11: caché descifrada con tope LRU; antes crecía sin límite
+  /// durante toda la sesión.
+  static const maxDocumentosCache = 48;
+
+  void _guardarEnCache(String nombre, FileStat st, Map<String, Object?> datos) {
+    _cache.remove(nombre);
+    _cache[nombre] = (
+      fecha: st.modified,
+      tamano: st.size,
+      datos: _copia(datos)! as Map<String, Object?>,
+    );
+    while (_cache.length > maxDocumentosCache) {
+      _cache.remove(_cache.keys.first);
+    }
+  }
+
   static Object? _copia(Object? v) => switch (v) {
         Map<Object?, Object?>() => <String, Object?>{
             for (final e in v.entries) e.key! as String: _copia(e.value),
@@ -883,13 +962,18 @@ class AlmacenCifrado
       return null;
     }
     final st = await archivo.stat();
+    // PERF-IA-14: la caducidad de clave también vacía la caché descifrada.
+    if (_claveCaducada) olvidarClave();
     final c = _cache[nombre];
     if (c != null && c.fecha == st.modified && c.tamano == st.size) {
+      // LRU: el acierto pasa a ser el más reciente.
+      _cache.remove(nombre);
+      _cache[nombre] = c;
       return _copia(c.datos)! as Map<String, Object?>;
     }
     try {
       final datos = await _descifrarArchivo(archivo, nombre);
-      _cache[nombre] = (fecha: st.modified, tamano: st.size, datos: datos);
+      _guardarEnCache(nombre, st, datos);
       return _copia(datos)! as Map<String, Object?>;
     } on ErrorDescifrado {
       for (final v in await _versionesInterno(nombre)) {
@@ -985,8 +1069,9 @@ class AlmacenCifrado
   Future<void> _escribirBinarioInterno(File f, Uint8List datos) async {
     final clave = await (await _obtenerClave()).extractBytes();
     final contexto = f.uri.pathSegments.last;
-    final cifrado =
-        await Isolate.run(() => _cifrarBinario(datos, clave, contexto));
+    final cifrado = await Isolate.run(
+      () => _cifrarBinario(datos, clave, contexto),
+    );
     await f.parent.create(recursive: true);
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsBytes(cifrado, flush: true);
@@ -1030,7 +1115,7 @@ class AlmacenCifrado
       'clinico',
       'clinico_doc_$id',
       'clinico_original_$id',
-      'asistente'
+      'asistente',
     ]) {
       _cache.remove(nombre);
       final h = await _dirHistorial(nombre);

@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import '../widgets/estado_async.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -17,9 +18,16 @@ import '../widgets/resumen_clinico.dart';
 /// lee todos los folios, los clasifica sola (sin carpetas visibles) y la
 /// app genera el resumen visual con lo analizado.
 class PantallaInformesClinicos extends StatefulWidget {
-  const PantallaInformesClinicos({super.key, required this.servicio});
+  const PantallaInformesClinicos({
+    super.key,
+    required this.servicio,
+    this.visible = true,
+  });
 
   final ServicioClinico servicio;
+
+  /// PERF-UI-02: oculta en el IndexedStack no recarga ni se reconstruye.
+  final bool visible;
 
   @override
   State<PantallaInformesClinicos> createState() =>
@@ -35,6 +43,8 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
   List<String> _errores = const [];
   StreamSubscription<void>? _sub;
   StreamSubscription<void>? _subActividad;
+  bool _sucio = false;
+  bool _cargando = false;
 
   ServicioClinico get _s => widget.servicio;
 
@@ -43,9 +53,15 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _cargar();
-    _sub = _s.cambios.listen((_) => _cargar());
+    _sub = _s.cambios.listen((_) {
+      if (widget.visible) {
+        _cargar();
+      } else {
+        _sucio = true;
+      }
+    });
     _subActividad = _s.actividad.listen((_) {
-      if (mounted) setState(() {});
+      if (mounted && widget.visible) setState(() {});
     });
     // Los documentos guardan el último folio confirmado. Si Android cerró el
     // proceso mientras la app estaba en segundo plano, reanuda desde ese
@@ -72,7 +88,34 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
     }
   }
 
+  @override
+  void didUpdateWidget(PantallaInformesClinicos old) {
+    super.didUpdateWidget(old);
+    if (widget.visible && !old.visible && _sucio) {
+      _sucio = false;
+      _cargar();
+    }
+  }
+
   Future<void> _cargar() async {
+    // PERF-IA-05: single-flight; ráfagas de cambios = una recarga.
+    if (_cargando) {
+      _sucio = true;
+      return;
+    }
+    _cargando = true;
+    try {
+      await _cargarUnaVez();
+    } finally {
+      _cargando = false;
+      if (_sucio && widget.visible && mounted) {
+        _sucio = false;
+        unawaited(_cargar());
+      }
+    }
+  }
+
+  Future<void> _cargarUnaVez() async {
     final p = await _s.perfil();
     final n = await _s.narrativa();
     final ia = await _s.infoIa();
@@ -266,9 +309,7 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
               children: [
                 TextButton(
                   key: Key('confirmar_${d.id}_$i'),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: () => _s.confirmarDato(
                     documentoId: d.id,
                     pagina: h.pagina,
@@ -278,9 +319,7 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
                 ),
                 TextButton(
                   key: Key('descartar_revision_${d.id}_$i'),
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: () => _s.descartarHallazgo(
                     documentoId: d.id,
                     pagina: h.pagina,

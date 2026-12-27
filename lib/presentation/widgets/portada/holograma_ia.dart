@@ -33,6 +33,7 @@ class HologramaIa extends StatelessWidget {
               Positioned.fill(
                 child: Image.asset(
                   recursoPlataformaIa,
+                  cacheWidth: 640,
                   fit: BoxFit.contain,
                   filterQuality: FilterQuality.medium,
                   excludeFromSemantics: true,
@@ -83,8 +84,11 @@ class HologramaIa extends StatelessWidget {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(Icons.search_rounded,
-                                size: 14, color: Colors.white),
+                            Icon(
+                              Icons.search_rounded,
+                              size: 14,
+                              color: Colors.white,
+                            ),
                             SizedBox(width: 4),
                             Text(
                               'BUSCAR ALIMENTOS',

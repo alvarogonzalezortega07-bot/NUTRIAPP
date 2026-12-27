@@ -302,6 +302,7 @@ class PantallaInicio extends StatelessWidget {
                               child: IgnorePointer(
                                 child: Image.asset(
                                   recursoRobotIa,
+                                  cacheWidth: 512,
                                   fit: BoxFit.contain,
                                   filterQuality: FilterQuality.high,
                                   excludeFromSemantics: true,
@@ -524,6 +525,7 @@ class PantallaInicio extends StatelessWidget {
           excludeSemantics: true,
           child: Image.asset(
             'assets/portada/m_logo.png',
+            cacheWidth: 900,
             fit: BoxFit.contain,
             filterQuality: FilterQuality.medium,
             excludeFromSemantics: true,
@@ -854,14 +856,27 @@ class _EstadoPlan extends StatelessWidget {
     return FutureBuilder<PlanMensual?>(
       future: plan,
       builder: (context, snap) {
+        // UX2-03: carga/error no anuncian «Pendiente de generar».
+        final cargando =
+            snap.connectionState != ConnectionState.done && !snap.hasData;
         final p = snap.data;
-        final estado = p == null
-            ? 'Pendiente de generar'
-            : '${p.kcalObjetivo} kcal · ${p.comidas.length} comidas';
+        final estado = snap.hasError
+            ? 'No se pudo comprobar tu dieta'
+            : cargando
+                ? 'Comprobando tu dieta…'
+                : p == null
+                    ? 'Pendiente de generar'
+                    : '${p.kcalObjetivo} kcal · ${p.comidas.length} comidas';
         return Center(
           child: Container(
             key: Key(
-              p == null ? 'estado_dieta_pendiente' : 'estado_dieta_vigente',
+              snap.hasError
+                  ? 'estado_dieta_error'
+                  : cargando
+                      ? 'estado_dieta_comprobando'
+                      : p == null
+                          ? 'estado_dieta_pendiente'
+                          : 'estado_dieta_vigente',
             ),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
             decoration: BoxDecoration(

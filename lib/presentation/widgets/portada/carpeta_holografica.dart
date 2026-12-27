@@ -603,6 +603,7 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                                                     .ilustracionDe(
                                                   c,
                                                 ),
+                                                cacheWidth: 512,
                                                 fit: BoxFit.fill,
                                                 color: Colors.black.withValues(
                                                   alpha: 0.55,
@@ -688,6 +689,7 @@ class _EstadoCarpeta extends State<CarpetaHolografica> {
                                                       .ilustracionDe(
                                                     c,
                                                   ),
+                                                  cacheWidth: 640,
                                                   fit: BoxFit.fill,
                                                   filterQuality:
                                                       FilterQuality.high,
@@ -898,8 +900,11 @@ class _EstadoMarco extends State<_Marco> {
   }
 
   void _resolver() {
-    final nuevo = AssetImage(widget.asset)
-        .resolve(createLocalImageConfiguration(context));
+    // PERF-UI-04: marco decodificado a tamaño de carpeta, no completo.
+    final nuevo = ResizeImage(
+      AssetImage(widget.asset),
+      width: 640,
+    ).resolve(createLocalImageConfiguration(context));
     if (nuevo.key == _flujo?.key) return;
     _flujo?.removeListener(_oyente);
     _flujo = nuevo..addListener(_oyente);
@@ -1074,6 +1079,7 @@ class IlustracionCarpeta extends StatelessWidget {
                   scale: 1 + 0.04 * realce,
                   child: Image.asset(
                     imagen,
+                    cacheWidth: 640,
                     fit: BoxFit.cover,
                     // Si hay que recortar, se recorta sobre todo la franja del título
                     // (fondo liso), nunca la cabeza ni la base del dibujo.

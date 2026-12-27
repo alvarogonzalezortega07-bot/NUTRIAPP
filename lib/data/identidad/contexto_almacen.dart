@@ -16,18 +16,31 @@ class ContextoAlmacen {
 
   SesionCuenta sesion;
 
-  Future<Directory> raiz() async =>
-      raizFija ?? await getApplicationSupportDirectory();
+  Directory? _raizCache;
+  Directory? _directorioCache;
+  String? _claveDirectorio;
 
+  Future<Directory> raiz() async =>
+      _raizCache ??= raizFija ?? await getApplicationSupportDirectory();
+
+  /// PERF-ARQ-01: directorio resuelto una vez por sesión; antes cada
+  /// operación del almacén repetía path_provider + migración + create.
   Future<Directory> directorioActivo() async {
+    final clave = sesion.esGoogle ? 'google:${sesion.uid}' : 'local';
+    final cache = _directorioCache;
+    if (cache != null && _claveDirectorio == clave) return cache;
     final base = await raiz();
     await MigracionAlmacenLocal.aplicar(base);
+    final Directory d;
     if (sesion.esGoogle) {
-      final d = RutasAlmacen.directorioGoogle(base, sesion.uid!);
+      d = RutasAlmacen.directorioGoogle(base, sesion.uid!);
       await d.create(recursive: true);
-      return d;
+    } else {
+      d = await RutasAlmacen.prepararLocal(raiz: base);
     }
-    return RutasAlmacen.prepararLocal(raiz: base);
+    _directorioCache = d;
+    _claveDirectorio = clave;
+    return d;
   }
 
   /// Nombre de la clave en el Keystore. El modo local conserva el nombre

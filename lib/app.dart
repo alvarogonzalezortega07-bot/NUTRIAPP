@@ -312,7 +312,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     if (estado == AppLifecycleState.paused ||
         estado == AppLifecycleState.hidden ||
         estado == AppLifecycleState.detached) {
-      unawaited(widget.dependencias.clinico.ia.liberarMemoria());
+      unawaited(widget.dependencias.clinico.liberarRecursos());
     }
   }
 
@@ -460,14 +460,18 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
           visible: _activa == Carpeta.perfil,
         );
       case Carpeta.informes:
-        return PantallaInformesClinicos(servicio: widget.dependencias.clinico);
+        return PantallaInformesClinicos(
+          servicio: widget.dependencias.clinico,
+          visible: _activa == Carpeta.informes,
+        );
       case Carpeta.dietaActual:
         return PantallaDietaActual(
           servicio: widget.dependencias.dietas,
           informes: widget.dependencias.informes,
           hidratacion: widget.dependencias.hidratacion,
           reloj: widget.reloj,
-          precargarIa: widget.dependencias.clinico.precargarSinInferencia,
+          // PERF-IA-04: Dieta no precarga Gemma por pendientes clínicos;
+          // la IA se carga al generar o en Informes con trabajo real.
           visible: _activa == Carpeta.dietaActual,
         );
       case Carpeta.misDietas:
@@ -561,13 +565,18 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
                             else
                               KeyedSubtree(
                                 key: ValueKey('$carpeta-$_generacion'),
-                                child: carpeta == Carpeta.inicio ||
-                                        carpeta == Carpeta.perfil
-                                    ? _contenidoDe(carpeta)
-                                    : MarcoApartado(
-                                        carpeta: carpeta,
-                                        child: _contenidoDe(carpeta),
-                                      ),
+                                // PERF-UI-02: paneles ocultos sin tickers
+                                // (spinners/animaciones no programan frames).
+                                child: TickerMode(
+                                  enabled: carpeta == _activa,
+                                  child: carpeta == Carpeta.inicio ||
+                                          carpeta == Carpeta.perfil
+                                      ? _contenidoDe(carpeta)
+                                      : MarcoApartado(
+                                          carpeta: carpeta,
+                                          child: _contenidoDe(carpeta),
+                                        ),
+                                ),
                               ),
                         ],
                       ),

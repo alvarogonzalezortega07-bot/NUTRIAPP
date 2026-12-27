@@ -23,6 +23,14 @@ class ServicioCuenta {
   final AlmacenCifrado? almacen;
   final Future<void> Function()? alCambiar;
 
+  /// IA-44/SEG-07: oyentes avisados ANTES de cambiar de espacio
+  /// (p. ej. cancelar el análisis clínico en curso para que ningún
+  /// checkpoint aterrice en la cuenta nueva).
+  final List<Future<void> Function()> _oyentesAntesDeCambiar = [];
+
+  void registrarOyenteAntesDeCambiar(Future<void> Function() oyente) =>
+      _oyentesAntesDeCambiar.add(oyente);
+
   SesionCuenta get sesion => contexto.sesion;
 
   /// Cambios de sesión para la puerta de acceso (SEG-04/07).
@@ -100,6 +108,10 @@ class ServicioCuenta {
     if (siguiente == contexto.sesion && _iniciado) {
       sesionNotifier.value = siguiente;
       return;
+    }
+    // IA-44: cancelar trabajo en curso (análisis) antes de cambiar.
+    for (final oyente in _oyentesAntesDeCambiar) {
+      await oyente();
     }
     // SEG-07: las operaciones en curso terminan en su espacio; las
     // encoladas se cancelan al invalidar, nunca aterrizan en la otra

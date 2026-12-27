@@ -1,5 +1,52 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Rendimiento + re-auditoría — 27 de diciembre de 2026
+
+- Rama: `cachorro/rendimiento-integral` sobre `main` `c648aa8` (PR #66
+  fusionado). Incluye las correcciones del PR #67 (sustituido por este PR
+  al quedar en conflicto tras el squash de #66) y la corrección de
+  rendimiento pedida por Álvaro: la app calentaba y ralentizaba el móvil
+  tras un rato abierta.
+- Causas raíz corregidas con guarda `test/perf_rendimiento_test.dart`:
+  PERF-ARQ-01 migración/directorio una sola vez (antes escritura con
+  flush en cada acceso); PERF-ARQ-02 guardar idéntico sin reescribir ni
+  historial y registro sin bloquear; caché descifrada LRU 48;
+  PERF-IA-01 presupuesto de sesión de análisis 10 min con pausa de
+  enfriamiento; PERF-IA-02 ML Kit se cierra al liberar; PERF-IA-03
+  single-flight global de `listo()` sin re-hash paralelo de 3,66 GB;
+  PERF-IA-04 precarga solo con trabajo procesable y Dieta no precarga;
+  PERF-IA-05/ARQ-05 coalescing de refrescos y caché clínica;
+  PERF-IA-07 Drive single-flight; PERF-IA-15 Argon2id Drive en isolate;
+  PERF-UI-02 TickerMode en paneles ocultos e Informes sin recargar
+  oculto; PERF-UI-03 Mis Dietas conserva lista/scroll;
+  PERF-UI-04 imágenes a tamaño de pantalla y caché 64 MB;
+  PERF-ARQ-04 actualizador sin re-hash de APK si mtime/tamaño intactos
+  y throttle de manifiesto 10 min.
+- Verificación local: formato limpio, `flutter analyze` sin issues,
+  tests PERF 5/5. Suite completa y Kotlin/R8 en CI del PR.
+- Publicación: Álvaro autorizó publicar la versión al fusionar
+  (marca de publicación solo en el commit de `main`); verificar
+  manifiesto tras la fusión. Pendiente físico: protocolo térmico
+  Xiaomi 18 Pro / Pad 6S Pro (temperatura, batería, PSS, jank,
+  sesiones 5/30/120 min) e IA-36/IA-39/bloque IA-52.
+
+## Re-auditoría crítica — 27 de diciembre de 2026
+
+- Rama: `cachorro/reaudit-correcciones`, integrada con `main` `c648aa8`
+  (PR #66 fusionado con CI verde Kotlin+R8; producción **0.1.363** intacta).
+- Verificado: PR #43–#52 y #66 fusionados; workflows+wrapper en `main`;
+  local duplicaba PR #66 byte a byte; sin secretos/datos/modelos versionados.
+- Guardas 146: 131 con ID, 6 sin ID en nombre, 6 insuficientes
+  (ARQ-32, IA-44, UX-10, UX-11, QA-08, QA-11), 3 físicos
+  (IA-36, IA-39, IA-52/QA-18/UX-22). El 143/146 no se sostiene como guardas.
+- Nuevos: 52 RA + 31 UX2/QA2/CI2 (9 altos). Corregidos aquí
+  RA-01/02/03/04/05/06/07/08/09/10/13/14/16/17/20/21/22/24 y UX2-01/02/03
+  con 46 tests nuevos; formato limpio y analyze sin issues.
+- Pendiente: resto de hallazgos nuevos por severidad, workflows CI2 por
+  subida web agrupada, ruleset Settings (CI2-01/QA-05), Dependabot
+  #53–#65, validación física y `respaldo-vNNN` solo tras fusionar todo
+  con CI verde. No declarar perfecto lo no ejecutado en dispositivo.
+
 ## Workflows QA subidos por web — 27 de diciembre de 2026
 
 - Rama: `cachorro/workflows-qa`, commit `67cd667d7ad331d6817a932c49cc7a9e66472b08` sobre `main` `2c93e5628f3cd0376ef87bd3566c27ce4c38d3e5` (Fase 6D, PR #52; acumulado **143/146**; producción **0.1.363** intacta, sin publicar APK).

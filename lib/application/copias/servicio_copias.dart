@@ -140,6 +140,15 @@ class ServicioCopias {
   /// antiguas con 8+ se siguen abriendo: abrir no valida longitud).
   static const minimoContrasena = 12;
   static const diasRecordatorio = 30;
+
+  /// RA-14: cotas de importación (DoS de memoria con un archivo de
+  /// terceros). Coherentes con el adjunto clínico máximo (80 MiB) y
+  /// con la inflación base64 de los originales en la copia.
+  static const maxBytesArchivoCopia = 512 * 1024 * 1024;
+  static const maxDocumentosCopia = 10000;
+  static const maxAdjuntosCopia = 2000;
+  static const maxBytesAdjuntoCopia = 80 * 1024 * 1024;
+  static const maxBytesAdjuntosCopia = 384 * 1024 * 1024;
   static const _meta = 'meta_copias';
   static const _formato = 2;
 
@@ -283,8 +292,20 @@ class ServicioCopias {
     List<int> bytes,
     String contrasena,
   ) async {
+    // RA-14: cota total ANTES de descifrar/parsear.
+    if (bytes.length > maxBytesArchivoCopia) {
+      return const Resultado.error([
+        ErrorValidacion(
+          'copia',
+          'El archivo de copia es demasiado grande y no se abrirá.',
+        ),
+      ]);
+    }
     try {
       final claro = await cifrador.descifrar(bytes, contrasena);
+      if (claro.length > maxBytesArchivoCopia) {
+        throw const CopiaNoValida('La copia descifrada es demasiado grande.');
+      }
       final j = jsonDecode(utf8.decode(claro));
       if (j is! Map || j['app'] != 'NUTRIAPP' || j['documentos'] is! Map) {
         throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
@@ -293,6 +314,9 @@ class ServicioCopias {
         throw const CopiaNoValida(
           'Copia creada con una versión más reciente: actualiza la aplicación.',
         );
+      }
+      if ((j['documentos'] as Map).length > maxDocumentosCopia) {
+        throw const CopiaNoValida('La copia contiene demasiados documentos.');
       }
       final docs = <String, Map<String, Object?>>{};
       for (final e in (j['documentos'] as Map).entries) {
@@ -316,6 +340,12 @@ class ServicioCopias {
       }
       final adjuntos = <String, Uint8List>{};
       if (rawAdjuntos is Map) {
+        // RA-14: contadores incrementales; se aborta en cuanto se
+        // supera una cota, sin decodificar el resto.
+        if (rawAdjuntos.length > maxAdjuntosCopia) {
+          throw const CopiaNoValida('La copia contiene demasiados adjuntos.');
+        }
+        var totalAdjuntos = 0;
         for (final e in rawAdjuntos.entries) {
           if (e.key is! String || e.value is! String) {
             throw const CopiaNoValida('Un adjunto de la copia no es válido.');
@@ -324,13 +354,31 @@ class ServicioCopias {
           if (!esAdjuntoUsuario(nombre)) {
             throw const CopiaNoValida('El nombre de un adjunto no es válido.');
           }
-          try {
-            adjuntos[nombre] = Uint8List.fromList(
-              base64Decode(e.value as String),
+          final b64 = e.value as String;
+          // Longitud base64 → cota de bytes sin decodificar aún.
+          if (b64.length > (maxBytesAdjuntoCopia * 4 ~/ 3) + 4) {
+            throw const CopiaNoValida(
+              'Un adjunto de la copia supera el tamaño máximo.',
             );
+          }
+          final Uint8List bytesAdjunto;
+          try {
+            bytesAdjunto = Uint8List.fromList(base64Decode(b64));
           } on FormatException {
             throw const CopiaNoValida('Los bytes de un adjunto están dañados.');
           }
+          if (bytesAdjunto.length > maxBytesAdjuntoCopia) {
+            throw const CopiaNoValida(
+              'Un adjunto de la copia supera el tamaño máximo.',
+            );
+          }
+          totalAdjuntos += bytesAdjunto.length;
+          if (totalAdjuntos > maxBytesAdjuntosCopia) {
+            throw const CopiaNoValida(
+              'Los adjuntos de la copia superan el tamaño máximo total.',
+            );
+          }
+          adjuntos[nombre] = bytesAdjunto;
         }
       }
       return Resultado.ok(

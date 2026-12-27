@@ -13,7 +13,7 @@ import '../../application/clinico/servicio_clinico.dart';
 /// huérfanos de cierres anteriores se limpian al primer uso. Se devuelve
 /// la confianza media y las líneas dudosas para forzar visión si hace
 /// falta verificar valores críticos.
-class LectorTextoMlKit implements LectorTextoConConfianza {
+class LectorTextoMlKit implements LectorTextoConConfianza, LectorTextoCerrable {
   LectorTextoMlKit();
 
   TextRecognizer? _reconocedor;
@@ -87,6 +87,7 @@ class LectorTextoMlKit implements LectorTextoConConfianza {
     }
   }
 
+  @override
   Future<void> cerrar() async {
     final r = _reconocedor;
     _reconocedor = null;

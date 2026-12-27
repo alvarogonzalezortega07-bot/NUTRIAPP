@@ -29,6 +29,8 @@ class ResumenClinicoVisual extends StatelessWidget {
 
   static Color colorNivel(Nivel n) => switch (n) {
         Nivel.normal => const Color(0xFF14A05A),
+        // RA-08: sin valorar, gris: nunca verde sin referencia.
+        Nivel.sinValorar => const Color(0xFF9E9E9E),
         Nivel.atencion => const Color(0xFFF08C00),
         Nivel.alerta => const Color(0xFFE5384F),
       };
@@ -77,6 +79,8 @@ class ResumenClinicoVisual extends StatelessWidget {
                         children: [
                           _Pastilla('✅ ${p.enRango} en rango'),
                           _Pastilla('⚠️ ${p.aVigilar} a vigilar'),
+                          if (p.sinValorar > 0)
+                            _Pastilla('❔ ${p.sinValorar} sin valorar'),
                           _Pastilla('📄 ${p.documentos.length} documentos'),
                           _Pastilla('🗂️ $folios folios'),
                         ],

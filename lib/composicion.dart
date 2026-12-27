@@ -404,6 +404,10 @@ Dependencias _dependenciasArmadas({
     ocr: enWeb ? null : LectorTextoMlKit(),
     reloj: DateTime.now,
   );
+  // IA-44/SEG-07: cambiar de cuenta cancela el análisis en curso.
+  cuenta?.registrarOyenteAntesDeCambiar(() async {
+    clinico.invalidarPorCambioCuenta();
+  });
   final dietas = ServicioDietas(
     perfiles: perfiles,
     planes: planes,
