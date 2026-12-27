@@ -793,8 +793,9 @@ class AlmacenCifrado
       // La clave primero: la migración SEG-01 recifra el archivo.
       final k = await (await _obtenerClave()).extractBytes();
       final texto = await archivo.readAsString();
-      if (texto.length < umbralAislado)
+      if (texto.length < umbralAislado) {
         return await _descifrarTexto(texto, k, nombre);
+      }
       return await Isolate.run(() => _descifrarTexto(texto, k, nombre));
     } on SecretBoxAuthenticationError {
       throw const ErrorDescifrado(
