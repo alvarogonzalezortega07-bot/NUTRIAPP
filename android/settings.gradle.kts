@@ -19,7 +19,7 @@ pluginManagement {
 
 plugins {
     id("dev.flutter.flutter-plugin-loader") version "1.0.0"
-    id("com.android.application") version "9.3.1" apply false
+    id("com.android.application") version "9.5.3" apply false
     id("org.jetbrains.kotlin.android") version "2.4.20" apply false
     // apply false: el plugin solo se activa si existe google-services.json.
     id("com.google.gms.google-services") version "4.4.4" apply false
