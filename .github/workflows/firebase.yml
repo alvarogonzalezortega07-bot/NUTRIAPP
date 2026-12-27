@@ -10,14 +10,12 @@ name: Firebase NUTRIAPP
 # secreto FIREBASE_SERVICE_ACCOUNT. El acceso con Google solo necesita
 # Authentication; no hace falta desplegar este servidor.
 
+# QA-23: servidor no desplegado; solo manual, nunca en cada push.
 on:
-  push:
-    branches: [main]
-    paths: ['firebase/**', '.github/workflows/firebase.yml']
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read # QA-08
 
 concurrency:
   group: firebase-${{ github.ref }}
@@ -25,18 +23,18 @@ concurrency:
 
 jobs:
   pruebas:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # QA-06 runner fijado
     timeout-minutes: 20
     defaults:
       run:
         shell: bash
         working-directory: firebase
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "20"
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: "17"
@@ -46,29 +44,24 @@ jobs:
         id: pruebas
         run: |
           mkdir -p ../fb-logs
-          npx --yes firebase-tools@13 emulators:exec --only auth,firestore,storage --project demo-nutriapp \
+          npx --yes firebase-tools@13.29.1 emulators:exec --only auth,firestore,storage --project demo-nutriapp \
             "cd functions && npm test" 2>&1 | tee ../fb-logs/pruebas.log
-      - name: Publicar resultado en la rama firebase-status
+      - name: Publicar resultado (artefacto, QA-08)
         if: always()
-        env:
-          RES: ${{ steps.pruebas.outcome }}
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        working-directory: .
-        run: |
-          mkdir -p /tmp/fb && cp fb-logs/*.log /tmp/fb/ 2>/dev/null || true
-          cd /tmp/fb
-          printf '# Firebase\ncommit: %s\nejecucion: %s\npruebas: %s\n' "$GITHUB_SHA" "$GITHUB_RUN_NUMBER" "$RES" > STATUS.md
-          git init -q && git checkout -q -b firebase-status && git add -A
-          git -c user.name=CI -c user.email=ci@nutriapp.local commit -qm "Firebase $GITHUB_RUN_NUMBER $GITHUB_SHA"
-          git push -fq "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" firebase-status
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: firebase-resultado
+          path: fb-logs/
+          retention-days: 30
+          if-no-files-found: ignore
 
   desplegar:
     needs: pruebas
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # QA-06 runner fijado
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: No desplegar copias en Firestore ni Storage del proyecto
         env:
           HAY_CUENTA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' && 'si' || 'no' }}

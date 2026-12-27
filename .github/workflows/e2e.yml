@@ -26,10 +26,10 @@ jobs:
   # pero Android jamás las aceptará como actualización de la app real.
   clave-laboratorio:
     if: contains(github.event.head_commit.message, '[e2e]') || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # QA-06 runner fijado
     timeout-minutes: 10
     steps:
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: "17"
@@ -40,7 +40,7 @@ jobs:
             -alias nutriapp-lab -keyalg RSA -keysize 2048 -validity 3650 \
             -storepass laboratorio-e2e -keypass laboratorio-e2e \
             -dname "CN=NUTRIAPP E2E laboratorio, O=NUTRIAPP, C=ES"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: e2e-clave-laboratorio
           path: lab
@@ -49,7 +49,7 @@ jobs:
   construir:
     needs: clave-laboratorio
     if: contains(github.event.head_commit.message, '[e2e]') || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # QA-06 runner fijado
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -62,22 +62,20 @@ jobs:
       - name: Liberar espacio en disco
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: "17"
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
-          channel: stable
+          flutter-version-file: .flutter-version # QA-06 toolchain fijado
           cache: true
       # Sin secretos de producción (QA-01): ni keystore real ni
       # google-services.json. Modo local + firma de laboratorio.
       - name: Plataformas y dependencias
-        run: |
-          flutter create --platforms=android --org es.nutriapp --project-name nutriapp .
-          flutter pub get
-      - uses: actions/download-artifact@v4
+        run: flutter pub get --enforce-lockfile # QA-06 android/ versionada
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: e2e-clave-laboratorio
           path: lab
@@ -101,7 +99,7 @@ jobs:
             flutter build apk --release --build-name=0.1.$V --build-number=$V --dart-define=NUTRIAPP_VERSION=0.1.$V --dart-define=NUTRIAPP_E2E=true --dart-define=NUTRIAPP_SIN_PREPARACION=true 2>&1 | tail -n 30
           fi
           cp build/app/outputs/flutter-apk/app-release.apk e2e-apk/nutriapp-$V.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: e2e-apk-${{ matrix.version }}
           path: e2e-apk
@@ -110,21 +108,21 @@ jobs:
   emulador:
     needs: construir
     permissions:
-      contents: write
-    runs-on: ubuntu-latest
+      contents: read # QA-08 resultado como artefacto, sin ramas de estado
+    runs-on: ubuntu-24.04 # QA-06 runner fijado
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        api: [34, 35]
+        api: [30, 33, 34, 35] # QA-17 minSdk 30 y API 33 incluidos
     steps:
       - name: Liberar espacio en disco
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/lib/node_modules /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy || true
           sudo docker image prune -af >/dev/null 2>&1 || true
           df -h /
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: e2e-apk-*
           merge-multiple: true
@@ -135,7 +133,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Prueba en Android ${{ matrix.api }}
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: ${{ matrix.api }}
           arch: x86_64
@@ -146,26 +144,20 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -feature -Vulkan -noaudio -no-boot-anim -no-snapshot
           pre-emulator-launch-script: adb start-server
           script: bash e2e/prueba_actualizacion.sh ${{ matrix.api }}
-      - name: Publicar resultado
+      - name: Publicar resultado (artefacto, QA-08)
         if: always()
-        run: |
-          git config user.name "nutriapp-ci"
-          git config user.email "ci@nutriapp.local"
-          mkdir -p /tmp/res && cp -r e2e-salida/* /tmp/res/ 2>/dev/null || true
-          git checkout --orphan e2e-status
-          git rm -rq --cached . >/dev/null 2>&1 || true
-          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          mkdir -p api${{ matrix.api }}
-          cp -r /tmp/res/* api${{ matrix.api }}/ 2>/dev/null || true
-          git add -A
-          git commit -q --allow-empty -m "E2E api ${{ matrix.api }} · ${{ github.sha }}"
-          for i in 1 2 3; do git push -f origin e2e-status:e2e-status-api${{ matrix.api }} && break; sleep 5; done
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-resultado-api${{ matrix.api }}
+          path: e2e-salida/
+          retention-days: 30
+          if-no-files-found: ignore
 
   modelo:
     needs: construir
     permissions:
-      contents: write
-    runs-on: ubuntu-latest
+      contents: read # QA-08 resultado como artefacto, sin ramas de estado
+    runs-on: ubuntu-24.04 # QA-06 runner fijado
     timeout-minutes: 50
     steps:
       - name: Liberar espacio en disco (el modelo ocupa 3,7 GB en el emulador)
@@ -173,8 +165,8 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL /usr/local/lib/node_modules /opt/hostedtoolcache/go /opt/hostedtoolcache/PyPy || true
           sudo docker image prune -af >/dev/null 2>&1 || true
           df -h /
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: e2e-apk-*
           merge-multiple: true
@@ -185,7 +177,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Descarga de prueba reanudable, SHA y ciclo de vida (Android 34)
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2
         with:
           api-level: 34
           arch: x86_64
@@ -202,16 +194,11 @@ jobs:
             python3 tools/e2e_modelo_fixture.py serve /tmp/nutriapp-modelo-fixture.litertlm --port 8765 --delay 0.25 >/tmp/nutriapp-modelo-http.log 2>&1 &
             adb start-server
           script: bash e2e/prueba_modelo.sh 34
-      - name: Publicar resultado
+      - name: Publicar resultado (artefacto, QA-08)
         if: always()
-        run: |
-          git config user.name "nutriapp-ci"
-          git config user.email "ci@nutriapp.local"
-          mkdir -p /tmp/res && cp -r e2e-salida/* /tmp/res/ 2>/dev/null || true
-          git checkout --orphan e2e-status
-          git rm -rq --cached . >/dev/null 2>&1 || true
-          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          mkdir -p modelo && cp -r /tmp/res/* modelo/ 2>/dev/null || true
-          git add -A
-          git commit -q --allow-empty -m "E2E modelo · ${{ github.sha }}"
-          for i in 1 2 3; do git push -f origin e2e-status:e2e-status-modelo && break; sleep 5; done
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: e2e-resultado-modelo
+          path: e2e-salida/
+          retention-days: 30
+          if-no-files-found: ignore
