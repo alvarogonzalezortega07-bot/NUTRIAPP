@@ -1,5 +1,12 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Workflows QA subidos por web — 27 de diciembre de 2026
+
+- Rama: `cachorro/workflows-qa`, commit `67cd667d7ad331d6817a932c49cc7a9e66472b08` sobre `main` `2c93e5628f3cd0376ef87bd3566c27ce4c38d3e5` (Fase 6D, PR #52; acumulado **143/146**; producción **0.1.363** intacta, sin publicar APK).
+- Subidos por la web de GitHub con autorización de Álvaro (la GitHub App no tiene permiso workflows): 14 archivos `.github/workflows` — actions fijadas por SHA, `ubuntu-24.04`, `flutter-version-file`, `pub get --enforce-lockfile`, formato/analyze bloqueantes, tests Kotlin + release R8 en PR, artefactos en vez de ramas de estado, matriz E2E API 30/33/34/35 y **`esquema_datos=perfil3_medicion3_plan3`** en `ci.yml`.
+- Pendiente exacto: `android/gradlew`, `android/gradlew.bat`, `android/gradle/wrapper/gradle-wrapper.jar` por web; ruleset en Settings según `docs/GOBIERNO_Y_CI.md`; validación física IA-36/IA-39 y bloque IA-52/QA-18/UX-22; re-auditoría de los 146, batería final y respaldo `respaldo-vNNN`.
+- Verificación: CI del PR de esta rama (`calidad` + `validar` con los workflows nuevos), sin etiquetas de publicación/E2E.
+
 ## Fase 6 bloque D · QA/CI/deuda — 26 de diciembre de 2026
 
 - Rama: `cachorro/fase6d-qa`. Base: `main` `865d0dc2bd1ad064064ace5382d4b0fd274ad538` (Fase 6C, PR #51; producción **0.1.363** intacta, sin publicar APK).
