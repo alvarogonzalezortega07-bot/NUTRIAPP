@@ -40,7 +40,7 @@ jobs:
             -alias nutriapp-lab -keyalg RSA -keysize 2048 -validity 3650 \
             -storepass laboratorio-e2e -keypass laboratorio-e2e \
             -dname "CN=NUTRIAPP E2E laboratorio, O=NUTRIAPP, C=ES"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-clave-laboratorio
           path: lab
@@ -104,7 +104,7 @@ jobs:
             flutter build apk --release --build-name=0.1.$V --build-number=$V --dart-define=NUTRIAPP_VERSION=0.1.$V --dart-define=NUTRIAPP_E2E=true --dart-define=NUTRIAPP_SIN_PREPARACION=true 2>&1 | tail -n 30
           fi
           cp build/app/outputs/flutter-apk/app-release.apk e2e-apk/nutriapp-$V.apk
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-apk-${{ matrix.version }}
           path: e2e-apk
@@ -151,7 +151,7 @@ jobs:
           script: bash e2e/prueba_actualizacion.sh ${{ matrix.api }}
       - name: Publicar resultado (artefacto, QA-08)
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-resultado-api${{ matrix.api }}
           path: e2e-salida/
@@ -201,7 +201,7 @@ jobs:
           script: bash e2e/prueba_modelo.sh 34
       - name: Publicar resultado (artefacto, QA-08)
         if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-resultado-modelo
           path: e2e-salida/
