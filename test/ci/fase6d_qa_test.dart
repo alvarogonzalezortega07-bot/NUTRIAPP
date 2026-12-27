@@ -73,6 +73,21 @@ void main() {
       expect(gradle, contains('ndkVersion = "28.2.13676358"'));
       expect(gradle, isNot(contains('flutter.compileSdkVersion')));
     });
+    test('QA-06 android completa sin flutter create: temas y raíz Gradle', () {
+      // Sin «flutter create» en CI, todo recurso referenciado por el
+      // manifiesto debe estar versionado o el enlace de recursos falla.
+      for (final ruta in [
+        'android/build.gradle.kts',
+        'android/app/src/main/res/values/styles.xml',
+        'android/app/src/main/res/values-night/styles.xml',
+        'android/app/src/main/res/drawable/launch_background.xml',
+        'android/app/src/main/res/drawable-v21/launch_background.xml',
+        'android/app/src/debug/AndroidManifest.xml',
+        'android/app/src/profile/AndroidManifest.xml',
+      ]) {
+        expect(File(ruta).existsSync(), isTrue, reason: ruta);
+      }
+    });
     test('Dependabot vigila actions, pub y gradle sin tocar el runtime IA', () {
       final t = _leer('.github/dependabot.yml');
       expect(t, contains('github-actions'));
