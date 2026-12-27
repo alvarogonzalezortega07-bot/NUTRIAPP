@@ -3,6 +3,15 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Workflows QA — 27 de diciembre de 2026
+
+Producción vigente: **0.1.363**. No publica APK. Subidos por web a la rama
+`cachorro/workflows-qa` (commit `67cd667`) los 14 workflows endurecidos de
+la Fase 6D: actions por SHA, runner fijado, lockfile obligatorio, puertas
+bloqueantes de formato/analyze, tests Kotlin y release R8 en PR, artefactos
+en vez de ramas de estado, matriz E2E y
+`esquema_datos=perfil3_medicion3_plan3`. Acumulado: **143/146**.
+
 ## [Sin publicar] — Fase 6D: QA/CI/deuda — 26 de diciembre de 2026
 
 Producción vigente: **0.1.363**. Esta fase no publica APK. Cierra 18

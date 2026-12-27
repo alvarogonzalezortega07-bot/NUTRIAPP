@@ -11,18 +11,18 @@ permissions:
 
 jobs:
   generar:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # QA-06 runner fijado
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11"
       - name: Dependencias
         run: |
           pip install -q --index-url https://download.pytorch.org/whl/cpu torch==2.4.1
-          pip install -q spandrel==0.4.0 pillow numpy opencv-python-headless==4.10.0.84
-          curl -sL -o RealESRGAN_x4plus.pth https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth
+          pip install -q spandrel==0.4.0 pillow==11.0.0 numpy==2.1.3 opencv-python-headless==4.10.0.84
+          curl -sL -o RealESRGAN_x4plus.pth https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/RealESRGAN_x4plus.pth && echo "4fa0d38905f75ac06eb49a7951b426670021be3018265fd191d2125df9d682f1  RealESRGAN_x4plus.pth" | sha256sum -c - # QA-09 pesos verificados
       - name: Generar
         run: |
           set -o pipefail

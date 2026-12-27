@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      notas:
+        # QA-05: disparo explícito de publicación con notas obligatorias.
+        description: 'Notas de la versión a publicar'
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -21,7 +27,7 @@ jobs:
     # Solo main puede compilar/publicar la release de producción «actual».
     # Evita que workflow_dispatch desde una rama de trabajo la sobrescriba.
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04 # QA-06 runner fijado
     # La compilación del APK con el motor de IA tarda ~12 min; margen holgado.
     timeout-minutes: 50
     # bash con pipefail: un fallo antes de «| tee» marca el paso como fallido.
@@ -35,25 +41,27 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-java@v4
+      # QA-06: la subida web deja gradlew en 100644; sin bit ejecutable
+      # flutter build y ./gradlew fallan con Permission denied.
+      - name: Permiso de ejecución del wrapper Gradle
+        run: chmod +x android/gradlew
+
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: "17"
 
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
-          channel: stable
+          flutter-version-file: .flutter-version # QA-06 toolchain fijado
           cache: true
 
       - name: Preparar registros
         run: mkdir -p ci-logs && flutter --version 2>&1 | tee ci-logs/00-version.log
 
-      - name: Completar plataformas (no sobrescribe archivos existentes)
-        id: create
-        run: flutter create --platforms=android,web --org es.nutriapp --project-name nutriapp . 2>&1 | tee ci-logs/01-create.log
-
+      # QA-06: android/ versionada; CI no regenera la plataforma.
       - name: Inyectar google-services.json si hay secreto
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
@@ -61,7 +69,7 @@ jobs:
 
       - name: Dependencias
         id: deps
-        run: flutter pub get 2>&1 | tee ci-logs/02-deps.log
+        run: flutter pub get --enforce-lockfile 2>&1 | tee ci-logs/02-deps.log
 
       - name: Registrar runtime Gemma
         id: runtime
@@ -73,26 +81,26 @@ jobs:
 
       - name: Análisis estático
         id: analyze
-        run: flutter analyze --no-fatal-infos 2>&1 | tee ci-logs/03-analyze.log
+        run: flutter analyze # QA-07 sin infos 2>&1 | tee ci-logs/03-analyze.log
 
-      - name: Formato (informativo)
+      - name: Formato (bloqueante, QA-07)
         id: format
-        continue-on-error: true
-        run: dart format --output=none --set-exit-if-changed lib test 2>&1 | tee ci-logs/04-format.log
+        run: dart format --output=none --set-exit-if-changed lib test capturas 2>&1 | tee ci-logs/04-format.log
 
       - name: Pruebas
         id: test
         run: flutter test --reporter expanded 2>&1 | tee ci-logs/05-test.log
 
-      - name: Capturas visuales (revisión de diseño)
-        id: capturas
-        continue-on-error: true
-        run: |
-          export FLUTTER_ROOT="$(dirname "$(dirname "$(readlink -f "$(which flutter)")")")"
-          flutter test capturas --update-goldens 2>&1 | tail -n 80 | tee ci-logs/05b-capturas.log
+      # QA-16: el golden versionado se compara dentro de `flutter test`;
+      # CI ya no regenera capturas con --update-goldens ni las ignora.
+      - name: SBOM de dependencias (QA-09)
+        id: sbom
+        run: flutter pub deps --json > ci-logs/05c-sbom.json
 
+      # QA-23: preview web solo manual; el producto es Android.
       - name: Compilar vista previa web
         id: web
+        if: github.event_name == 'workflow_dispatch'
         run: |
           flutter build web --release --no-web-resources-cdn --build-name=0.1.${{ github.run_number }} --build-number=${{ github.run_number }} --dart-define=NUTRIAPP_VERSION=0.1.${{ github.run_number }} 2>&1 | tail -n 60 | tee ci-logs/07-web.log
           rm -f build/web/flutter_service_worker.js
@@ -157,7 +165,7 @@ jobs:
 
       - name: Subir APK
         if: steps.build.outcome == 'success'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nutriapp-apk-${{ steps.version.outputs.version }}
           path: build/app/outputs/flutter-apk/app-release.apk
@@ -182,7 +190,7 @@ jobs:
           test -n "$FIRMA" || { echo "No se pudo identificar la huella SHA-256 del certificado de firma."; exit 1; }
           test -n "$REVISION" || { echo "No se pudo identificar la revisión fija de Gemma."; exit 1; }
           test -n "$RUNTIME" || { echo "No se pudo identificar la versión de LiteRT-LM desde pubspec.lock."; exit 1; }
-          printf '{"version":"0.1.%s","build":%s,"apk":"%s","apk_inmutable":"%s","tamano":%s,"sha256":"%s","firma_sha256":"%s","commit":"%s","tag":"actual","tag_inmutable":"v0.1.%s","run_id":%s,"run_number":%s,"fecha":"%s","modelo":"Gemma 4 E4B","revision_modelo":"%s","runtime":"flutter_edge_ai_litertlm@%s","esquema_datos":"sin_versionado_explicito","pruebas":"flutter analyze + flutter test + compilación APK + verificación firma"}\n' \
+          printf '{"version":"0.1.%s","build":%s,"apk":"%s","apk_inmutable":"%s","tamano":%s,"sha256":"%s","firma_sha256":"%s","commit":"%s","tag":"actual","tag_inmutable":"v0.1.%s","run_id":%s,"run_number":%s,"fecha":"%s","modelo":"Gemma 4 E4B","revision_modelo":"%s","runtime":"flutter_edge_ai_litertlm@%s","esquema_datos":"perfil3_medicion3_plan3","pruebas":"flutter analyze + flutter test + compilación APK + verificación firma"}\n' \
             "$N" "$N" "$URL" "$URL_INMUTABLE" "$TAM" "$SHA" "$FIRMA" "$GITHUB_SHA" "$N" "$GITHUB_RUN_ID" "$GITHUB_RUN_NUMBER" \
             "$(date -u +%FT%TZ)" "$REVISION" "$RUNTIME" > build/version.json
           cat build/version.json | tee ci-logs/10-actualizacion.log
@@ -250,42 +258,14 @@ jobs:
           verificar_remoto actual
           echo "publicada 0.1.$N en «actual» y en $TAG_INMUTABLE, verificada tras publicar" | tee -a ci-logs/10-actualizacion.log
 
-      - name: Publicar estado en la rama ci-status
+      # QA-08: estado como artefacto de Actions, sin rama force-push.
+      - name: Publicar estado (artefacto)
         if: always()
-        env:
-          RES_CREATE: ${{ steps.create.outcome }}
-          RES_DEPS: ${{ steps.deps.outcome }}
-          RES_ANALYZE: ${{ steps.analyze.outcome }}
-          RES_FORMAT: ${{ steps.format.outcome }}
-          RES_TEST: ${{ steps.test.outcome }}
-          RES_BUILD: ${{ steps.build.outcome }}
-          RES_WEB: ${{ steps.web.outcome }}
-          RES_ACT: ${{ steps.actualizacion.outcome }}
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          mkdir -p /tmp/estado && cd /tmp/estado
-          cp "$GITHUB_WORKSPACE"/ci-logs/*.log . 2>/dev/null || true
-          if [ -d "$GITHUB_WORKSPACE/build/web" ]; then cp -r "$GITHUB_WORKSPACE/build/web" ./web; fi
-          mkdir -p gen
-          if [ -d "$GITHUB_WORKSPACE/capturas/salida" ]; then cp -r "$GITHUB_WORKSPACE/capturas/salida" ./capturas; fi
-          cp "$GITHUB_WORKSPACE"/android/app/build.gradle* gen/ 2>/dev/null || true
-          cp "$GITHUB_WORKSPACE"/android/app/src/main/AndroidManifest.xml gen/ 2>/dev/null || true
-          {
-            echo "# Estado CI"
-            echo "commit: $GITHUB_SHA"
-            echo "ejecucion: $GITHUB_RUN_NUMBER"
-            echo "create: $RES_CREATE"
-            echo "deps: $RES_DEPS"
-            echo "analyze: $RES_ANALYZE"
-            echo "format: $RES_FORMAT"
-            echo "test: $RES_TEST"
-            echo "build: $RES_BUILD"
-            echo "web: $RES_WEB"
-            echo "actualizacion: $RES_ACT (token: $HAY_TOKEN_ACTUALIZACIONES)"
-            echo "firma: $(cat "$GITHUB_WORKSPACE/ci-logs/08-firma.log" 2>/dev/null)"
-          } > STATUS.md
-          git init -q
-          git checkout -q -b ci-status
-          git add -A
-          git -c user.name="CI" -c user.email="ci@nutriapp.local" commit -qm "CI $GITHUB_RUN_NUMBER $GITHUB_SHA"
-          git push -fq "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-status
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ci-estado-${{ github.run_number }}
+          path: |
+            ci-logs/
+            capturas/salida/
+          retention-days: 30
+          if-no-files-found: ignore
