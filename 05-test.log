@@ -1,0 +1,693 @@
+litertlm_dart: Downloading litertlm native libs from https://github.com/DenisovAV/flutter_edge_ai/releases/download/native-v0.20.2-a/litertlm-linux_x86_64.tar.gz ...
+
+litertlm_dart: Checksum verified (litertlm-linux_x86_64.tar.gz)
+
+litertlm_dart: litertlm libs cached to /home/runner/.cache/litertlm_dart/native/native-v0.20.2-a/linux_x86_64
+
+00:00 +0: loading /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart
+00:00 +0: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: distribución 16:9
+00:00 +1: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: distribución 18:9
+00:00 +2: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: distribución 19.5:9
+00:00 +3: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: distribución 20:9 (Xiaomi 14)
+00:00 +4: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: distribución 4:3
+00:00 +5: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: distribución 3:2
+00:00 +6: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: distribución 16:10
+00:00 +7: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: distribución 16:9 horizontal
+00:00 +8: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: distribución 18:9 horizontal
+00:00 +9: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: distribución 20:9 horizontal
+00:00 +10: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: distribución 4:3 horizontal
+00:00 +11: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: distribución 3:2 horizontal (Pad 6S Pro)
+00:00 +12: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: distribución 16:10 horizontal
+00:00 +13: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: tamaños de las ilustraciones exactas coinciden con los WebP
+00:00 +14: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: marcos, ilustraciones y plataforma IA exactos del diseño del usuario
+00:00 +15: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: imágenes de las carpetas: JPEG ampliados (≥ 680 px)
+00:00 +16: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/distribucion_portada_test.dart: recortes laterales (cámara en horizontal) se respetan
+00:08 +17: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/insignia_ia_test.dart: la insignia no marca IA lista antes de la inferencia de humo
+00:09 +18: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/comentario_ia_test.dart: navegar a una pantalla no activa Gemma; la consulta requiere toque
+00:09 +19: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/comentario_ia_test.dart: navegar a una pantalla no activa Gemma; la consulta requiere toque
+00:09 +20: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/comentario_ia_test.dart: un fallo de Gemma ofrece reintentar sin mantenerla activa
+00:09 +21: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/privacidad_textos_test.dart: SEG-16 no quedan textos de privacidad falsos en la UI
+00:10 +22: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/privacidad_textos_test.dart: SEG-16 política interna versionada y frase Drive explicada
+00:11 +23: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 16:9
+00:11 +24: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 16:9
+00:12 +25: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 16:9
+00:12 +26: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 16:9
+00:12 +27: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 16:9
+00:12 +28: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 16:9
+00:14 +29: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_interactiva_test.dart: selector de vista, resúmenes y vista rápida
+00:15 +30: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_interactiva_test.dart: selector de vista, resúmenes y vista rápida
+00:15 +31: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 20:9 (Xiaomi 14)
+00:16 +32: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 4:3
+00:17 +33: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/barra_iconos_test.dart: barra inferior (móvil vertical): icono colorido propio, etiqueta, destino y área táctil
+00:18 +34: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 16:10
+00:18 +35: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 16:10
+00:18 +36: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 16:10
+00:18 +37: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 16:10
+00:18 +38: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 16:10
+00:18 +39: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 16:9 horizontal
+00:19 +40: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/golden_fase6d_test.dart: QA-16 golden de marca comparado
+00:20 +41: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 20:9 horizontal
+00:20 +42: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/portada_diseno_test.dart: portada 3:2 horizontal (Pad 6S Pro)
+00:21 +43: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/cuenta_google_test.dart: Ajustes muestra Continuar con Google y el modo local sigue disponible
+00:21 +44: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/cuenta_google_test.dart: Ajustes muestra Continuar con Google y el modo local sigue disponible
+00:24 +45: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: navegar INICIO y las 6 pestañas, pulsar y desplazar no infiere ni desborda
+00:25 +46: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: navegar INICIO y las 6 pestañas, pulsar y desplazar no infiere ni desborda
+00:27 +47: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: navegar INICIO y las 6 pestañas, pulsar y desplazar no infiere ni desborda
+00:27 +48: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: navegar INICIO y las 6 pestañas, pulsar y desplazar no infiere ni desborda
+00:28 +49: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: navegar INICIO y las 6 pestañas, pulsar y desplazar no infiere ni desborda
+00:28 +50: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: navegar INICIO y las 6 pestañas, pulsar y desplazar no infiere ni desborda
+00:28 +51: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: navegar INICIO y las 6 pestañas, pulsar y desplazar no infiere ni desborda
+00:28 +52: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: navegar INICIO y las 6 pestañas, pulsar y desplazar no infiere ni desborda
+00:28 +53: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: el banner unificado muestra cada fase del agente
+00:29 +54: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: en cola y analizando salen del mismo agente
+00:29 +55: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: pausar y reanudar la descarga desde el banner
+00:29 +56: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: adjuntar durante la descarga deja el documento en cola
+00:29 +57: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: adjuntar con Gemma lista analiza y el mismo archivo no se duplica
+00:29 +58: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: cancelar el análisis conserva documento y original
+00:29 +59: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: la dieta respeta la lactosa del informe y se marca desactualizada
+00:29 +60: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/banner_agente_ia_test.dart: el banner muestra progreso, pausa y aviso de datos móviles
+00:30 +61: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: DIETA ACTUAL muestra Desactualizada si cambia el perfil
+00:30 +62: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: DIETA ACTUAL muestra Desactualizada si cambia el perfil
+00:31 +63: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/banner_agente_ia_test.dart: recorrer pestañas no dispara inferencias
+00:31 +64: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/banner_agente_ia_test.dart: recorrer pestañas no dispara inferencias
+00:33 +65: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/verificacion_ecosistema_test.dart: Ajustes explica el modo local y exporta .nutriapp
+00:35 +66: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/acceso_local_test.dart: sin credencial pide crear usuario y contraseña en español
+00:35 +67: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/acceso_local_test.dart: sin credencial pide crear usuario y contraseña en español
+00:36 +68: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/acceso_local_test.dart: con credencial exige la contraseña correcta
+00:36 +69: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/acceso_local_test.dart: omitir en E2E abre el armazón sin pedir acceso
+00:36 +70: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-24 VistaPlan preselecciona la opción de hoy
+00:37 +71: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-24 VistaPlan preselecciona la opción de hoy
+00:37 +72: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6c_seg_ux_test.dart: SEG-09 Drive determinista y precondición SEG-09 subir con versión caducada rechaza 412
+00:37 +73: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-30 texto inválido no sobrescribe el peso guardado
+00:37 +74: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-30 texto inválido no sobrescribe el peso guardado
+00:37 +75: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-30 texto inválido no sobrescribe el peso guardado
+00:37 +76: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-30 texto inválido no sobrescribe el peso guardado
+00:37 +77: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-30 texto inválido no sobrescribe el peso guardado
+00:37 +78: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-30 texto inválido no sobrescribe el peso guardado
+00:37 +79: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-30 texto inválido no sobrescribe el peso guardado
+00:37 +80: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-30 texto inválido no sobrescribe el peso guardado
+00:37 +81: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-30 texto inválido no sobrescribe el peso guardado
+00:37 +82: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-30 texto inválido no sobrescribe el peso guardado
+00:37 +83: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-30 texto inválido no sobrescribe el peso guardado
+00:38 +84: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-30 texto inválido no sobrescribe el peso guardado
+00:38 +85: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-30 texto inválido no sobrescribe el peso guardado
+00:38 +86: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6c_seg_ux_test.dart: UX-08/12/13/14/15/16 UX-08 acceso con requisitos, ojo y explicación
+00:39 +87: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-12 perfil restaurado con 6 comidas no rompe la UI
+00:39 +88: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-12 perfil restaurado con 6 comidas no rompe la UI
+00:39 +89: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-12 perfil restaurado con 6 comidas no rompe la UI
+00:39 +90: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-12 perfil restaurado con 6 comidas no rompe la UI
+00:39 +91: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-12 perfil restaurado con 6 comidas no rompe la UI
+00:39 +92: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-12 perfil restaurado con 6 comidas no rompe la UI
+00:39 +93: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-12 perfil restaurado con 6 comidas no rompe la UI
+00:39 +94: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-12 perfil restaurado con 6 comidas no rompe la UI
+00:39 +95: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-12 perfil restaurado con 6 comidas no rompe la UI
+00:39 +96: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-12 perfil restaurado con 6 comidas no rompe la UI
+00:39 +97: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-12 perfil restaurado con 6 comidas no rompe la UI
+00:39 +98: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-29 un Error en compra muestra error con reintento
+00:39 +99: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-26 analizador avisa del alérgeno del perfil
+00:39 +100: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-35 el estado de una carpeta se conserva al volver
+00:40 +101: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-35 el estado de una carpeta se conserva al volver
+00:40 +102: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-35 el estado de una carpeta se conserva al volver
+00:40 +103: /home/runner/work/NUTRIAPP/NUTRIAPP/test/presentation/fase6a_arq_test.dart: ARQ-35 el estado de una carpeta se conserva al volver
+00:41 +104: /home/runner/work/NUTRIAPP/NUTRIAPP/test/clinico_revision_test.dart: el resultado conserva el documento y el folio de origen
+00:41 +105: /home/runner/work/NUTRIAPP/NUTRIAPP/test/clinico_revision_test.dart: un valor descartado no cuenta en la evaluación
+00:41 +106: /home/runner/work/NUTRIAPP/NUTRIAPP/test/clinico_revision_test.dart: descartar se guarda y se puede restaurar sin perder el dato
+00:42 +107: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:42 +108: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:42 +109: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:42 +110: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:42 +111: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:42 +112: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:42 +113: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:44 +114: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:44 +115: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:44 +116: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:44 +117: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:44 +118: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:44 +119: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:44 +120: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ajustes_test.dart: AJUSTES: tamaño de texto, IA local con prueba de Gemma y diagnóstico
+00:45 +121: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: sube cifrado, no deja texto clínico en Drive y restaura en otro almacén
+00:46 +122: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: sin red encola y al volver la conexión reintenta sin perder datos locales
+00:46 +123: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: fallo temporal de Drive encola y el reintento sube
+00:46 +124: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: copia alterada no restaura nada
+00:46 +125: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: Drive vacío informa y no toca el almacén
+00:46 +126: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: la cola de Drive se detiene tras 5 reintentos y pide acción manual
+00:47 +127: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/bateria_analisis_documental_test.dart: lote de PDF/texto/imagen/tabla: analiza y no re-infiere duplicados
+00:47 +128: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/bateria_analisis_documental_test.dart: lote de PDF/texto/imagen/tabla: analiza y no re-infiere duplicados
+00:47 +129: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: SEG-02 sobre v1: pausa, migra con frase y rota la DEK
+00:47 +130: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: SEG-02 sobre v1: pausa, migra con frase y rota la DEK
+00:47 +131: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: SEG-02 sobre v1: pausa, migra con frase y rota la DEK
+00:47 +132: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: SEG-02 sobre v1: pausa, migra con frase y rota la DEK
+00:47 +133: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: SEG-02 sobre v1: pausa, migra con frase y rota la DEK
+00:47 +134: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: SEG-02 sobre v1: pausa, migra con frase y rota la DEK
+00:47 +135: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: SEG-02 sobre v1: pausa, migra con frase y rota la DEK
+00:47 +136: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: SEG-02 sobre v1: pausa, migra con frase y rota la DEK
+00:47 +137: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: SEG-05/06/08 DEK no viaja, token ajeno se rechaza y borrar Drive limpia
+00:47 +138: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_copia_drive_test.dart: en modo local no copia a Drive
+00:48 +139: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_acceso_local_test.dart: crea usuario local, no guarda la contraseña y exige verificarla
+00:48 +140: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_acceso_local_test.dart: rechaza usuario vacío o contraseña corta
+00:48 +141: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_acceso_local_test.dart: SEG-04 la contraseña envuelve la clave y el bloqueo la olvida
+00:48 +142: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_acceso_local_test.dart: SEG-04 freno de intentos persistido
+00:48 +143: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_acceso_local_test.dart: SEG-04 no crear acceso sobre datos sin confirmación
+00:48 +144: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/instantaneas_test.dart: crea una copia verificada con huella SHA-256 y todos los documentos
+00:48 +145: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/instantaneas_test.dart: en otro isolate (como en la app) se obtiene la MISMA huella y la copia se verifica
+00:48 +146: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/instantaneas_test.dart: editar los datos después NO altera una instantánea ya cerrada
+00:48 +147: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/instantaneas_test.dart: una instantánea no se puede sobrescribir
+00:48 +148: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/instantaneas_test.dart: detecta una copia dañada (huella distinta)
+00:48 +149: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/instantaneas_test.dart: restauración real: recupera los datos y antes guarda el estado actual
+00:48 +150: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/instantaneas_test.dart: instantánea conserva y restaura originales binarios junto con sus fichas
+00:48 +151: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/instantaneas_test.dart: copia diaria: una sola por día
+00:48 +152: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/instantaneas_test.dart: sin datos del usuario no se crean copias vacías
+00:48 +153: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/instantaneas_test.dart: retención: 30 días completos y una por mes durante 12 meses
+00:49 +154: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/instantaneas_test.dart: los documentos internos no entran en la copia
+00:49 +155: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_dietas_ia_test.dart: Gemma interpreta una exclusión declarada y el motor la respeta
+00:49 +156: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_dietas_ia_test.dart: no llama a Gemma si el modelo no está disponible
+00:49 +157: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_dietas_ia_test.dart: no llama a Gemma si el modelo no está disponible
+00:49 +158: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_dietas_ia_test.dart: no llama a Gemma si el modelo no está disponible
+00:49 +159: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_dietas_ia_test.dart: no llama a Gemma si el modelo no está disponible
+00:49 +160: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/servicio_dietas_ia_test.dart: no llama a Gemma si el modelo no está disponible
+00:51 +161: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase3_bloque_b_test.dart: ARQ-01 restricciones clínicas nunca filtradas ARQ-01 «sin nueces» y «evitar marisco y huevo» excluyen duro
+00:51 +162: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase3_bloque_b_test.dart: ARQ-01 restricciones clínicas nunca filtradas ARQ-01 restricción no resoluble bloquea con aviso, no se ignora
+00:51 +163: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase3_bloque_b_test.dart: ARQ-01 restricciones clínicas nunca filtradas ARQ-01 alimento de la base nombrado queda excluido
+00:51 +164: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/interpretacion_imc_test.dart: Gemma recibe el IMC del motor y no puede cambiarlo
+00:51 +165: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/interpretacion_imc_test.dart: Gemma recibe el IMC del motor y no puede cambiarlo
+00:51 +166: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase3_bloque_b_test.dart: ARQ-10 negación por cláusulas ARQ-10 «pollo sin piel» no excluye el pollo
+00:51 +167: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/interpretacion_imc_test.dart: un texto con otro IMC se descarta (reintento estricto y sin guardar)
+00:52 +168: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase3_bloque_b_test.dart: ARQ-05 sustitución validada y recalculada ARQ-05 recalcula nutrientes, exige última versión, valida índices y respeta excluidos
+00:52 +169: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/interpretacion_imc_test.dart: si cambia el peso, el análisis queda desactualizado (el IMC se recalcula al momento)
+00:52 +170: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase3_bloque_b_test.dart: ARQ-09 operaciones serializadas por agregado ARQ-09 dos generaciones concurrentes no comparten versión
+00:52 +171: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase3_bloque_b_test.dart: ARQ-09 operaciones serializadas por agregado ARQ-09 dos generaciones concurrentes no comparten versión
+00:52 +172: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/interpretacion_imc_test.dart: dos peticiones simultáneas: una sola inferencia
+00:52 +173: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/interpretacion_imc_test.dart: dos peticiones simultáneas: una sola inferencia
+00:52 +174: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase3_bloque_b_test.dart: ARQ-09 operaciones serializadas por agregado ARQ-09 mediciones concurrentes no se pierden
+00:52 +175: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/interpretacion_imc_test.dart: respetaImc tolera el redondeo a un decimal
+00:52 +176: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase3_bloque_b_test.dart: ARQ-09 operaciones serializadas por agregado ARQ-09 hidratación concurrente suma ambos aportes
+00:52 +177: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/interpretacion_imc_test.dart: el plan mensual se calcula en otro isolate con el mismo resultado
+00:53 +178: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase2_clinica_documental_test.dart: IA-32 extractor PDF por árbol de páginas orden Kids manda; streams no referenciados no se asignan
+00:53 +179: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase2_clinica_documental_test.dart: IA-32 extractor PDF por árbol de páginas hex con ToUnicode se decodifica; sin árbol se rasteriza
+00:53 +180: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase2_clinica_documental_test.dart: IA-35 formatos completos DOCX lee encabezado, notas, comentarios e imagen incrustada
+00:53 +181: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase2_clinica_documental_test.dart: IA-35 formatos completos ODT lee styles.xml; RTF lee unicode; TXT detecta codificación
+00:53 +182: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase2_clinica_documental_test.dart: IA-35 formatos completos IA-37: ZIP con demasiadas entradas se rechaza
+00:54 +183: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase2_clinica_documental_test.dart: IA-29/IA-28/IA-30 grounding alucinación queda pendiente; negación y folio desde la fuente
+00:54 +184: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase2_clinica_documental_test.dart: IA-29/IA-28/IA-30 grounding parser: folio fuera del bloque queda pendiente (IA-28)
+00:54 +185: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase2_clinica_documental_test.dart: IA-29/IA-28/IA-30 grounding visión sin fuente: todo pendiente de confirmación
+00:54 +186: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase2_clinica_documental_test.dart: IA-34 lectura rápida con cobertura microbiología y comentarios no se cierran sin IA
+00:54 +187: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase2_clinica_documental_test.dart: IA-41: inventario debe coincidir con total y huella
+00:54 +188: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase2_clinica_documental_test.dart: servicio: IA-29, IA-40 e IA-43 grounding integrado: alucinación no entra en dieta
+00:54 +189: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase2_clinica_documental_test.dart: servicio: IA-29, IA-40 e IA-43 IA-40: huella distinta reinicia y no mezcla hallazgos
+00:54 +190: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase2_clinica_documental_test.dart: servicio: IA-29, IA-40 e IA-43 IA-43: borrar durante el análisis no resucita la ficha
+00:54 +191: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/avisos_salud_test.dart: Notificaciones desactivadas por defecto: no se programa nada
+00:54 +192: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/avisos_salud_test.dart: Notificaciones comidas, seguimiento semanal y nuevo plan mensual con las horas elegidas
+00:54 +193: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/avisos_salud_test.dart: Notificaciones solo las comidas del plan vigente
+00:54 +194: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/avisos_salud_test.dart: Notificaciones el servicio programa en la plataforma y cancela al desactivar
+00:54 +195: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/avisos_salud_test.dart: Notificaciones persisten tras cerrar y volver a abrir (ajustes cifrados)
+00:54 +196: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/avisos_salud_test.dart: Notificaciones copia automática diaria: activada por defecto, se guarda y persiste
+00:54 +197: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/avisos_salud_test.dart: Notificaciones ajustes de versiones anteriores: avisos desactivados (nunca autorizados)
+00:54 +198: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/avisos_salud_test.dart: Health Connect agrupa peso y grasa de la misma pesada; descarta valores imposibles
+00:54 +199: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/avisos_salud_test.dart: Health Connect importa sin duplicar ni sobrescribir mediciones manuales; altura solo si falta
+00:55 +200: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/extraccion_formatos_test.dart: el selector anuncia todos los formatos exigidos
+00:55 +201: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/extraccion_formatos_test.dart: TXT, CSV, MD, RTF, DOCX y ODT extraen el texto completo
+00:55 +202: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/extraccion_formatos_test.dart: PDF digital, mixto simulado, protegido, vacío y corrupto
+00:55 +203: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/extraccion_formatos_test.dart: imágenes: magia de bytes de JPG PNG GIF BMP WEBP HEIC
+00:55 +204: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/extraccion_formatos_test.dart: el conversor de sistema abre texto y rechaza vacíos y protegidos
+00:56 +205: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase6a_arq_test.dart: ARQ-33 CacheFuturo no cachea el fallo
+00:56 +206: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase6a_arq_test.dart: ARQ-28 índice de planes guardar crea documento por plan e índice ligero
+00:56 +207: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase6a_arq_test.dart: ARQ-28 índice de planes migración del monolítico v1 conserva los planes
+00:56 +208: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase6a_arq_test.dart: ARQ-25 marca invalidada si cambia la cantidad al regenerar
+00:56 +209: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase6a_arq_test.dart: ARQ-31 evolución y Health Connect ids únicos aunque coincida el instante; reversión completa
+00:56 +210: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase6a_arq_test.dart: ARQ-31 evolución y Health Connect grasa solo de la misma pesada, sin reutilizar lecturas
+00:56 +211: /home/runner/work/NUTRIAPP/NUTRIAPP/test/application/fase6a_arq_test.dart: ARQ-20 excluir documento lo saca de inacabados y evaluación
+00:56 +212: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +213: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +214: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +215: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +216: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +217: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +218: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +219: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +220: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +221: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +222: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +223: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +224: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +225: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +226: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +227: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +228: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +229: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +230: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +231: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +232: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +233: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:57 +234: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: solo solicita permiso de instalación al faltar
+00:58 +235: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: no exige quitar límites de batería ni inicio automático
+00:58 +236: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: no exige quitar límites de batería ni inicio automático
+00:58 +237: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: no exige quitar límites de batería ni inicio automático
+00:58 +238: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: no exige quitar límites de batería ni inicio automático
+00:58 +239: /home/runner/work/NUTRIAPP/NUTRIAPP/test/preparacion_test.dart: PREPARACIÓN: no exige quitar límites de batería ni inicio automático
+00:58 +240: loading /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/cobertura_test.dart
+00:59 +240: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/cobertura_test.dart: referencias EFSA por sexo y edad
+00:59 +241: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/cobertura_test.dart: media diaria: cada opción de la comida cuenta por igual (a mano)
+00:59 +242: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/cobertura_test.dart: plan generado: panel completo, sugerencias sin alérgenos excluidos
+00:59 +243: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/buscador_test.dart: (setUpAll)
+00:59 +243: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/buscador_test.dart: la base completa contiene todos los alimentos de SR Legacy
+00:59 +244: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/buscador_test.dart: pollo crudo: primero el nombre verificado en español
+00:59 +245: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/buscador_test.dart: plurales y acentos: «manzanas», «salmón», «lentejas»
+01:00 +246: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/buscador_test.dart: expresiones de dos palabras: «judía verde»
+01:00 +247: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/buscador_test.dart: sin falsos positivos por trozos de palabra
+01:00 +248: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/buscador_test.dart: admite búsquedas en inglés
+01:00 +249: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/buscador_test.dart: análisis para cualquier cantidad y «sin dato» como null
+01:00 +250: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/buscador_test.dart: consultas demasiado cortas no devuelven nada
+01:00 +251: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/buscador_test.dart: (tearDownAll)
+01:00 +251: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/evolucion_test.dart: ritmo por mínimos cuadrados (comprobado a mano)
+01:00 +252: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/evolucion_test.dart: sin ritmo con menos de 7 días; aviso de pérdida rápida
+01:00 +253: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/evolucion_test.dart: cintura/altura (NICE) y cintura/cadera (OMS)
+01:00 +254: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/evolucion_test.dart: validación de rangos
+01:00 +255: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/evolucion_test.dart: servicio: añadir actualiza el peso del perfil y se puede borrar
+01:01 +256: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: (setUpAll)
+01:01 +256: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-02 guardarraíl IMC/objetivo y suelo absoluto IMC 16 con bajarPeso: sin déficit y con aviso
+01:01 +257: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-02 guardarraíl IMC/objetivo y suelo absoluto IMC ≥ 30 con ganarMusculo: sin superávit y con aviso
+01:01 +258: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-02 guardarraíl IMC/objetivo y suelo absoluto suelo absoluto 1.200 kcal en mujer aunque la TMB sea menor
+01:01 +259: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-02 guardarraíl IMC/objetivo y suelo absoluto suelo absoluto 1.500 kcal en hombre aunque la TMB sea menor
+01:01 +260: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-02 guardarraíl IMC/objetivo y suelo absoluto perfil sin contraindicación: ajuste normal y sin avisos
+01:01 +261: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-03/14 macros y sodio reales a 1.900 kcal 35/30/35 cada día dentro de ±5 puntos por macro y sodio ≤ 2.300 mg
+01:01 +262: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-04 techo de ración a 5.000 kcal ninguna ración supera el máximo del alimento
+01:01 +263: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-04 techo de ración a 5.000 kcal ninguna ración supera el máximo del alimento
+01:01 +264: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-04 techo de ración a 5.000 kcal ninguna ración supera el máximo del alimento
+01:01 +265: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-04 techo de ración a 5.000 kcal ninguna ración supera el máximo del alimento
+01:01 +266: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-04 techo de ración a 5.000 kcal ninguna ración supera el máximo del alimento
+01:01 +267: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-04 techo de ración a 5.000 kcal ninguna ración supera el máximo del alimento
+01:01 +268: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-04 techo de ración a 5.000 kcal ninguna ración supera el máximo del alimento
+01:01 +269: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-04 techo de ración a 5.000 kcal ninguna ración supera el máximo del alimento
+01:01 +270: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-04 techo de ración a 5.000 kcal ninguna ración supera el máximo del alimento
+01:01 +271: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-04 techo de ración a 5.000 kcal ninguna ración supera el máximo del alimento
+01:01 +272: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-06 proteína renal 40 kg y 2.000 kcal: objetivo ≤ 32 g, sin suelo del 10 %
+01:01 +273: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-06 proteína renal peso ajustado con IMC > 25: ideal IMC 25 + 25 % del exceso
+01:01 +274: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-06 proteína renal sin peso: límite no aplicado y declarado, no fingido
+01:01 +275: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-06 proteína renal plan renal real: gramos verificados o inviable declarado
+01:02 +276: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-07 refuerzos clínicos reales cada refuerzo rellena nutrientesPrioritarios
+01:02 +277: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-07 refuerzos clínicos reales priorizar fibra aumenta la fibra real del plan
+01:02 +278: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-07 refuerzos clínicos reales aplicarClinica conserva avisos previos (guardarraíl IMC)
+01:02 +279: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-14 validación de sodio y raciones en plan manual sodio > 2.300 mg y ración sobre el máximo avisan sin bloquear
+01:02 +280: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-03 VistaPlan muestra macros reales, no solo objetivo
+01:02 +281: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-03 VistaPlan muestra macros reales, no solo objetivo
+01:02 +282: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-03 VistaPlan muestra macros reales, no solo objetivo
+01:02 +283: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: ARQ-03 VistaPlan muestra macros reales, no solo objetivo
+01:03 +284: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_a_test.dart: (tearDownAll)
+01:03 +284: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/valoracion_test.dart: (setUpAll)
+01:03 +284: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/valoracion_test.dart: umbrales FSA 2016 por 100 g (límites incluidos)
+01:03 +285: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/valoracion_test.dart: sal = sodio × 2,5
+01:03 +286: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/valoracion_test.dart: lentejas cocidas: recomendables por fibra y proteínas
+01:03 +287: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/valoracion_test.dart: aceite de oliva: insaturada positiva, saturada visible (ARQ-36)
+01:03 +288: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/valoracion_test.dart: mantequilla: alta en grasa y en saturada → ocasional
+01:03 +289: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/valoracion_test.dart: refresco de cola: bebida azucarada → ocasional
+01:03 +290: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/valoracion_test.dart: patatas fritas: grasa + muy energéticas y saladas → ocasional
+01:03 +291: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/valoracion_test.dart: almendras naturales y plátano: recomendables
+01:03 +292: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/valoracion_test.dart: producto envasado: aditivos, NOVA 4 y Nutri-Score
+01:03 +293: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/valoracion_test.dart: sin aditivos declarados es un motivo positivo
+01:03 +294: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/valoracion_test.dart: los 326 alimentos mediterráneos reciben valoración
+01:03 +295: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/valoracion_test.dart: (tearDownAll)
+01:04 +295: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las fichas citan su fuente oficial y sus dosis verificadas
+01:04 +296: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: sin plan no se evalúa; nunca hay recomendación automática
+01:04 +297: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: sin plan no se evalúa; nunca hay recomendación automática
+01:04 +298: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: sin plan no se evalúa; nunca hay recomendación automática
+01:04 +299: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: sin plan no se evalúa; nunca hay recomendación automática
+01:04 +300: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: sin plan no se evalúa; nunca hay recomendación automática
+01:04 +301: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: sin plan no se evalúa; nunca hay recomendación automática
+01:04 +302: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: sin plan no se evalúa; nunca hay recomendación automática
+01:04 +303: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: sin plan no se evalúa; nunca hay recomendación automática
+01:04 +304: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: sin pescado en el plan se señala valorar omega 3
+01:05 +305: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: creatina: valorar solo con objetivo de fuerza y ≥ 3 sesiones
+01:05 +306: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +307: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +308: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +309: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +310: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +311: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +312: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +313: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +314: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +315: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +316: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +317: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +318: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +319: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +320: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +321: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +322: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/suplementacion_test.dart: las analíticas validadas prevalecen sobre la estimación de la dieta
+01:05 +323: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_c_test.dart: ARQ-27 · esquema, migración y enums futuros ARQ-27: fixture plan v1 (sin esquema) migra a esquema 3
+01:05 +324: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_c_test.dart: ARQ-27 · esquema, migración y enums futuros ARQ-27: comida/alérgeno/ración futuros en cuarentena
+01:05 +325: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/fase3_bloque_c_test.dart: ARQ-27 · esquema, migración y enums futuros ARQ-27: identidad de plan corrupta -> FormatException
+01:05 +326: loading /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/sustitucion_test.dart
+01:06 +326: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/sustitucion_test.dart: (setUpAll)
+01:06 +326: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/sustitucion_test.dart: gramos recalculados para igualar la energía (comprobado a mano)
+01:06 +327: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/sustitucion_test.dart: las mejores equivalencias de una proteína son proteicas
+01:06 +328: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/sustitucion_test.dart: una sustitución nunca ignora una alergia confirmada
+01:06 +329: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/sustitucion_test.dart: solo alimentos del mismo rol culinario y momento del día
+01:06 +330: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/sustitucion_test.dart: las verduras se sustituyen con el mismo peso
+01:06 +331: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/sustitucion_test.dart: estado del peso: crudo, cocinado, escurrido y congelado
+01:06 +332: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/sustitucion_test.dart: la sustitución crea una versión nueva sin alterar la original
+01:06 +333: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/sustitucion_test.dart: (tearDownAll)
+01:07 +333: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/lista_compra_test.dart: (setUpAll)
+01:07 +333: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/lista_compra_test.dart: rotación diaria de opciones por fecha absoluta (ARQ-24)
+01:07 +334: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/lista_compra_test.dart: semana: suma solo la opción de cada día, nunca todas
+01:07 +335: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/lista_compra_test.dart: el mes completo es la suma de todos sus días
+01:07 +336: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/lista_compra_test.dart: cantidades de compra: huevos en unidades y redondeo a 50 g
+01:07 +337: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/lista_compra_test.dart: perecederos y agrupación por grupo de alimento
+01:07 +338: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/lista_compra_test.dart: periodos del mes: noviembre 2026 (30 días) y febrero 2026 (28)
+01:07 +339: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/lista_compra_test.dart: (tearDownAll)
+01:07 +339: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/imc_test.dart: IMC canónico (peso / altura², OMS) valores comprobados a mano
+01:07 +340: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/imc_test.dart: IMC canónico (peso / altura², OMS) redondeo solo al presentar y categorías en los límites
+01:07 +341: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/imc_test.dart: IMC canónico (peso / altura², OMS) conversiones explícitas de unidades
+01:07 +342: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/imc_test.dart: IMC canónico (peso / altura², OMS) datos ausentes, cero, negativos, imposibles y error de unidades
+01:07 +343: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/imc_test.dart: IMC e historial de mediciones cada medición conserva su altura; el IMC actual usa el peso y la altura vigentes
+01:07 +344: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/imc_test.dart: IMC e historial de mediciones peso guardado desde PERFIL entra en el historial sin duplicarse
+01:07 +345: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/imc_test.dart: IMC e historial de mediciones borrar la última pesada devuelve el perfil al peso anterior
+01:08 +346: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/imc_test.dart: IMC e historial de mediciones importación en bloque: una sola escritura
+01:08 +347: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/imc_test.dart: IMC e historial de mediciones las mediciones antiguas sin altura se leen y usan la actual
+01:08 +348: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: (setUpAll)
+01:08 +348: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: la base contiene más de 300 alimentos mediterráneos verificados
+01:08 +349: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: alérgenos de alimentos clave (Reglamento UE 1169/2011)
+01:08 +350: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:08 +351: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:08 +352: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:08 +353: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:08 +354: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:08 +355: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:10 +356: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:10 +357: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:10 +358: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:10 +359: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +360: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +361: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +362: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +363: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +364: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +365: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +366: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +367: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +368: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +369: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +370: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +371: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +372: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +373: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +374: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +375: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +376: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +377: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +378: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +379: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +380: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +381: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +382: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +383: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +384: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +385: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +386: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +387: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +388: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +389: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +390: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +391: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +392: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +393: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +394: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +395: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:11 +396: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +397: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +398: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +399: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +400: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +401: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +402: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +403: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +404: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +405: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +406: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +407: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +408: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +409: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +410: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +411: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +412: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +413: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +414: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +415: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +416: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +417: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +418: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +419: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +420: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +421: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +422: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +423: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:12 +424: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:13 +425: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:13 +426: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:13 +427: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:13 +428: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:14 +429: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:14 +430: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:14 +431: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:14 +432: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:14 +433: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:14 +434: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:14 +435: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:15 +436: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:15 +437: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:15 +438: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:15 +439: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:15 +440: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:16 +441: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:16 +442: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:16 +443: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:16 +444: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:16 +445: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:17 +446: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:17 +447: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:17 +448: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:17 +449: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:18 +450: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:18 +451: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:19 +452: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:20 +453: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:20 +454: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:20 +455: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:20 +456: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:20 +457: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:20 +458: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:20 +459: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:21 +460: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:21 +461: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:21 +462: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:21 +463: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:21 +464: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:21 +465: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:21 +466: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:21 +467: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:22 +468: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:22 +469: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:22 +470: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:22 +471: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:23 +472: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:23 +473: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +474: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +475: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +476: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +477: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +478: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +479: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +480: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +481: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +482: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +483: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +484: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +485: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +486: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +487: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +488: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +489: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +490: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:24 +491: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:25 +492: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:25 +493: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:26 +494: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:26 +495: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:27 +496: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:27 +497: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:27 +498: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:27 +499: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:27 +500: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:27 +501: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:27 +502: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:27 +503: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:27 +504: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:28 +505: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:28 +506: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:28 +507: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:28 +508: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:28 +509: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:28 +510: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:28 +511: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:29 +512: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:29 +513: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:30 +514: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:31 +515: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:33 +516: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:34 +517: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:34 +518: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:34 +519: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:34 +520: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:34 +521: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:34 +522: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:34 +523: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:34 +524: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:34 +525: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:34 +526: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:35 +527: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:35 +528: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:36 +529: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:37 +530: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:38 +531: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:38 +532: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:38 +532: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/pdf_informe_test.dart: genera un PDF válido
+Helvetica has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+Helvetica-Bold has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+01:38 +533: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:39 +534: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:39 +535: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:39 +536: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:40 +537: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:40 +538: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:40 +539: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:41 +540: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:41 +541: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:41 +542: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:41 +543: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: calidad en 7 meses × 6 perfiles × 6 exclusiones: todas ±10 %
+01:42 +544: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: reglas culinarias: cada alimento en su momento del día
+01:42 +545: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/pdf_plan_test.dart: el contenido del PDF coincide con los datos del plan
+01:42 +546: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: regla culinaria: la misma opción del día no repite alimentos (salvo la grasa)
+01:42 +546: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/pdf_plan_test.dart: genera un PDF válido
+Helvetica has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+Helvetica-Bold has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+01:42 +547: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/pdf_plan_test.dart: genera un PDF válido
+01:42 +548: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: variedad: muchos alimentos por plan y cambian cada mes y versión
+01:42 +549: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: variedad: muchos alimentos por plan y cambian cada mes y versión
+01:43 +550: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: variedad: muchos alimentos por plan y cambian cada mes y versión
+01:43 +551: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: variedad: muchos alimentos por plan y cambian cada mes y versión
+01:43 +552: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: variedad: muchos alimentos por plan y cambian cada mes y versión
+01:45 +553: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: variedad: muchos alimentos por plan y cambian cada mes y versión
+01:45 +554: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: variedad: muchos alimentos por plan y cambian cada mes y versión
+01:45 +555: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: frecuencia: los habituales aparecen más que los ocasionales
+01:46 +556: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: frecuencia: los habituales aparecen más que los ocasionales
+01:46 +557: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: frecuencia: los habituales aparecen más que los ocasionales
+01:46 +558: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: frecuencia: los habituales aparecen más que los ocasionales
+01:46 +559: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: frecuencia: los habituales aparecen más que los ocasionales
+01:46 +560: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: frecuencia: los habituales aparecen más que los ocasionales
+01:46 +561: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: frecuencia: los habituales aparecen más que los ocasionales
+01:46 +562: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: frecuencia: los habituales aparecen más que los ocasionales
+01:47 +563: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: 1900 kcal, 5 comidas: cada alternativa ±10 %
+01:47 +564: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: 2500 kcal, 4 comidas: cada alternativa ±10 %
+01:47 +565: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: copia completa y restauración en otro dispositivo sin perder datos
+01:47 +566: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: copia completa y restauración en otro dispositivo sin perder datos
+01:48 +567: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: copia completa y restauración en otro dispositivo sin perder datos
+01:48 +568: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: copia completa y restauración en otro dispositivo sin perder datos
+01:48 +569: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: copia completa y restauración en otro dispositivo sin perder datos
+01:48 +570: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: copia completa y restauración en otro dispositivo sin perder datos
+01:48 +571: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: copia completa y restauración en otro dispositivo sin perder datos
+01:48 +572: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: copia completa y restauración en otro dispositivo sin perder datos
+01:48 +573: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: copia completa y restauración en otro dispositivo sin perder datos
+01:48 +574: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: copia completa y restauración en otro dispositivo sin perder datos
+01:48 +575: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: el plan se serializa y recupera sin pérdidas
+01:48 +576: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: el plan se serializa y recupera sin pérdidas
+01:48 +577: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: el plan se serializa y recupera sin pérdidas
+01:48 +578: /home/runner/work/NUTRIAPP/NUTRIAPP/test/domain/generador_test.dart: el plan se serializa y recupera sin pérdidas
+01:49 +579: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: cifrado por defecto: Argon2id con parámetros OWASP (19 MiB, t=2, p=1)
+01:49 +580: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: cifrado por defecto: Argon2id con parámetros OWASP (19 MiB, t=2, p=1)
+01:49 +581: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: cifrado por defecto: Argon2id con parámetros OWASP (19 MiB, t=2, p=1)
+01:49 +582: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: recordatorio: solo con datos y sin copia en 30 días
+01:49 +583: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: modo local: el respaldo de clave en el dispositivo no sustituye la copia .nutriapp
+01:49 +584: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: validación de la contraseña
+01:49 +585: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/copias_test.dart: SEG-05/10 copia con drive_dek se rechaza y restaurar sustituye
+01:50 +586: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/migracion_almacen_local_test.dart: migra datos y originales a cuentas/local; llave_auto heredado se rota y borra
+01:50 +587: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/migracion_almacen_local_test.dart: la migración de carpetas es idempotente (la rotación SEG-01 va después)
+01:50 +588: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/migracion_almacen_local_test.dart: SEG-01 si el Keystore falla, llave_auto heredado migra y se borra
+01:50 +589: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/migracion_almacen_local_test.dart: SEG-01 si el Keystore falla, llave_auto heredado migra y se borra
+01:50 +590: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/migracion_almacen_local_test.dart: SEG-01 si el Keystore falla, llave_auto heredado migra y se borra
+01:50 +591: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/migracion_almacen_local_test.dart: SEG-01 si el Keystore falla, llave_auto heredado migra y se borra
+01:50 +592: /home/runner/work/NUTRIAPP/NUTRIAPP/test/data/migracion_almacen_local_test.dart: las rutas locales migradas quedan excluidas de la copia del sistema
+01:51 +593: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/publicacion_segura_test.dart: las ramas de trabajo no reciben secretos de producción
+01:51 +594: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/publicacion_segura_test.dart: E2E firma con clave de laboratorio generada en CI
+01:51 +595: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/publicacion_segura_test.dart: solo ci.yml en main toca secretos y la huella esperada
+01:51 +596: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/publicacion_segura_test.dart: la publicación no se cancela y el manifiesto va al final
+01:51 +597: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/publicacion_segura_test.dart: release inmutable por versión y verificación posterior
+01:51 +598: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/publicacion_segura_test.dart: rollback documentado como build nuevo
+01:51 +599: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-10/QA-12 manifiesto del actualizador (comportamiento) manifiesto válido de GitHub se acepta
+01:51 +600: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-10/QA-12 manifiesto del actualizador (comportamiento) host no fijado se rechaza aunque sea https
+01:51 +601: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-10/QA-12 manifiesto del actualizador (comportamiento) sin firma_sha256 se rechaza
+01:51 +602: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-10/QA-12 manifiesto del actualizador (comportamiento) tamaño fuera de cota se rechaza
+01:51 +603: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-05/QA-06/QA-09 gobierno y reproducibilidad CODEOWNERS protege .github y android
+01:51 +604: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-05/QA-06/QA-09 gobierno y reproducibilidad toolchain fijado: Flutter, Gradle, SDK/NDK
+01:51 +605: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-05/QA-06/QA-09 gobierno y reproducibilidad Dependabot vigila actions, pub y gradle sin tocar el runtime IA
+01:51 +606: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-05/QA-06/QA-09 gobierno y reproducibilidad docs de gobierno documentan checks obligatorios
+01:51 +607: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-14/QA-15/QA-16 tests existen tests Kotlin del actualizador y junit declarado
+01:51 +608: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-14/QA-15/QA-16 tests QA-15 ratchet: las lecturas de fuente en tests no crecen
+01:51 +609: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-14/QA-15/QA-16 tests QA-16 golden versionado existe y se compara
+01:51 +610: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-17 E2E con datos y negativos script siembra datos y prueba hash/tamaño/downgrade
+01:51 +611: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-19/QA-20/QA-21/QA-22/QA-23 deuda QA-19 archive fijado, sin any
+01:51 +612: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-19/QA-20/QA-21/QA-22/QA-23 deuda QA-20 versión única = producción vigente
+01:51 +613: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-19/QA-20/QA-21/QA-22/QA-23 deuda QA-21 R8 y shrink activos en release
+01:51 +614: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-19/QA-20/QA-21/QA-22/QA-23 deuda QA-22 CLAUDE solo reglas; historial aparte; ratchet de tamaño
+01:51 +615: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-19/QA-20/QA-21/QA-22/QA-23 deuda QA-23 sin bytecode versionado y firebase documentado
+01:51 +616: /home/runner/work/NUTRIAPP/NUTRIAPP/test/ci/fase6d_qa_test.dart: QA-19/QA-20/QA-21/QA-22/QA-23 deuda QA-07 lintVital solo desactivado en complementos
+01:52 +617: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: título de la dieta según el mes local
+01:52 +618: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: portada en tableta: tres zonas, mes vigente y barra ligera
+01:52 +619: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: portada en tableta: tres zonas, mes vigente y barra ligera
+01:52 +620: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: portada en tableta: tres zonas, mes vigente y barra ligera
+01:52 +621: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: portada en tableta: tres zonas, mes vigente y barra ligera
+01:52 +622: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: portada en tableta: tres zonas, mes vigente y barra ligera
+01:52 +623: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: portada en tableta: tres zonas, mes vigente y barra ligera
+01:52 +624: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: portada en tableta: tres zonas, mes vigente y barra ligera
+01:52 +625: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: portada en tableta: tres zonas, mes vigente y barra ligera
+01:52 +626: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: portada en tableta: tres zonas, mes vigente y barra ligera
+01:53 +627: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+01:54 +628: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+01:55 +629: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+01:56 +630: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+01:57 +631: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+01:58 +632: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+01:59 +633: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+01:59 +634: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+02:00 +635: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+02:02 +636: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+02:02 +637: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+02:03 +638: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+02:03 +639: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+02:04 +640: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+02:05 +641: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+02:06 +642: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en móvil
+02:06 +643: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: PDF: ver y descargar desde DIETA ACTUAL
+Helvetica has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+Helvetica-Bold has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+Helvetica has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+Helvetica-Bold has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+02:11 +644: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en tableta
+02:11 +645: /home/runner/work/NUTRIAPP/NUTRIAPP/test/interaccion_test.dart: recorrido completo en tableta
+02:12 +646: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: SUSTITUCIÓN: elige una equivalencia y archiva la versión 2
+02:12 +647: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: PERFIL: botón inferior DESCARGAR INFORME NUTRICIONAL COMPLETO
+Helvetica has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+Helvetica-Bold has no Unicode support see https://github.com/DavBfr/dart_pdf/wiki/Fonts-Management
+02:14 +648: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: perfil: lo escrito se guarda SOLO, sin pulsar Guardar
+02:15 +649: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: perfil: al cambiar de carpeta enseguida, lo escrito NO se pierde
+02:15 +650: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: perfil: al ir a otra app (segundo plano) se guarda al momento
+02:15 +651: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: perfil: si la lectura falla NO se sobrescriben los datos guardados
+02:16 +652: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: PERFIL: deslizar cambia de pestaña
+02:16 +653: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: AJUSTES: crear copia cifrada y restaurarla
+02:23 +654: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: ARRANQUE: datos restaurados piden la contraseña de copias
+02:24 +655: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: AJUSTES: el modo local explica qué se recupera si se pierde el móvil
+02:24 +656: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: EVOLUCIÓN: añadir medición, gráfica e indicadores
+02:24 +657: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: HIDRATACIÓN: dentro de DIETA ACTUAL (ya no en la portada)
+02:25 +658: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: SUPLEMENTACIÓN: evaluación mensual con fichas desplegables
+02:25 +659: /home/runner/work/NUTRIAPP/NUTRIAPP/test/widget_test.dart: BARRA INFERIOR: botón Inicio central con la casa
+02:25 +660: All tests passed!

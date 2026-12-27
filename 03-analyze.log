@@ -1,0 +1,5 @@
+Analyzing NUTRIAPP...                                           
+
+   info • Statements in an if should be enclosed in a block. Try wrapping the statement in a block • lib/data/cifrado/almacen_cifrado.dart:797:9 • curly_braces_in_flow_control_structures
+
+1 issue found. (ran in 16.3s)
