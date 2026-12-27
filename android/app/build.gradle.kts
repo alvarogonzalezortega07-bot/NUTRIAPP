@@ -89,7 +89,7 @@ flutter {
 dependencies {
     // Health Connect (lectura de peso y composición corporal de Fitdays y otras apps).
     implementation("androidx.health.connect:connect-client:1.1.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     // QA-14: tests JVM del código Kotlin propio (actualizador).
     testImplementation("junit:junit:4.13.2")
 }
