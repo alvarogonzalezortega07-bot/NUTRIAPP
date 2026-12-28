@@ -64,4 +64,19 @@ void main() {
 
     await expectLater(descarga.ejecutar((_) {}), throwsA(isA<StateError>()));
   });
+
+  test('PERF-IA-03 listo() completa sin deadlock del single-flight', () async {
+    final carpeta = await Directory.systemTemp.createTemp('nutriapp-listo-');
+    addTearDown(() => carpeta.delete(recursive: true));
+    final descarga = DescargaModeloAndroid(
+      url: 'https://example.invalid/modelo',
+      destino: File('${carpeta.path}/modelo.litertlm'),
+      tamano: 10,
+      sha256: List.filled(64, '0').join(),
+    );
+    // Regresión: whenComplete devolviendo el propio Future se esperaba
+    // a sí mismo y el sondeo de descarga colgaba para siempre.
+    expect(await descarga.listo().timeout(const Duration(seconds: 5)), isFalse);
+    expect(await descarga.listo().timeout(const Duration(seconds: 5)), isFalse);
+  });
 }

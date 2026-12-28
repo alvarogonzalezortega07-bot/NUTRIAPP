@@ -83,7 +83,9 @@ class DescargaModeloAndroid implements Descarga {
           () => _listoUnaVez().then((ok) {
             if (ok) _listoConfirmado.add(clave);
             return ok;
-          }).whenComplete(() => _listoGlobal.remove(clave)),
+          }).whenComplete(() {
+            _listoGlobal.remove(clave);
+          }),
         )
         .whenComplete(() => _listoEnCurso = null);
   }

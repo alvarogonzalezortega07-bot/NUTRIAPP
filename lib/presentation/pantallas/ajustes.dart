@@ -544,7 +544,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               ),
               if (widget.alGestionarCuenta != null) ...[
                 const SizedBox(width: 6),
-                _Avatar(
+                AvatarCuenta(
                   nombre: widget.ajustes?.general.value.nombre ?? '',
                   alPulsar: _gestionarCuenta,
                 ),
@@ -2081,57 +2081,6 @@ class _DiagnosticoActualizacionState extends State<_DiagnosticoActualizacion>
 
 /// Avatar de la cuenta (iniciales del nombre de Ajustes → General): abre
 /// PERFIL NUTRICIONAL.
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.nombre, required this.alPulsar});
-  final String nombre;
-  final VoidCallback alPulsar;
-
-  @override
-  Widget build(BuildContext context) {
-    final partes =
-        nombre.trim().split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
-    final ini = partes.isEmpty
-        ? ''
-        : partes.take(2).map((x) => x[0].toUpperCase()).join();
-    return Semantics(
-      button: true,
-      label: 'Perfil de la cuenta',
-      excludeSemantics: true,
-      onTap: alPulsar,
-      child: InkWell(
-        key: const Key('boton_cuenta'),
-        onTap: alPulsar,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 48,
-          height: 48,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              colors: [Color(0xFF0E3478), Color(0xFF1252C4)],
-            ),
-            border: Border.all(color: neonCian, width: 2),
-            boxShadow: [
-              BoxShadow(color: neonCian.withValues(alpha: 0.5), blurRadius: 10),
-            ],
-          ),
-          child: ini.isEmpty
-              ? const Icon(Icons.person_rounded, color: Colors.white)
-              : Text(
-                  ini,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 16,
-                  ),
-                ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Diálogo de contraseña de copia (SEG-14): los controladores viven en el
 /// estado del diálogo y se limpian y liberan al desmontarlo, nunca durante
 /// la animación de cierre.

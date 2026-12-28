@@ -24,6 +24,12 @@
   y throttle de manifiesto 10 min.
 - Verificación local: formato limpio, `flutter analyze` sin issues,
   tests PERF 5/5. Suite completa y Kotlin/R8 en CI del PR.
+- CI PR #70 en rojo reproducida localmente (707 tests, 5 fallos):
+  deadlock PERF-IA-03 en `listo()` (`whenComplete` devolvía el
+  propio Future; sondeo colgado), guarda UX-20 con caché antigua de
+  128 MB, ratchet QA-15 (61>58) y QA-22 (ajustes.dart 2246>2237).
+  Corregidos sin subir techos ni debilitar guardas, con guarda
+  explícita anti-deadlock; tests focalizados en verde.
 - Publicación: Álvaro autorizó publicar la versión al fusionar
   (marca de publicación solo en el commit de `main`); verificar
   manifiesto tras la fusión. Pendiente físico: protocolo térmico

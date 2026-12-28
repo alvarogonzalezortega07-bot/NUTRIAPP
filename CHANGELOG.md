@@ -13,6 +13,11 @@ sin re-hash paralelo del modelo, refrescos clínicos coalescidos,
 paneles ocultos sin tickers ni recargas, imágenes a tamaño de
 pantalla con caché de 64 MB y actualizador sin re-hash de APK
 innecesario. Incluye las correcciones RA/UX2 de la re-auditoría.
+Corrección CI del PR #70: deadlock del single-flight de `listo()`
+(el `whenComplete` devolvía el propio Future y el sondeo colgaba),
+guarda UX-20 actualizada a la caché de 64 MB, ratchets QA-15/QA-22
+respetados sin subir techos (lecturas de fuente vía helper compartido
+y `AvatarCuenta` extraído de ajustes.dart).
 
 ## [Sin publicar] — Re-auditoría crítica — 27 de diciembre de 2026
 
