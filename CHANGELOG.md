@@ -17,7 +17,11 @@ Corrección CI del PR #70: deadlock del single-flight de `listo()`
 (el `whenComplete` devolvía el propio Future y el sondeo colgaba),
 guarda UX-20 actualizada a la caché de 64 MB, ratchets QA-15/QA-22
 respetados sin subir techos (lecturas de fuente vía helper compartido
-y `AvatarCuenta` extraído de ajustes.dart).
+y `AvatarCuenta` extraído de ajustes.dart). Segunda corrección CI:
+el registro asíncrono (PERF-ARQ-02) competía con el borrado del
+directorio (ARQ-28); `esperarRegistroPendiente()` y espera previa al
+borrado definitivo para que ninguna anotación tardía recree
+`registro/` (SEG-08), con guarda de regresión.
 
 ## [Sin publicar] — Re-auditoría crítica — 27 de diciembre de 2026
 

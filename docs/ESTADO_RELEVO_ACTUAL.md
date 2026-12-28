@@ -30,6 +30,11 @@
   128 MB, ratchet QA-15 (61>58) y QA-22 (ajustes.dart 2246>2237).
   Corregidos sin subir techos ni debilitar guardas, con guarda
   explícita anti-deadlock; tests focalizados en verde.
+- Segunda CI PR #70: `validar` verde, `calidad` en rojo por carrera
+  del registro asíncrono PERF-ARQ-02 con el borrado del directorio
+  en ARQ-28 (suite local 712 pasan, 1 falla en tearDown). Corregido
+  con `esperarRegistroPendiente()`, espera antes del borrado
+  definitivo (SEG-08) y guarda «registro no resucita tras borrado».
 - Publicación: Álvaro autorizó publicar la versión al fusionar
   (marca de publicación solo en el commit de `main`); verificar
   manifiesto tras la fusión. Pendiente físico: protocolo térmico

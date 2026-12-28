@@ -79,6 +79,27 @@ void main() {
       await almacen.guardar('perfil', {'a': 2});
       expect((await almacen.leer('perfil'))?['a'], 2);
       expect(await almacen.versiones('perfil'), hasLength(1));
+      await almacen.esperarRegistroPendiente();
+    },
+  );
+
+  test(
+    'PERF-ARQ-02 registro asíncrono no resucita tras borrado definitivo',
+    () async {
+      final raiz = Directory.systemTemp.createTempSync('perf_registro');
+      addTearDown(() => raiz.deleteSync(recursive: true));
+      final almacen = AlmacenCifrado(
+        clave: AlmacenClaveMemoria(),
+        directorio: () async => raiz,
+      );
+      await almacen.guardar('perfil', {'a': 1});
+      // Sin esperar la cola: el borrado definitivo debe esperarla y una
+      // anotación tardía no puede recrear registro/ (SEG-08).
+      await almacen.borrarDefinitivamente();
+      await almacen.esperarRegistroPendiente();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(Directory('${raiz.path}/registro').existsSync(), isFalse);
+      expect(raiz.listSync(), isEmpty);
     },
   );
 

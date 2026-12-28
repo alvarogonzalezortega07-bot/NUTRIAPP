@@ -69,6 +69,8 @@ void main() {
       );
     });
     tearDown(() async {
+      // PERF-ARQ-02: el registro asíncrono debe terminar antes de borrar.
+      await almacen.esperarRegistroPendiente();
       if (await dir.exists()) await dir.delete(recursive: true);
     });
 

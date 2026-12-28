@@ -1225,6 +1225,12 @@ class AlmacenCifrado
   Future<List<Map<String, Object?>>> registroCambios({int maximo = 100}) =>
       _enCola(() => _registroCambiosInterno(maximo: maximo));
 
+  /// PERF-ARQ-02: espera a que la cola asíncrona del registro termine.
+  /// Quien vaya a borrar el directorio (borrado definitivo, pruebas) debe
+  /// esperarla para que una anotación tardía no recree `registro/` tras
+  /// el borrado ni compita con él.
+  Future<void> esperarRegistroPendiente() => _colaRegistro;
+
   Future<List<File>> versiones(String nombre) =>
       _enCola(() => _versionesInterno(nombre));
 
@@ -1400,6 +1406,9 @@ class AlmacenCifrado
   /// Borrado real del espacio activo (SEG-08): documentos, historial,
   /// instantáneas, originales, registro, apartados, respaldos y clave.
   Future<void> _borrarDefinitivamenteInterno() async {
+    // PERF-ARQ-02/SEG-08: ninguna anotación tardía puede recrear el
+    // registro después del borrado definitivo.
+    await _colaRegistro;
     final d = await directorio();
     _claveEnMemoria = null;
     _cache.clear();
