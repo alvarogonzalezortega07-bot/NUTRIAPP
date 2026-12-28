@@ -147,6 +147,15 @@ object Actualizador {
         if (!enCurso.compareAndSet(false, true)) return
         cancelado = false
         try {
+            // PERF-ARQ-04: intervalo mínimo entre consultas al manifiesto
+            // si ya estamos al día o hay APK lista esperando salida.
+            val pPrevio = prefs(c)
+            val desdeUltima =
+                System.currentTimeMillis() - pPrevio.getLong("ultima_comprobacion", 0)
+            val alDia = pPrevio.getInt("ultima_publicada", 0) in 1..buildInstalado(c)
+            if (desdeUltima in 0 until 10 * 60 * 1000L && (alDia || pendiente != null)) {
+                return
+            }
             val m = leerManifiesto(urlManifiesto(c)) ?: run {
                 estado(c, "No se pudo consultar la última versión (sin conexión)")
                 return
@@ -367,9 +376,25 @@ object Actualizador {
         val destino = File(carpeta(c), "nutriapp-${m.build}.apk")
         val marca = File(carpeta(c), "nutriapp-${m.build}.ok")
         if (destino.exists() && marca.exists() && destino.length() == m.tamano) {
-            // QA-11: la APK cacheada se re-hashea siempre antes de usarla;
-            // la marca .ok ya no basta.
-            if (sha256De(destino) == m.sha256) return destino
+            // PERF-ARQ-04: marca v2 con mtime/tamaño intactos = mismo
+            // archivo ya hasheado; sin re-hash de ~136 MB por comprobación.
+            if (VerificacionActualizacion.marcaApkSinRehash(
+                    marca = runCatching { marca.readText() }.getOrNull(),
+                    tamanoArchivo = destino.length(),
+                    mtimeArchivo = destino.lastModified(),
+                    sha256Esperado = m.sha256,
+                )
+            ) return destino
+            // QA-11: si algo cambió, rehash completo antes de reutilizar.
+            if (VerificacionActualizacion.apkCacheadaValida(
+                    existe = true,
+                    marcaExiste = true,
+                    tamanoArchivo = destino.length(),
+                    tamanoEsperado = m.tamano,
+                    sha256Recalculado = sha256De(destino),
+                    sha256Esperado = m.sha256,
+                )
+            ) return destino
             destino.delete()
             marca.delete()
         }
@@ -417,7 +442,7 @@ object Actualizador {
             destino.delete()
             throw IllegalStateException("huella SHA-256 distinta: descarga descartada")
         }
-        marca.writeText(hex)
+        marca.writeText("$hex|${destino.length()}|${destino.lastModified()}")
         return destino
     }
 

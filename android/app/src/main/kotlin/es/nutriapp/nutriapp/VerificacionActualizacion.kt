@@ -114,6 +114,46 @@ object VerificacionActualizacion {
     }
 
     /**
+     * QA-11: la APK cacheada solo se reutiliza si existe, tiene marca
+     * `.ok`, el tamaño cuadra Y el SHA-256 RECALCULADO ahora coincide
+     * con el manifiesto. La marca sola nunca basta: [sha256Recalculado]
+     * debe venir de re-hashear el archivo en esta comprobación.
+     */
+    fun apkCacheadaValida(
+        existe: Boolean,
+        marcaExiste: Boolean,
+        tamanoArchivo: Long,
+        tamanoEsperado: Long,
+        sha256Recalculado: String?,
+        sha256Esperado: String,
+    ): Boolean =
+        existe && marcaExiste && tamanoArchivo == tamanoEsperado &&
+            esHex64(sha256Recalculado) &&
+            sha256Recalculado!!.lowercase() == sha256Esperado.lowercase()
+
+    /**
+     * PERF-ARQ-04: la marca `.ok` v2 guarda `sha|tamano|mtime` tras el
+     * hash completo; si tamaño y mtime no cambiaron, el archivo es el
+     * mismo que se hasheó y no se re-hashean ~136 MB en cada
+     * comprobación. Cualquier cambio de mtime/tamaño exige rehash
+     * (QA-11 sigue aplicando entonces). La verificación de paquete,
+     * versionCode y certificado se hace siempre antes de instalar.
+     */
+    fun marcaApkSinRehash(
+        marca: String?,
+        tamanoArchivo: Long,
+        mtimeArchivo: Long,
+        sha256Esperado: String,
+    ): Boolean {
+        val partes = marca?.trim()?.split("|") ?: return false
+        if (partes.size != 3) return false
+        return esHex64(partes[0]) &&
+            partes[0].lowercase() == sha256Esperado.lowercase() &&
+            partes[1].toLongOrNull() == tamanoArchivo &&
+            partes[2].toLongOrNull() == mtimeArchivo
+    }
+
+    /**
      * Backoff exponencial por build (QA-13): 5 min, 10, 20, 40… con tope
      * de 6 h. [fallos] es el número de fallos seguidos de ese build.
      */

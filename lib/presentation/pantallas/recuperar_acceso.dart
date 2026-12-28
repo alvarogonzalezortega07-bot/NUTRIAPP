@@ -118,6 +118,21 @@ class _ArranqueState extends State<Arranque> {
     return FutureBuilder<EstadoClave>(
       future: _estado,
       builder: (context, s) {
+        // UX2-01: error del futuro ≠ spinner infinito sin salida.
+        if (s.hasError) {
+          return Scaffold(
+            body: EstadoError(
+              key: const Key('error_recuperar_acceso'),
+              accion: 'No se pudo comprobar tus datos protegidos',
+              error: s.error,
+              alReintentar: () {
+                setState(() {
+                  _estado = widget.gestor.estado();
+                });
+              },
+            ),
+          );
+        }
         final e = s.data;
         if (e == null) {
           return const Scaffold(

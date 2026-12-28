@@ -3,6 +3,7 @@
 library;
 
 import '../texto.dart';
+import 'alergenos_texto.dart';
 import 'analitos.dart';
 import 'documento_clinico.dart';
 import 'evaluacion_clinica.dart';
@@ -95,10 +96,43 @@ Hallazgo _revisarUno(Hallazgo h, Set<String> conflictos, {String? documento}) {
   var pendiente = h.pendienteRevision;
   var motivo = h.motivoRevision;
   var negado = h.negado;
-  if (hallazgoNegado(h.cita ?? '') || hallazgoNegado(h.texto)) {
+  // RA-06: la negación de la cita solo cuenta si es local al hallazgo
+  // (una negación de otro concepto en la misma línea no lo niega), y
+  // «no se descarta…» no niega: deja el hallazgo pendiente, sin
+  // revocar nada anterior.
+  final tokens = _tokensContenido(h.texto);
+  final ambigua = !negado &&
+      (negacionAmbigua(h.texto) ||
+          (h.cita != null &&
+              negacionAmbigua(h.cita!) &&
+              _tokensEnFrase(tokens, h.cita!)));
+  if (!negado &&
+      (hallazgoNegado(h.texto) ||
+          (h.cita != null && hallazgoNegadoEnContexto(h.cita!, tokens)))) {
     negado = true;
     certeza = CertezaHallazgo.literal;
     motivo ??= 'El documento niega este hallazgo; no se aplica a la dieta.';
+  }
+  if (ambigua && !negado) {
+    pendiente = true;
+    certeza = CertezaHallazgo.incertidumbre;
+    motivo ??= 'El documento no lo descarta ni lo confirma («no se descarta…», '
+        'RA-06): confírmalo o descártalo antes de usarlo en la dieta.';
+  }
+  // RA-01: alergia/intolerancia que no se resuelve a un alérgeno UE
+  // (ni por el campo guardado ni por el catálogo de sinónimos sobre
+  // el texto) queda pendiente y bloquea la generación: confirmarla
+  // no basta, porque sin alérgeno no hay exclusión garantizable.
+  if ((h.tipo == TipoHallazgo.alergia || h.tipo == TipoHallazgo.intolerancia) &&
+      !negado &&
+      h.alergeno == null &&
+      alergenosEnTexto(h.texto).isEmpty) {
+    pendiente = true;
+    certeza = CertezaHallazgo.incertidumbre;
+    motivo = 'Alergia/intolerancia no resuelta a un alérgeno conocido '
+        '(RA-01): no se puede garantizar su exclusión. Marca el '
+        'alérgeno en PERFIL y descarta este dato, o descártalo si es '
+        'un error de lectura.';
   }
   if (h.tipo == TipoHallazgo.resultado) {
     final a = identificarAnalito(h.analito ?? h.texto);
@@ -131,9 +165,17 @@ Hallazgo _revisarUno(Hallazgo h, Set<String> conflictos, {String? documento}) {
     motivo =
         'El texto parece una instrucción incrustada; se trata solo como contenido.';
   }
+  final sinResolver =
+      (h.tipo == TipoHallazgo.alergia || h.tipo == TipoHallazgo.intolerancia) &&
+          !negado &&
+          h.alergeno == null &&
+          alergenosEnTexto(h.texto).isEmpty;
   return h.copiar(
     certeza: certeza,
-    pendienteRevision: pendiente && !h.confirmado && !h.descartado,
+    // RA-01: la alergia sin resolver sigue pendiente aunque el
+    // usuario la confirme: confirmar el texto no crea la exclusión.
+    pendienteRevision: (pendiente && !h.confirmado && !h.descartado) ||
+        (sinResolver && !h.descartado),
     motivoRevision: motivo,
     negado: negado,
     documento: documento ?? h.documento,
@@ -141,13 +183,39 @@ Hallazgo _revisarUno(Hallazgo h, Set<String> conflictos, {String? documento}) {
 }
 
 bool hallazgoUsableEnDieta(Hallazgo h) =>
-    !h.descartado && !h.negado && (!h.pendienteRevision || h.confirmado);
+    !h.descartado &&
+    !h.negado &&
+    (!h.pendienteRevision || h.confirmado) &&
+    // RA-01/RA-06: ni la alergia sin resolver ni la negación ambigua
+    // sin confirmar entran en la dieta aunque el resto esté en orden.
+    !hallazgoBloqueaDieta(h);
+
+/// RA-01/RA-06: además de los pendientes marcados, bloquean la
+/// generación las alergias sin resolver (aunque estén confirmadas:
+/// sin alérgeno no hay exclusión) y las negaciones ambiguas legadas
+/// («no se descarta…») aún sin confirmar ni descartar.
+bool hallazgoBloqueaDieta(Hallazgo h) {
+  if (h.descartado || h.negado) return false;
+  if (h.pendienteRevision && !h.confirmado) return true;
+  if ((h.tipo == TipoHallazgo.alergia || h.tipo == TipoHallazgo.intolerancia) &&
+      h.alergeno == null &&
+      alergenosEnTexto(h.texto).isEmpty &&
+      !hallazgoNegado(h.texto)) {
+    return true;
+  }
+  if (!h.confirmado &&
+      (negacionAmbigua(h.texto) ||
+          (h.cita != null && negacionAmbigua(h.cita!)))) {
+    return true;
+  }
+  return false;
+}
 
 List<Hallazgo> hallazgosPendientesRevision(List<DocumentoClinico> docs) => [
       for (final d in docs)
         if (d.estado == EstadoAnalisis.analizado && !d.excluidoPorUsuario)
           for (final h in d.hallazgos)
-            if (h.pendienteRevision && !h.confirmado && !h.descartado) h,
+            if (hallazgoBloqueaDieta(h)) h,
     ];
 
 /// IA-29/IA-28/IA-30: fundamentación determinista contra la fuente.
@@ -162,9 +230,7 @@ List<Hallazgo> fundamentarHallazgos(
   List<Hallazgo> hallazgos,
   Map<int, String> fuentesPorPagina,
 ) {
-  return [
-    for (final h in hallazgos) _fundamentarUno(h, fuentesPorPagina),
-  ];
+  return [for (final h in hallazgos) _fundamentarUno(h, fuentesPorPagina)];
 }
 
 /// IA-29: visión sin texto fuente (OCR falló o no hay OCR): nada se da por
@@ -215,24 +281,71 @@ const _vacias = {
 
 List<String> _tokensContenido(String texto) => [
       for (final w in normalizarTexto(texto).split(' '))
-        if ((w.length >= 4 && !_vacias.contains(w)) ||
+        if ((w.length >= 3 && !_vacias.contains(w)) ||
             RegExp(r'^\d+(?:[.,]\d+)?$').hasMatch(w))
           w,
     ];
 
-bool _tokenEnFuente(String token, List<String> palabrasFuente) {
-  for (final w in palabrasFuente) {
-    if (w == token) return true;
-    // Raíz común: «hipertensión» frente a «hipertensiva», «celiaco»/«celiaquia»
-    // comparten prefijo largo; se exige prefijo de al menos 6 letras.
-    final n = token.length < w.length ? token.length : w.length;
-    if (n >= 6 && token.substring(0, 6) == w.substring(0, 6)) return true;
+/// RA-05: raíces controladas (lista cerrada). Antes bastaba un
+/// prefijo común de 6 letras: «proteina» fundamentaba «proteinuria»
+/// y «creatinina» fundamentaba «creatina». Ahora el token debe ser
+/// exacto, su plural/singular, o una variante de esta lista.
+const _raicesControladas = <String, String>{
+  'hipertension': 'hipertension',
+  'hipertensiva': 'hipertension',
+  'hipertensivo': 'hipertension',
+  'celiaquia': 'celiaquia',
+  'celiaco': 'celiaquia',
+  'celiaca': 'celiaquia',
+  'diabetes': 'diabetes',
+  'diabetico': 'diabetes',
+  'diabetica': 'diabetes',
+  'alergia': 'alergia',
+  'alergico': 'alergia',
+  'alergica': 'alergia',
+  'intolerancia': 'intolerancia',
+  'intolerante': 'intolerancia',
+  'anemia': 'anemia',
+  'anemico': 'anemia',
+  'anemica': 'anemia',
+  'ferropenia': 'ferropenia',
+  'ferropenico': 'ferropenia',
+  'ferropenica': 'ferropenia',
+  'dislipemia': 'dislipemia',
+  'dislipidemia': 'dislipemia',
+  'hipercolesterolemia': 'hipercolesterolemia',
+  'hipertrigliceridemia': 'hipertrigliceridemia',
+  'hipotiroidismo': 'hipotiroidismo',
+  'hipertiroidismo': 'hipertiroidismo',
+};
+
+String _singular(String w) {
+  if (w.endsWith('ces') && w.length > 4) {
+    return '${w.substring(0, w.length - 3)}z';
   }
-  return false;
+  if (w.endsWith('es') && w.length > 5) return w.substring(0, w.length - 2);
+  if (w.endsWith('s') && w.length > 4) return w.substring(0, w.length - 1);
+  return w;
 }
 
-bool _valorEnFuente(double valor, String fuente) {
-  for (final m in RegExp(r'\d+(?:[.,]\d+)?').allMatches(fuente)) {
+String _canonico(String w) {
+  final s = _singular(w);
+  return _raicesControladas[s] ?? _raicesControladas[w] ?? s;
+}
+
+bool _tokenEnPalabras(String token, List<String> palabras) {
+  final objetivo = _canonico(token);
+  return palabras.any((w) => _canonico(w) == objetivo);
+}
+
+bool _tokensEnFrase(List<String> tokens, String frase) {
+  if (tokens.isEmpty) return false;
+  final palabras = normalizarTexto(frase).split(' ');
+  return tokens.every((t) => _tokenEnPalabras(t, palabras));
+}
+
+bool _valorEnLinea(double valor, String linea) {
+  for (final m in RegExp(r'\d+(?:[.,]\d+)?').allMatches(linea)) {
     final v = double.tryParse(m.group(0)!.replaceAll(',', '.'));
     if (v == null) continue;
     final tol = valor.abs() * 0.001 + 0.001;
@@ -241,29 +354,58 @@ bool _valorEnFuente(double valor, String fuente) {
   return false;
 }
 
-List<String> _frases(String fuente) => [
+/// Unidad presente en la línea (normalizada: «mg/dL» ≡ «mg/dl»).
+/// Sin unidad declarada en el hallazgo no se exige nada; con unidad,
+/// debe aparecer en la misma fila (RA-05): un valor con otra unidad
+/// en la fila no fundamenta este emparejamiento.
+bool _unidadEnLinea(String? unidad, String linea) {
+  if (unidad == null || unidad.trim().isEmpty) return true;
+  final u = normalizarUnidad(unidad);
+  final n = normalizarUnidad(linea.replaceAll(' ', ''));
+  // La línea normalizada como unidad pierde los separadores: se
+  // busca la unidad pegada («112mg/dl») o suelta («112 mg/dl»).
+  if (n.contains(u)) return true;
+  // Equivalencias exactas de escritura (mismo valor numérico).
+  const equivalencias = <String, List<String>>{
+    'µui/ml': ['mui/l'],
+    'mui/l': ['µui/ml'],
+    'mmol/l': ['meq/l'],
+    'meq/l': ['mmol/l'],
+    'ng/ml': ['µg/l'],
+    'µg/l': ['ng/ml'],
+    'pg/ml': ['ng/l'],
+    'ng/l': ['pg/ml'],
+  };
+  return (equivalencias[u] ?? const []).any(n.contains);
+}
+
+/// Líneas/filas de la fuente: cada línea y, dentro de ella, cada
+/// frase separada por «.» o «;» es una unidad de fundamentación.
+List<String> _filas(String fuente) => [
       for (final linea in fuente.split('\n'))
         for (final frase in linea.split(RegExp(r'(?<=[.;])\s+')))
           if (frase.trim().isNotEmpty) frase.trim(),
     ];
 
-String? _citaEn(String fuente, List<String> tokens) {
-  String? mejor;
-  var mejorPuntos = 0;
-  for (final frase in _frases(fuente)) {
-    final palabras = normalizarTexto(frase).split(' ');
-    final puntos = tokens.where((t) => _tokenEnFuente(t, palabras)).length;
-    if (puntos > mejorPuntos) {
-      mejorPuntos = puntos;
-      mejor = frase;
-    }
+/// RA-05: fila de la fuente que fundamenta el hallazgo, o null.
+///
+/// Antes el grounding era por página: el nombre en cualquier parte
+/// del folio y el valor en cualquier otra (de otro analito, de un
+/// rango, de una fecha o de una dosis) daban el hallazgo por literal
+/// sin revisión. Ahora nombre + valor + unidad deben convivir en la
+/// misma línea/fila, y en diagnósticos/medicación/alergias todos los
+/// tokens de contenido deben estar en la misma fila, con tokens
+/// exactos o raíces controladas. Lo que no fundamenta así queda
+/// pendiente de confirmación: nunca entra en silencio.
+String? _filaFundamento(Hallazgo h, String fuente) {
+  for (final fila in _filas(fuente)) {
+    if (_fundamentadoEnFila(h, fila)) return fila;
   }
-  if (mejor == null || mejorPuntos == 0) return null;
-  return mejor.length <= 280 ? mejor : '${recortarSinRomper(mejor, 277)}…';
+  return null;
 }
 
-bool _fundamentadoEn(Hallazgo h, String fuente) {
-  final palabras = normalizarTexto(fuente).split(' ');
+bool _fundamentadoEnFila(Hallazgo h, String fila) {
+  final palabras = normalizarTexto(fila).split(' ');
   if (h.tipo == TipoHallazgo.resultado) {
     final a = identificarAnalito(h.analito ?? h.texto);
     final nombres = <String>[
@@ -273,16 +415,27 @@ bool _fundamentadoEn(Hallazgo h, String fuente) {
     ];
     final nombreOk = nombres.any((n) {
       final tokens = _tokensContenido(n);
-      return tokens.isNotEmpty &&
-          tokens.every((t) => _tokenEnFuente(t, palabras));
+      // Sinónimo de una sola palabra corta («hb», «tg», «k»): el
+      // token exacto en la fila también fundamenta el nombre.
+      if (tokens.isEmpty) {
+        final crudo = normalizarTexto(n);
+        return crudo.isNotEmpty &&
+            !crudo.contains(' ') &&
+            palabras.contains(crudo);
+      }
+      return tokens.every((t) => _tokenEnPalabras(t, palabras));
     });
     if (!nombreOk) return false;
-    if (h.valor != null && !_valorEnFuente(h.valor!, fuente)) return false;
+    if (h.valor != null && !_valorEnLinea(h.valor!, fila)) return false;
+    if (!_unidadEnLinea(h.unidad, fila)) return false;
     return true;
   }
   final tokens = _tokensContenido(h.texto);
-  if (tokens.isEmpty) return false;
-  return tokens.every((t) => _tokenEnFuente(t, palabras));
+  if (tokens.isEmpty) {
+    final crudo = normalizarTexto(h.texto);
+    return crudo.isNotEmpty && palabras.contains(crudo);
+  }
+  return tokens.every((t) => _tokenEnPalabras(t, palabras));
 }
 
 Hallazgo _fundamentarUno(Hallazgo h, Map<int, String> fuentes) {
@@ -298,21 +451,29 @@ Hallazgo _fundamentarUno(Hallazgo h, Map<int, String> fuentes) {
   ];
   for (final pagina in orden) {
     final fuente = fuentes[pagina]!;
-    if (!_fundamentadoEn(h, fuente)) continue;
-    final cita = _citaEn(fuente, _tokensContenido(h.texto)) ??
-        _citaEn(fuente, [normalizarTexto(h.texto).split(' ').first]);
-    final negado = h.negado ||
-        (cita != null && hallazgoNegado(cita)) ||
-        _negacionEnFuente(h, fuente);
+    final fila = _filaFundamento(h, fuente);
+    if (fila == null) continue;
+    final cita = fila.length <= 280 ? fila : '${recortarSinRomper(fila, 277)}…';
+    // RA-06: negación solo con ámbito local sobre la fila que
+    // fundamenta; «no se descarta…» deja el hallazgo pendiente.
+    final tokens = _tokensContenido(h.texto);
+    final negado = h.negado || hallazgoNegadoEnContexto(fila, tokens);
+    final ambigua = !negado && negacionAmbigua(fila);
     return h.copiar(
       pagina: pagina,
       cita: cita,
       negado: negado,
-      certeza: CertezaHallazgo.literal,
-      pendienteRevision: negado ? false : h.pendienteRevision,
+      certeza:
+          ambigua ? CertezaHallazgo.incertidumbre : CertezaHallazgo.literal,
+      pendienteRevision:
+          negado ? false : (ambigua ? true : h.pendienteRevision),
       motivoRevision: negado
           ? 'La fuente lo niega (IA-30): no se aplica a la dieta.'
-          : h.motivoRevision,
+          : ambigua
+              ? 'La fuente no lo descarta ni lo confirma («no se '
+                  'descarta…», RA-06): confírmalo o descártalo antes '
+                  'de usarlo en la dieta.'
+              : h.motivoRevision,
     );
   }
   return h.copiar(
@@ -322,16 +483,4 @@ Hallazgo _fundamentarUno(Hallazgo h, Map<int, String> fuentes) {
         'No se encontró en el texto del documento (IA-29): puede ser un '
         'error de lectura. Confírmalo antes de usarlo en la dieta.',
   );
-}
-
-/// Negación en la misma línea de la fuente que menciona el hallazgo.
-bool _negacionEnFuente(Hallazgo h, String fuente) {
-  final tokens = _tokensContenido(h.texto);
-  if (tokens.isEmpty) return false;
-  for (final frase in _frases(fuente)) {
-    final palabras = normalizarTexto(frase).split(' ');
-    final menciona = tokens.any((t) => _tokenEnFuente(t, palabras));
-    if (menciona && hallazgoNegado(frase)) return true;
-  }
-  return false;
 }

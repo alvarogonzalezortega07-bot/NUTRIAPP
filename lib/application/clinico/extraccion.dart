@@ -4,10 +4,12 @@ library;
 
 import 'dart:convert';
 
-import '../../domain/alimentos/alimento.dart';
+import '../../domain/clinico/alergenos_texto.dart';
 import '../../domain/clinico/analitos.dart';
 import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/clinico/pipeline_documental.dart';
+
+export '../../domain/clinico/alergenos_texto.dart' show alergenosEnTexto;
 
 // Prompt compacto a propósito: cada carácter de instrucción resta ventana
 // al folio y, si Gemma desborda, la recuperación parte el fragmento; con un
@@ -168,47 +170,6 @@ List<EntradaClinica> _entradas(Object? o) => [
             ),
     ];
 
-/// Alérgenos del Reglamento (UE) 1169/2011 reconocidos en un texto.
-const _palabrasAlergeno = <String, Alergeno>{
-  'gluten': Alergeno.gluten,
-  'trigo': Alergeno.gluten,
-  'celiac': Alergeno.gluten,
-  'crustace': Alergeno.crustaceos,
-  'marisco': Alergeno.crustaceos,
-  'gamba': Alergeno.crustaceos,
-  'huevo': Alergeno.huevo,
-  'pescado': Alergeno.pescado,
-  'anisakis': Alergeno.pescado,
-  'cacahuete': Alergeno.cacahuete,
-  'mani ': Alergeno.cacahuete,
-  'soja': Alergeno.soja,
-  'lactosa': Alergeno.leche,
-  'leche': Alergeno.leche,
-  'proteina de vaca': Alergeno.leche,
-  'frutos secos': Alergeno.frutosDeCascara,
-  'frutos de cascara': Alergeno.frutosDeCascara,
-  'nuez': Alergeno.frutosDeCascara,
-  'almendra': Alergeno.frutosDeCascara,
-  'avellana': Alergeno.frutosDeCascara,
-  'apio': Alergeno.apio,
-  'mostaza': Alergeno.mostaza,
-  'sesamo': Alergeno.sesamo,
-  'sulfito': Alergeno.sulfitos,
-  'altramuz': Alergeno.altramuces,
-  'altramuces': Alergeno.altramuces,
-  'molusco': Alergeno.moluscos,
-};
-
-Set<Alergeno> alergenosEnTexto(String texto) {
-  // Coincidencia al inicio de palabra («sulfito» → «sulfitos»), nunca en
-  // mitad de otra palabra.
-  final n = ' ${normalizarTexto(texto)} ';
-  return {
-    for (final e in _palabrasAlergeno.entries)
-      if (n.contains(' ${e.key}')) e.value,
-  };
-}
-
 /// Interpreta la respuesta de la IA para una página. null si no es JSON.
 /// Nunca lanza: una respuesta vacía, basura o UTF-8 raro se descarta.
 AnalisisPagina? interpretarPagina(
@@ -344,15 +305,26 @@ AnalisisPagina? _interpretarPagina(
       final (folio, dudoso, motivo) = folioDe(a.pagina);
       final al = alergenosEnTexto(a.texto);
       if (al.isEmpty) {
+        // RA-01: alergia/intolerancia que el catálogo no resuelve a
+        // un alérgeno UE queda pendiente y bloquea la generación
+        // (salvo que el propio texto la niegue: «sin alergias»).
+        final negada = hallazgoNegado(a.texto) ||
+            (a.cita != null && hallazgoNegado(a.cita!));
         hallazgos.add(
           Hallazgo(
             tipo: tipo,
             texto: a.texto,
             pagina: folio,
             certeza: CertezaHallazgo.inferencia,
-            pendienteRevision: dudoso,
-            motivoRevision: motivo,
+            pendienteRevision: dudoso || !negada,
+            motivoRevision: negada
+                ? motivo
+                : 'Alergia/intolerancia no resuelta a un alérgeno '
+                    'conocido (RA-01): no se puede garantizar su '
+                    'exclusión. Marca el alérgeno en PERFIL y descarta '
+                    'este dato, o descártalo si es un error de lectura.',
             cita: a.cita,
+            negado: negada,
           ),
         );
       }

@@ -457,7 +457,10 @@ void main() {
   testWidgets('SUSTITUCIÓN: elige una equivalencia y archiva la versión 2', (
     tester,
   ) async {
-    await _tamano(tester, const Size(1194, 3000));
+    // RA-09: los avisos de validación ahora se guardan y se muestran
+    // en el plan; la vista es más alta y el panel de micronutrientes
+    // queda más abajo.
+    await _tamano(tester, const Size(1194, 4200));
     final perfiles = RepositorioPerfilMemoria(_perfilCompleto);
     final planes = RepositorioPlanesMemoria();
     await _servicioDietas(perfiles, planes).generar(_noviembre2026());

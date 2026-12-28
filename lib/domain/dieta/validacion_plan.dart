@@ -326,5 +326,13 @@ Resultado<PlanMensual> aceptarPlanSiValido(
       for (final e in v.errores) ErrorValidacion('validacion', e),
     ]);
   }
-  return generado;
+  // RA-09: los avisos de la validación independiente (sodio,
+  // proteína, macros fuera de rango) se guardan en el plan; antes
+  // se descartaban si el plan era válido y la sustitución podía
+  // superar un límite sin dejar aviso nuevo.
+  final nuevos = v.avisos.where((a) => !plan.avisos.contains(a)).toList();
+  if (nuevos.isEmpty) return generado;
+  return Resultado.ok(
+    plan.conMetadatos(avisos: [...plan.avisos, ...nuevos]),
+  );
 }

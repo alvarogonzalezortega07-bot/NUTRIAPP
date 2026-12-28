@@ -244,6 +244,18 @@ ContextoDieta construirContextoDieta({
         valor: '${perfil.alturaCm} cm',
         origen: 'perfil',
       ),
+    if (perfil.embarazo)
+      const DatoConProcedencia(
+        clave: 'embarazo',
+        valor: 'sí (sin déficit ni ayuno, RA-10)',
+        origen: 'perfil',
+      ),
+    if (perfil.lactancia)
+      const DatoConProcedencia(
+        clave: 'lactancia',
+        valor: 'sí (sin déficit ni ayuno, RA-10)',
+        origen: 'perfil',
+      ),
     for (final a in perfil.alergias)
       DatoConProcedencia(clave: 'alergia', valor: a.etiqueta, origen: 'perfil'),
     for (final a in perfil.intolerancias)

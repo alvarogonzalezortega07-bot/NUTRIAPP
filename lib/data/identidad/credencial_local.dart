@@ -25,6 +25,31 @@ class CredencialLocal {
   static const paralelismo = 1;
   static const longitud = 32;
 
+  /// RA-13: mismos topes que la copia manual y el sobre Drive. Un
+  /// registro corrupto/manipulado con memoria o pasadas enormes no
+  /// debe causar OOM ni cuelgue al entrar: se rechaza sin derivar.
+  static const memoriaMinKiB = 19456;
+  static const memoriaMaxKiB = 262144;
+  static const pasadasMin = 1;
+  static const pasadasMax = 10;
+
+  static bool parametrosValidos(int memoriaKiB, int pasadas, int salBytes) =>
+      memoriaKiB >= memoriaMinKiB &&
+      memoriaKiB <= memoriaMaxKiB &&
+      pasadas >= pasadasMin &&
+      pasadas <= pasadasMax &&
+      salBytes >= 8 &&
+      salBytes <= 64;
+
+  /// Como en CifradorCopias: los parámetros propios de la instancia
+  /// (reducidos solo en pruebas) también valen; en producción son los
+  /// de OWASP, dentro de los topes.
+  bool _aceptables(int memoria, int pasadas, int salBytes) =>
+      salBytes >= 8 &&
+      salBytes <= 64 &&
+      (parametrosValidos(memoria, pasadas, salBytes) ||
+          (memoria == memoriaKiB && pasadas == this.pasadas));
+
   Future<RegistroCredencialLocal> crear(
     String usuario,
     String contrasena,
@@ -47,6 +72,15 @@ class CredencialLocal {
     String contrasena,
   ) async {
     if (registro.kdf != algoritmo) return false;
+    // RA-13: topes antes de derivar; registro fuera de rango = no válido.
+    if (!_aceptables(
+          registro.memoriaKiB,
+          registro.pasadas,
+          registro.sal.length,
+        ) ||
+        registro.derivado.length != longitud) {
+      return false;
+    }
     final derivado = await _derivar(
       contrasena,
       registro.sal,
@@ -102,18 +136,27 @@ class CredencialLocal {
     final e = registro.claveEnvuelta;
     if (e == null) return null;
     try {
+      final sal = base64Decode(e['sal']! as String);
+      final memoria = (e['memoria_kib'] as num?)?.toInt() ?? memoriaKiB;
+      final iteraciones = (e['pasadas'] as num?)?.toInt() ?? pasadas;
+      final datos = base64Decode(e['datos']! as String);
+      final nonce = base64Decode(e['nonce']! as String);
+      final mac = base64Decode(e['mac']! as String);
+      // RA-13: topes y longitudes antes de derivar.
+      if (!_aceptables(memoria, iteraciones, sal.length) ||
+          datos.length != 32 ||
+          nonce.length != 12 ||
+          mac.length != 16) {
+        return null;
+      }
       final kek = await _derivar(
         contrasena,
-        base64Decode(e['sal']! as String),
-        memoria: (e['memoria_kib'] as num?)?.toInt() ?? memoriaKiB,
-        iteraciones: (e['pasadas'] as num?)?.toInt() ?? pasadas,
+        sal,
+        memoria: memoria,
+        iteraciones: iteraciones,
       );
       final claro = await AesGcm.with256bits().decrypt(
-        SecretBox(
-          base64Decode(e['datos']! as String),
-          nonce: base64Decode(e['nonce']! as String),
-          mac: Mac(base64Decode(e['mac']! as String)),
-        ),
+        SecretBox(datos, nonce: nonce, mac: Mac(mac)),
         secretKey: SecretKeyData(kek),
         aad: utf8.encode('NUTRIAPP-CLAVE-LOCAL-v2:${registro.usuario}'),
       );
@@ -131,6 +174,9 @@ class CredencialLocal {
   }) {
     final m = memoria ?? memoriaKiB;
     final t = iteraciones ?? pasadas;
+    if (!_aceptables(m, t, sal.length)) {
+      throw ArgumentError('Parámetros Argon2id fuera de los topes (RA-13).');
+    }
     final args = (contrasena, sal, m, t);
     return enAislado ? compute(_derivarAislado, args) : _derivarAislado(args);
   }

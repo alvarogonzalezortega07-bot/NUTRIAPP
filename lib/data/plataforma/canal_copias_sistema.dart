@@ -27,6 +27,25 @@ class CanalCopiasSistema implements CanalCopias {
   Future<Uint8List?> importar() async {
     // Sin filtro de tipo: Android no conoce la extensión .nutriapp.
     final f = await openFile();
-    return f == null ? null : await f.readAsBytes();
+    if (f == null) return null;
+    // RA-14: cota antes de cargar en memoria; lectura en streaming
+    // con contador por si el tamaño declarado miente.
+    if (await f.length() > ServicioCopias.maxBytesArchivoCopia) {
+      throw const CopiaNoValida(
+        'El archivo de copia es demasiado grande y no se abrirá.',
+      );
+    }
+    final builder = BytesBuilder(copy: false);
+    var total = 0;
+    await for (final trozo in f.openRead()) {
+      total += trozo.length;
+      if (total > ServicioCopias.maxBytesArchivoCopia) {
+        throw const CopiaNoValida(
+          'El archivo de copia es demasiado grande y no se abrirá.',
+        );
+      }
+      builder.add(trozo);
+    }
+    return builder.takeBytes();
   }
 }

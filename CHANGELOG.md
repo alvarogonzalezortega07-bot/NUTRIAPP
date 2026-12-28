@@ -3,6 +3,38 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Rendimiento y re-auditoría — 27 de diciembre de 2026
+
+Corrección de calentamiento y lentitud tras un rato abierta: migración
+de almacén una sola vez, guardados idénticos sin reescritura, registro
+sin bloquear, presupuesto de sesión de análisis con enfriamiento,
+precarga de Gemma solo con trabajo procesable, single-flight global
+sin re-hash paralelo del modelo, refrescos clínicos coalescidos,
+paneles ocultos sin tickers ni recargas, imágenes a tamaño de
+pantalla con caché de 64 MB y actualizador sin re-hash de APK
+innecesario. Incluye las correcciones RA/UX2 de la re-auditoría.
+Corrección CI del PR #70: deadlock del single-flight de `listo()`
+(el `whenComplete` devolvía el propio Future y el sondeo colgaba),
+guarda UX-20 actualizada a la caché de 64 MB, ratchets QA-15/QA-22
+respetados sin subir techos (lecturas de fuente vía helper compartido
+y `AvatarCuenta` extraído de ajustes.dart). Segunda corrección CI:
+el registro asíncrono (PERF-ARQ-02) competía con el borrado del
+directorio (ARQ-28); `esperarRegistroPendiente()` y espera previa al
+borrado definitivo para que ninguna anotación tardía recree
+`registro/` (SEG-08), con guarda de regresión.
+
+## [Sin publicar] — Re-auditoría crítica — 27 de diciembre de 2026
+
+Producción vigente: **0.1.363**. No publica APK. Re-auditoría completa sobre
+la cabeza del PR #66: 131/146 con guarda localizada por ID, 6 sin ID en el
+nombre, 6 insuficientes (ARQ-32, IA-44, UX-10, UX-11, QA-08, QA-11) y 3
+físicos (IA-36, IA-39, bloque IA-52/QA-18/UX-22). Hallazgos nuevos: 52 RA +
+31 UX2/QA2/CI2. Corregidos en esta rama los altos/media-altos sin
+dispositivo: RA-01/02/03/04/05/06/07/08/09/10/13/14/16/17/20/21/22/24 y
+UX2-01/02/03, con 46 tests de regresión nuevos. Pendientes exactos en el
+informe de re-auditoría: resto RA/UX2/QA2/CI2, ruleset en Settings,
+validación física y respaldo final tras fusionar.
+
 ## [Sin publicar] — Workflows QA — 27 de diciembre de 2026
 
 Producción vigente: **0.1.363**. No publica APK. Subidos por web a la rama

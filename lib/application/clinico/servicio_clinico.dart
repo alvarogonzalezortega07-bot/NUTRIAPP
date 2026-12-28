@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:cryptography/dart.dart';
+
 import 'dart:typed_data';
 
 import '../../ai/cancelacion_ia.dart';
@@ -89,6 +90,11 @@ abstract interface class LectorTexto {
 /// OCR que además informa confianza (IA-38).
 abstract interface class LectorTextoConConfianza implements LectorTexto {
   Future<ResultadoOcr> leerConConfianza(Uint8List imagen);
+}
+
+/// PERF-IA-02: OCR con recursos nativos liberables (ML Kit).
+abstract interface class LectorTextoCerrable implements LectorTexto {
+  Future<void> cerrar();
 }
 
 /// Archivo elegido por el usuario.
@@ -203,6 +209,11 @@ class ServicioClinico {
   /// se congela el pipeline ni se hashea un archivo enorme en la UI.
   static const maxBytesAdjunto = 80 * 1024 * 1024;
 
+  /// PERF-IA-01: presupuesto de sesión de análisis continuo. Pasado
+  /// este tiempo se pausa para enfriar y el agente reprograma con
+  /// backoff; antes la cola podía inferir durante horas seguidas.
+  static const presupuestoSesionAnalisis = Duration(minutes: 10);
+
   static List<String> _fragmentosTexto(String texto) =>
       fragmentarSinTruncar(texto, maximo: maxCaracteresBloque);
 
@@ -254,6 +265,7 @@ class ServicioClinico {
   int? _preparacionIa;
   bool _procesando = false;
   bool _iniciado = false;
+  Completer<void>? _finProcesado;
 
   /// IA-21: token del análisis en curso; cancelar lo invalida y ningún
   /// reintento o fragmento posterior del mismo bloque se ejecuta.
@@ -269,6 +281,17 @@ class ServicioClinico {
   /// con los checkpoints y sus marcas se fusionan al guardar.
   final Map<String, int> _generaciones = {};
   final Map<String, Future<void>> _bloqueos = {};
+
+  /// IA-44/SEG-07: época de cuenta. Al cambiar de cuenta se incrementa
+  /// y se cancela el análisis: ningún checkpoint del análisis en curso
+  /// puede guardarse en el espacio de la cuenta nueva.
+  int _epocaCuenta = 0;
+
+  void invalidarPorCambioCuenta() {
+    _epocaCuenta++;
+    _tokenAnalisis.cancelar();
+    unawaited(ia.cancelarFondo());
+  }
 
   int _generacion(String id) => _generaciones[id] ?? 0;
 
@@ -294,8 +317,20 @@ class ServicioClinico {
   bool get procesando => _procesando;
 
   void _avisar() {
+    // PERF-ARQ-05: cualquier cambio invalida la caché de lectura.
+    _cacheDocumentos = null;
+    _cachePerfil = null;
     if (!_cambios.isClosed) _cambios.add(null);
   }
+
+  List<DocumentoClinico>? _cacheDocumentos;
+  PerfilClinico? _cachePerfil;
+  Future<List<DocumentoClinico>>? _documentosEnCurso;
+  DateTime? _cacheEn;
+
+  bool get _cacheVigente =>
+      _cacheEn != null &&
+      DateTime.now().difference(_cacheEn!) < const Duration(seconds: 5);
 
   void _avisarActividad() {
     if (_actividad.isClosed) return;
@@ -315,12 +350,35 @@ class ServicioClinico {
     });
   }
 
-  Future<List<DocumentoClinico>> documentos() => repositorio.listar();
+  /// PERF-ARQ-05: una sola lectura compartida (single-flight + caché
+  /// corta invalidada al avisar); antes cada refresco relistaba y
+  /// descifraba todos los documentos.
+  Future<List<DocumentoClinico>> documentos() {
+    final cache = _cacheDocumentos;
+    if (cache != null && _cacheVigente) return Future.value(cache);
+    return _documentosEnCurso ??= repositorio.listar().then((docs) {
+      _cacheDocumentos = docs;
+      _cacheEn = DateTime.now();
+      return docs;
+    }).whenComplete(() => _documentosEnCurso = null);
+  }
 
-  Future<PerfilClinico> perfil() async =>
-      evaluarClinica(await repositorio.listar());
+  Future<PerfilClinico> perfil() async {
+    final cache = _cachePerfil;
+    if (cache != null && _cacheVigente) return cache;
+    final perfil = evaluarClinica(await documentos());
+    _cachePerfil = perfil;
+    return perfil;
+  }
 
   Future<InfoIa> infoIa() => ia.info();
+
+  /// PERF-IA-02: libera modelo y reconocedor OCR (segundo plano/presión).
+  Future<void> liberarRecursos() async {
+    await ia.liberarMemoria();
+    final o = ocr;
+    if (o is LectorTextoCerrable) await o.cerrar();
+  }
 
   /// Recuperación ligera de registros incompletos. El agente de IA inicia la
   /// descarga al entrar en la app; aquí no se infiere al abrir un apartado.
@@ -333,13 +391,16 @@ class ServicioClinico {
     return Future<void>.value();
   }
 
-  /// IA-14: precarga solo si hay trabajo probable (pendientes/error);
-  /// entrar a mirar no carga el modelo. El motor además exige
-  /// térmica/batería/RAM adecuadas.
+  /// IA-14/PERF-IA-04: precarga solo si hay trabajo procesable; los
+  /// documentos en error no se reanudan solos, así que precargar por
+  /// ellos cargaba 3,66 GB sin inferir nunca.
   Future<void> precargarSinInferencia() async {
     final docs = await repositorio.listar();
     final hayTrabajo = docs.any(
-      (d) => d.estado != EstadoAnalisis.analizado && !d.excluidoPorUsuario,
+      (d) =>
+          d.estado != EstadoAnalisis.analizado &&
+          d.estado != EstadoAnalisis.error &&
+          !d.excluidoPorUsuario,
     );
     if (hayTrabajo) await ia.precargar();
   }
@@ -646,27 +707,33 @@ class ServicioClinico {
   Future<void> reanalizar(String id) async {
     // IA-43: el análisis en curso de este documento queda obsoleto.
     _invalidar(id);
-    final d = (await repositorio.listar()).where((x) => x.id == id).firstOrNull;
-    if (d == null) return;
-    await _conBloqueoDoc(
-        id,
-        () => repositorio.guardar(
-              DocumentoClinico(
-                id: d.id,
-                nombre: d.nombre,
-                subido: d.subido,
-                paginas: d.paginas,
-                estado: EstadoAnalisis.pendiente,
-                huellaArchivo: d.huellaArchivo,
-                versionPipeline: versionPipelineDocumental,
-                inventario: d.huellaArchivo == null
-                    ? null
-                    : inventarioPendiente(
-                        huellaArchivo: d.huellaArchivo!,
-                        total: d.paginas,
-                      ),
-              ),
-            ));
+    var existe = false;
+    // RA-21: releer DENTRO del bloqueo; si se borró entre la lectura y
+    // el guardado, no resucita.
+    await _conBloqueoDoc(id, () async {
+      final d =
+          (await repositorio.listar()).where((x) => x.id == id).firstOrNull;
+      if (d == null) return;
+      existe = true;
+      await repositorio.guardar(
+        DocumentoClinico(
+          id: d.id,
+          nombre: d.nombre,
+          subido: d.subido,
+          paginas: d.paginas,
+          estado: EstadoAnalisis.pendiente,
+          huellaArchivo: d.huellaArchivo,
+          versionPipeline: versionPipelineDocumental,
+          inventario: d.huellaArchivo == null
+              ? null
+              : inventarioPendiente(
+                  huellaArchivo: d.huellaArchivo!,
+                  total: d.paginas,
+                ),
+        ),
+      );
+    });
+    if (!existe) return;
     _avisar();
     await _prepararIa();
   }
@@ -674,17 +741,29 @@ class ServicioClinico {
   /// Reintenta desde el último checkpoint guardado, manteniendo resultados
   /// parciales y hallazgos ya confirmados. Solo reanalizar() reinicia desde 0.
   Future<void> reanudarError(String id) async {
-    final d = (await repositorio.listar()).where((x) => x.id == id).firstOrNull;
-    if (d == null || d.estado != EstadoAnalisis.error) return;
-    await repositorio.guardar(d.copiar(estado: EstadoAnalisis.pendiente));
+    var reanudado = false;
+    // RA-21: releer dentro del bloqueo, como reanalizar/borrar.
+    await _conBloqueoDoc(id, () async {
+      final d =
+          (await repositorio.listar()).where((x) => x.id == id).firstOrNull;
+      if (d == null || d.estado != EstadoAnalisis.error) return;
+      reanudado = true;
+      await repositorio.guardar(d.copiar(estado: EstadoAnalisis.pendiente));
+    });
+    if (!reanudado) return;
     _avisar();
     await _prepararIa();
   }
 
   /// Espera a que termine la cola (para pruebas y para el arranque).
   Future<void> esperar() async {
+    // PERF-IA-16: sin sondeo cada 20 ms durante análisis largos.
     while (_procesando || _preparacionEnCurso != null) {
-      await Future<void>.delayed(const Duration(milliseconds: 20));
+      final preparacion = _preparacionEnCurso;
+      if (preparacion != null) await preparacion;
+      if (_procesando) {
+        await (_finProcesado ??= Completer<void>()).future;
+      }
     }
   }
 
@@ -696,6 +775,7 @@ class ServicioClinico {
     _tokenAnalisis = TokenCancelacion();
     _avisos.clear();
     var hubo = false;
+    final inicioSesion = reloj();
     try {
       while (true) {
         final pendientes = (await repositorio.listar())
@@ -709,6 +789,14 @@ class ServicioClinico {
           ..sort((a, b) => a.subido.compareTo(b.subido));
         if (pendientes.isEmpty) break;
         if (_cancelado) break;
+        if (hubo &&
+            reloj().difference(inicioSesion) >= presupuestoSesionAnalisis) {
+          _avisos.add(
+            'Pausa por temperatura: el análisis continúa solo tras '
+            'enfriar el dispositivo, desde el último folio guardado.',
+          );
+          break;
+        }
         final info = await ia.info();
         if (!info.modeloEnDispositivo) {
           for (final d in pendientes) {
@@ -725,6 +813,8 @@ class ServicioClinico {
       }
     } finally {
       _procesando = false;
+      _finProcesado?.complete();
+      _finProcesado = null;
       _progreso = null;
       _avisarActividad();
       _avisar();
@@ -734,6 +824,9 @@ class ServicioClinico {
 
   Future<bool> _analizar(DocumentoClinico doc, String modelo) async {
     final generacion = _generacion(doc.id);
+    final epoca = _epocaCuenta;
+    bool obsoleto() =>
+        _generacion(doc.id) != generacion || _epocaCuenta != epoca;
     try {
       final bytes = await repositorio.original(doc.id);
       if (bytes == null) {
@@ -823,7 +916,7 @@ class ServicioClinico {
       );
 
       Future<void> registrar(AnalisisPagina r, int desde, int hasta) async {
-        if (_generacion(doc.id) != generacion) {
+        if (obsoleto()) {
           throw const _AnalisisObsoleto();
         }
         final etiqueta =
@@ -867,7 +960,7 @@ class ServicioClinico {
         // IA-43: serializado con confirmar/descartar/borrar; las marcas del
         // usuario se fusionan y un documento borrado no resucita.
         await _conBloqueoDoc(doc.id, () async {
-          if (_generacion(doc.id) != generacion) {
+          if (obsoleto()) {
             throw const _AnalisisObsoleto();
           }
           final actual = (await repositorio.listar())
@@ -1144,7 +1237,7 @@ class ServicioClinico {
         );
       }
       await _conBloqueoDoc(doc.id, () async {
-        if (_generacion(doc.id) != generacion) {
+        if (obsoleto()) {
           throw const _AnalisisObsoleto();
         }
         final actual = (await repositorio.listar())
@@ -1166,6 +1259,7 @@ class ServicioClinico {
       // dejar que la cola siga con el estado actual del repositorio.
       return true;
     } on InferenciaCancelada {
+      if (_epocaCuenta != epoca) return false; // IA-44: otra cuenta
       final actual =
           (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull;
       if (actual != null) {
@@ -1179,6 +1273,7 @@ class ServicioClinico {
       _avisar();
       return false;
     } on AnalisisPausadoPorTemperatura {
+      if (_epocaCuenta != epoca) return false; // IA-44: otra cuenta
       final actual =
           (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull;
       if (actual != null) {
@@ -1192,6 +1287,7 @@ class ServicioClinico {
       _avisar();
       return false;
     } on AnalisisPausadoPorRecursos catch (e) {
+      if (_epocaCuenta != epoca) return false; // IA-44: otra cuenta
       final actual =
           (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull;
       if (actual != null) {
@@ -1205,6 +1301,7 @@ class ServicioClinico {
       _avisar();
       return false;
     } on Object catch (e) {
+      if (_epocaCuenta != epoca) return false; // IA-44: otra cuenta
       final actual =
           (await repositorio.listar()).where((x) => x.id == doc.id).firstOrNull;
       if (actual != null) {
@@ -1214,7 +1311,10 @@ class ServicioClinico {
         '«${doc.nombre}»: el análisis se detuvo (${mensajeIaParaUsuario(e)}). Pulsa ANALIZAR DOCUMENTOS PENDIENTES para continuar desde el último folio guardado.',
       );
       _avisar();
-      return false;
+      // RA-20: error de ESTE documento no bloquea la cola; queda en
+      // estado error (excluido de pendientes) y se sigue con el resto.
+      // Solo pausa global (térmica/recursos/cancelación) detiene.
+      return true;
     }
   }
 
@@ -1304,10 +1404,8 @@ class ServicioClinico {
       final previo = intento == 0 ? '' : _soloJson;
       try {
         final respuesta = await ZonaInferencia.fondo(
-          () => ia.redactar(
-            previo + instruccion(),
-            casoUso: CasoUsoIa.documento,
-          ),
+          () =>
+              ia.redactar(previo + instruccion(), casoUso: CasoUsoIa.documento),
         );
         token.comprobar();
         final r = interpretarPagina(

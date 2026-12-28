@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -108,7 +109,23 @@ class CifradorDriveAesGcm {
   }
 
   Future<List<int>> _kekFrase(
-      String frase, List<int> sal, int memoria, int pasadasKdf) async {
+    String frase,
+    List<int> sal,
+    int memoria,
+    int pasadasKdf,
+  ) async {
+    // PERF-IA-15: Argon2id fuera del hilo principal, como en copias.
+    return Isolate.run(
+      () => _kekFraseEnIsolate(frase, sal, memoria, pasadasKdf),
+    );
+  }
+
+  static Future<List<int>> _kekFraseEnIsolate(
+    String frase,
+    List<int> sal,
+    int memoria,
+    int pasadasKdf,
+  ) async {
     final kdf = Argon2id(
       parallelism: 1,
       memory: memoria,
@@ -130,7 +147,10 @@ class CifradorDriveAesGcm {
   }) async {
     if (dek.length != 32) {
       throw ArgumentError.value(
-          dek.length, 'dek', 'La DEK debe tener 32 bytes.');
+        dek.length,
+        'dek',
+        'La DEK debe tener 32 bytes.',
+      );
     }
     if (frase.length < 12) {
       throw ArgumentError.value(
@@ -193,7 +213,8 @@ class CifradorDriveAesGcm {
       if (v == versionLegada) {
         if (j['kdf'] != 'HKDF-SHA256' || j['info'] != infoKek) {
           throw const CopiaDriveAlterada(
-              'El sobre de Drive no es de NUTRIAPP.');
+            'El sobre de Drive no es de NUTRIAPP.',
+          );
         }
         claro = await _aes.decrypt(
           SecretBox(
@@ -209,7 +230,8 @@ class CifradorDriveAesGcm {
         }
         if (j['kdf'] != 'Argon2id') {
           throw const CopiaDriveAlterada(
-              'El sobre de Drive no es de NUTRIAPP.');
+            'El sobre de Drive no es de NUTRIAPP.',
+          );
         }
         final memoria = (j['memoria_kib'] as num?)?.toInt() ?? memoriaKib;
         final pasadasSobre = (j['pasadas'] as num?)?.toInt() ?? pasadas;

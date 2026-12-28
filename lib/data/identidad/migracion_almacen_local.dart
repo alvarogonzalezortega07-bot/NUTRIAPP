@@ -24,7 +24,28 @@ abstract final class MigracionAlmacenLocal {
     '.restauracion_nutriapp',
   ];
 
-  static Future<void> aplicar(Directory raiz) async {
+  /// PERF-ARQ-01: una sola pasada por raíz y proceso. Antes cada acceso
+  /// al almacén repetía listado + escritura con flush de la marca.
+  static final _enCurso = <String, Future<void>>{};
+  static final _hechas = <String>{};
+
+  static Future<void> aplicar(Directory raiz) {
+    final clave = raiz.absolute.path;
+    if (_hechas.contains(clave)) return Future<void>.value();
+    return _enCurso.putIfAbsent(
+      clave,
+      () => _aplicarUnaVez(raiz).whenComplete(() {
+        _enCurso.remove(clave);
+        _hechas.add(clave);
+      }),
+    );
+  }
+
+  static Future<void> _aplicarUnaVez(Directory raiz) async {
+    // Marca presente: la migración ya se hizo en una instalación anterior;
+    // no listar ni reescribir nada en cada arranque/acceso.
+    final marcaPrevia = File('${raiz.path}${Platform.pathSeparator}$marca');
+    if (await marcaPrevia.exists()) return;
     if (!await raiz.exists()) {
       await raiz.create(recursive: true);
     }

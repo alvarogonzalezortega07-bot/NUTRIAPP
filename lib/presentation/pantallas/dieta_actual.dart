@@ -178,7 +178,7 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
       showDragHandle: true,
       builder: (ctx) => _HojaSustitucion(
         original: original,
-        propuestas: widget.servicio.sustitutos(plan, c, a, r),
+        cargarPropuestas: () => widget.servicio.sustitutos(plan, c, a, r),
       ),
     );
     if (elegida == null || !mounted) return;
@@ -357,7 +357,13 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
                 plan), // UX-20: futuro memorizado por plan (CacheFuturo)
             builder: (context, s) => s.hasData
                 ? PanelMicronutrientes(coberturas: s.data!)
-                : const SizedBox.shrink(),
+                : s.hasError
+                    // UX2-03: error visible, no panel invisible.
+                    ? const Text(
+                        'No se pudo calcular la cobertura de micronutrientes.',
+                        key: Key('error_micronutrientes'),
+                      )
+                    : const Text('Calculando micronutrientes…'),
           ),
           const SizedBox(height: 14),
           OutlinedButton.icon(
@@ -611,16 +617,28 @@ class _BotonGenerar extends StatelessWidget {
   }
 }
 
-class _HojaSustitucion extends StatelessWidget {
-  const _HojaSustitucion({required this.original, required this.propuestas});
+class _HojaSustitucion extends StatefulWidget {
+  const _HojaSustitucion(
+      {required this.original, required this.cargarPropuestas});
 
   final Racion original;
-  final Future<List<PropuestaSustitucion>> propuestas;
+
+  /// UX2-02: fábrica para poder reintentar tras un error.
+  final Future<List<PropuestaSustitucion>> Function() cargarPropuestas;
+
+  @override
+  State<_HojaSustitucion> createState() => _HojaSustitucionState();
+}
+
+class _HojaSustitucionState extends State<_HojaSustitucion> {
+  late Future<List<PropuestaSustitucion>> _propuestas =
+      widget.cargarPropuestas();
 
   static String _g(double v) => v.toStringAsFixed(0);
 
   @override
   Widget build(BuildContext context) {
+    final original = widget.original;
     final o = original.nutrientes;
     return SafeArea(
       child: ConstrainedBox(
@@ -628,7 +646,7 @@ class _HojaSustitucion extends StatelessWidget {
           maxHeight: MediaQuery.sizeOf(context).height * 0.8,
         ),
         child: FutureBuilder<List<PropuestaSustitucion>>(
-          future: propuestas,
+          future: _propuestas,
           builder: (context, snap) {
             final lista = snap.data;
             return ListView(
@@ -661,19 +679,58 @@ class _HojaSustitucion extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 10),
-                if (lista == null)
+                if (snap.hasError)
+                  // UX2-02: error visible con salida, no spinner infinito.
+                  Column(
+                    key: const Key('error_sustitucion'),
+                    children: [
+                      const Text(
+                        'No se pudieron calcular las equivalencias. '
+                        'Vuelve a intentarlo.',
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          FilledButton(
+                            key: const Key('reintentar_sustitucion'),
+                            onPressed: () {
+                              setState(() {
+                                _propuestas = widget.cargarPropuestas();
+                              });
+                            },
+                            child: const Text('Reintentar'),
+                          ),
+                          TextButton(
+                            key: const Key('cerrar_sustitucion'),
+                            onPressed: () => Navigator.pop(context),
+                            child: const Text('Cerrar'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                else if (lista == null)
                   const Center(
                     child: Padding(
                       padding: EdgeInsets.all(24),
                       child: CircularProgressIndicator(),
                     ),
                   )
-                else if (lista.isEmpty)
+                else if (lista.isEmpty) ...[
                   const Text(
                     'No hay equivalencias compatibles.',
                     key: Key('sin_sustitutos'),
-                  )
-                else
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      key: const Key('cerrar_sustitucion'),
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Cerrar'),
+                    ),
+                  ),
+                ] else
                   for (var i = 0; i < lista.length; i++)
                     Card(
                       margin: const EdgeInsets.only(bottom: 8),

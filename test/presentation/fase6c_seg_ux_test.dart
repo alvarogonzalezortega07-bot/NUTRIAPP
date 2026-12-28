@@ -388,7 +388,7 @@ void main() {
           contains('onChangeEnd'));
       expect(leer('lib/presentation/pantallas/ajustes_extra.dart'),
           contains('_programarSondeo'));
-      expect(leer('lib/main.dart'), contains('128 << 20'));
+      expect(leer('lib/main.dart'), contains('64 << 20'));
       expect(leer('lib/presentation/pantallas/avisos.dart'),
           contains('late final Future<InfoIa> _infoIa'));
     });

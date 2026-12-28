@@ -28,11 +28,12 @@ Future<void> main() async {
     });
     return;
   }
-  // UX-20: caché de imágenes acotada (128 MB): suficiente para la
-  // portada sin retener 320 MB en dispositivos de 8 GB.
+  // UX-20/PERF-UI-04: caché de imágenes acotada a 64 MB; con la
+  // decodificación a tamaño de pantalla no hace falta retener más
+  // memoria junto al modelo Gemma.
   PaintingBinding.instance.imageCache
-    ..maximumSizeBytes = 128 << 20
-    ..maximumSize = 200;
+    ..maximumSizeBytes = 64 << 20
+    ..maximumSize = 120;
   final dependencias = crearDependencias();
   runApp(NutriApp(dependencias: dependencias));
 }

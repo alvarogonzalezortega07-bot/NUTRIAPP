@@ -101,6 +101,8 @@ class PerfilNutricional {
     this.tipoEntrenamiento,
     this.turnosRotatorios = false,
     this.interesAyuno = false,
+    this.embarazo = false,
+    this.lactancia = false,
     this.instrucciones = const [],
     this.alergias = const {},
     this.intolerancias = const {},
@@ -132,6 +134,14 @@ class PerfilNutricional {
   final TipoEntrenamiento? tipoEntrenamiento;
   final bool turnosRotatorios;
   final bool interesAyuno;
+
+  /// RA-10: cribado de embarazo/lactancia. Campos opcionales
+  /// añadidos al esquema 3 (solo se emiten si son true): un perfil
+  /// antiguo se lee con false y uno nuevo lo lee una versión
+  /// anterior ignorando las claves, sin romper compatibilidad.
+  /// Con alguno activo no se aplica déficit calórico ni ayuno.
+  final bool embarazo;
+  final bool lactancia;
   final List<InstruccionPersonal> instrucciones;
 
   /// Alergias confirmadas: restricción estricta, nunca se ignoran.
@@ -198,6 +208,8 @@ class PerfilNutricional {
     TipoEntrenamiento? Function()? tipoEntrenamiento,
     bool? turnosRotatorios,
     bool? interesAyuno,
+    bool? embarazo,
+    bool? lactancia,
     List<InstruccionPersonal>? instrucciones,
     Set<Alergeno>? alergias,
     Set<Alergeno>? intolerancias,
@@ -221,6 +233,8 @@ class PerfilNutricional {
           : this.tipoEntrenamiento,
       turnosRotatorios: turnosRotatorios ?? this.turnosRotatorios,
       interesAyuno: interesAyuno ?? this.interesAyuno,
+      embarazo: embarazo ?? this.embarazo,
+      lactancia: lactancia ?? this.lactancia,
       instrucciones: instrucciones ?? this.instrucciones,
       alergias: alergias ?? this.alergias,
       intolerancias: intolerancias ?? this.intolerancias,
@@ -255,6 +269,8 @@ class PerfilNutricional {
         'tipoEntrenamiento': tipoEntrenamiento?.name,
         'turnosRotatorios': turnosRotatorios,
         'interesAyuno': interesAyuno,
+        if (embarazo) 'embarazo': true,
+        if (lactancia) 'lactancia': true,
         'instrucciones': [for (final i in instrucciones) i.aJson()],
         'alergias': [
           for (final a in alergias) a.name,
@@ -320,6 +336,8 @@ class PerfilNutricional {
           enumPorNombre(TipoEntrenamiento.values, j['tipoEntrenamiento']),
       turnosRotatorios: j['turnosRotatorios'] == true,
       interesAyuno: j['interesAyuno'] == true,
+      embarazo: j['embarazo'] == true,
+      lactancia: j['lactancia'] == true,
       instrucciones: [
         if (listaInstrucciones is List)
           for (final i in listaInstrucciones)

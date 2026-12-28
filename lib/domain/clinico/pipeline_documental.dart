@@ -303,7 +303,6 @@ const _negaciones = [
   'niega',
   'niegan',
   'no presenta',
-  'no presenta',
   'sin evidencia de',
   'ausencia de',
   'no alerg',
@@ -336,16 +335,116 @@ const _negaciones = [
   'ausente',
 ];
 
-/// Verdadero si el hallazgo aparece negado en su frase (no dispara exclusión).
+/// RA-06: doble negación / negación ambigua. «No se descarta diabetes»
+/// NO niega la diabetes: la deja abierta. Contiene «descarta», así que
+/// el detector amplio la marcaba negada y el diagnóstico desaparecía
+/// en silencio (y podía revocar uno anterior válido).
+final _negacionAmbigua = RegExp(
+  r'\bno (se )?(puede |ha |queda |quedan )?(descarta|descartad|excluye|excluid)\w*'
+  r'|\bsin descartar\b'
+  r'|\bno se (puede )?excluir\b'
+  r'|\bpendiente de descartar\b'
+  r'|\ba descartar\b',
+);
+
+/// Verdadero si el texto contiene una negación ambigua («no se
+/// descarta…»): ni afirma ni niega; debe quedar pendiente de revisión
+/// y nunca revocar un hallazgo anterior (RA-06).
+bool negacionAmbigua(String texto) =>
+    _negacionAmbigua.hasMatch(normalizarTexto(texto));
+
+/// Quita las frases ambiguas para que su «descarta» no cuente como
+/// negación al buscar negaciones reales en el resto del texto.
+String _sinAmbiguas(String n) => n.replaceAll(_negacionAmbigua, ' ');
+
+/// Verdadero si el hallazgo aparece negado en su frase (no dispara
+/// exclusión). Pensado para el texto propio del hallazgo o su cita
+/// corta; para buscar la negación dentro de una frase de la fuente
+/// que puede hablar de varios conceptos, usa
+/// [hallazgoNegadoEnContexto] (ámbito local, RA-06).
 bool hallazgoNegado(String texto) {
-  final n = normalizarTexto(texto);
-  if (n.isEmpty) return false;
+  final n = _sinAmbiguas(normalizarTexto(texto));
+  if (n.trim().isEmpty) return false;
   for (final p in _negaciones) {
     if (n.contains(normalizarTexto(p))) return true;
   }
   // «no es diabético», «sin gluten» como consejo de exclusión NO es negación
   // de un diagnóstico; «sin gluten» en alergias se trata aparte.
   if (RegExp(r'\bno (hay|tiene|tenia|tuvo)\b').hasMatch(n)) return true;
+  return false;
+}
+
+/// RA-06: negación con ámbito local dentro de una frase de la fuente.
+///
+/// Antes bastaba que la frase mencionara algún token del hallazgo y
+/// contuviera una negación cualquiera: en «Sin alergia a la leche,
+/// diabetes tipo 2» la diabetes quedaba «negada» por la negación de
+/// la leche. Ahora la negación debe estar cerca de un token del
+/// hallazgo: hasta 6 palabras antes («no presenta diabetes», «sin
+/// alergia al gluten») o hasta 4 después («diabetes descartada»).
+/// Una negación ambigua («no se descarta diabetes») nunca cuenta.
+bool hallazgoNegadoEnContexto(String frase, Iterable<String> tokens) {
+  // La negación no cruza de cláusula: en «Sin alergia a la leche,
+  // diabetes tipo 2» la negación es de la leche, no de la diabetes.
+  for (final clausula in frase.split(RegExp(r'[,;:]|\bpero\b'))) {
+    if (_negadoEnClausula(clausula, tokens)) return true;
+  }
+  return false;
+}
+
+bool _negadoEnClausula(String frase, Iterable<String> tokens) {
+  final objetivos = {for (final t in tokens) normalizarTexto(t)}..remove('');
+  if (objetivos.isEmpty) return false;
+  final n = _sinAmbiguas(normalizarTexto(frase));
+  final palabras = n.split(' ').where((w) => w.isNotEmpty).toList();
+  if (palabras.isEmpty) return false;
+  // Posiciones (índice de palabra) de los tokens del hallazgo.
+  final posicionesObjetivo = <int>[
+    for (var i = 0; i < palabras.length; i++)
+      if (objetivos.contains(palabras[i])) i,
+  ];
+  if (posicionesObjetivo.isEmpty) return false;
+  // Posiciones de cada negación: se busca la frase de negación como
+  // secuencia de palabras (con prefijo en la última: «descartad» casa
+  // «descartada») y también el patrón «no hay/tiene/tenía/tuvo».
+  final iniciosNegacion = <(int, int)>[]; // (inicio, fin) en palabras
+  void buscar(List<String> patron) {
+    if (patron.isEmpty || patron.length > palabras.length) return;
+    for (var i = 0; i + patron.length <= palabras.length; i++) {
+      var ok = true;
+      for (var j = 0; j < patron.length; j++) {
+        final esUltima = j == patron.length - 1;
+        final casa = esUltima
+            ? palabras[i + j].startsWith(patron[j])
+            : palabras[i + j] == patron[j];
+        if (!casa) {
+          ok = false;
+          break;
+        }
+      }
+      if (ok) iniciosNegacion.add((i, i + patron.length - 1));
+    }
+  }
+
+  for (final p in _negaciones) {
+    buscar(normalizarTexto(p).split(' '));
+  }
+  for (final verbo in ['hay', 'tiene', 'tenia', 'tuvo']) {
+    buscar(['no', verbo]);
+  }
+  for (final (ini, fin) in iniciosNegacion) {
+    for (final pos in posicionesObjetivo) {
+      final antes = pos - fin; // negación antes del token
+      final despues = ini - pos; // negación después del token
+      if ((antes >= 1 && antes <= 6) || (despues >= 1 && despues <= 4)) {
+        return true;
+      }
+      // La propia negación contiene el token («no diabet…» frente a
+      // «diabetes» no casa por igualdad; «sin alergias» sí puede
+      // contener el token objetivo «alergias»).
+      if (pos >= ini && pos <= fin) return true;
+    }
+  }
   return false;
 }
 

@@ -31,6 +31,11 @@ class FondoEcosistema extends StatelessWidget {
             // fondo vectorial equivalente.
             Image.asset(
               recursoFondoInvernadero,
+              // PERF-UI-04: decodificar a ancho de pantalla, no 1408×3040.
+              cacheWidth: (MediaQuery.sizeOf(context).width *
+                      MediaQuery.devicePixelRatioOf(context))
+                  .ceil()
+                  .clamp(360, 1440),
               fit: BoxFit.cover,
               alignment: Alignment.topCenter,
               filterQuality: FilterQuality.medium,

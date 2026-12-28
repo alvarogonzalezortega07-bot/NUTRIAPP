@@ -120,16 +120,35 @@ class AgenteIa {
   Future<void> precargarInformes() async {
     final docs = await clinico.documentos();
     final hayTrabajo = docs.any(
-      (d) => d.estado != EstadoAnalisis.analizado && !d.excluidoPorUsuario,
+      (d) =>
+          d.estado != EstadoAnalisis.analizado &&
+          d.estado != EstadoAnalisis.error &&
+          !d.excluidoPorUsuario,
     );
     if (!hayTrabajo) return;
     telemetria.contarPrecarga();
     await ia.precargar();
   }
 
+  bool _refrescando = false;
+  bool _refrescoPendiente = false;
+
+  /// PERF-IA-05: coalescing; ráfagas de cambios clínicos = un cálculo.
   Future<void> refrescar() async {
-    _estado = await _calcular();
-    _avisar();
+    if (_refrescando) {
+      _refrescoPendiente = true;
+      return;
+    }
+    _refrescando = true;
+    try {
+      do {
+        _refrescoPendiente = false;
+        _estado = await _calcular();
+        _avisar();
+      } while (_refrescoPendiente);
+    } finally {
+      _refrescando = false;
+    }
   }
 
   Future<void> _siHayRedReanudar() async {
@@ -247,24 +266,22 @@ class AgenteIa {
 
   Future<void> _reintentarSiProcede() async {
     final info = await ia.info();
-    _programarReintento(
-      clasificarFalloIa(info.estado, info.detalle),
-    );
+    _programarReintento(clasificarFalloIa(info.estado, info.detalle));
   }
 
   /// IA-02: backoff exponencial con jitter y tope; sin temporizador para
   /// fallos terminales, pausa del usuario o esperas por evento.
-  void _programarReintento([
-    ClaseFalloIa clase = ClaseFalloIa.recursos,
-  ]) {
+  void _programarReintento([ClaseFalloIa clase = ClaseFalloIa.recursos]) {
     _reintento?.cancel();
     if (_pausadoPorUsuario || clase == ClaseFalloIa.pausaUsuario) {
       _pausadoPorUsuario = true;
       return;
     }
     _intentosReintento++;
-    _mensajeReintento =
-        politicaReintentos.mensajePara(clase, _intentosReintento);
+    _mensajeReintento = politicaReintentos.mensajePara(
+      clase,
+      _intentosReintento,
+    );
     final espera = politicaReintentos.esperaPara(
       clase,
       _intentosReintento,
