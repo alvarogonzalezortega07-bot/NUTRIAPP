@@ -3,6 +3,14 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## Publicación — Rendimiento y re-auditoría — 28 de diciembre de 2026
+
+PR #70 fusionado a `main` (`0add6a2`) con CI completa en verde y
+PR #67 cerrado como sustituido. Álvaro autorizó publicar la versión
+para que su dispositivo reciba la más actual; la publicación se
+dispara solo desde el commit de merge a `main` y se verifica contra
+el manifiesto remoto antes de declararla publicada.
+
 ## [Sin publicar] — Rendimiento y re-auditoría — 27 de diciembre de 2026
 
 Corrección de calentamiento y lentitud tras un rato abierta: migración

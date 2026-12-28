@@ -1,5 +1,19 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Publicación rendimiento — 28 de diciembre de 2026
+
+- PR #70 fusionado en squash: `main` `0add6a2`, cabeza verificada
+  `9e555b0`, CI `calidad`+`validar` en verde en push y PR. PR #67
+  cerrado como sustituido.
+- Álvaro autorizó publicar: este PR de relevo se fusiona a `main`
+  con la marca de publicación solo en el commit de merge, según
+  `docs/PUBLICACION_Y_ROLLBACK.md`. Verificar manifiesto remoto
+  (versión/build/tamaño/SHA-256/firma/commit/esquema) tras publicar;
+  producción anterior 0.1.363.
+- Pendiente físico tras publicar: protocolo térmico Xiaomi 18 Pro /
+  Pad 6S Pro e IA-36/IA-39/bloque IA-52. No declarar resuelto el
+  calentamiento hasta validar en dispositivo.
+
 ## Rendimiento + re-auditoría — 27 de diciembre de 2026
 
 - Rama: `cachorro/rendimiento-integral` sobre `main` `c648aa8` (PR #66
