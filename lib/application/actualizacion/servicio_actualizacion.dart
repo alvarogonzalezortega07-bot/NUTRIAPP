@@ -93,6 +93,15 @@ abstract interface class InstaladorApk {
 
   /// Diagnóstico del sistema: instalador de registro y último resultado.
   Future<String?> diagnostico();
+
+  /// ACT-01: estado nativo estructurado (publicada, permiso, confirmación
+  /// pendiente). Sin él, Ajustes nunca sabía que había versión nueva y el
+  /// botón de instalar no aparecía en Android.
+  Future<Map<String, Object?>?> estadoNativo() async => null;
+
+  /// ACT-01: instala ahora por la vía nativa (relanza la confirmación de
+  /// Android si ya existe; nunca crea una sesión que abandone la suya).
+  Future<void> instalarAhoraNativo() async {}
 }
 
 enum FaseActualizacion {
@@ -163,6 +172,7 @@ class ServicioActualizacion {
       ultimaComprobacion = DateTime.now();
       try {
         await instalador.comprobarNativo();
+        await refrescarEstadoNativo();
       } on Object {
         ultimoError = 'No se pudo comprobar si hay una versión nueva.';
       }
@@ -212,8 +222,47 @@ class ServicioActualizacion {
     }
   }
 
-  /// Botón del aviso (solo la primera vez): da el permiso o confirma.
+  /// ACT-01: refleja el estado nativo en fase/disponible para la UI.
+  Future<void> refrescarEstadoNativo() async {
+    if (!instalador.nativo) return;
+    final e = await instalador.estadoNativo();
+    if (e == null) return;
+    final publicada = (e['publicada'] as num?)?.toInt() ?? 0;
+    ultimaPublicada = publicada > 0 ? publicada : ultimaPublicada;
+    if (publicada <= buildInstalado) {
+      _disponible = null;
+      _poner(FaseActualizacion.alDia);
+      return;
+    }
+    if (_disponible?.build != publicada) {
+      _disponible = VersionDisponible(
+        version: '0.1.$publicada',
+        build: publicada,
+        url: '',
+        tamano: 0,
+        sha256: '',
+      );
+    }
+    final permiso = e['permiso'] == true;
+    // ACT-06: sin APK descargada no es «lista», está descargando.
+    _poner(
+      !permiso ||
+              e['necesitaConfirmar'] == true ||
+              e['confirmacionPendiente'] == true
+          ? FaseActualizacion.requiereToque
+          : e['descargada'] == true
+              ? FaseActualizacion.lista
+              : FaseActualizacion.descargando,
+    );
+  }
+
+  /// Botón del aviso: da el permiso o confirma la instalación.
   Future<void> actualizarAhora() async {
+    if (instalador.nativo) {
+      await instalador.instalarAhoraNativo();
+      await refrescarEstadoNativo();
+      return;
+    }
     final r = _ruta;
     if (r == null) return;
     if (!await instalador.permisoConcedido()) {

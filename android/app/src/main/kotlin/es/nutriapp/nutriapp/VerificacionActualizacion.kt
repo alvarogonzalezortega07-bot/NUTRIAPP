@@ -33,6 +33,18 @@ object VerificacionActualizacion {
     /** Intentos de instalación por build antes de parar el bucle (QA-13). */
     const val MAX_INTENTOS_INSTALACION = 5
 
+    /**
+     * ACT-01: una sesión de PackageInstaller del mismo build, aún viva y
+     * reciente, NO se abandona ni se recrea. Abandonarla mientras Android
+     * muestra su diálogo «Actualizar» deja el botón muerto: era el fallo
+     * al pasar de 0.1.363 a 0.1.364 (onResume relanzaba la comprobación y
+     * `instalar()` abandonaba la sesión que respaldaba la confirmación).
+     */
+    const val SESION_VIGENTE_MS = 30 * 60 * 1000L
+
+    fun sesionVigente(build: Int, sesionBuild: Int, sesionExiste: Boolean, edadMs: Long): Boolean =
+        sesionExiste && build > 0 && sesionBuild == build && edadMs in 0..SESION_VIGENTE_MS
+
     private val HEX64 = Regex("^[0-9a-f]{64}$")
 
     fun esHex64(s: String?): Boolean = s != null && HEX64.matches(s.lowercase())

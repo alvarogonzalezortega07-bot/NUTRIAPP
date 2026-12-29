@@ -42,6 +42,12 @@ class _Instalador implements InstaladorApk {
   Future<void> instalar(String ruta) async => instaladas.add(ruta);
   @override
   Future<String?> diagnostico() async => null;
+  Map<String, Object?>? estado;
+  int instalacionesNativas = 0;
+  @override
+  Future<Map<String, Object?>?> estadoNativo() async => estado;
+  @override
+  Future<void> instalarAhoraNativo() async => instalacionesNativas++;
 }
 
 VersionDisponible _v(int b) => VersionDisponible(
@@ -168,5 +174,52 @@ void main() {
     expect(i.comprobacionesNativas, 2); // cada apertura o regreso
     expect(i.descargas, 0); // Flutter no descarga: lo hace Android
     expect(i.instaladas, isEmpty);
+  });
+
+  test('ACT-01 nativo: versión nueva visible y botón instala por vía nativa',
+      () async {
+    final i = _Instalador(nativo: true)
+      ..estado = {
+        'publicada': 364,
+        'permiso': true,
+        'necesitaConfirmar': true,
+        'confirmacionPendiente': true,
+      };
+    final s = ServicioActualizacion(
+      buildInstalado: 363,
+      fuente: _Fuente(null),
+      instalador: i,
+    );
+    await s.comprobar();
+    // Antes: fase alDia y sin disponible; el botón nunca aparecía.
+    expect(s.fase, FaseActualizacion.requiereToque);
+    expect(s.disponible?.build, 364);
+    await s.actualizarAhora();
+    expect(i.instalacionesNativas, 1);
+  });
+
+  test('ACT-06 nativo: publicada sin descargar no es lista', () async {
+    final i = _Instalador(nativo: true)
+      ..estado = {'publicada': 365, 'permiso': true, 'descargada': false};
+    final s = ServicioActualizacion(
+      buildInstalado: 364,
+      fuente: _Fuente(null),
+      instalador: i,
+    );
+    await s.comprobar();
+    expect(s.fase, FaseActualizacion.descargando);
+  });
+
+  test('ACT-01 nativo: al día limpia disponible', () async {
+    final i = _Instalador(nativo: true)
+      ..estado = {'publicada': 364, 'permiso': true};
+    final s = ServicioActualizacion(
+      buildInstalado: 364,
+      fuente: _Fuente(null),
+      instalador: i,
+    );
+    await s.comprobar();
+    expect(s.fase, FaseActualizacion.alDia);
+    expect(s.disponible, isNull);
   });
 }

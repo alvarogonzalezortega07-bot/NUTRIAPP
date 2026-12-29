@@ -67,6 +67,18 @@ class InstaladorApkAndroid implements InstaladorApk {
 
   @override
   Future<String?> diagnostico() => _canal.invokeMethod<String>('diagnostico');
+
+  @override
+  Future<Map<String, Object?>?> estadoNativo() async {
+    final r = await _canal.invokeMapMethod<String, Object?>(
+      'estadoActualizacion',
+    );
+    return r;
+  }
+
+  @override
+  Future<void> instalarAhoraNativo() =>
+      _canal.invokeMethod<void>('instalarAhora');
 }
 
 /// Web y pruebas: nunca se actualiza sola.
@@ -89,4 +101,8 @@ class InstaladorApkNulo implements InstaladorApk {
   Future<void> instalar(String ruta) async {}
   @override
   Future<String?> diagnostico() async => null;
+  @override
+  Future<Map<String, Object?>?> estadoNativo() async => null;
+  @override
+  Future<void> instalarAhoraNativo() async {}
 }

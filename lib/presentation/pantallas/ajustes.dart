@@ -1946,6 +1946,9 @@ class _DiagnosticoActualizacionState extends State<_DiagnosticoActualizacion>
   Future<void> _leer() async {
     final i = widget.servicio.instalador;
     try {
+      // ACT-01: sin refrescar el estado nativo, el botón «Instalar ahora»
+      // nunca aparecía en Android aunque hubiera versión nueva.
+      await widget.servicio.refrescarEstadoNativo();
       final d = await i.diagnostico();
       final p = await i.permisoConcedido();
       if (mounted) {

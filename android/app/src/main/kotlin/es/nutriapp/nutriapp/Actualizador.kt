@@ -88,9 +88,54 @@ object Actualizador {
     }
 
     /** Comprobación inmediata en segundo plano (hilo propio). */
-    fun comprobarYa(c: Context) {
+    fun comprobarYa(c: Context, forzar: Boolean = false) {
         val app = c.applicationContext
-        Thread { ejecutar(app) }.start()
+        Thread { ejecutar(app, forzar) }.start()
+    }
+
+    /**
+     * ACT-01: botón «Instalar ahora» de Ajustes. Si Android ya pidió
+     * confirmar, se relanza ESA confirmación (nunca una sesión nueva que
+     * abandone la anterior); si falta el permiso, se abre su ajuste; si
+     * no, comprobación forzada que instala con la app delante.
+     */
+    fun instalarAhora(c: Context) {
+        if (!permisoConcedido(c)) {
+            abrirAjustePermiso(c)
+            return
+        }
+        val confirmar = ReceptorInstalacion.confirmacionPendiente
+        if (confirmar != null) {
+            confirmar.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try {
+                c.startActivity(confirmar)
+                // ACT-02: consumida; si el usuario cancela, Android
+                // avisa del fallo y se limpia la sesión. No relanzarla
+                // en cada resume.
+                ReceptorInstalacion.confirmacionPendiente = null
+                return
+            } catch (e: Exception) {
+                ReceptorInstalacion.confirmacionPendiente = null
+            }
+        }
+        comprobarYa(c, forzar = true)
+    }
+
+    /** ACT-01: estado estructurado para que Ajustes muestre la verdad. */
+    fun estadoActualizacion(c: Context): Map<String, Any?> {
+        val p = prefs(c)
+        return mapOf(
+            "instalada" to buildInstalado(c),
+            "publicada" to p.getInt("ultima_publicada", 0),
+            "permiso" to permisoConcedido(c),
+            "necesitaConfirmar" to p.getBoolean("necesita_confirmar", false),
+            "confirmacionPendiente" to (ReceptorInstalacion.confirmacionPendiente != null),
+            "pendienteSalida" to (pendiente != null),
+            "descargada" to (pendiente != null ||
+                (p.getInt("ultima_publicada", 0) > 0 &&
+                    File(carpeta(c), "nutriapp-${p.getInt("ultima_publicada", 0)}.ok").exists())),
+            "estado" to p.getString("estado", null),
+        )
     }
 
     /** Programa una comprobación en cuanto haya red (p. ej. tras reiniciar). */
@@ -102,26 +147,37 @@ object Actualizador {
         js.schedule(b.build())
     }
 
-    /**
-     * Android pidió confirmación con la app en segundo plano. Suele deberse
-     * a su límite de una actualización silenciosa cada ~30 s por app: se
-     * reintenta sola al minuto. Solo si se repite varias veces se deja la
-     * confirmación para cuando el usuario abra la app.
-     */
-    fun confirmacionEnSegundoPlano(c: Context): Boolean {
-        val p = prefs(c)
-        val n = p.getInt("pendientes_seguidos", 0) + 1
-        p.edit().putInt("pendientes_seguidos", n).apply()
-        if (n <= 3) {
-            comprobarConRed(c, 60_000L)
-            return true
-        }
-        return false
-    }
-
     fun instalacionCompletada(c: Context) {
         prefs(c).edit().putInt("pendientes_seguidos", 0).apply()
         necesitaConfirmar(c, false)
+        limpiarSesion(c)
+    }
+
+    /** ACT-01: olvida la sesión registrada (éxito o fallo definitivo). */
+    fun limpiarSesion(c: Context) {
+        ReceptorInstalacion.confirmacionPendiente = null
+        prefs(c).edit()
+            .remove("sesion_build").remove("sesion_id").remove("sesion_en")
+            .apply()
+    }
+
+    /** ACT-05: backoff tras fallo de instalación (QA-13). */
+    fun registrarFalloInstalacion(c: Context) {
+        val p = prefs(c)
+        val para = p.getInt("ultima_publicada", 0)
+        val fallos = if (p.getInt("fallos_para", 0) == para) {
+            p.getInt("fallos_build", 0) + 1
+        } else {
+            1
+        }
+        p.edit()
+            .putInt("fallos_para", para)
+            .putInt("fallos_build", fallos)
+            .putLong(
+                "proximo_intento",
+                System.currentTimeMillis() + VerificacionActualizacion.esperaBackoffMs(fallos),
+            )
+            .apply()
     }
 
     // ---------------- Trabajo principal ----------------
@@ -143,7 +199,7 @@ object Actualizador {
         ejecutar(c)
     }
 
-    fun ejecutar(c: Context) {
+    fun ejecutar(c: Context, forzar: Boolean = false) {
         if (!enCurso.compareAndSet(false, true)) return
         cancelado = false
         try {
@@ -153,7 +209,7 @@ object Actualizador {
             val desdeUltima =
                 System.currentTimeMillis() - pPrevio.getLong("ultima_comprobacion", 0)
             val alDia = pPrevio.getInt("ultima_publicada", 0) in 1..buildInstalado(c)
-            if (desdeUltima in 0 until 10 * 60 * 1000L && (alDia || pendiente != null)) {
+            if (!forzar && desdeUltima in 0 until 10 * 60 * 1000L && (alDia || pendiente != null)) {
                 return
             }
             val m = leerManifiesto(urlManifiesto(c)) ?: run {
@@ -163,7 +219,7 @@ object Actualizador {
             // QA-13: backoff solo para el build que falló; un build nuevo
             // (o corregido) se intenta en el acto.
             val p0 = prefs(c)
-            if (p0.getInt("fallos_para", 0) == m.build &&
+            if (!forzar && p0.getInt("fallos_para", 0) == m.build &&
                 System.currentTimeMillis() < p0.getLong("proximo_intento", 0)
             ) {
                 return
@@ -183,7 +239,7 @@ object Actualizador {
             // QA-13: si la instalación de este build ya falló demasiadas
             // veces, se para el bucle hasta que haya un build mayor.
             val intentos = prefs(c).getInt("intentos_${m.build}", 0)
-            if (intentos >= VerificacionActualizacion.MAX_INTENTOS_INSTALACION) {
+            if (!forzar && intentos >= VerificacionActualizacion.MAX_INTENTOS_INSTALACION) {
                 estado(c, "v${m.build}: instalación detenida tras $intentos intentos fallidos")
                 return
             }
@@ -195,7 +251,11 @@ object Actualizador {
                 pedirPermisoUnaVez(c, m.build)
                 return
             }
-            if (enPrimerPlano && prefs(c).getBoolean("necesita_confirmar", false)) {
+            if (ReceptorInstalacion.confirmacionPendiente != null) {
+                // ACT-01: ya hay diálogo de Android esperando el toque;
+                // crear otra sesión abandonaría la que lo respalda.
+                estado(c, "v${m.build}: esperando tu confirmación en el aviso de Android")
+            } else if (enPrimerPlano && (forzar || prefs(c).getBoolean("necesita_confirmar", false))) {
                 // Android ya pidió confirmar una vez: se lanza con la app
                 // delante para que su ventana aparezca y baste un toque.
                 instalar(c, apk, m.build)
@@ -230,6 +290,9 @@ object Actualizador {
 
     /** Al salir de la app: instala la versión que estaba esperando. */
     fun alSalir(c: Context) {
+        // ACT-01: el diálogo de confirmación también pausa la actividad;
+        // eso no es «salir de la app» ni debe relanzar la instalación.
+        if (ReceptorInstalacion.confirmacionPendiente != null) return
         val apk = pendiente ?: run {
             // Se sale con la descarga aún en curso: un trabajo del sistema la
             // mantiene viva y la instala al terminar.
@@ -398,6 +461,21 @@ object Actualizador {
             destino.delete()
             marca.delete()
         }
+        // ACT-03: archivo completo sin marca (corte entre descarga y
+        // marca): verificar hash en vez de pedir Range desde el final,
+        // que GitHub responde 416 y bloqueaba la actualización.
+        if (destino.exists() && destino.length() == m.tamano) {
+            if (sha256De(destino) == m.sha256) {
+                marca.writeText("${m.sha256}|${destino.length()}|${destino.lastModified()}")
+                return destino
+            }
+            destino.delete()
+        }
+        // ACT-04: sin espacio no se descarga a medias en bucle.
+        val libre = carpeta(c).usableSpace
+        if (libre in 1 until (m.tamano - destino.length() + 16L * 1024 * 1024)) {
+            throw IllegalStateException("sin espacio para descargar la actualización")
+        }
         limpiar(c, destino)
         if (destino.length() > m.tamano) destino.delete()
         estado(c, "Descargando v${m.build}…")
@@ -503,17 +581,32 @@ object Actualizador {
 
     fun instalar(c: Context, archivo: File, build: Int) {
         if (!archivo.exists()) return
-        // QA-13: cada intento cuenta; el bucle se corta en ejecutar().
-        val clave = "intentos_$build"
-        prefs(c).edit().putInt(clave, prefs(c).getInt(clave, 0) + 1).apply()
         val pi = c.packageManager.packageInstaller
-        // Cancela sesiones propias que hubieran quedado a medias.
+        // ACT-01: si ya hay sesión viva y reciente de ESTE build, es la
+        // que respalda el diálogo «Actualizar» de Android: no abandonarla
+        // ni crear otra (el botón quedaba muerto). Solo se cancelan
+        // sesiones de otros builds o caducadas.
+        val pSes = prefs(c)
+        val sesionId = pSes.getInt("sesion_id", -1)
+        val edad = System.currentTimeMillis() - pSes.getLong("sesion_en", 0)
+        val existe = pi.mySessions.any { it.sessionId == sesionId }
+        if (VerificacionActualizacion.sesionVigente(
+                build, pSes.getInt("sesion_build", 0), existe, edad,
+            )
+        ) {
+            estado(c, "v$build: esperando tu confirmación en el aviso de Android")
+            return
+        }
         pi.mySessions.forEach { s ->
             try {
                 pi.abandonSession(s.sessionId)
             } catch (e: Exception) {
             }
         }
+        // QA-13/ACT-02: cuenta solo sesiones nuevas; reencontrar la
+        // vigente no quema intentos hasta detener la actualización.
+        val clave = "intentos_$build"
+        prefs(c).edit().putInt(clave, prefs(c).getInt(clave, 0) + 1).apply()
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
         params.setAppPackageName(c.packageName)
         params.setSize(archivo.length())
@@ -525,6 +618,11 @@ object Actualizador {
             params.setPackageSource(PackageInstaller.PACKAGE_SOURCE_OTHER)
         }
         val id = pi.createSession(params)
+        prefs(c).edit()
+            .putInt("sesion_build", build)
+            .putInt("sesion_id", id)
+            .putLong("sesion_en", System.currentTimeMillis())
+            .apply()
         pi.openSession(id).use { sesion ->
             archivo.inputStream().use { entrada ->
                 sesion.openWrite("nutriapp.apk", 0, archivo.length()).use { salida ->
@@ -635,30 +733,37 @@ class ReceptorInstalacion : BroadcastReceiver() {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra(Intent.EXTRA_INTENT)
                 }
-                if (!Actualizador.enPrimerPlano && Actualizador.confirmacionEnSegundoPlano(context)) {
-                    Actualizador.estado(context, "Android pidió esperar: se reintenta solo en 1 min")
-                    return
-                }
                 Actualizador.estado(context, "Android pide confirmar la actualización (solo la primera vez)")
                 Actualizador.necesitaConfirmar(context, true)
                 if (confirmar != null) {
                     confirmar.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    // ACT-02: guardar SIEMPRE la confirmación, también en
+                    // segundo plano: con la sesión protegida ya no habrá
+                    // un segundo aviso que la recree, y onResume la
+                    // mostrará al abrir la app.
+                    confirmacionPendiente = confirmar
                     if (Actualizador.enPrimerPlano) {
                         try {
                             context.startActivity(confirmar)
+                            confirmacionPendiente = null
                             return
                         } catch (e: Exception) {
                         }
                     }
-                    // Se mostrará en cuanto se abra la app (MainActivity.onResume).
-                    confirmacionPendiente = confirmar
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> {
                 Actualizador.instalacionCompletada(context)
                 Actualizador.estado(context, "Actualización instalada")
             }
-            else -> Actualizador.estado(context, "Instalación fallida ($estado): $mensaje")
+            else -> {
+                Actualizador.limpiarSesion(context)
+                Actualizador.necesitaConfirmar(context, false)
+                // ACT-05: fallo/cancelación con backoff, no reintento
+                // inmediato en cada apertura ni diálogo en bucle.
+                Actualizador.registrarFalloInstalacion(context)
+                Actualizador.estado(context, "Instalación fallida ($estado): $mensaje")
+            }
         }
     }
 }
