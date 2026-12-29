@@ -270,6 +270,7 @@ class MainActivity : FlutterActivity() {
             // la sesión y dejaba muerto el botón «Actualizar».
             try {
                 startActivity(pendiente)
+                ReceptorInstalacion.confirmacionPendiente = null
                 return
             } catch (e: Exception) {
                 ReceptorInstalacion.confirmacionPendiente = null

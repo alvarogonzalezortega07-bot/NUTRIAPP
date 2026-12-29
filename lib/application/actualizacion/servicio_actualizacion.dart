@@ -234,20 +234,25 @@ class ServicioActualizacion {
       _poner(FaseActualizacion.alDia);
       return;
     }
-    _disponible ??= VersionDisponible(
-      version: '0.1.$publicada',
-      build: publicada,
-      url: '',
-      tamano: 0,
-      sha256: '',
-    );
+    if (_disponible?.build != publicada) {
+      _disponible = VersionDisponible(
+        version: '0.1.$publicada',
+        build: publicada,
+        url: '',
+        tamano: 0,
+        sha256: '',
+      );
+    }
     final permiso = e['permiso'] == true;
+    // ACT-06: sin APK descargada no es «lista», está descargando.
     _poner(
       !permiso ||
               e['necesitaConfirmar'] == true ||
               e['confirmacionPendiente'] == true
           ? FaseActualizacion.requiereToque
-          : FaseActualizacion.lista,
+          : e['descargada'] == true
+              ? FaseActualizacion.lista
+              : FaseActualizacion.descargando,
     );
   }
 

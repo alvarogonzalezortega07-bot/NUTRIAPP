@@ -198,6 +198,18 @@ void main() {
     expect(i.instalacionesNativas, 1);
   });
 
+  test('ACT-06 nativo: publicada sin descargar no es lista', () async {
+    final i = _Instalador(nativo: true)
+      ..estado = {'publicada': 365, 'permiso': true, 'descargada': false};
+    final s = ServicioActualizacion(
+      buildInstalado: 364,
+      fuente: _Fuente(null),
+      instalador: i,
+    );
+    await s.comprobar();
+    expect(s.fase, FaseActualizacion.descargando);
+  });
+
   test('ACT-01 nativo: al día limpia disponible', () async {
     final i = _Instalador(nativo: true)
       ..estado = {'publicada': 364, 'permiso': true};

@@ -15,7 +15,7 @@ aparecía en Ajustes. Corrección: sesión vigente del mismo build
 protegida (ACT-01, guarda Kotlin), sin reinstalar con confirmación
 pendiente, `onResume` sin relanzar comprobación tras mostrar la
 confirmación, estado nativo estructurado y botón funcional
-(guardas Dart). Vía inmediata para 0.1.363: instalar la APK de
+(guardas Dart). Barrido completo ACT-02…06: intentos solo en sesión nueva, confirmación guardada también en segundo plano y consumida al mostrarla, archivo completo sin marca sin 416, control de espacio, backoff tras fallo/cancelación y fase «descargando» honesta. Vía inmediata para 0.1.363: instalar la APK de
 `actual` desde el navegador encima, sin desinstalar (misma firma).
 
 ## Publicación — Rendimiento y re-auditoría — 28 de diciembre de 2026
