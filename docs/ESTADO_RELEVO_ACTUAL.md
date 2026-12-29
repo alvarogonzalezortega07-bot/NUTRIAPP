@@ -22,8 +22,11 @@
   instalar encima sin desinstalar (misma firma/paquete, datos
   conservados), permitir «instalar apps desconocidas» al navegador
   si Xiaomi lo pide.
-- Pendiente: CI verde, fusión, publicar siguiente build y
-  validación física del flujo en Xiaomi 18 Pro.
+- PR #72 fusionado: `main` `090803c`, CI calidad+validar verde en
+  push y PR, suite local 717/717. Álvaro autorizó publicar la
+  última versión: este PR de relevo se fusiona con la marca de
+  publicación solo en el commit de merge; verificar manifiesto.
+  Pendiente físico: flujo de actualización en Xiaomi 18 Pro.
 
 ## Publicación rendimiento — 28 de diciembre de 2026
 

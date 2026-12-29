@@ -3,6 +3,12 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## Publicación — Actualizador ACT-01 — 29 de diciembre de 2026
+
+PR #72 fusionado a `main` (`090803c`) con CI completa en verde.
+Publicación autorizada por Álvaro para probar los cambios nuevos;
+verificar manifiesto remoto antes de declararla publicada.
+
 ## [Sin publicar] — Actualizador ACT-01 — 29 de diciembre de 2026
 
 Álvaro, en 0.1.363, veía el aviso de actualización pero el botón
