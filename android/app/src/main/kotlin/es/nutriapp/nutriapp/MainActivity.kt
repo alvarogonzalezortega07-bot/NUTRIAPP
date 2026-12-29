@@ -115,6 +115,11 @@ class MainActivity : FlutterActivity() {
                             r.success(null)
                         }
                         "diagnostico" -> r.success(Actualizador.diagnostico(this))
+                        "estadoActualizacion" -> r.success(Actualizador.estadoActualizacion(this))
+                        "instalarAhora" -> {
+                            Actualizador.instalarAhora(this)
+                            r.success(null)
+                        }
                         "permiso" -> r.success(Actualizador.permisoConcedido(this))
                         "pedirPermiso" -> {
                             Actualizador.abrirAjustePermiso(this)
@@ -260,10 +265,14 @@ class MainActivity : FlutterActivity() {
         // Confirmación que Android pidió con la app en segundo plano.
         val pendiente = ReceptorInstalacion.confirmacionPendiente
         if (pendiente != null) {
-            ReceptorInstalacion.confirmacionPendiente = null
+            // ACT-01: se muestra la confirmación ya creada y NO se
+            // relanza la comprobación en este resume: hacerlo recreaba
+            // la sesión y dejaba muerto el botón «Actualizar».
             try {
                 startActivity(pendiente)
+                return
             } catch (e: Exception) {
+                ReceptorInstalacion.confirmacionPendiente = null
             }
         }
         Actualizador.comprobarYa(this)

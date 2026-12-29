@@ -172,4 +172,18 @@ class VerificacionActualizacionTest {
         assertEquals(20 * 60 * 1000L, VerificacionActualizacion.esperaBackoffMs(3))
         assertEquals(6 * 60 * 60 * 1000L, VerificacionActualizacion.esperaBackoffMs(50))
     }
+
+    @Test
+    fun `ACT-01 sesion vigente del mismo build no se abandona`() {
+        // La sesion que respalda el dialogo Actualizar sigue viva.
+        assertTrue(VerificacionActualizacion.sesionVigente(364, 364, true, 60_000))
+        // Otro build, sesion muerta o caducada: se puede recrear.
+        assertFalse(VerificacionActualizacion.sesionVigente(365, 364, true, 60_000))
+        assertFalse(VerificacionActualizacion.sesionVigente(364, 364, false, 60_000))
+        assertFalse(
+            VerificacionActualizacion.sesionVigente(
+                364, 364, true, VerificacionActualizacion.SESION_VIGENTE_MS + 1,
+            ),
+        )
+    }
 }

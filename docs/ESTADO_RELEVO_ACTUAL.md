@@ -1,5 +1,30 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Actualizador ACT-01 — 29 de diciembre de 2026
+
+- Álvaro en 0.1.363: aviso de actualización visible, botón
+  «Actualizar» sin efecto. Causa raíz: `MainActivity.onResume`
+  lanzaba la confirmación pendiente y acto seguido
+  `Actualizador.comprobarYa`; `ejecutar` (necesita_confirmar, primer
+  plano) llamaba a `instalar()`, que abandonaba TODAS las sesiones
+  propias, incluida la del diálogo mostrado. Botón muerto.
+- Segundo fallo: `ServicioActualizacion.comprobar` nativo no
+  poblaba fase/disponible; Ajustes nunca mostraba «Instalar ahora»
+  en Android y `actualizarAhora` era no-op (`_ruta` nula).
+- Corrección rama `cachorro/actualizador-confirmacion` sobre
+  `main` `6c3b7c7` (0.1.364 publicada): sesión registrada
+  (build/id/hora) y protegida si vigente (`sesionVigente`, guarda
+  Kotlin ACT-01); sin reinstalar con confirmación pendiente;
+  `onPause` del diálogo no relanza; `onResume` no comprueba tras
+  mostrar confirmación; canal `estadoActualizacion`/`instalarAhora`
+  y UI con estado real (guardas Dart ACT-01).
+- Vía inmediata 0.1.363: APK directa de `actual` en navegador,
+  instalar encima sin desinstalar (misma firma/paquete, datos
+  conservados), permitir «instalar apps desconocidas» al navegador
+  si Xiaomi lo pide.
+- Pendiente: CI verde, fusión, publicar siguiente build y
+  validación física del flujo en Xiaomi 18 Pro.
+
 ## Publicación rendimiento — 28 de diciembre de 2026
 
 - PR #70 fusionado en squash: `main` `0add6a2`, cabeza verificada

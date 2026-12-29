@@ -3,6 +3,21 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Actualizador ACT-01 — 29 de diciembre de 2026
+
+Álvaro, en 0.1.363, veía el aviso de actualización pero el botón
+«Actualizar» no le dejaba pasar a 0.1.364. Causa: al mostrarse la
+confirmación de Android, `onResume` relanzaba la comprobación y
+`instalar()` abandonaba todas las sesiones propias, incluida la que
+respaldaba ese diálogo: el botón quedaba muerto. Además, en Android
+la UI nunca recibía el estado nativo, así que «Instalar ahora» no
+aparecía en Ajustes. Corrección: sesión vigente del mismo build
+protegida (ACT-01, guarda Kotlin), sin reinstalar con confirmación
+pendiente, `onResume` sin relanzar comprobación tras mostrar la
+confirmación, estado nativo estructurado y botón funcional
+(guardas Dart). Vía inmediata para 0.1.363: instalar la APK de
+`actual` desde el navegador encima, sin desinstalar (misma firma).
+
 ## Publicación — Rendimiento y re-auditoría — 28 de diciembre de 2026
 
 PR #70 fusionado a `main` (`0add6a2`) con CI completa en verde y
