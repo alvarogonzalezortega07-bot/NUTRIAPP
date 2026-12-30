@@ -65,3 +65,23 @@ class MarcaModelo {
     return false;
   }
 }
+
+/// RA3-IA-15: huella ya calculada de un archivo concreto
+/// (ruta|tamaño|mtime). Dos especificaciones candidatas sobre el mismo
+/// archivo, o consultas repetidas tras un fallo de verificación, no
+/// re-hashean 3,66 GB: la huella del archivo es una sola.
+class CacheHuellaModelo {
+  static final _huellas = <String, String>{};
+
+  static String _clave(String ruta, int tamano, int mtimeMs) =>
+      '$ruta|$tamano|$mtimeMs';
+
+  static String? obtener(String ruta, int tamano, int mtimeMs) =>
+      _huellas[_clave(ruta, tamano, mtimeMs)];
+
+  static void guardar(String ruta, int tamano, int mtimeMs, String huella) {
+    // Acotada: solo interesan los archivos de modelo vigentes.
+    if (_huellas.length > 8) _huellas.clear();
+    _huellas[_clave(ruta, tamano, mtimeMs)] = huella;
+  }
+}

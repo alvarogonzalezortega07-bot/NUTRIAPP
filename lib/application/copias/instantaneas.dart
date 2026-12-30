@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:cryptography/dart.dart';
 
 import 'compresion_copia.dart';
+import 'gestor_clave.dart';
 import 'servicio_copias.dart';
 
 /// Instantánea (snapshot) de todos los datos del usuario en un momento dado.
@@ -70,24 +71,51 @@ class Instantanea {
         if (clinicos.isNotEmpty) 'clinicos': clinicos,
       };
 
-  static Instantanea deJson(Map<String, Object?> j) => Instantanea(
-        id: j['id']! as String,
-        creada: DateTime.parse(j['creada']! as String),
-        sha256: j['sha256']! as String,
-        documentos: [
-          for (final d in (j['documentos'] as List<Object?>? ?? const []))
-            d! as String,
-        ],
-        bytes: (j['bytes'] as num? ?? 0).toInt(),
-        motivo: (j['motivo'] as String?) ?? 'manual',
-        verificada: j['verificada'] == true,
-        propietario: (j['propietario'] as String?) ?? propietarioLocal,
-        huellaContenido: j['huella_contenido'] as String?,
-        clinicos: [
-          for (final c in (j['clinicos'] as List<Object?>? ?? const []))
-            if (c is String) c,
-        ],
-      );
+  static Instantanea deJson(Map<String, Object?> j) {
+    // RA3-SEG-26: índice manipulado = FormatException tipada, nunca
+    // TypeError escapando a la interfaz.
+    String texto(String clave) {
+      final v = j[clave];
+      if (v is! String || v.isEmpty) {
+        throw FormatException('Instantánea sin $clave válido.');
+      }
+      return v;
+    }
+
+    final creada = DateTime.tryParse(texto('creada'));
+    if (creada == null) {
+      throw const FormatException('Instantánea sin fecha válida.');
+    }
+    List<String> textos(String clave) {
+      final v = j[clave];
+      if (v == null) return const [];
+      if (v is! List || v.any((x) => x is! String)) {
+        throw FormatException('Instantánea con $clave no válido.');
+      }
+      return [for (final x in v) x as String];
+    }
+
+    final bytes = j['bytes'];
+    if (bytes != null && bytes is! num) {
+      throw const FormatException('Instantánea con tamaño no válido.');
+    }
+    return Instantanea(
+      id: texto('id'),
+      creada: creada,
+      sha256: texto('sha256'),
+      documentos: textos('documentos'),
+      bytes: (bytes as num? ?? 0).toInt(),
+      motivo: j['motivo'] is String ? j['motivo'] as String : 'manual',
+      verificada: j['verificada'] == true,
+      propietario: j['propietario'] is String
+          ? j['propietario'] as String
+          : propietarioLocal,
+      huellaContenido: j['huella_contenido'] is String
+          ? j['huella_contenido'] as String
+          : null,
+      clinicos: textos('clinicos'),
+    );
+  }
 }
 
 /// Dónde se guardan las instantáneas (cifradas con la clave del
@@ -161,11 +189,11 @@ class EstadoInstantaneas {
   static EstadoInstantaneas deJson(Map<String, Object?>? j) => j == null
       ? const EstadoInstantaneas()
       : EstadoInstantaneas(
-          ultimoIntento: j['ultimo_intento'] == null
-              ? null
-              : DateTime.parse(j['ultimo_intento']! as String),
+          ultimoIntento: j['ultimo_intento'] is String
+              ? DateTime.tryParse(j['ultimo_intento'] as String)
+              : null,
           ok: j['ok'] != false,
-          error: j['error'] as String?,
+          error: j['error'] is String ? j['error'] as String : null,
         );
 }
 
@@ -179,7 +207,19 @@ class ServicioInstantaneas {
     this.reloj = DateTime.now,
     this.ejecutor,
     this.propietario,
+    this.identidadEspacio,
   });
+
+  /// RA3-SEG-01: identidad del espacio; crear/restaurar la fijan y
+  /// abortan si la sesión cambia a mitad del flujo multipaso.
+  final String Function()? identidadEspacio;
+
+  void _verificarIdentidad(String? esperada) {
+    final actual = identidadEspacio?.call();
+    if (esperada != null && actual != null && esperada != actual) {
+      throw const SesionCambiada();
+    }
+  }
 
   /// SEG-20: propietario real del espacio (huella de cuenta en Google);
   /// sin él, el histórico `perfil_local` de las pruebas/web.
@@ -269,60 +309,90 @@ class ServicioInstantaneas {
   /// escribir otra copia completa.
   Future<Instantanea> _crear({String motivo = 'manual'}) async {
     final ahora = reloj();
+    final identidad = identidadEspacio?.call();
+    final propietarioFoto = propietario?.call() ?? Instantanea.propietarioLocal;
     try {
-      final docs = <String, Object?>{};
-      for (final n in await datos.nombres()) {
-        if (internos.contains(n) || !ServicioCopias.esDocumentoUsuario(n)) {
-          continue;
-        }
-        docs[n] = await datos.leer(n);
-      }
-      // PERF2-02: huella previa barata (documentos + tamaño/fecha de
-      // adjuntos cifrados). Si nada cambió desde la última copia, no
-      // se descifran originales ni se escribe otra copia idéntica.
-      final huellasAdjuntos = datos is AlmacenHuellasAdjuntos
-          ? await (datos as AlmacenHuellasAdjuntos).huellasAdjuntosCopia()
-          : const <String, (int, DateTime)>{};
-      final huellaContenido = await _ejecutar(
-        () => _huellaContenido(docs, huellasAdjuntos),
-      );
-      final ultima = await this.ultima();
-      // Solo intradía: la copia de cada día se conserva aunque el
-      // contenido no cambie (retención e historial fechado).
-      if (ultima != null &&
-          ultima.huellaContenido != null &&
-          ultima.huellaContenido == huellaContenido &&
-          ultima.verificada &&
-          ultima.creada.year == ahora.year &&
-          ultima.creada.month == ahora.month &&
-          ultima.creada.day == ahora.day) {
-        await datos.guardar(
-          _estado,
-          EstadoInstantaneas(ultimoIntento: ahora, ok: true).aJson(),
-        );
-        return ultima;
-      }
-      final almacenaAdjuntos = datos;
-      if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
-        final proveedor = almacenaAdjuntos as AlmacenAdjuntosCopia;
-        for (final n in await proveedor.nombresAdjuntosCopia()) {
-          if (!ServicioCopias.esAdjuntoUsuario(n)) continue;
-          final bytes = await proveedor.leerAdjuntoCopia(n);
-          if (bytes == null) {
-            throw StateError(
-              'No se pudo leer el adjunto "$n"; instantánea cancelada.',
-            );
+      // RA3-SEG-19: foto consistente. Si el contenido cambia mientras
+      // se lee (documentos y adjuntos en pasos separados), se repite;
+      // la instantánea nunca mezcla estados de instantes distintos.
+      Map<String, Object?>? docsFoto;
+      String? huellaContenidoFoto;
+      for (var intento = 0; intento < 3 && docsFoto == null; intento++) {
+        _verificarIdentidad(identidad);
+        final versionAntes = datos is AlmacenVersionContenido
+            ? (datos as AlmacenVersionContenido).versionContenido
+            : null;
+        final docs = <String, Object?>{};
+        for (final n in await datos.nombres()) {
+          if (internos.contains(n) || !ServicioCopias.esDocumentoUsuario(n)) {
+            continue;
           }
-          docs[_prefijoAdjunto + n] = {'base64': base64Encode(bytes)};
+          _verificarIdentidad(identidad);
+          docs[n] = await datos.leer(n);
         }
+        final huellasAdjuntos = datos is AlmacenHuellasAdjuntos
+            ? await (datos as AlmacenHuellasAdjuntos).huellasAdjuntosCopia()
+            : const <String, (int, DateTime)>{};
+        final huellaContenido = await _ejecutar(
+          () => _huellaContenido(docs, huellasAdjuntos),
+        );
+        final ultima = await this.ultima();
+        if (ultima != null &&
+            ultima.propietario == propietarioFoto &&
+            ultima.huellaContenido != null &&
+            ultima.huellaContenido == huellaContenido &&
+            ultima.verificada &&
+            ultima.creada.year == ahora.year &&
+            ultima.creada.month == ahora.month &&
+            ultima.creada.day == ahora.day) {
+          _verificarIdentidad(identidad);
+          await datos.guardar(
+            _estado,
+            EstadoInstantaneas(ultimoIntento: ahora, ok: true).aJson(),
+          );
+          return ultima;
+        }
+        final almacenaAdjuntos = datos;
+        if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+          final proveedor = almacenaAdjuntos as AlmacenAdjuntosCopia;
+          var totalAdjuntos = 0;
+          for (final n in await proveedor.nombresAdjuntosCopia()) {
+            if (!ServicioCopias.esAdjuntoUsuario(n)) continue;
+            _verificarIdentidad(identidad);
+            final bytes = await proveedor.leerAdjuntoCopia(n);
+            if (bytes == null) {
+              throw StateError(
+                'No se pudo leer el adjunto "$n"; instantánea cancelada.',
+              );
+            }
+            totalAdjuntos += bytes.length;
+            if (bytes.length > ServicioCopias.maxBytesAdjuntoCopia ||
+                totalAdjuntos > ServicioCopias.maxBytesAdjuntosCopia) {
+              throw StateError(
+                'Los adjuntos superan el tamaño máximo de copia.',
+              );
+            }
+            docs[_prefijoAdjunto + n] = {'base64': base64Encode(bytes)};
+          }
+        }
+        _verificarIdentidad(identidad);
+        final versionDespues = datos is AlmacenVersionContenido
+            ? (datos as AlmacenVersionContenido).versionContenido
+            : null;
+        if (versionAntes == versionDespues) {
+          docsFoto = docs;
+          huellaContenidoFoto = huellaContenido;
+        }
+      }
+      final docs = docsFoto;
+      if (docs == null) {
+        throw StateError(
+          'Los datos cambiaron mientras se hacía la copia; inténtalo de nuevo.',
+        );
       }
       final creada = ahora.toIso8601String();
       final (comprimido, huella) = await _ejecutar(
-        () => _empaquetar(
-          docs,
-          creada,
-          propietario?.call() ?? Instantanea.propietarioLocal,
-        ),
+        () => _empaquetar(docs, creada, propietarioFoto),
       );
       var id = _id(ahora);
       final existentes = {for (final i in await destino.indice()) i.id};
@@ -330,8 +400,17 @@ class ServicioInstantaneas {
       while (existentes.contains(id)) {
         id = '${_id(ahora)}-${n++}';
       }
+      _verificarIdentidad(identidad);
       await destino.crear(id, comprimido);
-      final verificada = await _comprobar(id, huella);
+      // RA3-SEG-09: verificada = releer, huella, descomprimir,
+      // parsear y validar propietario/documentos/clínicos/adjuntos.
+      // Antes bastaba la huella de los bytes recién escritos.
+      final verificada = await _comprobarCompleta(
+        id,
+        huella,
+        propietarioFoto,
+        docs,
+      );
       final inst = Instantanea(
         id: id,
         creada: ahora,
@@ -342,12 +421,14 @@ class ServicioInstantaneas {
         bytes: comprimido.length,
         motivo: motivo,
         verificada: verificada,
-        propietario: propietario?.call() ?? Instantanea.propietarioLocal,
-        huellaContenido: huellaContenido,
+        propietario: propietarioFoto,
+        huellaContenido: huellaContenidoFoto,
         clinicos: _clinicosDe(docs),
       );
+      _verificarIdentidad(identidad);
       await destino.guardarIndice([...await destino.indice(), inst]);
-      await _retencion();
+      await _retencion(identidad);
+      _verificarIdentidad(identidad);
       await datos.guardar(
         _estado,
         EstadoInstantaneas(
@@ -361,15 +442,21 @@ class ServicioInstantaneas {
       }
       return inst;
     } on Object {
-      await datos.guardar(
-        _estado,
-        EstadoInstantaneas(
-          ultimoIntento: ahora,
-          ok: false,
-          // RA-33: sin errores crudos persistidos/mostrados.
-          error: 'No se pudo crear la instantánea.',
-        ).aJson(),
-      );
+      // RA3-SEG-01: el estado de error tampoco aterriza en otra cuenta.
+      if (identidadEspacio?.call() == identidad) {
+        try {
+          await datos.guardar(
+            _estado,
+            EstadoInstantaneas(
+              ultimoIntento: ahora,
+              ok: false,
+              error: 'No se pudo crear la instantánea.',
+            ).aJson(),
+          );
+        } on Object {
+          // El error original manda.
+        }
+      }
       rethrow;
     }
   }
@@ -407,45 +494,85 @@ class ServicioInstantaneas {
 
   Future<Map<String, Map<String, Object?>>?> _abrir(
     String id,
-    String huella,
-  ) async {
+    String huella, {
+    String? propietarioEsperado,
+  }) async {
     final b = await destino.leer(id);
     if (b == null) return null;
     if (await _huella(b) != huella) return null;
-    final claro = await _ejecutar(() => descomprimirPaquete(b));
-    final j = jsonDecode(utf8.decode(claro)) as Map<String, Object?>;
-    final d = j['documentos'];
-    if (d is! Map) return null;
-    return {
-      for (final e in d.entries)
-        if (e.value is Map)
-          e.key as String: (e.value as Map).cast<String, Object?>(),
-    };
+    try {
+      return await _ejecutar(() => _parsearInstantanea(b, propietarioEsperado));
+    } on Object {
+      return null;
+    }
   }
 
-  Future<bool> _comprobar(String id, String huella) async {
-    // PERF2-02: verificar = huella de los bytes guardados. Antes se
-    // parseaba el paquete JSON entero en el hilo de la interfaz en
-    // cada copia diaria; el parseo solo hace falta al restaurar.
+  Future<bool> _comprobarCompleta(
+    String id,
+    String huella,
+    String propietarioEsperado,
+    Map<String, Object?> docsEsperados,
+  ) async {
     try {
-      final b = await destino.leer(id);
-      return b != null && await _huella(b) == huella;
+      final docs = await _abrir(
+        id,
+        huella,
+        propietarioEsperado: propietarioEsperado,
+      );
+      if (docs == null) return false;
+      final esperados = docsEsperados.keys.toSet();
+      if (docs.length != esperados.length ||
+          !docs.keys.toSet().containsAll(esperados)) {
+        return false;
+      }
+      // Adjuntos: base64 válido y dentro de cotas; clínicos coherentes.
+      var totalAdjuntos = 0;
+      for (final e in docs.entries) {
+        if (!e.key.startsWith(_prefijoAdjunto)) continue;
+        final encoded = e.value['base64'];
+        if (encoded is! String) return false;
+        final bytes = base64Decode(encoded);
+        totalAdjuntos += bytes.length;
+        if (bytes.length > ServicioCopias.maxBytesAdjuntoCopia ||
+            totalAdjuntos > ServicioCopias.maxBytesAdjuntosCopia) {
+          return false;
+        }
+      }
+      return true;
     } on Object {
       return false;
     }
   }
 
-  /// Comprueba que la instantánea sigue íntegra y se puede restaurar.
+  /// Comprueba que la instantánea sigue íntegra y se puede restaurar
+  /// (huella + parseo completo + propietario de este espacio).
   Future<bool> verificar(String id) async {
     final i = (await destino.indice()).where((x) => x.id == id).firstOrNull;
-    return i != null && await _comprobar(id, i.sha256);
+    if (i == null) return false;
+    final propietarioActual =
+        propietario?.call() ?? Instantanea.propietarioLocal;
+    if (i.propietario != propietarioActual) return false;
+    final docs = await _abrir(
+      id,
+      i.sha256,
+      propietarioEsperado: propietarioActual,
+    );
+    if (docs == null) return false;
+    final documentos =
+        docs.keys.where((n) => !n.startsWith(_prefijoAdjunto)).toSet();
+    return documentos.length == i.documentos.length &&
+        documentos.containsAll(i.documentos);
   }
 
-  /// Contenido de una instantánea (solo lectura).
+  /// Contenido de una instantánea (solo lectura). Una instantánea de
+  /// otro propietario no se abre en este espacio (RA3-SEG-01/09).
   Future<Map<String, Map<String, Object?>>?> contenido(String id) async {
     final i = (await destino.indice()).where((x) => x.id == id).firstOrNull;
     if (i == null) return null;
-    return _abrir(id, i.sha256);
+    final propietarioActual =
+        propietario?.call() ?? Instantanea.propietarioLocal;
+    if (i.propietario != propietarioActual) return null;
+    return _abrir(id, i.sha256, propietarioEsperado: propietarioActual);
   }
 
   /// Restaura una instantánea sin perder nada: antes guarda el estado actual
@@ -454,12 +581,15 @@ class ServicioInstantaneas {
   Future<int> restaurar(String id) => _enFila(() => _restaurar(id));
 
   Future<int> _restaurar(String id) async {
+    final identidad = identidadEspacio?.call();
     final docs = await contenido(id);
     if (docs == null) {
       throw StateError('La instantánea no existe o está dañada.');
     }
+    _verificarIdentidad(identidad);
     // Ya dentro de la fila: _crear directo, sin reencolar (deadlock).
     await _crear(motivo: 'antes_restaurar');
+    _verificarIdentidad(identidad);
     final almacenaAdjuntos = datos;
     final adjuntos = <MapEntry<String, Uint8List>>[];
     final documentos = <MapEntry<String, Map<String, Object?>>>[];
@@ -475,10 +605,19 @@ class ServicioInstantaneas {
           throw StateError('Un adjunto de la instantánea no es válido.');
         }
         final nombreAdjunto = e.key.substring(_prefijoAdjunto.length);
-        if (!ServicioCopias.esAdjuntoUsuario(nombreAdjunto)) continue;
-        adjuntos.add(
-          MapEntry(nombreAdjunto, Uint8List.fromList(base64Decode(encoded))),
-        );
+        if (!ServicioCopias.esAdjuntoUsuario(nombreAdjunto)) {
+          throw StateError('Un adjunto de la instantánea no es válido.');
+        }
+        final Uint8List bytesAdjunto;
+        try {
+          bytesAdjunto = Uint8List.fromList(base64Decode(encoded));
+        } on Object {
+          throw StateError('Un adjunto de la instantánea no es válido.');
+        }
+        if (bytesAdjunto.length > ServicioCopias.maxBytesAdjuntoCopia) {
+          throw StateError('Un adjunto de la instantánea es demasiado grande.');
+        }
+        adjuntos.add(MapEntry(nombreAdjunto, bytesAdjunto));
       } else if (ServicioCopias.esDocumentoUsuario(e.key)) {
         documentos.add(e);
       }
@@ -501,6 +640,7 @@ class ServicioInstantaneas {
         }
       }
     }
+    _verificarIdentidad(identidad);
     final atomica = datos;
     if (atomica is AlmacenRestauracionAtomica) {
       // RA-15: borrados dentro de la misma transacción recuperable.
@@ -539,7 +679,7 @@ class ServicioInstantaneas {
 
   /// Retención: todo lo de los últimos 30 días; después, la más reciente de
   /// cada mes durante 12 meses. Las anteriores se retiran.
-  Future<void> _retencion() async {
+  Future<void> _retencion([String? identidad]) async {
     final ahora = reloj();
     final todas = await lista();
     final conservar = <String>{};
@@ -557,6 +697,7 @@ class ServicioInstantaneas {
     }
     final retirar = todas.where((i) => !conservar.contains(i.id)).toList();
     if (retirar.isEmpty) return;
+    _verificarIdentidad(identidad);
     for (final i in retirar) {
       await destino.retirar(i.id);
     }
@@ -581,21 +722,26 @@ String _hexSha256(List<int> b) => const DartSha256()
   String creada,
   String propietario,
 ) {
-  final claro = Uint8List.fromList(
-    utf8.encode(
-      jsonEncode(
-        ServicioInstantaneas._canonico({
-          'app': 'NUTRIAPP',
-          'formato': 2,
-          'creada': creada,
-          'propietario': propietario,
-          'documentos': docs,
-        }),
-      ),
-    ),
-  );
-  final paquete = comprimirPaquete(claro);
-  return (paquete, _hexSha256(paquete));
+  Uint8List serializar(int formato) => Uint8List.fromList(
+        utf8.encode(
+          jsonEncode(
+            ServicioInstantaneas._canonico({
+              'app': 'NUTRIAPP',
+              'formato': formato,
+              'creada': creada,
+              'propietario': propietario,
+              'documentos': docs,
+            }),
+          ),
+        ),
+      );
+  final paquete = comprimirPaquete(serializar(2));
+  if (!esPaqueteComprimido(paquete)) {
+    return (paquete, _hexSha256(paquete));
+  }
+  // RA3-SEG-20: comprimido = formato 3 señalizado.
+  final paquete3 = comprimirPaquete(serializar(3));
+  return (paquete3, _hexSha256(paquete3));
 }
 
 /// Huella del contenido sin fecha ni adjuntos descifrados: documentos
@@ -654,4 +800,47 @@ List<String> _clinicosDe(Map<String, Object?> docs) {
     }
   }
   return ids.toList()..sort();
+}
+
+/// Parsea y valida un paquete de instantánea (puro, para isolate).
+/// RA3-SEG-09/20/26: app, formato, propietario, documentos y tipos
+/// estrictos; cualquier forma inesperada es FormatException.
+Map<String, Map<String, Object?>> _parsearInstantanea(
+  Uint8List b,
+  String? propietarioEsperado,
+) {
+  final claro = descomprimirPaquete(b);
+  final crudo = jsonDecode(utf8.decode(claro));
+  if (crudo is! Map || crudo['app'] != 'NUTRIAPP') {
+    throw const FormatException('No es una instantánea de NUTRIAPP.');
+  }
+  final j = crudo.cast<String, Object?>();
+  final formatoCrudo = j['formato'];
+  if (formatoCrudo != null && formatoCrudo is! num) {
+    throw const FormatException('Formato de instantánea no válido.');
+  }
+  final formato = (formatoCrudo as num?)?.toInt() ?? 1;
+  if (formato < 1 || formato > 3) {
+    throw const FormatException('Instantánea de una versión más reciente.');
+  }
+  if (formato == 3 && !esPaqueteComprimido(b)) {
+    throw const FormatException('Instantánea incoherente.');
+  }
+  if (propietarioEsperado != null &&
+      j['propietario'] != null &&
+      j['propietario'] != propietarioEsperado) {
+    throw const FormatException('Instantánea de otro propietario.');
+  }
+  final d = j['documentos'];
+  if (d is! Map) {
+    throw const FormatException('Instantánea sin documentos.');
+  }
+  final salida = <String, Map<String, Object?>>{};
+  for (final e in d.entries) {
+    if (e.key is! String || e.value is! Map) {
+      throw const FormatException('Documento de instantánea no válido.');
+    }
+    salida[e.key as String] = (e.value as Map).cast<String, Object?>();
+  }
+  return salida;
 }

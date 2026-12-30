@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
 import '../tema/carpetas.dart';
 import 'cabecera_carpeta.dart';
+import 'estilo.dart';
 
 /// Resumen clínico visual y animado: anillo de salud, resumen redactado por
 /// Gemma 4, tarjetas de cada resultado con su barra de rango, ajustes de la
@@ -110,19 +111,19 @@ class ResumenClinicoVisual extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Row(
+                    Row(
                       children: [
                         Icon(
                           Icons.auto_awesome_rounded,
-                          color: Color(0xFF6B2FD1),
+                          color: acentoTexto(const Color(0xFF6B2FD1)),
                         ),
-                        SizedBox(width: 8),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Resumen de Gemma 4 (IA local)',
+                            'Resumen de la IA local',
                             style: TextStyle(
                               fontWeight: FontWeight.w900,
-                              color: Color(0xFF4A1FA8),
+                              color: acentoTexto(const Color(0xFF4A1FA8)),
                             ),
                           ),
                         ),
@@ -131,12 +132,12 @@ class ResumenClinicoVisual extends StatelessWidget {
                     const SizedBox(height: 8),
                     Text(narrativa!.$1, style: const TextStyle(height: 1.35)),
                     const SizedBox(height: 6),
-                    const Text(
+                    Text(
                       'Redactado a partir de datos ya validados por el motor. Es una '
                       'estimación orientativa, no un diagnóstico.',
                       style: TextStyle(
                         fontSize: 11,
-                        color: ColoresApp.textoSecundario,
+                        color: colorTextoPanelSecundario,
                       ),
                     ),
                   ],
@@ -168,9 +169,9 @@ class ResumenClinicoVisual extends StatelessWidget {
               padding: const EdgeInsets.only(top: 4),
               child: Text(
                 '+ ${p.resultados.length - resultados.length} resultados más en INFORMES CLÍNICOS',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: ColoresApp.textoSecundario,
+                  color: colorTextoPanelSecundario,
                 ),
               ),
             ),
@@ -240,11 +241,11 @@ class ResumenClinicoVisual extends StatelessWidget {
           ),
         ],
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'La IA lee los documentos y el motor nutricional valida cada valor '
           '(unidades y rangos). Las valoraciones son orientativas: revísalas '
           'siempre con tu médico.',
-          style: TextStyle(fontSize: 11, color: ColoresApp.textoSecundario),
+          style: TextStyle(fontSize: 11, color: colorTextoPanelSecundario),
         ),
       ],
     );
@@ -482,9 +483,9 @@ class _TarjetaResultado extends StatelessWidget {
             Text(
               '${r.fuente == null ? 'Rango del laboratorio' : 'Criterio: ${r.fuente}'} · '
               'Folio ${r.pagina} de «${r.documento}»',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: ColoresApp.textoSecundario,
+                color: colorTextoPanelSecundario,
               ),
             ),
             if (alDescartar != null && r.documentoId != null)
@@ -673,9 +674,9 @@ class _BurbujaResultado extends StatelessWidget {
             ),
             Text(
               r.analito.unidad,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 9.5,
-                color: ColoresApp.textoSecundario,
+                color: colorTextoPanelSecundario,
               ),
             ),
           ],
@@ -727,8 +728,8 @@ class _GloboNarrativaState extends State<_GloboNarrativa> {
               const SizedBox(height: 4),
               Text(
                 _abierto
-                    ? 'Gemma 4 · orientativo · toca para plegar'
-                    : 'Gemma 4 · toca para leer todo',
+                    ? 'IA local · orientativo · toca para plegar'
+                    : 'IA local · toca para leer todo',
                 style:
                     const TextStyle(fontSize: 11.5, color: Color(0xFF7A6BA8)),
               ),

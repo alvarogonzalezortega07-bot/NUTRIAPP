@@ -70,6 +70,16 @@ enum AjusteDietetico {
   reforzarB12(
     'Más vitamina B12',
     'Se priorizan alimentos de origen animal; valorar con tu médico.',
+  ),
+  // RA3-ARQ-08: potasio/fósforo altos avisaban pero no cambiaban la
+  // dieta; ahora excluyen los alimentos muy ricos en ellos.
+  limitarPotasio(
+    'Menos potasio',
+    'Se excluyen los alimentos muy ricos en potasio (> 600 mg/100 g) por tu potasio en sangre; coméntalo con tu médico.',
+  ),
+  limitarFosforo(
+    'Menos fósforo',
+    'Se excluyen los alimentos muy ricos en fósforo (> 300 mg/100 g) por tu fósforo en sangre; coméntalo con tu médico.',
   );
 
   const AjusteDietetico(this.etiqueta, this.detalle);
@@ -212,7 +222,7 @@ Nivel? _porRango(double v, double? min, double? max) {
           '$txt: potasio muy alto (≥ 6,0 mmol/L): requiere '
               'valoración médica urgente.',
           null,
-          {},
+          {AjusteDietetico.limitarPotasio},
         );
       }
       if (v > 5.5) {
@@ -220,7 +230,7 @@ Nivel? _porRango(double v, double? min, double? max) {
           Nivel.atencion,
           '$txt: potasio alto (> 5,5 mmol/L). Coméntalo con tu médico.',
           null,
-          {},
+          {AjusteDietetico.limitarPotasio},
         );
       }
       if (v <= 2.8) {
@@ -266,16 +276,22 @@ Nivel? _porRango(double v, double? min, double? max) {
           '$txt: creatinina muy elevada (≥ 3,0 mg/dL): posible '
               'deterioro renal importante. Requiere valoración médica.',
           null,
-          {},
+          {
+            AjusteDietetico.proteinaRenal,
+            AjusteDietetico.limitarSodio,
+            AjusteDietetico.limitarPotasio,
+            AjusteDietetico.limitarFosforo,
+          },
         );
       }
       if (v > 1.5) {
         return (
           Nivel.atencion,
           '$txt: creatinina elevada (> 1,5 mg/dL). Coméntalo con '
-              'tu médico.',
+              'tu médico; sin filtrado glomerular no se aplica el '
+              'límite proteico renal, pero sí se limita el sodio.',
           null,
-          {},
+          {AjusteDietetico.limitarSodio},
         );
       }
     case 'hemoglobina':
@@ -310,6 +326,42 @@ Nivel? _porRango(double v, double? min, double? max) {
         return (
           Nivel.atencion,
           '$txt: hemoglobina alta (> 18,5 g/dL). Coméntalo con tu médico.',
+          null,
+          {},
+        );
+      }
+    case 'fosforo':
+      // RA3-ARQ-08: intervalo habitual 2,5–4,5 mg/dL en adultos.
+      if (v >= 6.0) {
+        return (
+          Nivel.alerta,
+          '$txt: fósforo muy alto (≥ 6,0 mg/dL): requiere '
+              'valoración médica, sobre todo con enfermedad renal.',
+          null,
+          {AjusteDietetico.limitarFosforo},
+        );
+      }
+      if (v > 4.5) {
+        return (
+          Nivel.atencion,
+          '$txt: fósforo alto (> 4,5 mg/dL). Coméntalo con tu médico.',
+          null,
+          {AjusteDietetico.limitarFosforo},
+        );
+      }
+      if (v < 1.5) {
+        return (
+          Nivel.alerta,
+          '$txt: fósforo muy bajo (< 1,5 mg/dL): requiere '
+              'valoración médica.',
+          null,
+          {},
+        );
+      }
+      if (v < 2.5) {
+        return (
+          Nivel.atencion,
+          '$txt: fósforo bajo (< 2,5 mg/dL). Coméntalo con tu médico.',
           null,
           {},
         );
@@ -480,6 +532,26 @@ Nivel? _porRango(double v, double? min, double? max) {
       }
       return (Nivel.normal, '$txt: normales (< 150).', _atp, {});
     case 'ldl':
+      // RA3-ARQ-08: un rango de laboratorio ancho (p. ej. 0–200) no
+      // convierte un LDL de 190 en «normal» ni sin ajuste: el umbral
+      // de guía manda por arriba.
+      if (v >= 160) {
+        return (
+          Nivel.alerta,
+          '$txt: alto (≥ 160).',
+          _atp,
+          {AjusteDietetico.limitarGrasaSaturada, AjusteDietetico.reforzarFibra},
+        );
+      }
+      if (v >= 130 && lab == Nivel.normal) {
+        return (
+          Nivel.atencion,
+          '$txt: límite alto (130–159), aunque el rango del '
+              'laboratorio lo dé por bueno.',
+          _atp,
+          {AjusteDietetico.limitarGrasaSaturada, AjusteDietetico.reforzarFibra},
+        );
+      }
       if (lab != null) {
         if (lab == Nivel.normal) {
           return (
@@ -530,6 +602,25 @@ Nivel? _porRango(double v, double? min, double? max) {
       }
       return (Nivel.normal, '$txt: < 130.', _atp, {});
     case 'colesterol_total':
+      // RA3-ARQ-08: igual que LDL, el umbral de guía manda por
+      // arriba sobre un rango de laboratorio ancho.
+      if (v >= 240) {
+        return (
+          Nivel.alerta,
+          '$txt: alto (≥ 240).',
+          _atp,
+          {AjusteDietetico.limitarGrasaSaturada},
+        );
+      }
+      if (v >= 200 && lab == Nivel.normal) {
+        return (
+          Nivel.atencion,
+          '$txt: límite alto (200–239), aunque el rango del '
+              'laboratorio lo dé por bueno.',
+          _atp,
+          {AjusteDietetico.limitarGrasaSaturada},
+        );
+      }
       if (lab != null) {
         if (lab == Nivel.normal) {
           return (
@@ -841,72 +932,150 @@ bool _diagnosticoEn(String textoNormalizado, String clave) {
 /// recogía y se ignoraba en silencio.
 List<String> avisosMedicacion(List<String> medicaciones) {
   final avisos = <String>[];
+  // RA3-ARQ-09: una medicación negada en su propio texto («sin
+  // metformina») no genera aviso aunque llegue a la lista.
+  final vigentes = [
+    for (final m in medicaciones)
+      if (!hallazgoNegado(m) &&
+          !RegExp(r'^(sin|no|niega|suspendid\w*|retirad\w*)\b')
+              .hasMatch(normalizarTexto(m)))
+        m,
+  ];
   void si(List<String> claves, String aviso) {
-    final hay = medicaciones.any((m) {
+    final hay = vigentes.any((m) {
       final n = normalizarTexto(m);
       return claves.any((c) => RegExp('(^| )${RegExp.escape(c)}').hasMatch(n));
     });
     if (hay && !avisos.contains(aviso)) avisos.add(aviso);
   }
 
-  si([
-    'acenocumarol',
-    'warfarina',
-    'sintrom',
-    'anticoagulante'
-  ], 'Medicación anticoagulante registrada: mantén estable el consumo de vitamina K (verdura de hoja verde) y no lo cambies de golpe; coméntalo con tu médico antes de suplementar omega 3 o vitamina E.');
-  si([
-    'metformina'
-  ], 'Metformina registrada: puede bajar la vitamina B12 con el tiempo; conviene vigilarla en analítica.');
-  si([
-    'levotiroxina',
-    'eutirox'
-  ], 'Levotiroxina registrada: se absorbe peor con comida, calcio, hierro y soja; respeta el horario que te pautaron.');
-  si([
-    'insulina',
-    'gliclazida',
-    'glimepirida',
-    'glibenclamida',
-    'repaglinida'
-  ], 'Medicación que puede bajar la glucosa registrada: el ayuno o un déficit fuerte pueden provocar hipoglucemia; coméntalo con tu médico antes de ayunar.');
-  si([
-    'litio'
-  ], 'Litio registrado: cambios bruscos de sal o de líquidos pueden alterarlo; mantén sal e hidratación estables y coméntalo con tu médico.');
-  si([
-    'enalapril',
-    'ramipril',
-    'losartan',
-    'valsartan',
-    'espironolactona',
-    'eplerenona',
-    'amilorida'
-  ], 'Medicación que puede subir el potasio registrada: no suplementes potasio ni uses sal «sin sodio» sin comentarlo con tu médico.');
-  si([
-    'furosemida',
-    'torasemida',
-    'hidroclorotiazida'
-  ], 'Diurético registrado: puede bajar potasio y magnesio; conviene vigilarlos en analítica.');
-  si([
-    'atorvastatina',
-    'rosuvastatina',
-    'simvastatina',
-    'estatina'
-  ], 'Estatina registrada: evita el pomelo en cantidad si tu médico no te ha dicho lo contrario.');
-  si([
-    'fenitoina',
-    'carbamazepina',
-    'valproico',
-    'levetiracetam'
-  ], 'Antiepiléptico registrado: puede afectar a vitamina D y folato; conviene vigilarlos en analítica.');
-  si([
-    'omeprazol',
-    'pantoprazol',
-    'esomeprazol',
-    'lansoprazol'
-  ], 'Protector gástrico (IBP) registrado: a largo plazo puede bajar B12, magnesio y hierro; conviene vigilarlos en analítica.');
-  if (medicaciones.isNotEmpty && avisos.isEmpty) {
+  si(
+    ['acenocumarol', 'warfarina', 'sintrom', 'anticoagulante'],
+    'Medicación anticoagulante registrada: mantén estable el consumo de vitamina K (verdura de hoja verde) y no lo cambies de golpe; coméntalo con tu médico antes de suplementar omega 3 o vitamina E.',
+  );
+  si(
+    ['metformina'],
+    'Metformina registrada: puede bajar la vitamina B12 con el tiempo; conviene vigilarla en analítica.',
+  );
+  si(
+    ['levotiroxina', 'eutirox'],
+    'Levotiroxina registrada: se absorbe peor con comida, calcio, hierro y soja; respeta el horario que te pautaron.',
+  );
+  si(
+    ['insulina', 'gliclazida', 'glimepirida', 'glibenclamida', 'repaglinida'],
+    'Medicación que puede bajar la glucosa registrada: el ayuno o un déficit fuerte pueden provocar hipoglucemia; coméntalo con tu médico antes de ayunar.',
+  );
+  si(
+    ['litio'],
+    'Litio registrado: cambios bruscos de sal o de líquidos pueden alterarlo; mantén sal e hidratación estables y coméntalo con tu médico.',
+  );
+  si(
+    [
+      'enalapril',
+      'ramipril',
+      'losartan',
+      'valsartan',
+      'espironolactona',
+      'eplerenona',
+      'amilorida',
+    ],
+    'Medicación que puede subir el potasio registrada: no suplementes potasio ni uses sal «sin sodio» sin comentarlo con tu médico.',
+  );
+  si(
+    ['furosemida', 'torasemida', 'hidroclorotiazida'],
+    'Diurético registrado: puede bajar potasio y magnesio; conviene vigilarlos en analítica.',
+  );
+  si(
+    ['atorvastatina', 'rosuvastatina', 'simvastatina', 'estatina'],
+    'Estatina registrada: evita el pomelo en cantidad si tu médico no te ha dicho lo contrario.',
+  );
+  si(
+    ['fenitoina', 'carbamazepina', 'valproico', 'levetiracetam'],
+    'Antiepiléptico registrado: puede afectar a vitamina D y folato; conviene vigilarlos en analítica.',
+  );
+  si(
+    ['omeprazol', 'pantoprazol', 'esomeprazol', 'lansoprazol'],
+    'Protector gástrico (IBP) registrado: a largo plazo puede bajar B12, magnesio y hierro; conviene vigilarlos en analítica.',
+  );
+  // RA3-ARQ-09: clases frecuentes que faltaban (la medicación se
+  // recogía y solo unas pocas generaban aviso).
+  si(
+    [
+      'ibuprofeno',
+      'naproxeno',
+      'diclofenaco',
+      'ketorolaco',
+      'aine',
+      'antiinflamatorio',
+    ],
+    'Antiinflamatorio (AINE) registrado: puede subir la tensión y afectar al riñón; no abuses de la sal y coméntalo con tu médico si es uso continuado.',
+  );
+  si(
+    [
+      'prednisona',
+      'prednisolona',
+      'dexametasona',
+      'metilprednisolona',
+      'corticoide',
+      'corticosteroide',
+    ],
+    'Corticoide registrado: puede subir glucosa, tensión y apetito y bajar el calcio; coméntalo con tu médico antes de ayunar o hacer déficit.',
+  );
+  si(
+    [
+      'bisoprolol',
+      'metoprolol',
+      'atenolol',
+      'propranolol',
+      'carvedilol',
+      'betabloqueante',
+    ],
+    'Betabloqueante registrado: puede enmascarar los síntomas de hipoglucemia; tenlo en cuenta si ayunas o haces déficit.',
+  );
+  si(
+    [
+      'sertralina',
+      'fluoxetina',
+      'paroxetina',
+      'escitalopram',
+      'citalopram',
+      'venlafaxina',
+      'duloxetina',
+    ],
+    'Antidepresivo registrado: algunos pueden bajar el sodio en sangre o cambiar el apetito/peso; coméntalo con tu médico si notas cambios.',
+  );
+  si(
+    ['digoxina'],
+    'Digoxina registrada: el potasio bajo o alto aumenta su riesgo; no suplementes potasio ni uses sal «sin sodio» sin comentarlo con tu médico.',
+  );
+  si(
+    [
+      'semaglutida',
+      'tirzepatida',
+      'liraglutida',
+      'dulaglutida',
+      'ozempic',
+      'wegovy',
+      'mounjaro',
+    ],
+    'Medicación GLP-1 registrada: con menos apetito conviene priorizar proteína y no forzar déficit; coméntalo con tu médico.',
+  );
+  si(
+    ['empagliflozina', 'dapagliflozina', 'canagliflozina', 'ertugliflozina'],
+    'Gliflozina (SGLT2) registrada: aumenta la eliminación de glucosa por orina; mantén hidratación y coméntalo con tu médico antes de ayunar.',
+  );
+  si(
+    ['orlistat'],
+    'Orlistat registrado: reduce la absorción de grasa y de vitaminas liposolubles (A, D, E, K); coméntalo con tu médico o farmacéutico.',
+  );
+  si(
+    ['colchicina'],
+    'Colchicina registrada: el pomelo puede aumentar sus efectos; evítalo en cantidad si tu médico no te ha dicho lo contrario.',
+  );
+  if (vigentes.isNotEmpty && avisos.isEmpty) {
     avisos.add(
-        'Medicación registrada en tus informes: la dieta no la modifica; si cambias de medicación, adjunta el informe actualizado.');
+      'Medicación registrada en tus informes: la dieta no la modifica; si cambias de medicación, adjunta el informe actualizado.',
+    );
   }
   return avisos;
 }
@@ -935,8 +1104,19 @@ PerfilClinico evaluarClinica(
     return f;
   }
 
-  final ordenados = [...docs]
-    ..sort((a, b) => fechaEfectiva(a).compareTo(fechaEfectiva(b)));
+  // RA3-ARQ-22: orden total determinista. List.sort no es estable:
+  // dos documentos de la misma fecha podían recorrer en orden
+  // distinto entre ejecuciones y el «último valor» cambiaba solo.
+  final conIndice = [for (var i = 0; i < docs.length; i++) (i, docs[i])];
+  conIndice.sort((a, b) {
+    final f = fechaEfectiva(a.$2).compareTo(fechaEfectiva(b.$2));
+    if (f != 0) return f;
+    final sub = a.$2.subido.compareTo(b.$2.subido);
+    if (sub != 0) return sub;
+    final id = a.$2.id.compareTo(b.$2.id);
+    return id != 0 ? id : a.$1.compareTo(b.$1);
+  });
+  final ordenados = [for (final e in conIndice) e.$2];
   final ultimos = <String, ResultadoEvaluado>{};
   final ajustes = <AjusteDietetico, List<String>>{};
   final diagnosticos = <String>[];
@@ -951,17 +1131,28 @@ PerfilClinico evaluarClinica(
   var embarazo = false;
   var lactancia = false;
   var dialisis = false;
+  // RA3-ARQ-07: fecha del contexto detectado, para su caducidad.
+  DateTime? fechaEmbarazo;
+  DateTime? fechaLactancia;
+  DateTime? fechaDialisis;
   final egfrHistorial = <(double, DateTime)>[];
 
-  void detectarContexto(String texto) {
+  void detectarContexto(String texto, DateTime fechaDoc) {
     final n = normalizarTexto(texto);
     if (n.contains('embaraz') ||
         n.contains('gestante') ||
         n.contains('gestacion')) {
       embarazo = true;
+      fechaEmbarazo = fechaDoc;
     }
-    if (n.contains('lactancia') || n.contains('amamant')) lactancia = true;
-    if (n.contains('dialisis')) dialisis = true;
+    if (n.contains('lactancia') || n.contains('amamant')) {
+      lactancia = true;
+      fechaLactancia = fechaDoc;
+    }
+    if (n.contains('dialisis')) {
+      dialisis = true;
+      fechaDialisis = fechaDoc;
+    }
   }
 
   void anadir(Set<AjusteDietetico> s, String motivo) {
@@ -978,14 +1169,24 @@ PerfilClinico evaluarClinica(
     final fechaDoc = fechaEfectiva(d);
     for (final h in d.hallazgos) {
       if (h.descartado) continue;
-      final negado = h.negado || hallazgoNegado(h.texto);
+      // RA3-ARQ-09: en medicación, «sin metformina»/«no toma…»
+      // niega el fármaco (en alergias «sin leche» es exclusión y
+      // no debe negarse por esta vía).
+      final negado = h.negado ||
+          hallazgoNegado(h.texto) ||
+          (h.tipo == TipoHallazgo.medicacion &&
+              RegExp(r'^(sin|no|niega|suspendid\w*|retirad\w*)\b')
+                  .hasMatch(normalizarTexto(h.texto)));
       // RA-01: la alergia sin resolver se recoge siempre (bloquea
       // generar/sustituir), aunque esté pendiente o confirmada.
+      // RA3-ARQ-01: también bloquea el componente no-UE de una
+      // alergia mixta («fresa y pistacho»), aunque el otro componente
+      // o el campo alérgeno resuelvan.
       if (!negado &&
           (h.tipo == TipoHallazgo.alergia ||
               h.tipo == TipoHallazgo.intolerancia) &&
-          h.alergeno == null &&
-          alergenosEnTexto(h.texto).isEmpty &&
+          (componentesAlergiaSinResolver(h.texto).isNotEmpty ||
+              (h.alergeno == null && alergenosEnTexto(h.texto).isEmpty)) &&
           !alergiasSinResolver.contains(h.texto)) {
         alergiasSinResolver.add(h.texto);
       }
@@ -1026,10 +1227,36 @@ PerfilClinico evaluarClinica(
             }
             alergiasSinResolver.remove(h.texto);
           case TipoHallazgo.medicacion:
+            // RA3-ARQ-09: revocar por fármaco, no por texto exacto:
+            // «sin metformina» retira «Metformina 850 mg» (antes solo
+            // si la cadena normalizada coincidía entera).
             final n = normalizarTexto(h.texto);
-            medicaciones.removeWhere(
-              (m) => normalizarTexto(m) == n,
-            );
+            final tokensNegados = n
+                .split(' ')
+                .where((t) => t.length >= 4)
+                .where(
+                  (t) => !{
+                    'sin',
+                    'niega',
+                    'no',
+                    'toma',
+                    'tomando',
+                    'tratamiento',
+                    'medicacion',
+                    'suspendida',
+                    'suspendido',
+                    'retirada',
+                    'retirado',
+                  }.contains(t),
+                )
+                .toSet();
+            medicaciones.removeWhere((m) {
+              final nm = normalizarTexto(m);
+              if (nm == n) return true;
+              final tokens = nm.split(' ').toSet();
+              return tokensNegados.isNotEmpty &&
+                  tokensNegados.every(tokens.contains);
+            });
           case TipoHallazgo.resultado || TipoHallazgo.recomendacion:
             break;
         }
@@ -1051,7 +1278,12 @@ PerfilClinico evaluarClinica(
           final conv =
               (a == null || v == null) ? null : convertir(a, v, h.unidad ?? '');
           if (a == null || conv == null || !conv.isFinite || conv <= 0) {
-            sinIdentificar.add(h);
+            // RA3-ARQ-22: el mismo resultado sin identificar en dos
+            // documentos no se duplica en la lista.
+            final clave = normalizarTexto(h.texto);
+            if (!sinIdentificar.any((x) => normalizarTexto(x.texto) == clave)) {
+              sinIdentificar.add(h);
+            }
             break;
           }
           final f =
@@ -1086,8 +1318,18 @@ PerfilClinico evaluarClinica(
             egfrHistorial.add((conv, fechaDoc));
           }
         case TipoHallazgo.diagnostico:
-          detectarContexto(h.texto);
-          if (!diagnosticos.contains(h.texto)) diagnosticos.add(h.texto);
+          detectarContexto(h.texto, fechaDoc);
+          // RA3-ARQ-22: duplicado por normalización («Diabetes» y
+          // «diabetes») no entra dos veces; manda la fecha nueva.
+          final ya = diagnosticos.indexWhere(
+            (d) => normalizarTexto(d) == normalizarTexto(h.texto),
+          );
+          if (ya < 0) {
+            diagnosticos.add(h.texto);
+          } else {
+            fechaDiagnostico.remove(diagnosticos[ya]);
+            diagnosticos[ya] = h.texto;
+          }
           fechaDiagnostico[h.texto] = fechaDoc;
           final n = normalizarTexto(h.texto);
           for (final e in _diagnosticos.entries) {
@@ -1098,8 +1340,15 @@ PerfilClinico evaluarClinica(
             }
           }
         case TipoHallazgo.medicacion:
-          detectarContexto(h.texto);
-          if (!medicaciones.contains(h.texto)) medicaciones.add(h.texto);
+          detectarContexto(h.texto, fechaDoc);
+          final yaMed = medicaciones.indexWhere(
+            (m) => normalizarTexto(m) == normalizarTexto(h.texto),
+          );
+          if (yaMed < 0) {
+            medicaciones.add(h.texto);
+          } else {
+            medicaciones[yaMed] = h.texto;
+          }
         case TipoHallazgo.alergia || TipoHallazgo.intolerancia:
           // RA-01: hallazgos legados sin campo alergeno se resuelven
           // ahora con el catálogo completo («alergia al pistacho» →
@@ -1113,8 +1362,12 @@ PerfilClinico evaluarClinica(
             fechaAlergeno[detectado] = fechaDoc;
           }
         case TipoHallazgo.recomendacion:
-          detectarContexto(h.texto);
-          if (!recomendaciones.contains(h.texto)) recomendaciones.add(h.texto);
+          detectarContexto(h.texto, fechaDoc);
+          if (!recomendaciones.any(
+            (r) => normalizarTexto(r) == normalizarTexto(h.texto),
+          )) {
+            recomendaciones.add(h.texto);
+          }
       }
     }
   }
@@ -1164,6 +1417,94 @@ PerfilClinico evaluarClinica(
         '${hoy.difference(f).inDays ~/ 365} años: sigue excluida; '
         'reconfírmala con tu médico si pudo cambiar.',
       );
+    }
+  }
+  // RA3-ARQ-07: caducidad del contexto clínico. El embarazo de un
+  // informe de hace más de 12 meses ya no puede seguir vigente tal
+  // cual: caduca declarado (si hay un embarazo nuevo, el perfil o un
+  // informe reciente lo reactivan). Lactancia y diálisis pueden
+  // durar años: se mantienen, pero se declaran si llevan > 24 meses
+  // sin reconfirmar. Los ajustes derivados SOLO de un resultado de
+  // hace más de 24 meses caducan declarados si ningún diagnóstico
+  // vigente los sostiene (la analítica antigua no restringe la
+  // dieta para siempre); diagnósticos y alergias se mantienen con
+  // su declaración de vigencia ya existente.
+  if (embarazo &&
+      fechaEmbarazo != null &&
+      hoy.difference(fechaEmbarazo!).inDays > 365) {
+    embarazo = false;
+    recomendaciones.add(
+      'Embarazo registrado en un informe de hace más de 12 meses: '
+      'ese contexto ha caducado y deja de neutralizar el objetivo. '
+      'Si estás embarazada ahora, márcalo en PERFIL o adjunta el '
+      'informe reciente.',
+    );
+  }
+  if (lactancia &&
+      fechaLactancia != null &&
+      hoy.difference(fechaLactancia!).inDays > 2 * 365) {
+    recomendaciones.add(
+      'Lactancia registrada hace más de 24 meses sin reconfirmar: '
+      'sigue aplicada; si ya terminó, adjunta un informe que lo '
+      'niegue o descarta el dato.',
+    );
+  }
+  if (dialisis &&
+      fechaDialisis != null &&
+      hoy.difference(fechaDialisis!).inDays > 2 * 365) {
+    recomendaciones.add(
+      'Diálisis registrada hace más de 24 meses sin reconfirmar: '
+      'sigue aplicada; reconfírmala con un informe reciente.',
+    );
+  }
+  {
+    final sostenidosPorDiagnostico = <AjusteDietetico>{};
+    for (final d in diagnosticos) {
+      final n = normalizarTexto(d);
+      for (final e in _diagnosticos.entries) {
+        if (_diagnosticoEn(n, e.key)) {
+          sostenidosPorDiagnostico.addAll(e.value.$1);
+        }
+      }
+    }
+    for (final r in ultimos.values) {
+      final f = r.fecha;
+      if (f == null || hoy.difference(f).inDays <= 2 * 365) continue;
+      final (_, _, _, aj) = evaluarValor(
+        r.analito,
+        r.valor,
+        r.refMin,
+        r.refMax,
+        sexo: sexo,
+      );
+      final caducados = aj.difference(sostenidosPorDiagnostico);
+      var retiro = false;
+      for (final a in caducados) {
+        // Solo caduca si ningún resultado vigente lo sostiene.
+        final sostenido = ultimos.values.any((otro) {
+          if (otro.analito.clave == r.analito.clave) return false;
+          final fo = otro.fecha;
+          if (fo != null && hoy.difference(fo).inDays > 2 * 365) {
+            return false;
+          }
+          return evaluarValor(
+            otro.analito,
+            otro.valor,
+            otro.refMin,
+            otro.refMax,
+            sexo: sexo,
+          ).$4.contains(a);
+        });
+        if (!sostenido && ajustes.remove(a) != null) retiro = true;
+      }
+      if (retiro) {
+        recomendaciones.add(
+          'Ajuste por ${r.analito.nombre} caducado: el último valor '
+          'es de hace más de 24 meses y no hay diagnóstico vigente '
+          'que lo sostenga. Adjunta una analítica reciente para '
+          'reconfirmarlo.',
+        );
+      }
     }
   }
   // RA-07: eGFR/diálisis. El límite proteico renal no se aplica en
@@ -1238,7 +1579,10 @@ PerfilClinico evaluarClinica(
     );
   }
   final resultados = ultimos.values.toList()
-    ..sort((a, b) => b.nivel.index.compareTo(a.nivel.index));
+    ..sort((a, b) {
+      final n = b.nivel.index.compareTo(a.nivel.index);
+      return n != 0 ? n : a.analito.clave.compareTo(b.analito.clave);
+    });
   return PerfilClinico(
     documentos: docs,
     resultados: resultados,
@@ -1329,6 +1673,20 @@ Set<String> exclusionesClinicasPorNutrientes(
     if (aj.contains(AjusteDietetico.limitarPurinas) && _purinas(a)) {
       excluir.add(a.id);
     }
+    // RA3-ARQ-08: umbrales de alimento muy rico en potasio/fósforo
+    // (mismo criterio de potasio que la cobertura de micros).
+    final potasio = a.micros['potasio_mg'];
+    if (aj.contains(AjusteDietetico.limitarPotasio) &&
+        potasio != null &&
+        potasio > 600) {
+      excluir.add(a.id);
+    }
+    final fosforo = a.micros['fosforo_mg'];
+    if (aj.contains(AjusteDietetico.limitarFosforo) &&
+        fosforo != null &&
+        fosforo > 300) {
+      excluir.add(a.id);
+    }
   }
   return excluir;
 }
@@ -1384,9 +1742,14 @@ ParametrosDieta aplicarClinica(
     }
   }
 
+  noVerificable(AjusteDietetico.limitarPotasio, 'potasio_mg', 'potasio');
+  noVerificable(AjusteDietetico.limitarFosforo, 'fosforo_mg', 'fósforo');
   noVerificable(AjusteDietetico.limitarAzucares, 'azucares_g', 'azúcares');
-  noVerificable(AjusteDietetico.limitarGrasaSaturada, 'grasa_saturada_g',
-      'grasa saturada');
+  noVerificable(
+    AjusteDietetico.limitarGrasaSaturada,
+    'grasa_saturada_g',
+    'grasa saturada',
+  );
   if (aj.contains(AjusteDietetico.limitarSodio) ||
       aj.contains(AjusteDietetico.proteinaRenal)) {
     final sinDato =

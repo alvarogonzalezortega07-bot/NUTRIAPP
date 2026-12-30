@@ -4,7 +4,7 @@ publish_to: "none"
 # QA-20: fuente única de versión de desarrollo = última producción
 # publicada. CI de producción la sustituye por 0.1.N con --build-name/
 # --build-number y NUTRIAPP_VERSION; ningún workflow fija otra a mano.
-version: 0.1.363+363
+version: 0.1.366+366
 
 environment:
   sdk: ^3.5.0

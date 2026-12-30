@@ -28,12 +28,12 @@ Future<void> main() async {
     });
     return;
   }
-  // UX-20/PERF-UI-04: caché de imágenes acotada a 64 MB; con la
-  // decodificación a tamaño de pantalla no hace falta retener más
-  // memoria junto al modelo Gemma.
+  // UX-20/PERF-UI-04 + RA3-UX-12: caché de imágenes acotada a 32 MB;
+  // con decodificación a tamaño de pantalla no hace falta retener más
+  // memoria junto al modelo de IA local.
   PaintingBinding.instance.imageCache
-    ..maximumSizeBytes = 64 << 20
-    ..maximumSize = 120;
+    ..maximumSizeBytes = 32 << 20
+    ..maximumSize = 80;
   final dependencias = crearDependencias();
   runApp(NutriApp(dependencias: dependencias));
 }

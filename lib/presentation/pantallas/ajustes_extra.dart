@@ -8,7 +8,6 @@ import '../../ai/motor_analisis.dart';
 import '../../application/actualizacion/servicio_actualizacion.dart';
 import '../../application/ajustes/servicio_ajustes.dart';
 import '../../application/clinico/servicio_clinico.dart';
-import '../tema/carpetas.dart';
 import '../tema/version.dart';
 import '../widgets/estilo.dart';
 
@@ -37,24 +36,24 @@ class PantallaTamanoTexto extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: colorSuperficieFicha,
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  const Text(
                     'Vista previa',
                     style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
                   ),
-                  SizedBox(height: 6),
-                  Text(
+                  const SizedBox(height: 6),
+                  const Text(
                     'Desayuno · Avena con yogur natural y fresas (350 kcal).',
                   ),
-                  SizedBox(height: 4),
+                  const SizedBox(height: 4),
                   Text(
                     'Texto secundario de ejemplo',
-                    style: TextStyle(color: ColoresApp.textoSecundario),
+                    style: TextStyle(color: colorTextoPanelSecundario),
                   ),
                 ],
               ),
@@ -62,7 +61,7 @@ class PantallaTamanoTexto extends StatelessWidget {
             const SizedBox(height: 12),
             for (final x in ServicioAjustes.escalas)
               Card(
-                color: Colors.white,
+                color: colorSuperficieFicha,
                 child: ListTile(
                   key: Key('escala_$x'),
                   leading: Icon(
@@ -374,14 +373,14 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
               child: const Text('REANUDAR DESCARGA'),
             ),
           if (!lista)
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'La prueba se activa cuando Gemma esté Lista (descargada y comprobada).',
+                'La prueba se activa cuando la IA local esté lista (descargada y comprobada).',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12,
-                  color: ColoresApp.textoSecundario,
+                  color: colorTextoPanelSecundario,
                 ),
               ),
             ),
@@ -391,7 +390,7 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
               margin: const EdgeInsets.only(top: 12),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3EEFF),
+                color: fondoSuave(const Color(0xFFF3EEFF)),
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Text(_prueba!),
@@ -429,9 +428,9 @@ class _Dato extends StatelessWidget {
                       style: const TextStyle(fontWeight: FontWeight.w800)),
                   Text(
                     texto,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
-                      color: ColoresApp.textoSecundario,
+                      color: colorTextoPanelSecundario,
                     ),
                   ),
                 ],
@@ -535,7 +534,7 @@ class _PantallaDiagnosticoState extends State<PantallaDiagnostico> {
                   key: const Key('texto_diagnostico'),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: colorSuperficieFicha,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: SelectableText(
@@ -564,12 +563,12 @@ class _PantallaDiagnosticoState extends State<PantallaDiagnostico> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Sin datos sanitarios ni nombres de archivo. Revísalo antes de enviarlo.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12,
-                    color: ColoresApp.textoSecundario,
+                    color: colorTextoPanelSecundario,
                   ),
                 ),
               ],

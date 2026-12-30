@@ -13,10 +13,13 @@
 -dontwarn com.google.android.gms.**
 -dontwarn com.google.android.gms.auth.**
 
-# QA-21 (R8 activo): conservar el código propio (canales, receptores y
-# servicios se referencian desde el manifiesto y Flutter) y el runtime de
-# IA local, que usa JNI/reflexión.
+# QA-21 + RA3-QA (R8 activo): conservar nombres y miembros del código
+# propio referenciado desde manifiesto/Flutter (canales, receptores,
+# servicios) y el runtime de IA local, que usa JNI/reflexión. El
+# mapping de R8 se sube como artefacto en CI (preparado en la carpeta
+# de workflows RA3) para poder desofuscar trazas de producción.
 -keep class es.nutriapp.nutriapp.** { *; }
+-printmapping mapping.txt
 -keep class com.google.ai.edge.litertlm.** { *; }
 -keep class com.google.mlkit.** { *; }
 -dontwarn com.google.ai.edge.litertlm.**

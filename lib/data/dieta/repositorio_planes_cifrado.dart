@@ -42,14 +42,27 @@ class RepositorioPlanesCifrado implements RepositorioPlanes {
   /// Lee el índice; si el documento es el monolítico v1, lo migra.
   Future<List<ResumenPlan>> _indice() async {
     if (_cacheValida) return _cacheIndice!;
+    final version = _almacen.versionDatos;
     final datos = await _almacen.leer(_nombre);
-    if (datos == null) return _cachearIndice(const []);
+    // RA3-ARQ-14: índice de esquema futuro: no interpretar ni
+    // reescribir como v2.
+    final esquema = datos?['esquema'];
+    if (esquema is num && esquema > 2) {
+      throw StateError(
+        'Los planes están en un formato más reciente '
+        '(esquema ${esquema.toInt()}): actualiza la aplicación. '
+        'No se ha modificado ningún dato.',
+      );
+    }
+    if (datos == null) return _cachearIndice(const [], version: version);
     final indice = datos['indice'];
     if (indice is List) {
+      final vistos = <String>{};
       return _cachearIndice([
         for (final e in indice)
-          if (ResumenPlan.deJson(e) case final r?) r,
-      ]);
+          if (ResumenPlan.deJson(e) case final r?)
+            if (vistos.add(r.id)) r,
+      ], version: version);
     }
     final legado = datos['planes'];
     if (legado is List) {
@@ -76,15 +89,18 @@ class RepositorioPlanesCifrado implements RepositorioPlanes {
       // RA-29 + PERF2-05: la cuarentena de la migración se escribe
       // con el índice nuevo y el índice queda cacheado.
       await _guardarIndice(resumenes, cuarentena: cuarentena);
-      return _cachearIndice(resumenes);
+      return _cachearIndice(resumenes, version: version);
     }
-    return _cachearIndice(const []);
+    return _cachearIndice(const [], version: version);
   }
 
-  List<ResumenPlan> _cachearIndice(List<ResumenPlan> indice) {
-    if (_cacheVersion != _almacen.versionDatos) _cachePlanes.clear();
+  List<ResumenPlan> _cachearIndice(List<ResumenPlan> indice, {int? version}) {
+    // RA3-ARQ-05: versión capturada antes de leer; si el espacio
+    // cambió durante la lectura, la caché nace invalidada.
+    final v = version ?? _almacen.versionDatos;
+    if (_cacheVersion != v) _cachePlanes.clear();
     _cacheIndice = List.unmodifiable(indice);
-    _cacheVersion = _almacen.versionDatos;
+    _cacheVersion = v;
     return _cacheIndice!;
   }
 

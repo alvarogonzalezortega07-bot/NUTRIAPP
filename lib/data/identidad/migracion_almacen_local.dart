@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:cryptography/dart.dart';
+
 import '../../domain/identidad/politica_copia.dart';
 
 /// Pasa el almacén plano de versiones anteriores a `cuentas/local/`.
@@ -14,6 +16,11 @@ abstract final class MigracionAlmacenLocal {
   static const _archivosClave = [
     RutasCopia.llaveAuto,
     RutasCopia.llaveRespaldo,
+    // RA3-SEG-14: la credencial local legada también migra; sin ella
+    // la puerta ofrecía crear acceso nuevo sobre datos existentes.
+    'credencial_acceso.json',
+    'cuarentena_migracion.json',
+    'respaldo_clave_invalidado.json',
   ];
 
   static const _carpetas = [
@@ -32,20 +39,26 @@ abstract final class MigracionAlmacenLocal {
   static Future<void> aplicar(Directory raiz) {
     final clave = raiz.absolute.path;
     if (_hechas.contains(clave)) return Future<void>.value();
-    return _enCurso.putIfAbsent(
-      clave,
-      () => _aplicarUnaVez(raiz).whenComplete(() {
-        final _ = _enCurso.remove(clave);
+    return _enCurso.putIfAbsent(clave, () async {
+      try {
+        await _aplicarUnaVez(raiz);
+        // RA3-SEG-14: solo se marca hecha si terminó; antes un fallo
+        // a mitad quedaba «hecha» para todo el proceso.
         _hechas.add(clave);
-      }),
-    );
+      } finally {
+        final _ = _enCurso.remove(clave);
+      }
+    });
   }
 
   static Future<void> _aplicarUnaVez(Directory raiz) async {
-    // Marca presente: la migración ya se hizo en una instalación anterior;
-    // no listar ni reescribir nada en cada arranque/acceso.
+    // RA3-SEG-14: la marca no basta. Si quedaron archivos legados en
+    // la raíz (cierre a mitad, conflicto de destino), se procesan
+    // aunque la marca exista; antes quedaban huérfanos para siempre
+    // y los datos parecían perdidos.
     final marcaPrevia = File('${raiz.path}${Platform.pathSeparator}$marca');
-    if (await marcaPrevia.exists()) return;
+    final hayMarca = await marcaPrevia.exists();
+    if (hayMarca && !await _quedaLegado(raiz)) return;
     if (!await raiz.exists()) {
       await raiz.create(recursive: true);
     }
@@ -65,6 +78,7 @@ abstract final class MigracionAlmacenLocal {
       if (e is File &&
           (nombre.endsWith('.cifrado') ||
               nombre.endsWith('.cifrado.tmp') ||
+              nombre.endsWith('.cuarentena') ||
               _archivosClave.contains(nombre))) {
         pendientes.add(
           _Movimiento(
@@ -105,16 +119,67 @@ abstract final class MigracionAlmacenLocal {
     );
   }
 
+  static Future<bool> _quedaLegado(Directory raiz) async {
+    if (!await raiz.exists()) return false;
+    await for (final e in raiz.list()) {
+      final nombre = e.uri.pathSegments.where((s) => s.isNotEmpty).last;
+      if (nombre == RutasCopia.cuentas ||
+          nombre == RutasCopia.modelos ||
+          nombre == RutasCopia.actualizacion) {
+        continue;
+      }
+      if (e is File &&
+          (nombre.endsWith('.cifrado') ||
+              nombre.endsWith('.cifrado.tmp') ||
+              nombre.endsWith('.cuarentena') ||
+              _archivosClave.contains(nombre))) {
+        return true;
+      }
+      if (e is Directory && _carpetas.contains(nombre)) return true;
+    }
+    return false;
+  }
+
+  static Future<String> _huellaArchivo(File f) async {
+    final hash = const DartSha256();
+    final sink = hash.newHashSink();
+    await for (final trozo in f.openRead()) {
+      sink.add(trozo);
+    }
+    sink.close();
+    final resultado = await sink.hash();
+    return resultado.bytes
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join();
+  }
+
+  /// Destino ocupado con contenido distinto: el legado se aparta con
+  /// marca de tiempo dentro de `cuentas/local/` en vez de quedarse en
+  /// la raíz huérfano o pisar el destino (RA3-SEG-14).
+  static Future<void> _apartarConflicto(File origen, File destino) async {
+    final marca = DateTime.now().millisecondsSinceEpoch;
+    final apartado = File('${destino.path}.conflicto_$marca');
+    await origen.copy(apartado.path);
+    if (await _huellaArchivo(apartado) != await _huellaArchivo(origen)) {
+      await apartado.delete();
+      throw StateError('La migración no verificó el conflicto apartado.');
+    }
+    await origen.delete();
+  }
+
   static Future<void> _moverVerificado(_Movimiento m) async {
     if (m.origen is File) {
       final origen = m.origen as File;
       final destino = m.destino as File;
       if (!await origen.exists()) return;
       if (await destino.exists()) {
-        // El destino ya tiene el archivo: no se pisa. Si el origen es el
-        // mismo tamaño, se retira el legado; si no, se deja el origen.
-        if (await origen.length() == await destino.length()) {
+        // RA3-SEG-14: mismo contenido (hash, no solo tamaño) = legado
+        // duplicado y se retira; distinto = se aparta, nunca se pisa
+        // el destino ni se abandona el origen en la raíz.
+        if (await _huellaArchivo(origen) == await _huellaArchivo(destino)) {
           await origen.delete();
+        } else {
+          await _apartarConflicto(origen, destino);
         }
         return;
       }
@@ -148,8 +213,10 @@ abstract final class MigracionAlmacenLocal {
       } else if (e is File) {
         final destFile = File('${destino.path}$rel');
         if (await destFile.exists()) {
-          if (await destFile.length() == await e.length()) {
+          if (await _huellaArchivo(e) == await _huellaArchivo(destFile)) {
             await e.delete();
+          } else {
+            await _apartarConflicto(e, destFile);
           }
           continue;
         }

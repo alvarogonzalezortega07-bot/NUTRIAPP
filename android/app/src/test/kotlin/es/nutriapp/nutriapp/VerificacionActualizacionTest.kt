@@ -31,9 +31,23 @@ class VerificacionActualizacionTest {
         assertFalse(VerificacionActualizacion.urlPermitida("https://github.com.evil.example/app.apk"))
         assertFalse(VerificacionActualizacion.urlPermitida("http://github.com/app.apk"))
         assertFalse(VerificacionActualizacion.urlPermitida("https://user@github.com/app.apk"))
-        // Loopback solo para el servidor E2E.
-        assertTrue(VerificacionActualizacion.urlPermitida("http://10.0.2.2:8765/nutriapp-1.apk"))
-        assertFalse(VerificacionActualizacion.urlPermitida("http://192.168.1.5/app.apk"))
+        // RA3-SEG-28: loopback http solo en compilacion E2E explicita.
+        assertFalse(VerificacionActualizacion.urlPermitida("http://10.0.2.2:8765/nutriapp-1.apk"))
+        assertFalse(VerificacionActualizacion.urlPermitida("http://127.0.0.1:8765/app.apk"))
+        assertTrue(
+            VerificacionActualizacion.urlPermitida(
+                "http://10.0.2.2:8765/nutriapp-1.apk", permitirLoopback = true,
+            ),
+        )
+        assertFalse(
+            VerificacionActualizacion.urlPermitida(
+                "http://192.168.1.5/app.apk", permitirLoopback = true,
+            ),
+        )
+        // Puerto no 443 y fragmento: rechazados aunque el host sea fijo.
+        assertFalse(VerificacionActualizacion.urlPermitida("https://github.com:8443/app.apk"))
+        assertTrue(VerificacionActualizacion.urlPermitida("https://github.com:443/app.apk"))
+        assertFalse(VerificacionActualizacion.urlPermitida("https://github.com/app.apk#x"))
     }
 
     @Test
@@ -183,6 +197,96 @@ class VerificacionActualizacionTest {
         assertFalse(
             VerificacionActualizacion.sesionVigente(
                 364, 364, true, VerificacionActualizacion.SESION_VIGENTE_MS + 1,
+            ),
+        )
+    }
+
+    @Test
+    fun `RA3-SEG-05 sesion huerfana tras morir el proceso`() {
+        assertTrue(
+            VerificacionActualizacion.sesionHuerfana(
+                necesitaConfirmar = true, confirmacionEnMemoria = false,
+                sesionDeEsteProceso = false, sesionExiste = true,
+            ),
+        )
+        assertFalse(
+            VerificacionActualizacion.sesionHuerfana(
+                necesitaConfirmar = true, confirmacionEnMemoria = true,
+                sesionDeEsteProceso = false, sesionExiste = true,
+            ),
+        )
+        assertFalse(
+            VerificacionActualizacion.sesionHuerfana(
+                necesitaConfirmar = true, confirmacionEnMemoria = false,
+                sesionDeEsteProceso = true, sesionExiste = true,
+            ),
+        )
+        assertFalse(
+            VerificacionActualizacion.sesionHuerfana(
+                necesitaConfirmar = false, confirmacionEnMemoria = false,
+                sesionDeEsteProceso = false, sesionExiste = true,
+            ),
+        )
+        assertFalse(
+            VerificacionActualizacion.sesionHuerfana(
+                necesitaConfirmar = true, confirmacionEnMemoria = false,
+                sesionDeEsteProceso = false, sesionExiste = false,
+            ),
+        )
+    }
+
+    @Test
+    fun `RA3-SEG-21 pendiente reverificada entera antes de instalar`() {
+        assertTrue(
+            VerificacionActualizacion.pendienteReverificada(
+                367, 366, 1000, 1000, sha, sha,
+            ),
+        )
+        assertFalse(
+            VerificacionActualizacion.pendienteReverificada(
+                366, 366, 1000, 1000, sha, sha,
+            ),
+        )
+        assertFalse(
+            VerificacionActualizacion.pendienteReverificada(
+                367, 366, 999, 1000, sha, sha,
+            ),
+        )
+        assertFalse(
+            VerificacionActualizacion.pendienteReverificada(
+                367, 366, 1000, 1000, firma, sha,
+            ),
+        )
+        assertFalse(
+            VerificacionActualizacion.pendienteReverificada(
+                367, 366, 1000, 1000, null, sha,
+            ),
+        )
+    }
+
+    @Test
+    fun `RA3-SEG-23 descarga no borra la pendiente ni su marca`() {
+        val existentes = listOf(
+            "/act/nutriapp-366.apk", "/act/nutriapp-366.ok",
+            "/act/nutriapp-367.apk", "/act/nutriapp-365.apk",
+        )
+        // Descargando la 367: la pendiente 366 y su marca quedan.
+        assertEquals(
+            listOf("/act/nutriapp-365.apk"),
+            VerificacionActualizacion.archivosABorrar(
+                existentes,
+                listOf(
+                    "/act/nutriapp-367.apk", "/act/nutriapp-366.apk",
+                    "/act/nutriapp-366.ok",
+                ),
+            ),
+        )
+        // Verificada la nueva: fuera todo lo demas.
+        assertEquals(
+            listOf("/act/nutriapp-366.apk", "/act/nutriapp-366.ok", "/act/nutriapp-365.apk"),
+            VerificacionActualizacion.archivosABorrar(
+                existentes,
+                listOf("/act/nutriapp-367.apk"),
             ),
         )
     }

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/micronutrientes/cobertura.dart';
-import '../tema/carpetas.dart';
+import 'estilo.dart';
 
 String _n(double v) => (v >= 100 ? v.toStringAsFixed(0) : v.toStringAsFixed(1))
     .replaceAll('.', ',');
@@ -50,9 +50,9 @@ class PanelMicronutrientes extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Media diaria estimada frente a las referencias EFSA',
-              style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario),
+              style: TextStyle(fontSize: 12, color: colorTextoPanelSecundario),
             ),
             const SizedBox(height: 10),
             for (final c in coberturas) _Fila(c),
@@ -74,13 +74,13 @@ class PanelMicronutrientes extends StatelessWidget {
                 ),
             ],
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'Estimación con los datos USDA de los alimentos del plan. Una ingesta '
               'baja no diagnostica una deficiencia: ante dudas, analítica y '
               'consulta profesional. La vitamina D también se obtiene con el sol.',
               style: TextStyle(
                 fontSize: 11.5,
-                color: ColoresApp.textoSecundario,
+                color: colorTextoPanelSecundario,
               ),
             ),
           ],
@@ -151,9 +151,9 @@ class _Fila extends StatelessWidget {
           const SizedBox(height: 2),
           Text(
             '${_n(c.ingesta)} de ${_n(r.valor)} ${r.unidad} (${r.siglas})',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
-              color: ColoresApp.textoSecundario,
+              color: colorTextoPanelSecundario,
             ),
           ),
         ],

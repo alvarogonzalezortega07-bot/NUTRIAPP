@@ -9,7 +9,6 @@ import 'package:cryptography/dart.dart';
 
 import '../../domain/identidad/sesion_cuenta.dart';
 import '../identidad/autenticacion_google.dart';
-import 'compresion_copia.dart';
 import 'servicio_copias.dart';
 
 enum FaseCopiaDrive {
@@ -100,28 +99,35 @@ class ServicioCopiaDrive {
   static const _docDek = 'drive_dek';
   static const _docEstado = 'drive_estado';
   static const _docCola = 'drive_cola';
-  static const _formato = 2;
 
   final estado = ValueNotifier<EstadoCopiaDrive>(const EstadoCopiaDrive());
   bool _estadoCargado = false;
+  String? _uidEstadoCargado;
 
   bool get _enLinea => hayRed?.call() ?? true;
 
   Future<void> cargarEstado() async {
-    if (!sesion().esGoogle) {
+    final s = sesion();
+    if (!s.esGoogle || s.uid == null) {
       estado.value = const EstadoCopiaDrive();
+      _estadoCargado = false;
+      _uidEstadoCargado = null;
       return;
     }
+    final uid = s.uid!;
     final m = await almacen.leer(_docEstado);
+    _verificarSesion(uid);
     final cola = await almacen.leer(_docCola);
+    _verificarSesion(uid);
     _estadoCargado = true;
+    _uidEstadoCargado = uid;
     estado.value = EstadoCopiaDrive(
       fase: cola?['pendiente'] == true
           ? FaseCopiaDrive.pendiente
           : FaseCopiaDrive.lista,
       ultimaCorrecta: _fecha(m?['ultima']),
       ultimaRemota: _fecha(m?['remota']),
-      mensaje: m?['mensaje'] as String?,
+      mensaje: m?['mensaje'] is String ? m!['mensaje'] as String : null,
       pendiente: cola?['pendiente'] == true,
       requiereFrase: m?['requiere_frase'] == true,
       sobreLegado: m?['sobre_legado'] == true,
@@ -134,7 +140,9 @@ class ServicioCopiaDrive {
     DateTime? ultima,
     DateTime? remota,
     String? mensaje,
+    String? uid,
   }) async {
+    if (uid != null) _verificarSesion(uid);
     await almacen.guardar(_docEstado, {
       if (ultima != null) 'ultima': ultima.toIso8601String(),
       if (remota != null) 'remota': remota.toIso8601String(),
@@ -142,9 +150,12 @@ class ServicioCopiaDrive {
     });
   }
 
-  Future<void> _encolar(String motivo, {int? intentos}) async {
+  Future<void> _encolar(String motivo, {int? intentos, String? uid}) async {
+    if (uid != null) _verificarSesion(uid);
     final previo = await almacen.leer(_docCola);
-    final n = intentos ?? (previo?['intentos'] as num?)?.toInt() ?? 0;
+    if (uid != null) _verificarSesion(uid);
+    final intentosCrudos = previo?['intentos'];
+    final n = intentos ?? (intentosCrudos is num ? intentosCrudos.toInt() : 0);
     await almacen.guardar(_docCola, {
       'pendiente': true,
       'motivo': motivo,
@@ -158,23 +169,29 @@ class ServicioCopiaDrive {
     );
   }
 
-  Future<void> _desencolar() async {
+  Future<void> _desencolar([String? uid]) async {
+    if (uid != null) _verificarSesion(uid);
     await almacen.guardar(_docCola, {'pendiente': false, 'intentos': 0});
   }
 
   /// Reintento automático cuando vuelve la red. Como máximo [maxReintentosCola]
   /// intentos; después hay que pulsar «Hacer copia ahora».
   Future<void> alVolverLaRed() async {
-    if (!sesion().esGoogle) return;
+    final s = sesion();
+    if (!s.esGoogle || s.uid == null) return;
+    final uid = s.uid!;
     // PERF2-03: en cada vuelta a la app y cada cambio de red se
     // leían y descifraban cola y estado aunque no hubiera nada
     // pendiente; el estado en memoria ya lo sabe tras cargarEstado.
-    if (_estadoCargado && !estado.value.pendiente) return;
+    if (_estadoCargado && _uidEstadoCargado == uid && !estado.value.pendiente) {
+      return;
+    }
     final cola = await almacen.leer(_docCola);
     if (cola?['pendiente'] != true) return;
     final est = await almacen.leer(_docEstado);
     if (est?['requiere_frase'] == true) return;
-    final intentos = (cola?['intentos'] as num?)?.toInt() ?? 0;
+    final intentosCrudos = cola?['intentos'];
+    final intentos = intentosCrudos is num ? intentosCrudos.toInt() : 0;
     if (intentos >= maxReintentosCola) {
       await almacen.guardar(_docCola, {
         'pendiente': false,
@@ -198,56 +215,35 @@ class ServicioCopiaDrive {
   }
 
   /// Paquete comprimido listo para cifrar y huella de su contenido
-  /// (sin fecha): si coincide con la de la última subida, no se
-  /// re-sube la copia entera (PERF2-03).
-  Future<(Uint8List, String)> _paqueteClaro() async {
-    final documentos = <String, Object?>{};
-    for (final n in await almacen.nombres()) {
-      if (!ServicioCopias.esDocumentoUsuario(n)) continue;
-      documentos[n] = await almacen.leer(n);
-    }
-    final adjuntos = <String, String>{};
-    final conAdjuntos = almacen;
-    if (conAdjuntos is AlmacenAdjuntosCopia) {
-      final proveedor = conAdjuntos as AlmacenAdjuntosCopia;
-      for (final n in await proveedor.nombresAdjuntosCopia()) {
-        if (!ServicioCopias.esAdjuntoUsuario(n)) continue;
-        final bytes = await proveedor.leerAdjuntoCopia(n);
-        if (bytes == null) {
-          throw StateError('No se pudo leer el adjunto "$n"; copia cancelada.');
-        }
-        adjuntos[n] = base64Encode(bytes);
-      }
-    }
-    final contenido = jsonEncode({
-      'documentos': documentos,
-      'adjuntos': adjuntos,
-    });
-    final huella = const DartSha256()
-        .hashSync(utf8.encode(contenido))
-        .bytes
-        .map((x) => x.toRadixString(16).padLeft(2, '0'))
-        .join();
-    final claro = utf8.encode(
-      jsonEncode({
-        'app': 'NUTRIAPP',
-        'formato': _formato,
-        'creada': reloj().toIso8601String(),
-        'documentos': documentos,
-        'adjuntos': adjuntos,
-      }),
+  /// (sin fecha). RA3-SEG-01/18/19: foto consistente de la cuenta,
+  /// empaquetado fuera de la interfaz.
+  Future<(Uint8List, String)> _paqueteClaro(String uid) async {
+    final (documentos, adjuntos) = await copias.fotoConsistente('google:$uid');
+    _verificarSesion(uid);
+    final creada = reloj().toIso8601String();
+    final resultado = await ejecutarFueraDeInterfaz(
+      () => _empaquetarDrive(documentos, adjuntos, creada),
     );
-    return (comprimirPaquete(claro), huella);
+    _verificarSesion(uid);
+    return resultado;
   }
 
   Future<List<int>?> _dekLocal() async {
     final local = await almacen.leer(_docDek);
-    final b64 = local?['dek'] as String?;
-    return b64 == null ? null : base64Decode(b64);
+    final b64 = local?['dek'];
+    if (b64 is! String) return null;
+    try {
+      final dek = base64Decode(b64);
+      return dek.length == 32 ? dek : null;
+    } on Object {
+      return null;
+    }
   }
 
-  Future<void> _guardarDekLocal(List<int> dek) =>
-      almacen.guardar(_docDek, {'dek': base64Encode(dek)});
+  Future<void> _guardarDekLocal(List<int> dek, [String? uid]) async {
+    if (uid != null) _verificarSesion(uid);
+    await almacen.guardar(_docDek, {'dek': base64Encode(dek)});
+  }
 
   void _verificarSesion(String uid) {
     final s = sesion();
@@ -261,8 +257,11 @@ class ServicioCopiaDrive {
   Future<void> _marcarRequiereFrase(
     String mensaje, {
     bool legado = false,
+    String? uid,
   }) async {
+    if (uid != null) _verificarSesion(uid);
     final previo = await almacen.leer(_docEstado);
+    if (uid != null) _verificarSesion(uid);
     await almacen.guardar(_docEstado, {
       ...?previo,
       'requiere_frase': true,
@@ -283,15 +282,28 @@ class ServicioCopiaDrive {
   /// RA-03: si hace falta un sobre nuevo (primera copia o migración
   /// v1→v2) NO se sube aquí como principal: viaja como pendiente y
   /// [hacerCopiaAhora] lo confirma solo tras subir la copia.
-  Future<({List<int> dek, Uint8List? sobrePendiente, String? idSobreAnterior})?>
-      _dekParaSubir(String uid, {String? frase}) async {
+  Future<
+      ({
+        List<int> dek,
+        Uint8List? sobrePendiente,
+        String? idSobreAnterior,
+        String? versionSobreAnterior,
+      })?> _dekParaSubir(
+    String uid,
+    ClienteDriveAppData driveFijo, {
+    String? frase,
+  }) async {
+    _verificarSesion(uid);
     final local = await _dekLocal();
-    final remotoSobre = await drive.buscar(nombreSobre);
+    _verificarSesion(uid);
+    final remotoSobre = await driveFijo.buscar(nombreSobre);
+    _verificarSesion(uid);
     if (remotoSobre == null) {
       if (frase == null) {
         await _marcarRequiereFrase(
           'Crea tu frase de copia para guardar la primera copia en Drive. '
           'Sin la frase, ni Google ni la cuenta pueden leerla.',
+          uid: uid,
         );
         return null;
       }
@@ -301,9 +313,15 @@ class ServicioCopiaDrive {
         dek: dek,
         frase: frase,
       );
-      return (dek: dek, sobrePendiente: sobre, idSobreAnterior: null);
+      return (
+        dek: dek,
+        sobrePendiente: sobre,
+        idSobreAnterior: null,
+        versionSobreAnterior: null,
+      );
     }
-    final sobre = await drive.descargar(remotoSobre.id);
+    final sobre = await driveFijo.descargar(remotoSobre.id);
+    _verificarSesion(uid);
     final v = cifrador.versionSobre(sobre);
     if (v == CifradorDriveAesGcm.versionLegada) {
       if (frase == null) {
@@ -312,6 +330,7 @@ class ServicioCopiaDrive {
           'descifrar con los dos archivos. Crea tu frase de copia para '
           'migrarla; mientras tanto no se suben copias nuevas.',
           legado: true,
+          uid: uid,
         );
         return null;
       }
@@ -328,6 +347,7 @@ class ServicioCopiaDrive {
         dek: dek,
         sobrePendiente: sobreV2,
         idSobreAnterior: remotoSobre.id,
+        versionSobreAnterior: remotoSobre.version,
       );
     }
     // Sobre v2.
@@ -341,18 +361,26 @@ class ServicioCopiaDrive {
           frase: frase,
         );
         _verificarSesion(uid);
-        await drive.subir(
+        await driveFijo.subir(
           nombre: nombreSobre,
           bytes: sobreNuevo,
           idExistente: remotoSobre.id,
+          versionEsperada: remotoSobre.version,
         );
+        _verificarSesion(uid);
       }
-      return (dek: local, sobrePendiente: null, idSobreAnterior: null);
+      return (
+        dek: local,
+        sobrePendiente: null,
+        idSobreAnterior: null,
+        versionSobreAnterior: null,
+      );
     }
     if (frase == null) {
       await _marcarRequiereFrase(
         'Introduce tu frase de copia para seguir copiando en Drive en '
         'este dispositivo.',
+        uid: uid,
       );
       return null;
     }
@@ -361,7 +389,12 @@ class ServicioCopiaDrive {
       sobre: sobre,
       frase: frase,
     );
-    return (dek: dek, sobrePendiente: null, idSobreAnterior: null);
+    return (
+      dek: dek,
+      sobrePendiente: null,
+      idSobreAnterior: null,
+      versionSobreAnterior: null,
+    );
   }
 
   Future<EstadoCopiaDrive>? _copiaEnCurso;
@@ -390,14 +423,16 @@ class ServicioCopiaDrive {
       );
       return estado.value;
     }
+    final uid = s.uid!;
     if (!automatico) {
       final cola = await almacen.leer(_docCola);
+      _verificarSesion(uid);
       if (cola != null) {
         await almacen.guardar(_docCola, {...cola, 'intentos': 0});
       }
     }
     if (!_enLinea) {
-      await _encolar('sin_red', intentos: automatico ? null : 0);
+      await _encolar('sin_red', intentos: automatico ? null : 0, uid: uid);
       return estado.value;
     }
     estado.value = estado.value.copiar(
@@ -405,14 +440,18 @@ class ServicioCopiaDrive {
       mensaje: 'Cifrando y subiendo la copia…',
     );
     try {
-      await auth.tokenDrive(
+      // RA3-SEG-01: token verificado UNA vez y cliente ligado a él;
+      // las peticiones siguientes no pueden aterrizar en otra cuenta
+      // aunque la sesión cambie a mitad de la copia.
+      final token = await auth.tokenDrive(
         interactivo: !automatico,
         uidEsperado: s.uid,
         correoEsperado: s.correo,
       );
-      final uid = s.uid!;
       _verificarSesion(uid);
-      final remoto = await drive.buscar(nombreCopia);
+      final driveFijo = drive.conToken(token);
+      final remoto = await driveFijo.buscar(nombreCopia);
+      _verificarSesion(uid);
       var hayConflictoRemoto = false;
       if (remoto != null) {
         // Fecha de creación dentro de la copia, no la del servidor:
@@ -424,7 +463,7 @@ class ServicioCopiaDrive {
         if (remota == null) {
           try {
             final meta = cifrador.metadatosCopia(
-              await drive.descargar(remoto.id),
+              await driveFijo.descargar(remoto.id),
             );
             remota = _fecha(meta['creada']);
           } on Object {
@@ -448,6 +487,7 @@ class ServicioCopiaDrive {
                 remota.isAfter(ultima.add(const Duration(seconds: 2))));
         hayConflictoRemoto = hayConflicto;
         if (!yaAvisado && hayConflicto) {
+          _verificarSesion(uid);
           await almacen.guardar(_docEstado, {
             ...?await almacen.leer(_docEstado),
             'conflicto': true,
@@ -465,26 +505,56 @@ class ServicioCopiaDrive {
         }
       }
 
-      final (claro, huellaContenido) = await _paqueteClaro();
-      // PERF2-03: sin cambios desde la última subida (y sin cambio de
-      // frase ni migración pendiente), la copia remota ya es esta:
-      // no se descarga el sobre, no se cifra ni se re-sube el paquete.
+      final (claro, huellaContenido) = await _paqueteClaro(uid);
+      // RA3-SEG-04: dedupe solo con copia remota VÁLIDA y sobre
+      // emparejado. Antes bastaba la huella local: si la copia de
+      // Drive se había borrado/sustituido o el sobre no correspondía,
+      // se declaraba «al día» sin copia restaurable. Ahora se exige
+      // huella en appProperties de ESA copia, sobre v2 presente con
+      // la misma huella de DEK que la copia declara y DEK local
+      // emparejada. Sin esas pruebas se sube de nuevo.
       final estadoPrevioHuella = await almacen.leer(_docEstado);
+      _verificarSesion(uid);
       if (remoto != null &&
           !hayConflictoRemoto &&
           frase == null &&
           estadoPrevioHuella?['sobre_legado'] != true &&
           estadoPrevioHuella?['requiere_frase'] != true &&
-          estadoPrevioHuella?['huella_contenido'] == huellaContenido) {
-        await _desencolar();
-        estado.value = estado.value.copiar(
-          fase: FaseCopiaDrive.lista,
-          pendiente: false,
-          mensaje: 'Tu copia de Drive ya está al día.',
-        );
-        return estado.value;
+          estadoPrevioHuella?['huella_contenido'] == huellaContenido &&
+          remoto.propiedades['huella_contenido'] == huellaContenido &&
+          remoto.propiedades['dek_huella'] != null &&
+          estadoPrevioHuella?['dek_huella'] ==
+              remoto.propiedades['dek_huella']) {
+        final sobreRemoto = await driveFijo.buscar(nombreSobre);
+        _verificarSesion(uid);
+        var sobreEmparejado = false;
+        if (sobreRemoto != null) {
+          try {
+            final sobreBytes = await driveFijo.descargar(sobreRemoto.id);
+            _verificarSesion(uid);
+            final local = await _dekLocal();
+            sobreEmparejado = cifrador.versionSobre(sobreBytes) ==
+                    CifradorDriveAesGcm.version &&
+                cifrador.huellaSobre(sobreBytes) ==
+                    remoto.propiedades['dek_huella'] &&
+                local != null &&
+                await cifrador.huellaDek(local) ==
+                    remoto.propiedades['dek_huella'];
+          } on Object {
+            sobreEmparejado = false;
+          }
+        }
+        if (sobreEmparejado) {
+          await _desencolar(uid);
+          estado.value = estado.value.copiar(
+            fase: FaseCopiaDrive.lista,
+            pendiente: false,
+            mensaje: 'Tu copia de Drive ya está al día.',
+          );
+          return estado.value;
+        }
       }
-      final resuelto = await _dekParaSubir(uid, frase: frase);
+      final resuelto = await _dekParaSubir(uid, driveFijo, frase: frase);
       if (resuelto == null) return estado.value;
       final dek = resuelto.dek;
       _verificarSesion(uid);
@@ -492,13 +562,16 @@ class ServicioCopiaDrive {
       // final el sobre principal. Un fallo entre medias deja el par
       // anterior intacto o un pendiente que abre la copia nueva.
       if (resuelto.sobrePendiente != null) {
-        final pendientePrevio = await drive.buscar(nombreSobrePendiente);
+        final pendientePrevio = await driveFijo.buscar(nombreSobrePendiente);
         _verificarSesion(uid);
-        await drive.subir(
+        await driveFijo.subir(
           nombre: nombreSobrePendiente,
           bytes: resuelto.sobrePendiente!,
           idExistente: pendientePrevio?.id,
+          versionEsperada: pendientePrevio?.version,
+          esperarAusente: pendientePrevio == null,
         );
+        _verificarSesion(uid);
       }
       final ahora = reloj();
       final cifrado = await cifrador.cifrarCopia(
@@ -510,31 +583,45 @@ class ServicioCopiaDrive {
       // Sin ida y vuelta local: AES-GCM ya autentica el criptograma
       // recién generado; descifrarlo entero en el mismo proceso no
       // prueba nada sobre la subida y duplicaba el coste (PERF2-03).
-      final existente = await drive.buscar(nombreCopia);
+      // RA3-SEG-03: la precondición es la versión leída al principio
+      // (lectura de conflicto), NO una relectura justo antes de subir:
+      // re-buscar aquí hacía que la versión esperada fuera siempre la
+      // vigente y la sobrescritura de una copia más reciente fuera
+      // silenciosa (TOCTOU).
       _verificarSesion(uid);
-      await drive.subir(
+      final dekHuella = await cifrador.huellaDek(dek);
+      await driveFijo.subir(
         nombre: nombreCopia,
         bytes: cifrado,
-        idExistente: existente?.id,
-        // SEG-09: si otro dispositivo escribió tras nuestra lectura de
-        // conflicto, la precondición rechaza (412) en vez de pisar.
-        versionEsperada: existente?.version,
-        propiedades: {'creada': ahora.toUtc().toIso8601String()},
+        idExistente: remoto?.id,
+        versionEsperada: remoto?.version,
+        esperarAusente: remoto == null,
+        propiedades: {
+          'creada': ahora.toUtc().toIso8601String(),
+          'huella_contenido': huellaContenido,
+          'dek_huella': dekHuella,
+        },
       );
+      _verificarSesion(uid);
       if (resuelto.sobrePendiente != null) {
         _verificarSesion(uid);
-        await drive.subir(
+        await driveFijo.subir(
           nombre: nombreSobre,
           bytes: resuelto.sobrePendiente!,
           idExistente: resuelto.idSobreAnterior,
+          versionEsperada: resuelto.versionSobreAnterior,
+          esperarAusente: resuelto.idSobreAnterior == null,
         );
+        _verificarSesion(uid);
         // Confirmado el par: fuera el pendiente (todos los duplicados).
-        for (final p in await drive.listarTodos(nombreSobrePendiente)) {
-          await drive.borrar(p.id);
+        for (final p in await driveFijo.listarTodos(nombreSobrePendiente)) {
+          _verificarSesion(uid);
+          await driveFijo.borrar(p.id);
         }
       }
-      await _guardarDekLocal(dek);
-      await _desencolar();
+      await _guardarDekLocal(dek, uid);
+      await _desencolar(uid);
+      _verificarSesion(uid);
       await almacen.guardar(_docEstado, {
         'ultima': ahora.toIso8601String(),
         'remota': ahora.toIso8601String(),
@@ -542,6 +629,7 @@ class ServicioCopiaDrive {
         'requiere_frase': false,
         'sobre_legado': false,
         'huella_contenido': huellaContenido,
+        'dek_huella': await cifrador.huellaDek(dek),
       });
       estado.value = EstadoCopiaDrive(
         fase: FaseCopiaDrive.lista,
@@ -559,7 +647,7 @@ class ServicioCopiaDrive {
         return estado.value;
       }
       if (e.sinRed || (e.codigo != null && e.codigo! >= 500)) {
-        await _encolar(e.mensaje);
+        await _encolar(e.mensaje, uid: uid);
         return estado.value;
       }
       estado.value = estado.value.copiar(
@@ -598,14 +686,16 @@ class ServicioCopiaDrive {
       mensaje: 'Descargando y descifrando…',
     );
     try {
-      await auth.tokenDrive(
+      final uid = s.uid!;
+      final token = await auth.tokenDrive(
         interactivo: true,
         uidEsperado: s.uid,
         correoEsperado: s.correo,
       );
-      final uid = s.uid!;
       _verificarSesion(uid);
-      final remoto = await drive.buscar(nombreCopia);
+      final driveFijo = drive.conToken(token);
+      final remoto = await driveFijo.buscar(nombreCopia);
+      _verificarSesion(uid);
       if (remoto == null) {
         estado.value = estado.value.copiar(
           fase: FaseCopiaDrive.lista,
@@ -613,20 +703,35 @@ class ServicioCopiaDrive {
         );
         return estado.value;
       }
-      final archivo = await drive.descargar(remoto.id);
+      final archivo = await driveFijo.descargar(remoto.id);
+      _verificarSesion(uid);
+      if (archivo.length > ServicioCopias.maxBytesArchivoCopia) {
+        throw const CopiaDriveAlterada(
+          'La copia de Drive es demasiado grande y no se restaurará.',
+        );
+      }
       final meta = cifrador.metadatosCopia(archivo);
-      final remotoSobre = await drive.buscar(nombreSobre);
-      Uint8List? sobre =
-          remotoSobre == null ? null : await drive.descargar(remotoSobre.id);
+      // RA3-SEG-16: la copia declara su cuenta; si no es esta, no se
+      // sigue aunque la DEK local coincidiera por casualidad.
+      if (meta['uid'] != uid) {
+        throw const CopiaDriveAlterada(
+          'La copia de Drive pertenece a otra cuenta.',
+        );
+      }
+      final remotoSobre = await driveFijo.buscar(nombreSobre);
+      Uint8List? sobre = remotoSobre == null
+          ? null
+          : await driveFijo.descargar(remotoSobre.id);
       // RA-03: si el sobre principal no corresponde a esta copia
       // (migración interrumpida entre copia y confirmación) o falta,
       // el sobre pendiente de esa generación es el que la abre.
-      final huellaCopia = meta['dek_huella'] as String?;
+      final huellaCopia =
+          meta['dek_huella'] is String ? meta['dek_huella'] as String : null;
       if (sobre == null ||
           (huellaCopia != null && cifrador.huellaSobre(sobre) != huellaCopia)) {
-        final pendiente = await drive.buscar(nombreSobrePendiente);
+        final pendiente = await driveFijo.buscar(nombreSobrePendiente);
         if (pendiente != null) {
-          final sobrePendiente = await drive.descargar(pendiente.id);
+          final sobrePendiente = await driveFijo.descargar(pendiente.id);
           if (huellaCopia == null ||
               cifrador.huellaSobre(sobrePendiente) == huellaCopia) {
             sobre = sobrePendiente;
@@ -641,16 +746,20 @@ class ServicioCopiaDrive {
       final legado =
           cifrador.versionSobre(sobre) == CifradorDriveAesGcm.versionLegada;
       List<int>? dek;
+      _verificarSesion(uid);
       final local = await _dekLocal();
+      _verificarSesion(uid);
       if (local != null &&
-          (meta['dek_huella'] == null ||
-              await cifrador.huellaDek(local) == meta['dek_huella'])) {
+          huellaCopia != null &&
+          await cifrador.huellaDek(local) == huellaCopia &&
+          cifrador.huellaSobre(sobre) == huellaCopia) {
         dek = local;
       } else if (legado) {
         dek = await cifrador.desenvolverDek(uid: uid, sobre: sobre);
       } else if (frase == null) {
         await _marcarRequiereFrase(
           'Introduce tu frase de copia para restaurar desde Drive.',
+          uid: uid,
         );
         return estado.value;
       } else {
@@ -660,26 +769,35 @@ class ServicioCopiaDrive {
           frase: frase,
         );
       }
+      _verificarSesion(uid);
       final abierto = await cifrador.descifrarCopia(
         uid: uid,
         dek: dek,
         archivo: archivo,
       );
-      final Uint8List claroRestaurar;
+      // RA3-SEG-16/18/26: mismo parseo estricto que la copia manual,
+      // fuera de la interfaz. Una copia vacía nunca sustituye datos.
+      final ContenidoCopia contenido;
       try {
-        claroRestaurar = descomprimirPaquete(abierto.claro);
-      } on Object {
+        contenido = await ejecutarFueraDeInterfaz(
+          () => parsearPaqueteCopia(abierto.claro),
+        );
+      } on CopiaNoValida catch (e) {
+        throw CopiaDriveAlterada(e.motivo);
+      }
+      if (contenido.documentos.isEmpty && contenido.adjuntos.isEmpty) {
         throw const CopiaDriveAlterada(
-          'La copia de Drive está alterada o no es de esta cuenta.',
+          'La copia de Drive está vacía y no se restaurará.',
         );
       }
-      final contenido = _abrirPaquete(claroRestaurar);
       _verificarSesion(uid);
       await copias.restaurar(contenido);
-      await _guardarDekLocal(dek);
+      _verificarSesion(uid);
+      await _guardarDekLocal(dek, uid);
       await _guardarEstado(
         ultima: abierto.creada,
         remota: remoto.modificado ?? abierto.creada,
+        uid: uid,
       );
       estado.value = EstadoCopiaDrive(
         fase: FaseCopiaDrive.lista,
@@ -716,69 +834,6 @@ class ServicioCopiaDrive {
     }
   }
 
-  ContenidoCopia _abrirPaquete(List<int> claro) {
-    final j = jsonDecode(utf8.decode(claro));
-    if (j is! Map || j['app'] != 'NUTRIAPP' || j['documentos'] is! Map) {
-      throw const CopiaDriveAlterada(
-        'El paquete descifrado no es una copia de NUTRIAPP.',
-      );
-    }
-    // RA-14: mismas cotas que la copia manual.
-    if ((j['documentos'] as Map).length > ServicioCopias.maxDocumentosCopia) {
-      throw const CopiaDriveAlterada(
-        'La copia contiene demasiados documentos.',
-      );
-    }
-    final docs = <String, Map<String, Object?>>{};
-    for (final e in (j['documentos'] as Map).entries) {
-      final nombre = e.key as String;
-      if (!ServicioCopias.esDocumentoUsuario(nombre) || e.value is! Map) {
-        throw const CopiaDriveAlterada(
-          'La copia contiene documentos internos y se ha rechazado entera.',
-        );
-      }
-      docs[nombre] = (e.value as Map).cast<String, Object?>();
-    }
-    final adjuntos = <String, Uint8List>{};
-    final raw = j['adjuntos'];
-    if (raw is Map) {
-      if (raw.length > ServicioCopias.maxAdjuntosCopia) {
-        throw const CopiaDriveAlterada(
-          'La copia contiene demasiados adjuntos.',
-        );
-      }
-      var totalAdjuntos = 0;
-      for (final e in raw.entries) {
-        final nombre = e.key as String;
-        if (!ServicioCopias.esAdjuntoUsuario(nombre) || e.value is! String) {
-          throw const CopiaDriveAlterada(
-            'La copia contiene adjuntos internos y se ha rechazado entera.',
-          );
-        }
-        final b64 = e.value as String;
-        if (b64.length > (ServicioCopias.maxBytesAdjuntoCopia * 4 ~/ 3) + 4) {
-          throw const CopiaDriveAlterada(
-            'Un adjunto de la copia supera el tamaño máximo.',
-          );
-        }
-        final bytes = Uint8List.fromList(base64Decode(b64));
-        totalAdjuntos += bytes.length;
-        if (bytes.length > ServicioCopias.maxBytesAdjuntoCopia ||
-            totalAdjuntos > ServicioCopias.maxBytesAdjuntosCopia) {
-          throw const CopiaDriveAlterada(
-            'Los adjuntos de la copia superan el tamaño máximo.',
-          );
-        }
-        adjuntos[nombre] = bytes;
-      }
-    }
-    return ContenidoCopia(
-      DateTime.parse(j['creada'] as String),
-      docs,
-      adjuntos: adjuntos,
-    );
-  }
-
   /// Borra sobre y copia de Drive y la DEK/estado locales (SEG-08).
   /// No borra los datos del dispositivo ni la cuenta.
   Future<EstadoCopiaDrive> borrarCopiaDrive() async {
@@ -791,27 +846,34 @@ class ServicioCopiaDrive {
       return estado.value;
     }
     try {
-      await auth.tokenDrive(
+      final uid = s.uid!;
+      final token = await auth.tokenDrive(
         interactivo: true,
         uidEsperado: s.uid,
         correoEsperado: s.correo,
       );
-      _verificarSesion(s.uid!);
+      _verificarSesion(uid);
+      final driveFijo = drive.conToken(token);
       // RA-16: borrar TODOS los duplicados de cada nombre (también el
       // sobre pendiente) y verificar que no queda ninguno antes de
       // decir «borrada».
       for (final nombre in [nombreCopia, nombreSobre, nombreSobrePendiente]) {
-        for (final remoto in await drive.listarTodos(nombre)) {
-          await drive.borrar(remoto.id);
+        for (final remoto in await driveFijo.listarTodos(nombre)) {
+          _verificarSesion(uid);
+          await driveFijo.borrar(remoto.id);
         }
-        if ((await drive.listarTodos(nombre)).isNotEmpty) {
+        _verificarSesion(uid);
+        if ((await driveFijo.listarTodos(nombre)).isNotEmpty) {
           throw const ErrorDrive(
             'Quedan archivos de la copia en Drive; inténtalo de nuevo.',
           );
         }
       }
+      _verificarSesion(uid);
       await almacen.borrar(_docDek);
+      _verificarSesion(uid);
       await almacen.borrar(_docEstado);
+      _verificarSesion(uid);
       await almacen.borrar(_docCola);
       estado.value = const EstadoCopiaDrive(
         fase: FaseCopiaDrive.lista,
@@ -832,19 +894,23 @@ class ServicioCopiaDrive {
     if (!sesion().esGoogle || !_enLinea) return estado.value.ultimaRemota;
     try {
       final s = sesion();
-      await auth.tokenDrive(
+      final token = await auth.tokenDrive(
         interactivo: false,
         uidEsperado: s.uid,
         correoEsperado: s.correo,
       );
-      final remoto = await drive.buscar(nombreCopia);
+      if (s.uid != null) _verificarSesion(s.uid!);
+      final driveFijo = drive.conToken(token);
+      final remoto = await driveFijo.buscar(nombreCopia);
       if (remoto == null) return null;
       // PERF2-03: fecha desde appProperties sin descargar la copia.
       var creada = _fecha(remoto.propiedades['creada']);
       if (creada == null) {
-        final archivo = await drive.descargar(remoto.id);
+        final archivo = await driveFijo.descargar(remoto.id);
         final meta = cifrador.metadatosCopia(archivo);
-        creada = DateTime.tryParse(meta['creada'] as String? ?? '');
+        creada = meta['creada'] is String
+            ? DateTime.tryParse(meta['creada'] as String)
+            : null;
       }
       estado.value = estado.value.copiar(
         ultimaRemota: creada ?? remoto.modificado,
@@ -854,4 +920,26 @@ class ServicioCopiaDrive {
       return estado.value.ultimaRemota;
     }
   }
+}
+
+/// Empaqueta la foto para Drive y calcula su huella de contenido
+/// (puro, para isolate; RA3-SEG-18).
+(Uint8List, String) _empaquetarDrive(
+  Map<String, Object?> documentos,
+  Map<String, Uint8List> adjuntos,
+  String creada,
+) {
+  final adjuntosB64 = {
+    for (final e in adjuntos.entries) e.key: base64Encode(e.value),
+  };
+  final contenido = jsonEncode({
+    'documentos': documentos,
+    'adjuntos': adjuntosB64,
+  });
+  final huella = const DartSha256()
+      .hashSync(utf8.encode(contenido))
+      .bytes
+      .map((x) => x.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return (empaquetarCopia(documentos, adjuntos, creada), huella);
 }

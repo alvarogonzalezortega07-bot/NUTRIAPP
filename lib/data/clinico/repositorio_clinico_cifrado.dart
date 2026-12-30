@@ -43,14 +43,34 @@ class RepositorioClinicoCifrado implements RepositorioClinico {
   static String _original(String id) => 'clinico_original_$id';
 
   /// Índice v2; migra v1 si hace falta. Devuelve (ids, narrativa, resto).
+  /// RA3-ARQ-15: un id de índice solo puede ser un nombre de
+  /// documento seguro; duplicados y rutas se descartan del índice
+  /// en memoria (el documento crudo no se toca).
+  static bool _idValido(String id) =>
+      RegExp(r'^[A-Za-z0-9._-]{1,128}$').hasMatch(id) &&
+      id != '.' &&
+      id != '..';
+
   Future<(List<String>, Map<String, Object?>)> _indice() async {
     final datos = await _almacen.leer(_nombre) ?? {};
+    // RA3-ARQ-14: índice de un esquema futuro no se interpreta ni
+    // se reescribe como v2 (destruiría el formato nuevo): se falla
+    // con aviso claro y los datos quedan intactos.
+    final esquema = datos['esquema'];
+    if (esquema is num && esquema > 2) {
+      throw StateError(
+        'Los informes clínicos están en un formato más reciente '
+        '(esquema ${esquema.toInt()}): actualiza la aplicación. '
+        'No se ha modificado ningún dato.',
+      );
+    }
     final indice = datos['indice'];
     if (indice is List) {
+      final vistos = <String>{};
       return (
         [
           for (final e in indice)
-            if (e is String) e,
+            if (e is String && _idValido(e) && vistos.add(e)) e,
         ],
         datos,
       );
@@ -107,6 +127,7 @@ class RepositorioClinicoCifrado implements RepositorioClinico {
 
   Future<List<DocumentoClinico>> _listar() async {
     if (_cacheValida) return _cache!;
+    final version = _almacen.versionDatos;
     final (ids, _) = await _indice();
     // IA2-06: lecturas en paralelo (antes secuenciales, una a una).
     // RA-29: _leerDoc ya pone en cuarentena el documento corrupto.
@@ -114,26 +135,37 @@ class RepositorioClinicoCifrado implements RepositorioClinico {
     final docs = [
       for (final d in leidos)
         if (d != null) d,
-    ]..sort((a, b) => b.subido.compareTo(a.subido));
+    ]..sort((a, b) {
+        final f = b.subido.compareTo(a.subido);
+        return f != 0 ? f : a.id.compareTo(b.id);
+      });
     _cache = List.unmodifiable(docs);
-    _cacheVersion = _almacen.versionDatos;
+    // RA3-ARQ-05: versión capturada antes de leer (ver _listar).
+    _cacheVersion = version;
     return _cache!;
   }
 
   @override
-  Future<DocumentoClinico?> obtener(String id) async {
-    // IA2-06 + PERF2-05: acierto de caché sin tocar disco; si no
-    // está, se lee solo ese documento, sin listar la colección.
-    if (_cacheValida) {
-      for (final d in _cache!) {
-        if (d.id == id) return d;
-      }
-    }
-    return _leerDoc(id);
-  }
+  Future<DocumentoClinico?> obtener(String id) => _enFila(() async {
+        // IA2-06 + PERF2-05: acierto de caché sin tocar disco; si no
+        // está, se lee solo ese documento, sin listar la colección.
+        // RA3-ARQ-18: serializado con guardar/borrar para que una
+        // lectura anterior a la purga no devuelva el documento
+        // purgado a un checkpoint que lo resucite.
+        if (!_idValido(id)) return null;
+        if (_cacheValida) {
+          for (final d in _cache!) {
+            if (d.id == id) return d;
+          }
+        }
+        return _leerDoc(id);
+      });
 
   @override
   Future<void> guardar(DocumentoClinico d) => _enFila(() async {
+        if (!_idValido(d.id)) {
+          throw ArgumentError.value(d.id, 'id', 'Id de documento no válido.');
+        }
         // IA-46: primero el documento, después el índice si es nuevo.
         await _almacen.guardar(documentoDe(d.id), {'documento': d.aJson()});
         final (ids, resto) = await _indice();
@@ -145,8 +177,15 @@ class RepositorioClinicoCifrado implements RepositorioClinico {
             for (final x in _cache!)
               if (x.id != d.id) x,
             d,
-          ]..sort((a, b) => b.subido.compareTo(a.subido));
+          ]..sort((a, b) {
+              final f = b.subido.compareTo(a.subido);
+              return f != 0 ? f : a.id.compareTo(b.id);
+            });
           _cache = List.unmodifiable(docs);
+        } else {
+          // RA3-ARQ-18: sin caché válida no queda una obsoleta.
+          _cache = null;
+          _cacheVersion = -1;
         }
       });
 
@@ -163,6 +202,9 @@ class RepositorioClinicoCifrado implements RepositorioClinico {
             for (final x in _cache!)
               if (x.id != id) x,
           ]);
+        } else {
+          _cache = null;
+          _cacheVersion = -1;
         }
       });
 

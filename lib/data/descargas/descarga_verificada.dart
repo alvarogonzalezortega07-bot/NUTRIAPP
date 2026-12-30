@@ -98,7 +98,10 @@ class DescargaVerificada implements Descarga {
     if (!await destino.exists() || await destino.length() != tamano) {
       return false;
     }
-    final huella = await _calcularHuella(destino.path);
+    final mtimeMs = (await destino.lastModified()).millisecondsSinceEpoch;
+    final huella = CacheHuellaModelo.obtener(destino.path, tamano, mtimeMs) ??
+        await _calcularHuella(destino.path);
+    CacheHuellaModelo.guardar(destino.path, tamano, mtimeMs, huella);
     if (huella != sha256) {
       if (await _verificado.exists()) await _verificado.delete();
       return false;

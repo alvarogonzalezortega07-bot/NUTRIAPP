@@ -121,3 +121,13 @@ int espacioNecesario(EspecModelo m, int yaDescargado) =>
 /// pasa a E2B (un fallo aislado, p. ej. por memoria ocupada en ese momento,
 /// no basta para descartar E4B).
 const fallosParaRetroceso = 2;
+
+/// RA3-IA-14: un intento de carga huérfano solo cuenta como fallo de
+/// E4B si era de la especificación vigente. Un intento registrado sin
+/// modelo listo ya no se crea (el motor comprueba `listo()` antes de
+/// registrar), y uno de otra especificación no penaliza a la actual.
+bool intentoE4bCuentaComoFallo(
+    String contenidoIntento, Set<String> shasValidos) {
+  final sha = contenidoIntento.split('|').elementAtOrNull(1);
+  return sha == null || shasValidos.contains(sha);
+}

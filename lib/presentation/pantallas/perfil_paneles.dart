@@ -46,37 +46,46 @@ class PanelComposicion extends StatelessWidget {
       icono: Icons.bar_chart_rounded,
       color: color,
       child: partes.isEmpty || peso == null
-          ? const Text(
+          ? Text(
               'Añade en Evolución una medición con grasa corporal y masa muscular (báscula) para ver tu composición.',
-              style: TextStyle(fontSize: 12.5, color: Color(0xFF28536A)),
+              style:
+                  TextStyle(fontSize: 12.5, color: colorTextoPanelSecundario),
             )
           : Row(
               children: [
-                SizedBox(
-                  width: 118,
-                  height: 118,
-                  child: CustomPaint(
-                    painter: _Anillo([for (final p in partes) (p.$2, p.$3)]),
-                    child: Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            '${_n(peso)} kg',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w900,
-                              fontSize: 17,
-                              color: Color(0xFF092A43),
-                            ),
+                // RA3-UX-08: el anillo se anuncia con sus cifras.
+                Semantics(
+                  label:
+                      'Composición corporal: ${partes.map((p) => '${p.$1} ${_n(p.$2)} kg').join(', ')}. Peso total ${_n(peso)} kg',
+                  child: ExcludeSemantics(
+                    child: SizedBox(
+                      width: 118,
+                      height: 118,
+                      child: CustomPaint(
+                        painter:
+                            _Anillo([for (final p in partes) (p.$2, p.$3)]),
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                '${_n(peso)} kg',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 17,
+                                  color: colorTextoPanel,
+                                ),
+                              ),
+                              Text(
+                                'Peso total',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: colorTextoPanelSecundario,
+                                ),
+                              ),
+                            ],
                           ),
-                          const Text(
-                            'Peso total',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Color(0xFF28536A),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
@@ -105,10 +114,10 @@ class PanelComposicion extends StatelessWidget {
                               Expanded(
                                 child: Text(
                                   '$nombre\n${_n(kg / peso * 100)} % (${_n(kg)} kg)',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.w700,
-                                    color: Color(0xFF13294B),
+                                    color: colorTextoPanel,
                                   ),
                                 ),
                               ),
@@ -117,9 +126,9 @@ class PanelComposicion extends StatelessWidget {
                         ),
                       Text(
                         'Estimación de la báscula (${m!.origen}).',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
-                          color: Color(0xFF6A7C93),
+                          color: colorTextoPanelSecundario,
                         ),
                       ),
                     ],
@@ -237,16 +246,23 @@ class PanelEvolucionMini extends StatelessWidget {
           SizedBox(
             height: 70,
             child: m.length < 2
-                ? const Center(
+                ? Center(
                     child: Text(
                       'Con dos mediciones verás aquí tu tendencia.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: Color(0xFF28536A)),
+                      style: TextStyle(
+                          fontSize: 12, color: colorTextoPanelSecundario),
                     ),
                   )
-                : CustomPaint(
-                    painter: _Linea([for (final x in m) x.pesoKg], color),
-                    child: const SizedBox.expand(),
+                : Semantics(
+                    label:
+                        'Tendencia de peso: de ${_n(m.first.pesoKg)} a ${_n(m.last.pesoKg)} kg en ${m.length} mediciones',
+                    child: ExcludeSemantics(
+                      child: CustomPaint(
+                        painter: _Linea([for (final x in m) x.pesoKg], color),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
                   ),
           ),
           const SizedBox(height: 8),
@@ -370,10 +386,10 @@ class AccesosCuestionario extends StatelessWidget {
                           child: Text(
                             texto,
                             textAlign: TextAlign.center,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 11,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF13294B),
+                              color: colorTextoPanel,
                             ),
                           ),
                         ),

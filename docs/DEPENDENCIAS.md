@@ -7,7 +7,7 @@ Estado tras la Fase 6D (26 dic 2026). `pubspec.lock` versionado y
 
 | Dependencia | Versión | Motivo |
 |---|---|---|
-| `flutter_edge_ai` | 2.9.1 | Runtime Gemma publicado en 0.1.363; subir exige validación física E4B/E2B. |
+| `flutter_edge_ai` | 2.9.1 | Runtime Gemma publicado en 0.1.366; subir exige validación física E4B/E2B. |
 | `flutter_edge_ai_litertlm` | 1.24.0 | Ídem; el lock impide 1.24.1/1.25 sin validar. |
 | `share_plus` | ≥11 <13.1 | 13.1+ exige win32 6, incompatible con el complemento Windows de `flutter_secure_storage` 9. |
 | `flutter_secure_storage` | ^9.2.2 | Almacén de claves; migrar a 10 exige probar migración de datos en dispositivo. |

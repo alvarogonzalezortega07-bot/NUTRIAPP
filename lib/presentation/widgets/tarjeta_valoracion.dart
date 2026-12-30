@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../domain/alimentos/valoracion.dart';
-import '../tema/carpetas.dart';
+import 'estilo.dart';
 
 /// Colores e iconos del veredicto (bueno / con moderación / ocasional).
 extension EstiloVeredicto on Veredicto {
@@ -122,18 +122,18 @@ class TarjetaValoracion extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
                   'ⓘ $n',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: ColoresApp.textoSecundario,
+                    color: colorTextoPanelSecundario,
                   ),
                 ),
               ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               ValoracionSalud.fuentes,
               style: TextStyle(
                 fontSize: 11.5,
-                color: ColoresApp.textoSecundario,
+                color: colorTextoPanelSecundario,
               ),
             ),
           ],

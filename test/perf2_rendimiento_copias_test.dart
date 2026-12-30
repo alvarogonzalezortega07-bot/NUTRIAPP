@@ -203,14 +203,19 @@ void main() {
         drive.archivos.values.firstWhere((a) => a.nombre == 'nutriapp.copia');
     expect(copia.propiedades['creada'], isNotNull);
     // Segunda copia sin cambios: ni subida ni descarga de la copia.
+    // RA3-SEG-04: el dedupe sí descarga el sobre (pequeño) para
+    // probar que empareja con la copia; sin esa prueba no declara
+    // «al día». La copia entera no se descarga.
+    final descargasCopia1 = drive.descargasPorNombre['nutriapp.copia'] ?? 0;
     final e2 = await s.hacerCopiaAhora();
     expect(e2.fase, FaseCopiaDrive.lista);
     expect(e2.mensaje, contains('al día'));
     expect(drive.subidas, subidas1);
-    expect(drive.descargas, descargas1);
+    expect(drive.descargasPorNombre['nutriapp.copia'] ?? 0, descargasCopia1);
+    expect(drive.descargas, descargas1 + 1);
     // Consultar la fecha remota tampoco descarga.
     expect(await s.consultarRemota(), isNotNull);
-    expect(drive.descargas, descargas1);
+    expect(drive.descargas, descargas1 + 1);
     // Con cambios sí sube.
     await almacen.guardar('perfil', {'peso': 81});
     final e3 = await s.hacerCopiaAhora();

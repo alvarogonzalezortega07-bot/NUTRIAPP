@@ -179,7 +179,9 @@ class Dependencias {
   final Future<BuscadorAlimentos> Function() _cargarBaseCompleta;
 
   /// ARQ-33: si la carga falla no queda cacheada para siempre.
-  final _baseCompleta = CacheFuturo<BuscadorAlimentos>();
+  // RA3-UX-12: la base completa se desaloja tras 15 min sin uso.
+  final _baseCompleta =
+      CacheFuturo<BuscadorAlimentos>(ttl: const Duration(minutes: 15));
 
   /// Base completa (≈7.800 alimentos) con su índice de búsqueda,
   /// cargada una sola vez y bajo demanda (PERF2-06).
@@ -258,6 +260,7 @@ Dependencias crearDependencias() {
       directorio: contexto.directorioActivo,
       cifradorRespaldo: const CifradorCopiasArgon2(),
       propietario: () => contexto.propietarioRegistro,
+      identidadEspacio: () => contexto.identidad,
       // SEG-01: la clave nunca se guarda en claro junto a los datos.
     );
     documentos = almacen;
@@ -278,6 +281,7 @@ Dependencias crearDependencias() {
     accesoLocal = ServicioAccesoLocal(
       almacen: AlmacenCredencialLocalArchivo(),
       claveDatos: almacen,
+      esSesionLocal: () => contexto.sesion.esLocal && !contexto.sesion.corrupta,
     );
     cuenta = ServicioCuenta(
       auth: auth,
@@ -300,12 +304,14 @@ Dependencias crearDependencias() {
       destino: instantaneas,
       ejecutor: <R>(trabajo) => Isolate.run(trabajo),
       propietario: () => contexto.propietarioRegistro,
+      identidadEspacio: () => contexto.identidad,
     );
     final copiasServicio = ServicioCopias(
       almacen: documentos,
       cifrador: const CifradorCopiasArgon2(),
       canal: const CanalCopiasSistema(),
       gestor: gestor,
+      identidadEspacio: () => contexto.identidad,
       antesRestaurar: () =>
           servicioInstantaneas.crear(motivo: 'antes_restaurar'),
     );

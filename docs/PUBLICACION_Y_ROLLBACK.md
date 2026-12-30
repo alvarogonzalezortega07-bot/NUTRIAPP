@@ -19,7 +19,7 @@ Procedimiento vigente desde la Fase 0 de corrección (25 de diciembre de
   deben tratarse como sensibles hasta que caduquen.
 - Huella SHA-256 esperada del certificado de producción:
   `265fc82d6e136dbe128da033e7ad0d511e38cd1a5e8abaeb60d4e3d00ddd818c`
-  (verificada contra el manifiesto vigente 0.1.363). Está fijada en
+  (verificada contra el manifiesto vigente 0.1.366). Está fijada en
   `ci.yml` como `FIRMA_ESPERADA`.
 
 ## Publicación (solo `main`, con `[apk]` o `workflow_dispatch` en `main`)

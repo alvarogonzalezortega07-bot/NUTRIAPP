@@ -209,6 +209,7 @@ ServicioCopias copiasPrueba(AlmacenDocumentos almacen, CanalCopias canal) =>
       ),
       canal: canal,
       reloj: noviembre2026,
+      ejecutor: <R>(trabajo) async => trabajo(),
     );
 
 NutriApp appPrueba({

@@ -463,6 +463,67 @@ const _administrativo = [
   'observaciones generales',
 ];
 
+/// RA3-IA-10: sufijos de enfermedad no catalogada. Un diagnóstico que
+/// el catálogo de claves no conoce («feocromocitoma», «amiloidosis»)
+/// no puede cerrarse sin IA por ser línea corta o llevar cabecera
+/// administrativa («Paciente: …», «Informe: …»).
+final _sufijoClinico = RegExp(
+  r'(itis|osis|emia|patia|oma|algia|penia|trofia|plasia|megalia|uria|'
+  r'fagia|plejia|paresia|ectasia|estenosis|fibrosis|necrosis|sepsis|'
+  r'sindrome|enfermedad|insuficiencia|deficiencia|carencia)$',
+);
+
+const _comunes = {
+  'del',
+  'de',
+  'la',
+  'el',
+  'en',
+  'y',
+  'a',
+  'con',
+  'para',
+  'por',
+  'su',
+  'al',
+  'los',
+  'las',
+  'un',
+  'una',
+  'es',
+  'se',
+  'no',
+  'informado',
+  'central',
+  'clinico',
+  'clinica',
+  'medico',
+  'salud',
+  'analisis',
+  'lipidico',
+  'hepatico',
+  'tiroideo',
+  'hormonal',
+  'coagulacion',
+  'orina',
+  'suero',
+  'plasma',
+  'sangre',
+  'vitaminas',
+  'minerales',
+  'metabolismo',
+  'general',
+  'completo',
+  'completa',
+  'basico',
+  'basica',
+  'total',
+  'directo',
+  'directa',
+  'calculado',
+  'calculada',
+};
+
 int _lineasSinContabilizar(String texto) {
   var n = 0;
   for (final bruta in texto.split('\n')) {
@@ -475,18 +536,59 @@ int _lineasSinContabilizar(String texto) {
     // IA2-10/RA-19: una línea con clave clínica nunca se contabiliza
     // como administrativa ni se ignora por corta («VIH positivo»,
     // «Informe: hepatitis crónica activa»).
+    final palabras =
+        normalizada.split(' ').where((w) => w.length >= 3).toList();
     final clinica = _clavesRegex.hasMatch(' $normalizada ') ||
-        alergenosEnTexto(l).isNotEmpty;
+        alergenosEnTexto(l).isNotEmpty ||
+        palabras.any(_sufijoClinico.hasMatch);
     if (!clinica) {
-      final palabras =
-          l.split(RegExp(r'[^a-z]+')).where((w) => w.length >= 3).toList();
-      if (palabras.length < 4) continue;
-      if (_administrativo.any((k) => ' $normalizada '.contains(' $k'))) {
+      if (palabras.isEmpty) continue;
+      // Etiqueta administrativa con nombre propio/valor («Paciente:
+      // Juan Pérez», «Dirección: Calle Mayor 12»): contabilizada. Un
+      // diagnóstico tras la etiqueta ya cayó en `clinica` por sufijo
+      // o clave, así que no se cuela por aquí.
+      // Sobre la línea original: el nombre propio se reconoce por las
+      // mayúsculas (la línea normalizada las pierde).
+      final etiqueta = RegExp(
+        r'^(paciente|nombre|apellidos|doctor|doctora|facultativo|centro|'
+        r'laboratorio|hospital|cl[ií]nica|direcci[oó]n|tel[eé]fono|fecha|'
+        r'edad|sexo|historia|muestra|extracci[oó]n|recepci[oó]n)\s*[:.\-]\s*(.+)$',
+        caseSensitive: false,
+      ).firstMatch(bruta.trim());
+      if (etiqueta != null) {
+        final valor = etiqueta.group(2)!;
+        final tokensValor = valor.split(RegExp(r'\s+'));
+        final esNombrePropio = tokensValor.every(
+          (t) =>
+              t.isEmpty ||
+              RegExp(r'^[A-ZÁÉÍÓÚÜÑ0-9]').hasMatch(t) ||
+              _comunes.contains(normalizarTexto(t)),
+        );
+        if (esNombrePropio) continue;
+      }
+      final desconocidas = palabras
+          .where(
+            (w) =>
+                !_administrativo.contains(w) &&
+                !_comunes.contains(w) &&
+                identificarAnalito(w) == null,
+          )
+          .toList();
+      // RA3-IA-10: línea corta solo se ignora si todo su contenido es
+      // administrativo/conocido; una palabra desconocida («Feocromo-
+      // citoma») obliga a pasar por la IA.
+      if (palabras.length < 4 && desconocidas.isEmpty) continue;
+      // Cabecera administrativa con alguna palabra de relleno, pero no
+      // una frase entera desconocida disfrazada de cabecera.
+      if (_administrativo.any((k) => ' $normalizada '.contains(' $k')) &&
+          desconocidas.length <= 2) {
         continue;
       }
     }
-    // Línea de tabla con valor y unidad reconocibles ya contabilizada.
-    if (RegExp(r'\d').hasMatch(l) &&
+    // Línea de tabla con valor y unidad reconocibles ya contabilizada,
+    // solo si no trae contenido clínico desconocido.
+    if (!clinica &&
+        RegExp(r'\d').hasMatch(l) &&
         analitos.any((a) => _contieneSinonimo(normalizada, a))) {
       continue;
     }

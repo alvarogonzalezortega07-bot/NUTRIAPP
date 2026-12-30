@@ -157,10 +157,14 @@ class ServicioCuenta {
   Future<void> eliminarCuentaGoogle({
     Future<void> Function()? antesDeCambiarSesion,
   }) async {
-    await auth.eliminarCuenta();
-    // Aún en el espacio Google: borrar sus datos locales antes de pasar
-    // a local, para no tocar cuentas/local/ (SEG-08).
+    // RA3-SEG-08: orden seguro. Primero los datos locales de ESTA
+    // cuenta (aún con sesión activa para poder reintentar si algo
+    // falla), después eliminar el usuario Firebase y revocar OAuth,
+    // y solo al final pasar a local. Antes se eliminaba la cuenta
+    // primero y un fallo al borrar datos dejaba el espacio Google
+    // huérfano sin sesión para reintentarlo.
     if (antesDeCambiarSesion != null) await antesDeCambiarSesion();
+    await auth.eliminarCuenta();
     await _activar(const SesionCuenta.local(), persistir: true);
   }
 }

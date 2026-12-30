@@ -18,6 +18,7 @@ import '../widgets/cabecera_carpeta.dart';
 import '../widgets/panel_micronutrientes.dart';
 import '../widgets/tarjeta_hidratacion.dart';
 import '../widgets/vista_plan.dart';
+import '../widgets/estilo.dart';
 
 /// Carpeta central — DIETA ACTUAL: plan del mes local vigente. Al cambiar de
 /// mes no muestra planes antiguos como vigentes y espera a GENERAR DIETA.
@@ -53,7 +54,8 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
   /// recalculaba en cada reconstrucción, con tirones al desplazar).
   /// ARQ-33: el fallo no queda cacheado y la clave incluye la
   /// huella del contexto (perfil/exclusiones cambian la cobertura).
-  final _micros = CacheFuturo<List<Cobertura>>();
+  final _micros =
+      CacheFuturo<List<Cobertura>>(ttl: const Duration(minutes: 10));
 
   Future<List<Cobertura>> _microsDe(PlanMensual plan) => _micros.obtener(
         '${plan.id}|${plan.huellaContexto}',
@@ -104,6 +106,8 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
         _contextoUsado = plan?.contextoUsado ?? const [];
         _preparacion = preparacion;
         _cargando = false;
+        // RA3-UX-02: carga correcta = error anterior limpio.
+        _error = null;
       });
     } on Object catch (e) {
       if (!mounted) return;
@@ -238,7 +242,11 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
     );
     if (!mounted) return;
     if (res.esValido) {
-      setState(() => _plan = res.valor);
+      // RA3-UX-02: sustitución correcta limpia el error anterior.
+      setState(() {
+        _plan = res.valor;
+        _error = null;
+      });
       mensajero.showSnackBar(
         SnackBar(
           content: Text(
@@ -303,7 +311,7 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
           Semantics(
             liveRegion: true,
             child: Card(
-              color: const Color(0xFFFDE7EE),
+              color: fondoSuave(const Color(0xFFFDE7EE)),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -376,7 +384,7 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
             const SizedBox(height: 12),
             Card(
               key: const Key('dieta_desactualizada'),
-              color: const Color(0xFFFFF4D6),
+              color: fondoSuave(const Color(0xFFFFF4D6)),
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: Column(
@@ -431,7 +439,7 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
     final mes = widget.reloj();
     return [
       Card(
-        color: Colors.white,
+        color: colorSuperficieFicha,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -446,19 +454,19 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 'Estado: pendiente de generar',
-                key: Key('estado_pendiente'),
-                style: TextStyle(color: ColoresApp.textoSecundario),
+                key: const Key('estado_pendiente'),
+                style: TextStyle(color: colorTextoPanelSecundario),
               ),
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'ESTADO DE PREPARACIÓN',
                 style: TextStyle(
                   fontSize: 11.5,
                   letterSpacing: 1.4,
                   fontWeight: FontWeight.w800,
-                  color: ColoresApp.textoSecundario,
+                  color: colorTextoPanelSecundario,
                 ),
               ),
               const SizedBox(height: 6),
@@ -487,10 +495,10 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
         ),
       ],
       const SizedBox(height: 10),
-      const Text(
+      Text(
         'El motor calcula la energía con tus datos y valida cada comida antes de guardar el plan. Nunca se genera automáticamente.',
         textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario),
+        style: TextStyle(fontSize: 12, color: colorTextoPanelSecundario),
       ),
     ];
   }
@@ -525,7 +533,7 @@ class _Comprobacion extends StatelessWidget {
               color: switch (estado) {
                 EstadoPreparacionItem.correcto => Carpeta.perfil.colorOscuro,
                 EstadoPreparacionItem.bloqueante => const Color(0xFFB26A00),
-                EstadoPreparacionItem.informativo => ColoresApp.textoSecundario,
+                EstadoPreparacionItem.informativo => colorTextoPanelSecundario,
               },
               size: 20,
             ),
@@ -541,9 +549,9 @@ class _Comprobacion extends StatelessWidget {
                   if (detalle != null)
                     Text(
                       detalle!,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
-                        color: ColoresApp.textoSecundario,
+                        color: colorTextoPanelSecundario,
                       ),
                     ),
                 ],
@@ -666,16 +674,16 @@ class _HojaSustitucionState extends State<_HojaSustitucion> {
                   '${_g(original.gramos)} g · ${_g(o.kcal)} kcal · '
                   'P ${_g(o.proteinaG)} · HC ${_g(o.carbohidratosG)} · '
                   'G ${_g(o.grasaG)}',
-                  style: const TextStyle(color: ColoresApp.textoSecundario),
+                  style: TextStyle(color: colorTextoPanelSecundario),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Equivalencias por energía y macronutrientes, con los '
                   'gramos recalculados. Nunca se proponen alimentos con tus '
                   'alérgenos excluidos.',
                   style: TextStyle(
                     fontSize: 12,
-                    color: ColoresApp.textoSecundario,
+                    color: colorTextoPanelSecundario,
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -805,7 +813,7 @@ class _TarjetaPersonalizacion extends StatelessWidget {
               ),
             const SizedBox(height: 4),
             const Text(
-              'Gemma 4 extrajo los datos; el motor nutricional los validó y '
+              'La IA local extrajo los datos; el motor nutricional los validó y '
               'calculó el plan.',
               style: TextStyle(color: Colors.white70, fontSize: 11),
             ),

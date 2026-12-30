@@ -6,6 +6,7 @@ import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
 import '../widgets/cabecera_carpeta.dart';
 import '../widgets/estado_async.dart';
+import '../widgets/estilo.dart';
 import '../widgets/icono_carpeta.dart';
 import '../widgets/vista_plan.dart';
 
@@ -141,7 +142,7 @@ class _PantallaMisDietasState extends State<PantallaMisDietas> {
               ),
               for (final p in planes.where((x) => x.anio == anio))
                 Card(
-                  color: Colors.white,
+                  color: colorSuperficieFicha,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(18),
                   ),

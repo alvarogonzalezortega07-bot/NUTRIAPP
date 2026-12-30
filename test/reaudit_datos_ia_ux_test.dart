@@ -68,6 +68,7 @@ class _DriveQueFalla extends ClienteDriveAppDataMemoria {
     String? idExistente,
     String? versionEsperada,
     Map<String, String> propiedades = const {},
+    bool esperarAusente = false,
   }) async {
     if (nombre == fallarAlSubir) {
       fallarAlSubir = null;
@@ -79,6 +80,7 @@ class _DriveQueFalla extends ClienteDriveAppDataMemoria {
       idExistente: idExistente,
       versionEsperada: versionEsperada,
       propiedades: propiedades,
+      esperarAusente: esperarAusente,
     );
   }
 }

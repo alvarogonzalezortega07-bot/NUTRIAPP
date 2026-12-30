@@ -13,17 +13,27 @@ enum UnidadAltura { cm, m, pulgadas }
 enum UnidadPeso { kg, lb }
 
 /// Conversión explícita de altura a centímetros.
-double alturaACm(double valor, UnidadAltura u) => switch (u) {
-      UnidadAltura.cm => valor,
-      UnidadAltura.m => valor * 100,
-      UnidadAltura.pulgadas => valor * 2.54,
-    };
+double alturaACm(double valor, UnidadAltura u) {
+  if (!valor.isFinite || valor <= 0) {
+    throw ArgumentError.value(valor, 'valor', 'Altura no válida.');
+  }
+  return switch (u) {
+    UnidadAltura.cm => valor,
+    UnidadAltura.m => valor * 100,
+    UnidadAltura.pulgadas => valor * 2.54,
+  };
+}
 
 /// Conversión explícita de peso a kilogramos (1 lb = 0,45359237 kg).
-double pesoAKg(double valor, UnidadPeso u) => switch (u) {
-      UnidadPeso.kg => valor,
-      UnidadPeso.lb => valor * 0.45359237,
-    };
+double pesoAKg(double valor, UnidadPeso u) {
+  if (!valor.isFinite || valor <= 0) {
+    throw ArgumentError.value(valor, 'valor', 'Peso no válido.');
+  }
+  return switch (u) {
+    UnidadPeso.kg => valor,
+    UnidadPeso.lb => valor * 0.45359237,
+  };
+}
 
 /// Límites de plausibilidad para adultos (evitan errores de tecleo y de
 /// unidades; p. ej. 1,75 escrito en el campo de centímetros).
@@ -108,6 +118,11 @@ EvaluacionImc evaluarImc({
 /// Categorías de la OMS para adultos: < 18,5 bajo peso; 18,5–24,9 normal;
 /// 25–29,9 sobrepeso; ≥ 30 obesidad. Se clasifica con el valor exacto.
 CategoriaImc categoriaImcOms(double valor) {
+  // RA3-ARQ-20: NaN/no positivo no es «bajo peso» ni «obesidad»
+  // por accidente de las comparaciones.
+  if (!valor.isFinite || valor <= 0) {
+    throw ArgumentError.value(valor, 'valor', 'IMC no válido.');
+  }
   if (valor < 18.5) return CategoriaImc.bajoPeso;
   if (valor < 25) return CategoriaImc.normopeso;
   if (valor < 30) return CategoriaImc.sobrepeso;

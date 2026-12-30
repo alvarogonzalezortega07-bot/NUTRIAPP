@@ -34,9 +34,10 @@ void main() {
     ).readAsStringSync();
     expect(privacidad, contains("static const version = '1'"));
     expect(privacidad, contains('Sin tu frase no hay recuperación'));
-    final ajustes = File(
+    final ajustes = [
       'lib/presentation/pantallas/ajustes.dart',
-    ).readAsStringSync();
+      'lib/presentation/pantallas/ajustes_dialogos.dart',
+    ].map((r) => File(r).readAsStringSync()).join();
     expect(ajustes, contains('Frase de la copia en Drive'));
     expect(ajustes, contains('Eliminar mi cuenta de NUTRIAPP'));
     expect(ajustes, contains('Borrar copia de Google Drive'));

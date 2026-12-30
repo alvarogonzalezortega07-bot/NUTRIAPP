@@ -52,8 +52,25 @@ object Actualizador {
         URL_MANIFIESTO
     }
 
-    /** QA-10: https solo desde hosts fijados; http solo loopback (E2E). */
-    private fun urlPermitida(u: String) = VerificacionActualizacion.urlPermitida(u)
+    /**
+     * RA3-SEG-28: loopback http solo en compilación E2E explícita
+     * (meta-data `nutriapp.actualizaciones_e2e`, generada únicamente
+     * cuando el build define la URL E2E). En producción, http se
+     * rechaza aunque apunte a loopback.
+     */
+    fun esE2EActualizaciones(c: Context): Boolean = try {
+        c.packageManager.getApplicationInfo(c.packageName, PackageManager.GET_META_DATA)
+            .metaData?.getBoolean("nutriapp.actualizaciones_e2e", false) ?: false
+    } catch (e: Exception) {
+        false
+    }
+
+    private fun urlPermitida(c: Context, u: String) =
+        VerificacionActualizacion.urlPermitida(u, esE2EActualizaciones(c))
+
+    /** Sesión creada por ESTE proceso (RA3-SEG-05). */
+    @Volatile
+    private var sesionEsteProceso = -1
 
     /** QA-13: parada limpia pedida por JobScheduler (onStopJob). */
     @Volatile
@@ -118,22 +135,106 @@ object Actualizador {
                 ReceptorInstalacion.confirmacionPendiente = null
             }
         }
+        // RA3-SEG-05: confirmación huérfana (proceso muerto con el
+        // diálogo): relanzar desde la APK local ya descargada y el
+        // manifiesto persistido, reverificados enteros, sin depender
+        // de la red. Solo si eso no reverifica se va a la comprobación
+        // forzada de siempre.
+        if (sesionHuerfana(c) && reinstalarPendienteLocal(c)) return
         comprobarYa(c, forzar = true)
+    }
+
+    /**
+     * RA3-SEG-05/21: reinstala la pendiente local reverificada
+     * (tamaño, SHA-256, paquete, versionCode mayor y firma). Devuelve
+     * false si no hay pendiente local utilizable.
+     */
+    private fun reinstalarPendienteLocal(c: Context): Boolean {
+        val app = c.applicationContext
+        val p = prefs(app)
+        val build = p.getInt("pendiente_build", 0)
+        if (build <= buildInstalado(app)) return false
+        val apk = File(carpeta(app), "nutriapp-$build.apk")
+        if (!apk.exists()) return false
+        val m = VerificacionActualizacion.Manifiesto(
+            build = build,
+            apk = p.getString("pendiente_apk", "") ?: "",
+            tamano = p.getLong("pendiente_tamano", 0),
+            sha256 = p.getString("pendiente_sha256", "") ?: "",
+            firmaSha256 = p.getString("pendiente_firma", null),
+        )
+        Thread {
+            if (!enCurso.compareAndSet(false, true)) return@Thread
+            var relanzarComprobacion = false
+            try {
+                if (!VerificacionActualizacion.pendienteReverificada(
+                        buildPendiente = m.build,
+                        buildInstalado = buildInstalado(app),
+                        tamanoArchivo = apk.length(),
+                        tamanoManifiesto = m.tamano,
+                        sha256Recalculado = sha256De(apk),
+                        sha256Manifiesto = m.sha256,
+                    )
+                ) {
+                    relanzarComprobacion = true
+                } else {
+                    verificarApk(app, apk, m)
+                    // instalar() abandona la sesión huérfana y crea una
+                    // nueva: Android vuelve a pedir confirmación.
+                    instalar(app, apk, m.build)
+                }
+            } catch (e: Exception) {
+                estado(app, "Error al relanzar la confirmación: ${e.message}")
+                relanzarComprobacion = true
+            } finally {
+                enCurso.set(false)
+            }
+            if (relanzarComprobacion) comprobarYa(app, forzar = true)
+        }.start()
+        return true
+    }
+
+    /**
+     * RA3-SEG-05: ¿la sesión registrada quedó huérfana al morir el
+     * proceso con el diálogo de confirmación abierto?
+     */
+    fun sesionHuerfana(c: Context): Boolean {
+        val p = prefs(c)
+        val sesionId = p.getInt("sesion_id", -1)
+        if (sesionId < 0) return false
+        val existe = try {
+            c.packageManager.packageInstaller.mySessions.any { it.sessionId == sesionId }
+        } catch (e: Exception) {
+            false
+        }
+        return VerificacionActualizacion.sesionHuerfana(
+            necesitaConfirmar = p.getBoolean("necesita_confirmar", false),
+            confirmacionEnMemoria = ReceptorInstalacion.confirmacionPendiente != null,
+            sesionDeEsteProceso = sesionEsteProceso == sesionId,
+            sesionExiste = existe,
+        )
     }
 
     /** ACT-01: estado estructurado para que Ajustes muestre la verdad. */
     fun estadoActualizacion(c: Context): Map<String, Any?> {
         val p = prefs(c)
+        val huerfana = sesionHuerfana(c)
         return mapOf(
             "instalada" to buildInstalado(c),
             "publicada" to p.getInt("ultima_publicada", 0),
             "permiso" to permisoConcedido(c),
             "necesitaConfirmar" to p.getBoolean("necesita_confirmar", false),
-            "confirmacionPendiente" to (ReceptorInstalacion.confirmacionPendiente != null),
+            // RA3-SEG-05/22: la confirmación persistida cuenta aunque
+            // el Intent se perdiera con el proceso.
+            "confirmacionPendiente" to
+                (ReceptorInstalacion.confirmacionPendiente != null || huerfana),
+            "sesionHuerfana" to huerfana,
+            "comprobando" to enCurso.get(),
             "pendienteSalida" to (pendiente != null),
             "descargada" to (pendiente != null ||
                 (p.getInt("ultima_publicada", 0) > 0 &&
                     File(carpeta(c), "nutriapp-${p.getInt("ultima_publicada", 0)}.ok").exists())),
+            "ultimaComprobacion" to p.getLong("ultima_comprobacion", 0),
             "estado" to p.getString("estado", null),
         )
     }
@@ -156,6 +257,7 @@ object Actualizador {
     /** ACT-01: olvida la sesión registrada (éxito o fallo definitivo). */
     fun limpiarSesion(c: Context) {
         ReceptorInstalacion.confirmacionPendiente = null
+        sesionEsteProceso = -1
         prefs(c).edit()
             .remove("sesion_build").remove("sesion_id").remove("sesion_en")
             .apply()
@@ -212,7 +314,7 @@ object Actualizador {
             if (!forzar && desdeUltima in 0 until 10 * 60 * 1000L && (alDia || pendiente != null)) {
                 return
             }
-            val m = leerManifiesto(urlManifiesto(c)) ?: run {
+            val m = leerManifiesto(c, urlManifiesto(c)) ?: run {
                 estado(c, "No se pudo consultar la última versión (sin conexión)")
                 return
             }
@@ -246,6 +348,15 @@ object Actualizador {
             val apk = descargar(c, m)
             // QA-10: paquete, versionCode y certificado antes de instalar.
             verificarApk(c, apk, m)
+            // RA3-SEG-21: manifiesto persistido para reverificar la
+            // pendiente al salir sin fiarse de la memoria del proceso.
+            prefs(c).edit()
+                .putInt("pendiente_build", m.build)
+                .putString("pendiente_apk", m.apk)
+                .putLong("pendiente_tamano", m.tamano)
+                .putString("pendiente_sha256", m.sha256)
+                .putString("pendiente_firma", m.firmaSha256)
+                .apply()
             if (!c.packageManager.canRequestPackageInstalls()) {
                 estado(c, "v${m.build} descargada; falta el permiso «Instalar apps desconocidas» para NUTRIAPP")
                 pedirPermisoUnaVez(c, m.build)
@@ -303,7 +414,38 @@ object Actualizador {
         val app = c.applicationContext
         Thread {
             try {
-                instalar(app, apk, buildDeArchivo(apk))
+                // RA3-SEG-21: reverificar entera antes de instalar al
+                // salir (tamaño, SHA-256 completo, paquete, versionCode
+                // mayor que el instalado y firma). Antes se instalaba
+                // el archivo en memoria sin volver a mirarlo.
+                val p = prefs(app)
+                val build = buildDeArchivo(apk)
+                val m = VerificacionActualizacion.Manifiesto(
+                    build = p.getInt("pendiente_build", 0),
+                    apk = p.getString("pendiente_apk", "") ?: "",
+                    tamano = p.getLong("pendiente_tamano", 0),
+                    sha256 = p.getString("pendiente_sha256", "") ?: "",
+                    firmaSha256 = p.getString("pendiente_firma", null),
+                )
+                if (m.build != build ||
+                    !VerificacionActualizacion.pendienteReverificada(
+                        buildPendiente = m.build,
+                        buildInstalado = buildInstalado(app),
+                        tamanoArchivo = if (apk.exists()) apk.length() else -1,
+                        tamanoManifiesto = m.tamano,
+                        sha256Recalculado = if (apk.exists()) sha256De(apk) else null,
+                        sha256Manifiesto = m.sha256,
+                    )
+                ) {
+                    estado(app, "v$build no se instala al salir: no reverifica")
+                    return@Thread
+                }
+                if (!permisoConcedido(app)) {
+                    estado(app, "v$build lista; falta el permiso de instalación")
+                    return@Thread
+                }
+                verificarApk(app, apk, m)
+                instalar(app, apk, build)
             } catch (e: Exception) {
                 estado(app, "Error al instalar: ${e.message}")
             }
@@ -312,9 +454,9 @@ object Actualizador {
 
     // ---------------- Detalles ----------------
 
-    private fun leerManifiesto(url: String): Manifiesto? = try {
-        if (!urlPermitida(url)) null else {
-            val con = abrirSiguiendoRedirecciones(url)
+    private fun leerManifiesto(c: Context, url: String): Manifiesto? = try {
+        if (!urlPermitida(c, url)) null else {
+            val con = abrirSiguiendoRedirecciones(c, url)
             try {
                 if (con.responseCode != 200) null else {
                     // QA-12: manifiesto leído con cota de tamaño.
@@ -326,7 +468,8 @@ object Actualizador {
                         tamano = j.optLong("tamano", 0),
                         sha256 = j.optString("sha256").ifBlank { null },
                         firmaSha256 = j.optString("firma_sha256").ifBlank { null },
-                        manifiestoLoopback = VerificacionActualizacion.esLoopback(url),
+                        manifiestoLoopback = esE2EActualizaciones(c) &&
+                            VerificacionActualizacion.esLoopback(url),
                     )
                 }
             } finally {
@@ -369,10 +512,14 @@ object Actualizador {
      * urlPermitida en cada destino (QA-10). Devuelve la conexión final sin
      * leer; el llamante la desconecta.
      */
-    private fun abrirSiguiendoRedirecciones(url: String, desde: Long = 0): HttpURLConnection {
+    private fun abrirSiguiendoRedirecciones(
+        c: Context,
+        url: String,
+        desde: Long = 0,
+    ): HttpURLConnection {
         var actual = url
         repeat(VerificacionActualizacion.MAX_REDIRECCIONES + 1) {
-            if (!urlPermitida(actual)) throw IllegalStateException("host no permitido: $actual")
+            if (!urlPermitida(c, actual)) throw IllegalStateException("host no permitido: $actual")
             val con = abrir(actual, desde)
             val codigo = con.responseCode
             if (codigo in 301..308 && codigo != 304) {
@@ -431,8 +578,13 @@ object Actualizador {
     private fun buildDeArchivo(f: File): Int =
         Regex("nutriapp-(\\d+)\\.apk").find(f.name)?.groupValues?.get(1)?.toInt() ?: 0
 
-    private fun limpiar(c: Context, conservar: File?) {
-        carpeta(c).listFiles()?.forEach { if (it != conservar) it.delete() }
+    private fun limpiar(c: Context, vararg conservar: File?) {
+        val archivos = carpeta(c).listFiles()?.toList() ?: return
+        val borrar = VerificacionActualizacion.archivosABorrar(
+            existentes = archivos.map { it.absolutePath },
+            conservar = conservar.filterNotNull().map { it.absolutePath },
+        ).toSet()
+        archivos.forEach { if (it.absolutePath in borrar) it.delete() }
     }
 
     private fun descargar(c: Context, m: Manifiesto): File {
@@ -476,11 +628,22 @@ object Actualizador {
         if (libre in 1 until (m.tamano - destino.length() + 16L * 1024 * 1024)) {
             throw IllegalStateException("sin espacio para descargar la actualización")
         }
-        limpiar(c, destino)
+        // RA3-SEG-23: no borrar la APK pendiente (ni su marca) hasta
+        // que la nueva descarga esté verificada; si esta falla, la
+        // pendiente sigue instalable al salir.
+        val conservarPendiente = pendiente?.takeIf { it != destino }
+        limpiar(
+            c,
+            destino,
+            conservarPendiente,
+            conservarPendiente?.let {
+                File(carpeta(c), "nutriapp-${buildDeArchivo(it)}.ok")
+            },
+        )
         if (destino.length() > m.tamano) destino.delete()
         estado(c, "Descargando v${m.build}…")
         var desde = destino.length()
-        val con = abrirSiguiendoRedirecciones(m.apk, desde)
+        val con = abrirSiguiendoRedirecciones(c, m.apk, desde)
         try {
             val codigo = con.responseCode
             // QA-12: un 206 solo se acepta con Content-Range exacto.
@@ -521,6 +684,8 @@ object Actualizador {
             throw IllegalStateException("huella SHA-256 distinta: descarga descartada")
         }
         marca.writeText("$hex|${destino.length()}|${destino.lastModified()}")
+        // Verificada la nueva: ahora sí fuera las demás (SEG-23).
+        limpiar(c, destino, marca)
         return destino
     }
 
@@ -581,6 +746,8 @@ object Actualizador {
 
     fun instalar(c: Context, archivo: File, build: Int) {
         if (!archivo.exists()) return
+        // RA3-SEG-21: nunca instalar un build no mayor que el instalado.
+        if (build <= buildInstalado(c)) return
         val pi = c.packageManager.packageInstaller
         // ACT-01: si ya hay sesión viva y reciente de ESTE build, es la
         // que respalda el diálogo «Actualizar» de Android: no abandonarla
@@ -590,7 +757,10 @@ object Actualizador {
         val sesionId = pSes.getInt("sesion_id", -1)
         val edad = System.currentTimeMillis() - pSes.getLong("sesion_en", 0)
         val existe = pi.mySessions.any { it.sessionId == sesionId }
-        if (VerificacionActualizacion.sesionVigente(
+        // RA3-SEG-05: huérfana (proceso muerto con el diálogo) se
+        // abandona abajo y se crea sesión nueva que relance la
+        // confirmación; la vigente de este proceso no se toca.
+        if (!sesionHuerfana(c) && VerificacionActualizacion.sesionVigente(
                 build, pSes.getInt("sesion_build", 0), existe, edad,
             )
         ) {
@@ -618,6 +788,7 @@ object Actualizador {
             params.setPackageSource(PackageInstaller.PACKAGE_SOURCE_OTHER)
         }
         val id = pi.createSession(params)
+        sesionEsteProceso = id
         prefs(c).edit()
             .putInt("sesion_build", build)
             .putInt("sesion_id", id)

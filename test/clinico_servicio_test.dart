@@ -407,11 +407,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Analizado ✅'), findsNothing); // interfaz limpia
       // UX-10: la revisión pendiente va antes del resumen; se desplaza.
-      await tester.dragUntilVisible(
-        find.byKey(const Key('resumen_clinico')),
-        find.byType(ListView).first,
-        const Offset(0, -300),
+      // RA3-UX-11: Informes es CustomScrollView con slivers; se salta
+      // al final para construir el resumen virtualizado.
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(
+          of: find.byKey(const Key('informes_scroll')),
+          matching: find.byType(Scrollable),
+        ),
       );
+      for (var i = 0;
+          i < 10 && find.byKey(const Key('resumen_clinico')).evaluate().isEmpty;
+          i++) {
+        scroll.position.jumpTo(scroll.position.maxScrollExtent);
+        await tester.pumpAndSettle();
+      }
       expect(find.byKey(const Key('resumen_clinico')), findsOneWidget);
       expect(find.byKey(const Key('progreso_analisis')), findsNothing);
       expect(find.byKey(const Key('resultado_glucosa')), findsOneWidget);

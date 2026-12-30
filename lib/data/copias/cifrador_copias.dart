@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 import 'package:flutter/foundation.dart' show compute;
 
+import '../../application/copias/compresion_copia.dart';
 import '../../application/copias/servicio_copias.dart';
 
 /// Argon2id (documento maestro; parámetros OWASP: 19 MiB, 2 pasadas,
@@ -64,7 +65,12 @@ class CifradorCopiasArgon2 implements CifradorCopias {
       utf8.encode(
         jsonEncode({
           'app': 'NUTRIAPP-COPIA',
-          'v': 1,
+          // RA3-SEG-20: v2 señaliza compresión en el sobre exterior;
+          // una versión anterior que no la entienda debe decir
+          // «actualiza» en vez de parsear NGZ1 como JSON.
+          'v': senalCompresionDe(claro) == null ? 1 : 2,
+          if (senalCompresionDe(claro) != null)
+            'compresion': senalCompresionDe(claro),
           'kdf': 'Argon2id',
           'memoria_kib': memoriaKiB,
           'pasadas': pasadas,
@@ -118,6 +124,12 @@ class CifradorCopiasArgon2 implements CifradorCopias {
       if (j['app'] != 'NUTRIAPP-COPIA' || j['kdf'] != 'Argon2id') {
         throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
       }
+      final vSobre = j['v'];
+      if (vSobre != null && (vSobre is! num || vSobre.toInt() > 2)) {
+        throw const CopiaNoValida(
+          'Copia creada con una versión más reciente: actualiza la aplicación.',
+        );
+      }
       // RA-32 (ambas guardas): forma completa validada campo a campo
       // (tipos, base64 y longitudes sal/nonce/mac) antes de derivar,
       // y cualquier resto inesperado es CopiaNoValida, nunca un
@@ -164,6 +176,9 @@ class CifradorCopiasArgon2 implements CifradorCopias {
         : await _derivarAislado((contrasena, sal, m, t));
     try {
       final claro = await _aes.decrypt(caja, secretKey: SecretKey(clave));
+      if (!senalCompresionValida(j['compresion'], claro)) {
+        throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+      }
       return Uint8List.fromList(claro);
     } on SecretBoxAuthenticationError {
       throw const ContrasenaIncorrecta();

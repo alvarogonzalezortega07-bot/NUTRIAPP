@@ -32,6 +32,9 @@ class MainActivity : FlutterActivity() {
         const val EXTRA_E2E_MODELO = "nutriapp.e2e.modelo"
     }
 
+    /** RA3-SEG-05: relanzamiento de confirmación huérfana, una vez. */
+    private var huerfanaRelanzada = false
+
     private val fondo = Executors.newSingleThreadExecutor()
     // IA-19: la espera del mutex (hasta 120 s) no bloquea térmica/recursos.
     private val fondoMutex = Executors.newSingleThreadExecutor()
@@ -53,6 +56,19 @@ class MainActivity : FlutterActivity() {
                 principal.post { r.error("MEMORIA", e.message, null) }
             }
         }
+    }
+
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        // RA3-SEG-24: FLAG_SECURE antes de que Flutter pinte nada, si
+        // la preferencia nativa (sincronizada desde Ajustes) está
+        // activa. Antes se aplicaba desde Dart tras cargar los ajustes
+        // cifrados y la miniatura de recientes podía filtrar datos.
+        if (getSharedPreferences("privacidad", MODE_PRIVATE)
+                .getBoolean("flag_secure", false)
+        ) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        super.onCreate(savedInstanceState)
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -95,6 +111,10 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "flagSecure" -> {
                         val activar = call.argument<Boolean>("activar") ?: false
+                        // RA3-SEG-24: espejo nativo no sensible para
+                        // aplicarlo en onCreate del próximo arranque.
+                        getSharedPreferences("privacidad", MODE_PRIVATE)
+                            .edit().putBoolean("flag_secure", activar).apply()
                         if (activar) {
                             window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
                         } else {
@@ -103,6 +123,34 @@ class MainActivity : FlutterActivity() {
                         result.success(activar)
                     }
                     else -> result.notImplemented()
+                }
+            }
+        // RA3-SEG-29: clave de datos en Android Keystore propio
+        // (AES-256-GCM, alias por nombre). Sustituye al almacén
+        // heredado con migración verificada desde Dart; el valor en
+        // claro nunca se guarda fuera del Keystore.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/clave_keystore")
+            .setMethodCallHandler { call, result ->
+                val r = ResultadoCanal(result)
+                try {
+                    val nombre = call.argument<String>("nombre")
+                        ?: throw IllegalArgumentException("sin nombre")
+                    when (call.method) {
+                        "leer" -> r.success(ClaveKeystore.leer(this, nombre))
+                        "escribir" -> {
+                            val valor = call.argument<String>("valor")
+                                ?: throw IllegalArgumentException("sin valor")
+                            ClaveKeystore.escribir(this, nombre, valor)
+                            r.success(null)
+                        }
+                        "borrar" -> {
+                            ClaveKeystore.borrar(this, nombre)
+                            r.success(null)
+                        }
+                        else -> r.notImplemented()
+                    }
+                } catch (e: Exception) {
+                    r.error("CLAVE_KEYSTORE", e.message, null)
                 }
             }
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nutriapp/actualizador")
@@ -277,6 +325,14 @@ class MainActivity : FlutterActivity() {
             } catch (e: Exception) {
                 ReceptorInstalacion.confirmacionPendiente = null
             }
+        }
+        // RA3-SEG-05: confirmación perdida al morir el proceso: se
+        // relanza forzada una vez por proceso en vez de dejar el botón
+        // muerto hasta caducar la sesión huérfana.
+        if (!huerfanaRelanzada && Actualizador.sesionHuerfana(this)) {
+            huerfanaRelanzada = true
+            Actualizador.instalarAhora(this)
+            return
         }
         Actualizador.comprobarYa(this)
         Actualizador.pedirPermisoAlArrancar(this)

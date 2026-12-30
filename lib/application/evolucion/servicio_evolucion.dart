@@ -79,8 +79,14 @@ class ServicioEvolucion {
     await mediciones.guardarTodas(todas);
     if (actualizarPerfil && p != null) {
       final ultima = todas.reduce((a, b) => a.fecha.isAfter(b.fecha) ? a : b);
-      if (ids.contains(ultima.id) && ultima.pesoKg != p.pesoKg) {
-        await perfiles.guardar(p.copiar(pesoKg: () => ultima.pesoKg));
+      if (ids.contains(ultima.id)) {
+        // RA3-ARQ-05: actualización atómica del campo peso sobre el
+        // perfil vigente, sin pisar cambios de otros agregados.
+        await perfiles.actualizar(
+          (actual) => actual == null || actual.pesoKg == ultima.pesoKg
+              ? null
+              : actual.copiar(pesoKg: () => ultima.pesoKg),
+        );
       }
     }
   }
@@ -95,10 +101,7 @@ class ServicioEvolucion {
   }) =>
       _serializar(
         () => _registrarDesdePerfil(
-          pesoKg: pesoKg,
-          alturaCm: alturaCm,
-          fecha: fecha,
-        ),
+            pesoKg: pesoKg, alturaCm: alturaCm, fecha: fecha),
       );
 
   Future<void> _registrarDesdePerfil({
@@ -121,10 +124,7 @@ class ServicioEvolucion {
       alturaCm: alturaCm,
       origen: 'perfil',
     );
-    await mediciones.guardarTodas([
-      ...lista,
-      nueva.conId(_nuevoId(nueva)),
-    ]);
+    await mediciones.guardarTodas([...lista, nueva.conId(_nuevoId(nueva))]);
   }
 
   /// Borra una medición. Si era la más reciente y el perfil tenía su peso,
@@ -142,14 +142,18 @@ class ServicioEvolucion {
     final borrada = lista.where((x) => x.id == id).firstOrNull;
     if (borrada == null) return;
     final eraUltima = lista.every((x) => !x.fecha.isAfter(borrada.fecha));
-    final p = await perfiles.cargar();
-    if (eraUltima && p != null && p.pesoKg == borrada.pesoKg) {
+    if (eraUltima) {
       // Reversión completa (ARQ-31): si no queda ninguna medición,
       // el peso borrado no se queda en el perfil: vuelve a null.
+      // RA3-ARQ-05: atómico y solo si el perfil sigue con ese peso.
       final nuevoPeso = restantes.isEmpty
           ? null
           : restantes.reduce((a, b) => a.fecha.isAfter(b.fecha) ? a : b).pesoKg;
-      await perfiles.guardar(p.copiar(pesoKg: () => nuevoPeso));
+      await perfiles.actualizar(
+        (actual) => actual == null || actual.pesoKg != borrada.pesoKg
+            ? null
+            : actual.copiar(pesoKg: () => nuevoPeso),
+      );
     }
   }
 

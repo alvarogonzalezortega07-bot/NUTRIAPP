@@ -13,6 +13,9 @@ import '../../application/identidad/servicio_cuenta.dart';
 import 'privacidad.dart';
 import '../../domain/identidad/politica_copia.dart';
 import '../tema/version.dart';
+import 'ajustes_dialogos.dart';
+
+export 'ajustes_dialogos.dart' show construccionesSliderIntensidad;
 import 'ajustes_extra.dart';
 import 'ajustes_servicios.dart';
 import '../../application/avisos/servicio_avisos.dart';
@@ -27,6 +30,10 @@ import '../../application/perfil/repositorio_perfil.dart';
 import '../../domain/perfil/perfil.dart';
 import '../widgets/estilo.dart';
 import '../widgets/fondo_ecosistema.dart';
+
+/// RA3-UX-10: construcciones medidas en tests (slider local y paneles
+/// memoizados de Ajustes).
+int construccionesPanelesAjustes = 0;
 
 /// Ajustes. Incluye las copias de seguridad cifradas (crear, verificar y
 /// restaurar). Devuelve `true` al cerrarse si se han restaurado datos.
@@ -96,8 +103,6 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   PerfilNutricional? _perfil;
   int _seccionActiva = 0;
 
-  /// UX-20: intensidad en curso del slider (se guarda al soltar).
-  double? _intensidadEnCurso;
   final _nombre = TextEditingController();
   final _correo = TextEditingController();
   final _scroll = ScrollController();
@@ -244,7 +249,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   Future<String?> _pedirContrasena({required bool nueva}) {
     return showDialog<String>(
       context: context,
-      builder: (_) => _DialogoContrasenaCopia(
+      builder: (_) => DialogoContrasenaCopia(
         nueva: nueva,
         validar: widget.copias.validarContrasena,
       ),
@@ -330,8 +335,22 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     m.showSnackBar(SnackBar(content: Text('Restaurados $n documentos.')));
   }
 
-  Widget _seccion(String nombre, Widget panel) =>
-      KeyedSubtree(key: _secciones[nombre], child: panel);
+  /// RA3-UX-10: paneles memoizados por firma de datos. Ajustes
+  /// construía los diez paneles en cada rebuild (scroll de sección,
+  /// slider, guardados); con la misma firma se reutiliza el widget
+  /// idéntico y Flutter no reconstruye el subárbol.
+  final _panelesMemo = <String, (Object?, Widget)>{};
+
+  Widget _seccion(String nombre, Object? firma, Widget Function() construir) {
+    final previo = _panelesMemo[nombre];
+    if (previo != null && previo.$1 == firma) {
+      return KeyedSubtree(key: _secciones[nombre], child: previo.$2);
+    }
+    construccionesPanelesAjustes++;
+    final panel = construir();
+    _panelesMemo[nombre] = (firma, panel);
+    return KeyedSubtree(key: _secciones[nombre], child: panel);
+  }
 
   Widget _fila(
     IconData icono,
@@ -382,6 +401,18 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     // columnas dejaban huecos enormes bajo el panel más corto y estrechaban
     // los campos hasta partir palabras).
     Widget pareja(Widget a, Widget b) => Column(children: [a, b]);
+    // Firma de datos de la que dependen los paneles (RA3-UX-10).
+    final firma = (
+      g,
+      v,
+      _ultima,
+      _automatica,
+      _ocupado,
+      _perfil,
+      widget.cuenta?.sesion,
+      widget.actualizacion?.fase,
+      estiloActual.modo,
+    );
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -419,25 +450,32 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                         padding: const EdgeInsets.fromLTRB(12, 8, 12, 24),
                         child: Column(
                           children: [
-                            _seccion('GENERAL', _panelGeneral(g)),
+                            _seccion('GENERAL', firma, () => _panelGeneral(g)),
                             _seccion(
                               'APARIENCIA Y VISUALIZACIÓN',
-                              _panelApariencia(v),
+                              firma,
+                              () => _panelApariencia(v),
                             ),
                             pareja(
-                              _seccion('CUENTA Y SEGURIDAD', _panelCuenta()),
-                              _seccion('COPIA DE SEGURIDAD', _panelCopias()),
+                              _seccion(
+                                  'CUENTA Y SEGURIDAD', firma, _panelCuenta),
+                              _seccion(
+                                  'COPIA DE SEGURIDAD', firma, _panelCopias),
                             ),
                             pareja(
-                              _seccion('INTEGRACIONES', _panelIntegraciones()),
-                              _seccion('NOTIFICACIONES', _panelAvisos(g)),
+                              _seccion(
+                                  'INTEGRACIONES', firma, _panelIntegraciones),
+                              _seccion('NOTIFICACIONES', firma,
+                                  () => _panelAvisos(g)),
                             ),
                             pareja(
-                              _seccion('IDIOMA Y REGIÓN', _panelIdioma(g)),
-                              _seccion('ACCESIBILIDAD', _panelAccesibilidad(v)),
+                              _seccion('IDIOMA Y REGIÓN', firma,
+                                  () => _panelIdioma(g)),
+                              _seccion('ACCESIBILIDAD', firma,
+                                  () => _panelAccesibilidad(v)),
                             ),
-                            _seccion('IA Y ANÁLISIS', _panelIa()),
-                            _seccion('INFORMACIÓN', _panelInformacion()),
+                            _seccion('IA Y ANÁLISIS', firma, _panelIa),
+                            _seccion('INFORMACIÓN', firma, _panelInformacion),
                           ],
                         ),
                       ),
@@ -629,9 +667,9 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                 key: ValueKey('ajuste_objetivo_${_perfil?.objetivo}'),
                 initialValue: _perfil?.objetivo,
                 isExpanded: true,
-                icon: const Icon(
+                icon: Icon(
                   Icons.keyboard_arrow_down_rounded,
-                  color: Color(0xFF092A43),
+                  color: colorTextoPanel,
                 ),
                 decoration: const InputDecoration(hintText: 'Sin definir'),
                 items: [
@@ -752,73 +790,12 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               ]),
             ],
           );
-          final intensidad = Container(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
-            decoration: decoracionCristal(neonCian, radio: 14),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.wb_sunny_outlined,
-                      color: Color(0xFF0E4FB8),
-                    ),
-                    const SizedBox(width: 6),
-                    const Expanded(
-                      child: Text(
-                        'Intensidad de efectos luminosos',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF092A43),
-                        ),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: decoracionValor(),
-                      child: Text(
-                        '${((_intensidadEnCurso ?? v.intensidad) * 100).round()} %',
-                        style: const TextStyle(fontWeight: FontWeight.w900),
-                      ),
-                    ),
-                  ],
-                ),
-                Slider(
-                  key: const Key('ajuste_intensidad'),
-                  value: _intensidadEnCurso ?? v.intensidad,
-                  divisions: 20,
-                  // UX-20: arrastrar no guarda ni reconstruye todo en
-                  // cada paso; se persiste una vez al soltar.
-                  onChanged: (x) => setState(() => _intensidadEnCurso = x),
-                  onChangeEnd: (x) {
-                    _intensidadEnCurso = null;
-                    unawaited(_guardarVisual((p) => p.copiar(intensidad: x)));
-                  },
-                ),
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Suave',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Text(
-                      'Intenso',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+          // RA3-UX-10: el slider vive en su propio widget con estado
+          // local; arrastrarlo ya no reconstruye toda la pantalla.
+          final intensidad = SliderIntensidad(
+            valor: v.intensidad,
+            alSoltar: (x) =>
+                unawaited(_guardarVisual((p) => p.copiar(intensidad: x))),
           );
           final interruptores = Column(
             children: [
@@ -1022,13 +999,13 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
             _fila(
               Icons.logout_rounded,
               'Cerrar sesión',
-              const Text(
+              Text(
                 'Modo local',
                 textAlign: TextAlign.right,
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF28536A),
+                  color: colorTextoPanelSecundario,
                 ),
               ),
               key: const Key('cerrar_sesion'),
@@ -1217,7 +1194,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
           Text(
             _automatica == true
                 ? 'Clave de cifrado: protegida además con la contraseña de la copia exportada. Nunca se guarda en claro junto a los datos.'
-                : 'Clave de cifrado: protegida en este dispositivo (Keystore o tu contraseña de acceso local). Nunca se guarda en claro junto a los datos.',
+                : 'Clave de cifrado: protegida en este dispositivo (almacén seguro del sistema o tu contraseña de acceso local). Nunca se guarda en claro junto a los datos.',
             style: const TextStyle(fontSize: 12),
           ),
           const SizedBox(height: 6),
@@ -1382,79 +1359,10 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     );
   }
 
-  Future<String?> _pedirFraseDrive({required bool crear}) async {
-    final a = TextEditingController();
-    final b = TextEditingController();
-    final frase = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(
-          crear ? 'Frase de la copia en Drive' : 'Tu frase de copia',
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              crear
-                  ? 'Elige una frase de al menos 12 caracteres. Cifra tu '
-                      'copia en Drive: sin ella no se puede recuperar, ni '
-                      'con tu cuenta Google. No es tu contraseña de '
-                      'acceso local ni la de la copia exportada.'
-                  : 'Escribe la frase con la que cifraste tu copia en Drive.',
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('frase_drive'),
-              controller: a,
-              obscureText: true,
-              autofillHints: const [AutofillHints.password],
-              decoration: const InputDecoration(
-                labelText: 'Frase de la copia en Drive',
-              ),
-            ),
-            if (crear) ...[
-              const SizedBox(height: 8),
-              TextField(
-                key: const Key('frase_drive_2'),
-                controller: b,
-                obscureText: true,
-                autofillHints: const [AutofillHints.newPassword],
-                decoration: const InputDecoration(
-                  labelText: 'Repite la frase',
-                ),
-              ),
-            ],
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            key: const Key('confirmar_frase_drive'),
-            onPressed: () {
-              if (a.text.length < 12 || (crear && a.text != b.text)) {
-                ScaffoldMessenger.of(ctx).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Usa al menos 12 caracteres y repite la misma frase.',
-                    ),
-                  ),
-                );
-                return;
-              }
-              Navigator.pop(ctx, a.text);
-            },
-            child: const Text('Continuar'),
-          ),
-        ],
-      ),
-    );
-    a.clear();
-    b.clear();
-    return frase;
-  }
+  Future<String?> _pedirFraseDrive({required bool crear}) => showDialog<String>(
+        context: context,
+        builder: (_) => DialogoFraseDrive(crear: crear),
+      );
 
   Future<void> _copiaDriveAhora() async {
     final d = widget.copiaDrive;
@@ -1520,37 +1428,9 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     required String titulo,
     required String texto,
   }) async {
-    final campo = TextEditingController();
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(titulo),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(texto),
-            const SizedBox(height: 12),
-            TextField(
-              key: const Key('confirmar_borrar_texto'),
-              controller: campo,
-              decoration: const InputDecoration(
-                labelText: 'Escribe BORRAR para confirmar',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            key: const Key('confirmar_borrado'),
-            onPressed: () => Navigator.pop(ctx, campo.text.trim() == 'BORRAR'),
-            child: const Text('Borrar'),
-          ),
-        ],
-      ),
+      builder: (_) => DialogoConfirmarBorrado(titulo: titulo, texto: texto),
     );
     return ok == true;
   }
@@ -1737,9 +1617,9 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                 key: const Key('ajuste_region'),
                 initialValue: g.region,
                 isExpanded: true,
-                icon: const Icon(
+                icon: Icon(
                   Icons.keyboard_arrow_down_rounded,
-                  color: Color(0xFF092A43),
+                  color: colorTextoPanel,
                 ),
                 items: [
                   for (final r in PreferenciasGenerales.regiones)
@@ -2074,121 +1954,6 @@ class _DiagnosticoActualizacionState extends State<_DiagnosticoActualizacion>
                 ),
             ],
           ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Avatar de la cuenta (iniciales del nombre de Ajustes → General): abre
-/// PERFIL NUTRICIONAL.
-/// Diálogo de contraseña de copia (SEG-14): los controladores viven en el
-/// estado del diálogo y se limpian y liberan al desmontarlo, nunca durante
-/// la animación de cierre.
-class _DialogoContrasenaCopia extends StatefulWidget {
-  const _DialogoContrasenaCopia({required this.nueva, required this.validar});
-
-  final bool nueva;
-  final String? Function(String, String) validar;
-
-  @override
-  State<_DialogoContrasenaCopia> createState() =>
-      _DialogoContrasenaCopiaState();
-}
-
-class _DialogoContrasenaCopiaState extends State<_DialogoContrasenaCopia> {
-  final _a = TextEditingController();
-  final _b = TextEditingController();
-  String? _error;
-  var _ver = false;
-
-  @override
-  void dispose() {
-    _a.clear();
-    _b.clear();
-    _a.dispose();
-    _b.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final nueva = widget.nueva;
-    return AlertDialog(
-      title: const Text('Contraseña de la copia'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (nueva)
-              const Text(
-                'Protege la copia con una contraseña de al menos 12 '
-                'caracteres. Guárdala en lugar seguro: sin ella no se '
-                'puede recuperar la copia.',
-                style: TextStyle(fontSize: 13),
-              ),
-            const SizedBox(height: 10),
-            TextField(
-              key: const Key('contrasena_copia'),
-              controller: _a,
-              obscureText: !_ver,
-              autofillHints: [
-                nueva ? AutofillHints.newPassword : AutofillHints.password,
-              ],
-              decoration: InputDecoration(
-                labelText: 'Contraseña',
-                suffixIcon: IconButton(
-                  key: const Key('ojo_contrasena_copia'),
-                  tooltip: _ver ? 'Ocultar contraseña' : 'Mostrar contraseña',
-                  icon: Icon(_ver
-                      ? Icons.visibility_off_rounded
-                      : Icons.visibility_rounded),
-                  onPressed: () => setState(() => _ver = !_ver),
-                ),
-              ),
-            ),
-            if (nueva) ...[
-              const SizedBox(height: 8),
-              TextField(
-                key: const Key('contrasena_copia_2'),
-                controller: _b,
-                obscureText: !_ver,
-                autofillHints: const [AutofillHints.newPassword],
-                decoration: const InputDecoration(
-                  labelText: 'Repite la contraseña',
-                ),
-              ),
-            ],
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  _error!,
-                  key: const Key('error_contrasena'),
-                  style: const TextStyle(color: Color(0xFFC62828)),
-                ),
-              ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          key: const Key('confirmar_contrasena'),
-          onPressed: () {
-            final e = nueva
-                ? widget.validar(_a.text, _b.text)
-                : (_a.text.isEmpty ? 'Escribe la contraseña.' : null);
-            if (e != null) {
-              setState(() => _error = e);
-            } else {
-              Navigator.pop(context, _a.text);
-            }
-          },
-          child: const Text('Aceptar'),
         ),
       ],
     );

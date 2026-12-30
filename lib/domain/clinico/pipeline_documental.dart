@@ -337,6 +337,35 @@ const _negaciones = [
   'no se detecta',
   'no detectad',
   'ausente',
+  // RA3-ARQ-02: «sin X» negaba solo alergias («sin alergia»); un
+  // diagnóstico o contexto negado con «sin» se leía como afirmado:
+  // «sin diabetes» activaba el ajuste, «sin diálisis» retiraba el
+  // límite proteico renal y «no embarazada» activaba el embarazo.
+  // Se enumeran los diagnósticos/contextos con repercusión
+  // dietética; «sin gluten»/«sin leche» NO entran: son consejo de
+  // exclusión, no negación de un diagnóstico.
+  'sin diabetes',
+  'sin prediabetes',
+  'sin hipertension',
+  'sin dislipemia',
+  'sin dislipidemia',
+  'sin hipercolesterolemia',
+  'sin hipertrigliceridemia',
+  'sin hiperuricemia',
+  'sin gota',
+  'sin enfermedad renal',
+  'sin insuficiencia renal',
+  'sin ferropenia',
+  'sin anemia',
+  'sin celiaquia',
+  'sin resistencia a la insulina',
+  'sin dialisis',
+  'sin embarazo',
+  'sin lactancia',
+  'no embarazada',
+  'no gestante',
+  'no en dialisis',
+  'sin tratamiento con dialisis',
 ];
 
 /// RA-06: doble negación / negación ambigua. «No se descarta diabetes»
@@ -375,6 +404,22 @@ bool hallazgoNegado(String texto) {
   // «no es diabético», «sin gluten» como consejo de exclusión NO es negación
   // de un diagnóstico; «sin gluten» en alergias se trata aparte.
   if (RegExp(r'\bno (hay|tiene|tenia|tuvo)\b').hasMatch(n)) return true;
+  // RA3-ARQ-02: «no es diabético/hipertenso/celíaco», «no está
+  // embarazada/en diálisis», «sin signos de…» y la forma de ficha
+  // «diabetes no» (los signos ya son espacios tras normalizar).
+  if (RegExp(
+    r'\bno (es|esta|estan|era|fue) (diabetic\w*|hipertens\w*|celiac\w*|embarazada|gestante|en dialisis)\b',
+  ).hasMatch(n)) {
+    return true;
+  }
+  if (RegExp(r'\bsin (signos|sintomas|evidencia|datos) de\b').hasMatch(n)) {
+    return true;
+  }
+  if (RegExp(
+    r'\b(diabetes|prediabetes|hipertension|dialisis|embarazo|lactancia|gota|ferropenia|anemia|celiaquia) no$',
+  ).hasMatch(n.trim())) {
+    return true;
+  }
   return false;
 }
 

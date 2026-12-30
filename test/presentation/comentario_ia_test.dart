@@ -74,7 +74,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('consultar_ia_dieta_prueba')));
     await tester.pumpAndSettle();
-    expect(find.text('Gemma no está disponible ahora.'), findsOneWidget);
+    expect(find.text('La IA local no está disponible ahora.'), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
     expect(motor.inferencias, 1);
 

@@ -122,6 +122,92 @@ String _raiz(String palabra) {
   return palabra;
 }
 
+/// Palabras de relleno en una mención de alergia: no identifican el
+/// alimento («alergia alimentaria grave a la leche» → leche).
+const _rellenoAlergia = {
+  'alergia',
+  'alergias',
+  'alergico',
+  'alergica',
+  'alergicos',
+  'alergicas',
+  'intolerancia',
+  'intolerancias',
+  'intolerante',
+  'alimentaria',
+  'alimentario',
+  'a',
+  'al',
+  'la',
+  'el',
+  'los',
+  'las',
+  'de',
+  'del',
+  'por',
+  'con',
+  'sin',
+  'no',
+  'grave',
+  'severa',
+  'severo',
+  'leve',
+  'moderada',
+  'moderado',
+  'confirmada',
+  'confirmado',
+  'conocida',
+  'conocido',
+  'diagnosticada',
+  'diagnosticado',
+  'evitar',
+  'evita',
+  'excluir',
+  'prohibido',
+  'prohibida',
+  // Palabras de las frases compuestas ya resueltas por
+  // [alergenosEnTexto] («frutos secos», «proteína de vaca»…).
+  'fruto',
+  'frutos',
+  'seco',
+  'secos',
+  'cascara',
+  'proteina',
+  'proteinas',
+  'vaca',
+  'dioxido',
+  'azufre',
+  'clara',
+};
+
+/// RA3-ARQ-01: componentes de una alergia/intolerancia textual que
+/// NO se resuelven a ningún alérgeno UE. Antes bastaba que UNA parte
+/// resolviera: «alergia a la fresa y al pistacho» solo excluía
+/// frutos de cáscara y la fresa se perdía sin bloqueo. Cada
+/// componente (separado por coma/«y»/«e»/«ni») con contenido propio
+/// debe resolver a un alérgeno; si no, se devuelve para bloquear
+/// generar/sustituir hasta que el usuario lo resuelva en PERFIL o
+/// descarte el dato. Un texto sin contenido («alergia») no devuelve
+/// nada: lo resuelve el campo alérgeno guardado, si existe.
+List<String> componentesAlergiaSinResolver(String texto) {
+  final n = sinAcentosMinusculas(texto);
+  final componentes = n
+      .split(RegExp(r'[,;/]|\b(?:y|e|ni)\b'))
+      .map((c) => c.trim())
+      .where((c) => c.isNotEmpty);
+  final sinResolver = <String>[];
+  for (final componente in componentes) {
+    if (alergenosEnTexto(componente).isNotEmpty) continue;
+    final contenido = componente
+        .split(RegExp(r'[^a-z0-9]+'))
+        .where((t) => t.length >= 3 && !_rellenoAlergia.contains(_raiz(t)))
+        .where((t) => !_sinonimosAlergenos.containsKey(_raiz(t)))
+        .toList();
+    if (contenido.isNotEmpty) sinResolver.add(componente);
+  }
+  return sinResolver;
+}
+
 /// Alérgenos UE reconocidos en un texto libre. Coincidencia por
 /// palabra completa (raíz singular), nunca por subcadena: «repollo»
 /// no es «pollo» y «manifestaciones» no contiene ningún alérgeno.

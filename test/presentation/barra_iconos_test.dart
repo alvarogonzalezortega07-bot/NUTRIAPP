@@ -48,15 +48,20 @@ void main() {
             reason: 'cada acceso dibuja el icono de su carpeta',
           );
           final caja = t.getSize(find.byKey(Key('barra_${c.name}')));
-          expect(
-            caja.height,
-            greaterThanOrEqualTo(44),
-            reason: 'área táctil suficiente',
-          );
+          // RA3-UX-07: objetivo táctil ≥48 dp en ambas dimensiones
+          // (antes 44 de alto y ancho libre: en 320 dp eran 40 dp).
+          expect(caja.height, greaterThanOrEqualTo(48),
+              reason: 'área táctil suficiente');
+          expect(caja.width, greaterThanOrEqualTo(48),
+              reason: 'ancho táctil suficiente');
+          await t.ensureVisible(find.byKey(Key('barra_${c.name}')));
+          await t.pumpAndSettle();
           await t.tap(find.byKey(Key('barra_${c.name}')));
           await t.pump();
         }
         expect(find.byKey(const Key('icono_barra_inicio')), findsOneWidget);
+        await t.ensureVisible(find.byKey(const Key('barra_inicio')));
+        await t.pumpAndSettle();
         await t.tap(find.byKey(const Key('barra_inicio')));
         await t.pump();
         expect(

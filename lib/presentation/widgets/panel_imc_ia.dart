@@ -66,7 +66,7 @@ class _PanelImcIaState extends State<PanelImcIa> {
   Widget build(BuildContext context) {
     final e = _estado;
     final c = widget.color;
-    const texto = Color(0xFF092A43);
+    final texto = colorTextoPanel;
     if (e == null) {
       return PanelConfort(
         titulo: 'IMC y análisis de la IA',
@@ -76,10 +76,12 @@ class _PanelImcIaState extends State<PanelImcIa> {
         child: _fallo
             ? Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       'No se pudo leer el perfil ahora mismo; tus datos no se han tocado.',
-                      style: TextStyle(fontSize: 12, color: Color(0xFF9E1F4B)),
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: acentoTexto(const Color(0xFF9E1F4B))),
                     ),
                   ),
                   TextButton(
@@ -132,7 +134,7 @@ class _PanelImcIaState extends State<PanelImcIa> {
                         'Peso ${r.pesoKg.toStringAsFixed(1).replaceAll('.', ',')} kg / '
                         '(${(r.alturaCm / 100).toStringAsFixed(2).replaceAll('.', ',')} m)² · fórmula OMS. '
                         'Solo usa peso y altura: no distingue músculo y grasa.',
-                    style: const TextStyle(fontSize: 12, color: texto),
+                    style: TextStyle(fontSize: 12, color: texto),
                   ),
                 ],
               ),
@@ -149,7 +151,7 @@ class _PanelImcIaState extends State<PanelImcIa> {
                 SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Gemma está analizando tu perfil en el dispositivo… puedes seguir usando la app.',
+                    'La IA local está analizando tu perfil en el dispositivo… puedes seguir usando la app.',
                   ),
                 ),
               ],
@@ -188,20 +190,20 @@ class _PanelImcIaState extends State<PanelImcIa> {
               child: Text(
                 i.texto,
                 key: const Key('imc_ia_texto'),
-                style: const TextStyle(height: 1.35, color: texto),
+                style: TextStyle(height: 1.35, color: texto),
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               'Estimación orientativa de la IA: revísala con un profesional sanitario.',
               style: TextStyle(
                 fontSize: 11,
                 fontStyle: FontStyle.italic,
-                color: Color(0xFF28536A),
+                color: colorTextoPanelSecundario,
               ),
             ),
           ] else
-            const Text(
+            Text(
               'Aún no hay análisis de la IA.',
               style: TextStyle(color: texto),
             ),
@@ -212,19 +214,20 @@ class _PanelImcIaState extends State<PanelImcIa> {
                 padding: const EdgeInsets.only(bottom: 2),
                 child: Text(
                   '• ${f.mensaje}',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
-                    color: Color(0xFF28536A),
+                    color: colorTextoPanelSecundario,
                   ),
                 ),
               ),
           ],
           if (_fallo && !_analizando)
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
               child: Text(
                 'La IA no dio una respuesta válida; el IMC sigue calculado. Puedes reintentarlo.',
-                style: TextStyle(fontSize: 12, color: Color(0xFF9E1F4B)),
+                style: TextStyle(
+                    fontSize: 12, color: acentoTexto(const Color(0xFF9E1F4B))),
               ),
             ),
           if (e.puedeAnalizar && !_analizando)

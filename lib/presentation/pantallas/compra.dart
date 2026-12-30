@@ -9,6 +9,7 @@ import '../../domain/compra/lista_compra.dart';
 import '../tema/carpetas.dart';
 import '../widgets/cabecera_carpeta.dart';
 import '../widgets/vista_plan.dart';
+import '../widgets/estilo.dart';
 
 /// Carpeta 7 — LISTA DE LA COMPRA: generada solo desde la DIETA ACTUAL del
 /// mes vigente, por semanas o mes completo, con casillas de adquirido.
@@ -53,13 +54,19 @@ class _PantallaCompraState extends State<PantallaCompra> {
   }
 
   Future<void> _cargar() async {
-    setState(() => _cargando = true);
+    // RA3-UX-02: reintentar limpia el error anterior; si la carga
+    // tiene éxito no debe seguir mostrándose el fallo viejo.
+    setState(() {
+      _cargando = true;
+      _error = null;
+    });
     try {
       final l = await widget.servicio.lista(widget.reloj(), _periodo);
       if (!mounted) return;
       setState(() {
         _lista = l;
         _cargando = false;
+        _error = null;
       });
     } on Object catch (e) {
       if (!mounted) return;
@@ -85,6 +92,8 @@ class _PantallaCompraState extends State<PantallaCompra> {
     setState(() => _lista = l.conAdquiridos(nuevos));
     try {
       await widget.servicio.marcar(l, id, valor);
+      // RA3-UX-02: guardar bien limpia un error de marca anterior.
+      if (mounted && _error != null) setState(() => _error = null);
     } on Object catch (e) {
       if (mounted) {
         setState(() {
@@ -100,7 +109,10 @@ class _PantallaCompraState extends State<PantallaCompra> {
     if (_cargando && _lista == null) {
       return const EstadoCarga(mensaje: 'Calculando tu lista de la compra…');
     }
-    if (_error != null) {
+    // RA3-UX-02: sin lista, error a pantalla completa con reintento;
+    // con lista (falló una marca), aviso en línea descartable arriba
+    // de la lista, que sigue usable.
+    if (_error != null && _lista == null) {
       return EstadoError(
         accion: 'No se pudo calcular la lista',
         error: _error,
@@ -151,6 +163,27 @@ class _PantallaCompraState extends State<PantallaCompra> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        if (_error != null) ...[
+          Semantics(
+            liveRegion: true,
+            child: Card(
+              key: const Key('error_compra'),
+              color: fondoSuave(const Color(0xFFFDE7EE)),
+              child: ListTile(
+                leading: Icon(Icons.error_outline_rounded,
+                    color: acentoTexto(const Color(0xFFB3261E))),
+                title: Text(_error!),
+                trailing: IconButton(
+                  key: const Key('descartar_error_compra'),
+                  tooltip: 'Descartar aviso',
+                  icon: const Icon(Icons.close_rounded),
+                  onPressed: () => setState(() => _error = null),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
         Aparicion(
           orden: 0,
           child: _Cesta(
@@ -185,26 +218,64 @@ class _PantallaCompraState extends State<PantallaCompra> {
         Text(
           '${l.periodo.etiqueta} · $pendientes por comprar',
           key: const Key('resumen_compra'),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
-            color: ColoresApp.textoSecundario,
+            color: colorTextoPanelSecundario,
           ),
         ),
+        // RA3-UX-11: fichas como elementos directos de la lista
+        // (virtualizadas), no una Column con todas dentro de cada
+        // tarjeta de grupo.
         for (final e in grupos.entries) ...[
           const SizedBox(height: 14),
           _GrupoCompra(
             grupo: e.value.first.grupo,
             articulos: e.value,
             adquiridos: l.adquiridos,
-            alMarcar: _marcar,
+          ),
+          for (final a in e.value)
+            Container(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+              decoration: BoxDecoration(
+                color: colorSuperficieFicha,
+                border: Border(
+                  left: BorderSide(
+                      color: _GrupoCompra.estilo(a.grupo)
+                          .$2
+                          .withValues(alpha: 0.35)),
+                  right: BorderSide(
+                      color: _GrupoCompra.estilo(a.grupo)
+                          .$2
+                          .withValues(alpha: 0.35)),
+                ),
+              ),
+              child: _Ficha(
+                a: a,
+                color: _GrupoCompra.estilo(a.grupo).$2,
+                hecho: l.adquiridos.contains(a.alimentoId),
+                alMarcar: _marcar,
+              ),
+            ),
+          Container(
+            height: 12,
+            decoration: BoxDecoration(
+              color: colorSuperficieFicha,
+              borderRadius:
+                  const BorderRadius.vertical(bottom: Radius.circular(22)),
+              border: Border.all(
+                color: _GrupoCompra.estilo(e.value.first.grupo)
+                    .$2
+                    .withValues(alpha: 0.35),
+              ),
+            ),
           ),
         ],
         const SizedBox(height: 12),
-        const Text(
+        Text(
           'Cantidades de compra redondeadas a 50 g. «Peso cocinado» = en el plan se '
           'pesa cocinado/escurrido; la cantidad ya va convertida a peso '
           'de compra (crudo o neto de la conserva). «Perecedero» = consúmelo pronto.',
-          style: TextStyle(fontSize: 11.5, color: ColoresApp.textoSecundario),
+          style: TextStyle(fontSize: 11.5, color: colorTextoPanelSecundario),
         ),
       ],
     );
@@ -321,13 +392,11 @@ class _GrupoCompra extends StatelessWidget {
     required this.grupo,
     required this.articulos,
     required this.adquiridos,
-    required this.alMarcar,
   });
 
   final GrupoAlimento grupo;
   final List<ArticuloCompra> articulos;
   final Set<String> adquiridos;
-  final Future<void> Function(String, bool) alMarcar;
 
   static (String, Color) estilo(GrupoAlimento g) => switch (g) {
         GrupoAlimento.verdura => ('🥦', const Color(0xFF2E9E4F)),
@@ -347,66 +416,53 @@ class _GrupoCompra extends StatelessWidget {
     final hechos =
         articulos.where((a) => adquiridos.contains(a.alimentoId)).length;
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(22),
+        color: colorSuperficieFicha,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
         border: Border.all(color: color.withValues(alpha: 0.35)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: ExcludeSemantics(
-                  child: Text(emoji, style: const TextStyle(fontSize: 20)),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  grupo.etiqueta.toUpperCase(),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.0,
-                    color: color,
-                    fontSize: 12.5,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: color,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  '$hechos/${articulos.length}',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 11.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          for (final a in articulos)
-            _Ficha(
-              a: a,
-              color: color,
-              hecho: adquiridos.contains(a.alimentoId),
-              alMarcar: alMarcar,
+          Container(
+            width: 36,
+            height: 36,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
             ),
+            child: ExcludeSemantics(
+              child: Text(emoji, style: const TextStyle(fontSize: 20)),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              grupo.etiqueta.toUpperCase(),
+              style: TextStyle(
+                fontWeight: FontWeight.w900,
+                letterSpacing: 1.0,
+                color: acentoTexto(color),
+                fontSize: 12.5,
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              '$hechos/${articulos.length}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 11.5,
+              ),
+            ),
+          ),
         ],
       ),
     );
@@ -429,8 +485,9 @@ class _Ficha extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 6),
         child: Material(
-          color:
-              hecho ? color.withValues(alpha: 0.08) : const Color(0xFFF8F8F6),
+          color: hecho
+              ? fondoSuave(color.withValues(alpha: 0.18))
+              : fondoSuave(const Color(0xFFF8F8F6)),
           borderRadius: BorderRadius.circular(14),
           child: Semantics(
             checked: hecho,
@@ -475,8 +532,8 @@ class _Ficha extends StatelessWidget {
                             decoration:
                                 hecho ? TextDecoration.lineThrough : null,
                             color: hecho
-                                ? ColoresApp.textoSecundario
-                                : ColoresApp.texto,
+                                ? colorTextoPanelSecundario
+                                : colorTextoPanel,
                           ),
                         ),
                       ),

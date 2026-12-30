@@ -11,8 +11,8 @@ import '../../domain/clinico/documento_clinico.dart';
 import '../../domain/clinico/evaluacion_clinica.dart';
 import '../tema/carpetas.dart';
 import '../widgets/cabecera_carpeta.dart';
-import '../widgets/iconos_color.dart';
 import '../widgets/resumen_clinico.dart';
+import '../widgets/estilo.dart';
 
 /// INFORMES CLÍNICOS PERSONALES: el usuario solo adjunta documentos. Gemma 4
 /// lee todos los folios, los clasifica sola (sin carpetas visibles) y la
@@ -44,8 +44,20 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
   StreamSubscription<void>? _sub;
   bool _sucio = false;
   bool _cargando = false;
+  Object? _errorCarga;
 
   ServicioClinico get _s => widget.servicio;
+
+  /// RA3-UX-03: reanudar en segundo plano nunca deja una excepción sin
+  /// capturar; el fallo de lectura ya se muestra como error con reintento.
+  Future<void> _reanudar() async {
+    try {
+      await _s.precargarSinInferencia();
+      await _s.reanudarPendientes();
+    } on Object {
+      // Visible en la carga principal; aquí no se duplica el aviso.
+    }
+  }
 
   @override
   void initState() {
@@ -64,8 +76,7 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
     // punto al volver a INFORMES, sin exigir un segundo toque.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      unawaited(_s.precargarSinInferencia());
-      unawaited(_s.reanudarPendientes());
+      unawaited(_reanudar());
     });
   }
 
@@ -81,7 +92,7 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && mounted) {
-      unawaited(_s.reanudarPendientes());
+      unawaited(_reanudar());
     }
   }
 
@@ -113,15 +124,23 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
   }
 
   Future<void> _cargarUnaVez() async {
-    final p = await _s.perfil();
-    final n = await _s.narrativa();
-    final ia = await _s.infoIa();
-    if (!mounted) return;
-    setState(() {
-      _perfil = p;
-      _narrativa = n;
-      _ia = ia;
-    });
+    // RA3-UX-03: si la lectura falla, error con reintento; antes la
+    // excepción quedaba sin capturar y _perfil null = spinner eterno.
+    try {
+      final p = await _s.perfil();
+      final n = await _s.narrativa();
+      final ia = await _s.infoIa();
+      if (!mounted) return;
+      setState(() {
+        _perfil = p;
+        _narrativa = n;
+        _ia = ia;
+        _errorCarga = null;
+      });
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() => _errorCarga = e);
+    }
   }
 
   /// Adjuntar es inmediato: se cifra y guarda cada archivo y el análisis
@@ -154,7 +173,19 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
   @override
   Widget build(BuildContext context) {
     final p = _perfil;
-    if (p == null) return const EstadoCarga(mensaje: 'Cargando tus informes…');
+    if (p == null) {
+      if (_errorCarga != null) {
+        return EstadoError(
+          accion: 'No se pudieron cargar tus informes',
+          error: _errorCarga,
+          alReintentar: () {
+            setState(() => _errorCarga = null);
+            unawaited(_cargar());
+          },
+        );
+      }
+      return const EstadoCarga(mensaje: 'Cargando tus informes…');
+    }
     final ia = _ia;
     final preparando = _s.preparacionIa;
     final progreso = _s.progreso;
@@ -165,94 +196,110 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
         .length;
     final avisos = [..._errores, ..._s.avisos];
     var orden = 0;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Aparicion(
-          orden: orden++,
-          child: _BotonAdjuntar(
-            alPulsar: _guardando ? null : _adjuntar,
-            guardando: _guardando,
-          ),
-        ),
-        if (!p.vacio) ...[
-          const SizedBox(height: 10),
-          _Documentos(
-            servicio: _s,
-            visible: widget.visible,
-            documentos: p.documentos,
-            alBorrar: (d) async {
-              final ok = await showDialog<bool>(
-                context: context,
-                builder: (context) => AlertDialog(
-                  title: const Text('¿Eliminar este documento?'),
-                  content: Text(
-                    'Se borrará «${d.nombre}», lo extraído de él y sus versiones e instantáneas en este dispositivo. La copia de Drive se actualizará en la próxima copia; los archivos ya exportados no se borran.',
-                  ),
-                  actions: [
-                    TextButton(
-                      onPressed: () => Navigator.pop(context, false),
-                      child: const Text('Cancelar'),
-                    ),
-                    FilledButton(
-                      key: const Key('confirmar_borrar_documento'),
-                      onPressed: () => Navigator.pop(context, true),
-                      child: const Text('Eliminar'),
-                    ),
-                  ],
-                ),
-              );
-              if (ok == true) await _s.borrar(d.id);
-            },
-            alReanudar: (d) => _s.reanudarError(d.id),
-            alExcluir: (d) =>
-                _s.excluirDocumento(d.id, excluir: !d.excluidoPorUsuario),
-          ),
-        ],
-        // Sin contadores ni avisos de espera: solo el botón accionable
-        // cuando hay documentos por analizar y nada está en curso. El
-        // progreso real de descarga lo muestra el banner del agente.
-        if (pendientes > 0 &&
-            ia?.estado != EstadoIa.noDisponible &&
-            progreso == null &&
-            preparando == null) ...[
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            key: const Key('reanudar_analisis_pendiente'),
-            onPressed: () => unawaited(_s.reanudarPendientes()),
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('ANALIZAR DOCUMENTOS PENDIENTES'),
-          ),
-        ],
-        for (var i = 0; i < avisos.length; i++) ...[
-          const SizedBox(height: 6),
-          Text(
-            avisos[i],
-            key: Key('aviso_informes_$i'),
-            style: const TextStyle(fontSize: 11.5, color: Color(0xFFB45F00)),
-          ),
-        ],
-        ..._pendientesRevision(p.documentos),
-        const SizedBox(height: 16),
-        if (p.resultados.isEmpty && p.ajustes.isEmpty && p.diagnosticos.isEmpty)
-          ResumenClinicoVacio(
-            mensaje: p.vacio
-                ? 'Adjunta analíticas o informes: aquí verás tu resumen.'
-                : pendientes > 0
-                    ? 'Tu resumen aparecerá aquí al terminar el análisis.'
-                    : 'Sin datos con repercusión nutricional.',
-          )
-        else
-          ResumenClinicoVisual(
-            perfil: p,
-            narrativa: _narrativa,
-            alDescartar: (r) => _s.descartarDato(
-              documentoId: r.documentoId!,
-              pagina: r.pagina,
-              analitoClave: r.analito.clave,
+    return CustomScrollView(
+      key: const Key('informes_scroll'),
+      slivers: [
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: Aparicion(
+              orden: orden++,
+              child: _BotonAdjuntar(
+                alPulsar: _guardando ? null : _adjuntar,
+                guardando: _guardando,
+              ),
             ),
           ),
-        ..._descartados(p.documentos),
+        ),
+        if (!p.vacio)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+            sliver: _Documentos(
+              servicio: _s,
+              visible: widget.visible,
+              documentos: p.documentos,
+              alBorrar: (d) async {
+                final ok = await showDialog<bool>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: const Text('¿Eliminar este documento?'),
+                    content: Text(
+                      'Se borrará «${d.nombre}», lo extraído de él y sus versiones e instantáneas en este dispositivo. La copia de Drive se actualizará en la próxima copia; los archivos ya exportados no se borran.',
+                    ),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context, false),
+                        child: const Text('Cancelar'),
+                      ),
+                      FilledButton(
+                        key: const Key('confirmar_borrar_documento'),
+                        onPressed: () => Navigator.pop(context, true),
+                        child: const Text('Eliminar'),
+                      ),
+                    ],
+                  ),
+                );
+                if (ok == true) await _s.borrar(d.id);
+              },
+              alReanudar: (d) => _s.reanudarError(d.id),
+              alExcluir: (d) =>
+                  _s.excluirDocumento(d.id, excluir: !d.excluidoPorUsuario),
+            ),
+          ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          sliver: SliverList.list(
+            children: [
+              // Sin contadores ni avisos de espera: solo el botón accionable
+              // cuando hay documentos por analizar y nada está en curso. El
+              // progreso real de descarga lo muestra el banner del agente.
+              if (pendientes > 0 &&
+                  ia?.estado != EstadoIa.noDisponible &&
+                  progreso == null &&
+                  preparando == null) ...[
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  key: const Key('reanudar_analisis_pendiente'),
+                  onPressed: () => unawaited(_reanudar()),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text('ANALIZAR DOCUMENTOS PENDIENTES'),
+                ),
+              ],
+              for (var i = 0; i < avisos.length; i++) ...[
+                const SizedBox(height: 6),
+                Text(
+                  avisos[i],
+                  key: Key('aviso_informes_$i'),
+                  style:
+                      const TextStyle(fontSize: 11.5, color: Color(0xFFB45F00)),
+                ),
+              ],
+              ..._pendientesRevision(p.documentos),
+              const SizedBox(height: 16),
+              if (p.resultados.isEmpty &&
+                  p.ajustes.isEmpty &&
+                  p.diagnosticos.isEmpty)
+                ResumenClinicoVacio(
+                  mensaje: p.vacio
+                      ? 'Adjunta analíticas o informes: aquí verás tu resumen.'
+                      : pendientes > 0
+                          ? 'Tu resumen aparecerá aquí al terminar el análisis.'
+                          : 'Sin datos con repercusión nutricional.',
+                )
+              else
+                ResumenClinicoVisual(
+                  perfil: p,
+                  narrativa: _narrativa,
+                  alDescartar: (r) => _s.descartarDato(
+                    documentoId: r.documentoId!,
+                    pagina: r.pagina,
+                    analitoClave: r.analito.clave,
+                  ),
+                ),
+              ..._descartados(p.documentos),
+            ],
+          ),
+        ),
       ],
     );
   }
@@ -312,9 +359,9 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
             'Inventario «${d.nombre}»: ${inv.leidas}/${inv.total} unidades'
             '${inv.todasContabilizadas ? '' : ' · FALTAN UNIDADES'}',
             key: Key('inventario_${d.id}'),
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: ColoresApp.textoSecundario,
+              color: colorTextoPanelSecundario,
             ),
           ),
         );
@@ -330,9 +377,9 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
           child: Text(
             'REVISIÓN PENDIENTE (${filas.length})',
             key: const Key('revision_pendiente_titulo'),
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w900,
-              color: Color(0xFF092A43),
+              color: colorTextoPanel,
             ),
           ),
         ),
@@ -389,9 +436,9 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
       const SizedBox(height: 12),
       Text(
         'DATOS DESCARTADOS (${filas.length})',
-        style: const TextStyle(
+        style: TextStyle(
           fontWeight: FontWeight.w900,
-          color: Color(0xFF092A43),
+          color: colorTextoPanel,
         ),
       ),
       ...filas,
@@ -496,9 +543,9 @@ class _LineaEstado extends StatelessWidget {
             texto,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11.5,
-              color: ColoresApp.textoSecundario,
+              color: colorTextoPanelSecundario,
             ),
           ),
           const SizedBox(height: 4),
@@ -587,159 +634,161 @@ class _DocumentosState extends State<_Documentos> {
         )
         .map((d) => d.id)
         .toList();
-    return Column(
+    // RA3-UX-11: documentos virtualizados (builder), no Column con
+    // todas las tarjetas construidas al abrir Informes.
+    return SliverList.builder(
       key: const Key('lista_documentos'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final d in documentos)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Material(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          _icono(d.tipo),
-                          size: 20,
-                          color: const Color(0xFF2F46D6),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                d.nombre,
-                                key: Key('documento_${d.id}'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 13.5,
-                                ),
+      itemCount: documentos.length,
+      itemBuilder: (context, indice) {
+        final d = documentos[indice];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Material(
+            color: colorSuperficieFicha,
+            borderRadius: BorderRadius.circular(14),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        _icono(d.tipo),
+                        size: 20,
+                        color: const Color(0xFF2F46D6),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              d.nombre,
+                              key: Key('documento_${d.id}'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
                               ),
-                              Text(
-                                '${d.tipo.etiqueta} · ${d.paginas} folios',
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: ColoresApp.textoSecundario,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (d.estado == EstadoAnalisis.error &&
-                            !d.excluidoPorUsuario)
-                          IconButton(
-                            tooltip: 'Reanudar el análisis',
-                            constraints: const BoxConstraints(
-                              minWidth: 48,
-                              minHeight: 48,
                             ),
-                            icon: const Icon(Icons.refresh_rounded, size: 20),
-                            onPressed: () => alReanudar(d),
-                          ),
+                            Text(
+                              '${d.tipo.etiqueta} · ${d.paginas} folios',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: colorTextoPanelSecundario,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (d.estado == EstadoAnalisis.error &&
+                          !d.excluidoPorUsuario)
                         IconButton(
-                          key: Key('excluir_${d.id}'),
-                          tooltip: d.excluidoPorUsuario
-                              ? 'Volver a incluir en la dieta'
-                              : 'Excluir de la dieta (no se borra)',
+                          tooltip: 'Reanudar el análisis',
                           constraints: const BoxConstraints(
                             minWidth: 48,
                             minHeight: 48,
                           ),
-                          icon: Icon(
-                            d.excluidoPorUsuario
-                                ? Icons.visibility_rounded
-                                : Icons.visibility_off_rounded,
-                            size: 20,
-                          ),
-                          onPressed: () => alExcluir(d),
+                          icon: const Icon(Icons.refresh_rounded, size: 20),
+                          onPressed: () => alReanudar(d),
                         ),
-                        IconButton(
-                          key: Key('borrar_${d.id}'),
-                          tooltip: 'Eliminar',
-                          icon: const Icon(
-                            Icons.delete_outline_rounded,
-                            size: 20,
-                          ),
-                          onPressed: () => alBorrar(d),
+                      IconButton(
+                        key: Key('excluir_${d.id}'),
+                        tooltip: d.excluidoPorUsuario
+                            ? 'Volver a incluir en la dieta'
+                            : 'Excluir de la dieta (no se borra)',
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
                         ),
-                      ],
-                    ),
-                    if (d.excluidoPorUsuario)
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(30, 0, 8, 4),
-                        child: Text(
-                          'Excluido por ti: no cuenta en tu dieta ni bloquea su generación.',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: ColoresApp.textoSecundario,
-                          ),
+                        icon: Icon(
+                          d.excluidoPorUsuario
+                              ? Icons.visibility_rounded
+                              : Icons.visibility_off_rounded,
+                          size: 20,
                         ),
-                      )
-                    // Aviso SOLO mientras se analiza (o espera a la IA).
-                    else if (progreso != null &&
-                        progreso!.documento == d.nombre &&
-                        d.estado != EstadoAnalisis.analizado)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
-                        child: _LineaEstado(
-                          key: const Key('progreso_analisis'),
-                          texto:
-                              'Analizando · folio ${progreso!.pagina}/${progreso!.total}',
-                          valor: progreso!.total == 0
-                              ? null
-                              : progreso!.pagina / progreso!.total,
+                        onPressed: () => alExcluir(d),
+                      ),
+                      IconButton(
+                        key: Key('borrar_${d.id}'),
+                        tooltip: 'Eliminar',
+                        icon: const Icon(
+                          Icons.delete_outline_rounded,
+                          size: 20,
                         ),
-                      )
-                    else if (preparando != null &&
-                        esperando.isNotEmpty &&
-                        esperando.first == d.id)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
-                        child: _LineaEstado(
-                          key: const Key('tarjeta_preparando_ia'),
-                          texto:
-                              'Preparando la IA local · $preparando % (solo la primera vez)',
-                          valor: preparando! / 100,
-                        ),
-                      )
-                    else if (d.estado == EstadoAnalisis.analizado)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
-                        child: Text(
-                          '${d.hallazgos.length} ${d.hallazgos.length == 1 ? 'dato extraído' : 'datos extraídos'}',
-                          key: Key('analizado_${d.id}'),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: ColoresApp.textoSecundario,
-                          ),
-                        ),
-                      )
-                    else if (d.estado == EstadoAnalisis.error)
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(30, 0, 8, 4),
-                        child: Text(
-                          'Análisis detenido: pulsa ANALIZAR DOCUMENTOS PENDIENTES para continuar',
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: Color(0xFFB45F00),
-                          ),
+                        onPressed: () => alBorrar(d),
+                      ),
+                    ],
+                  ),
+                  if (d.excluidoPorUsuario)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(30, 0, 8, 4),
+                      child: Text(
+                        'Excluido por ti: no cuenta en tu dieta ni bloquea su generación.',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: colorTextoPanelSecundario,
                         ),
                       ),
-                  ],
-                ),
+                    )
+                  // Aviso SOLO mientras se analiza (o espera a la IA).
+                  else if (progreso != null &&
+                      progreso!.documento == d.nombre &&
+                      d.estado != EstadoAnalisis.analizado)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
+                      child: _LineaEstado(
+                        key: const Key('progreso_analisis'),
+                        texto:
+                            'Analizando · folio ${progreso!.pagina}/${progreso!.total}',
+                        valor: progreso!.total == 0
+                            ? null
+                            : progreso!.pagina / progreso!.total,
+                      ),
+                    )
+                  else if (preparando != null &&
+                      esperando.isNotEmpty &&
+                      esperando.first == d.id)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
+                      child: _LineaEstado(
+                        key: const Key('tarjeta_preparando_ia'),
+                        texto:
+                            'Preparando la IA local · $preparando % (solo la primera vez)',
+                        valor: preparando! / 100,
+                      ),
+                    )
+                  else if (d.estado == EstadoAnalisis.analizado)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
+                      child: Text(
+                        '${d.hallazgos.length} ${d.hallazgos.length == 1 ? 'dato extraído' : 'datos extraídos'}',
+                        key: Key('analizado_${d.id}'),
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: colorTextoPanelSecundario,
+                        ),
+                      ),
+                    )
+                  else if (d.estado == EstadoAnalisis.error)
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(30, 0, 8, 4),
+                      child: Text(
+                        'Análisis detenido: pulsa ANALIZAR DOCUMENTOS PENDIENTES para continuar',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Color(0xFFB45F00),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
-      ],
+        );
+      },
     );
   }
 }

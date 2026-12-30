@@ -18,8 +18,9 @@ class RepositorioMarcasCompraCifrado implements RepositorioMarcasCompra {
     if (_cache != null && _cacheVersion == _almacen.versionDatos) {
       return _cache!;
     }
+    final version = _almacen.versionDatos;
     _cache = await _almacen.leer(_nombre) ?? <String, Object?>{};
-    _cacheVersion = _almacen.versionDatos;
+    _cacheVersion = version;
     return _cache!;
   }
 
@@ -49,7 +50,7 @@ class RepositorioMarcasCompraCifrado implements RepositorioMarcasCompra {
     if (valor is List) {
       return {
         for (final e in valor)
-          if (e is String) e: null
+          if (e is String) e: null,
       };
     }
     if (valor is Map) {

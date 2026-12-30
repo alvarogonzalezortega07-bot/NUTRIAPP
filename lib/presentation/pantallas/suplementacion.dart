@@ -10,6 +10,7 @@ import '../widgets/cabecera_carpeta.dart';
 import '../widgets/comentario_ia.dart';
 import '../widgets/estado_async.dart';
 import '../widgets/vista_plan.dart';
+import '../widgets/estilo.dart';
 
 /// Carpeta 4 — SUPLEMENTACIÓN, en formato visual: anillo resumen, tarjetas
 /// de color por suplemento (icono, estado, dato y barra) y el detalle
@@ -168,13 +169,13 @@ class _PantallaSuplementacionState extends State<PantallaSuplementacion> {
               },
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'NUTRIAPP no prescribe suplementos: señala cuáles conviene valorar con '
               'un profesional. Toca cada tarjeta para ver dosis estudiadas, '
               'precauciones y fuente oficial.',
               style: TextStyle(
                 fontSize: 11.5,
-                color: ColoresApp.textoSecundario,
+                color: colorTextoPanelSecundario,
               ),
             ),
           ],
@@ -214,32 +215,39 @@ class _Resumen extends StatelessWidget {
       ),
       child: Row(
         children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0, end: total == 0 ? 0 : ok / total),
-            duration: const Duration(milliseconds: 1100),
-            curve: Curves.easeOutCubic,
-            builder: (context, v, _) => SizedBox(
-              width: 86,
-              height: 86,
-              child: CustomPaint(
-                painter: _Anillo(v),
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        '$ok/$total',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          fontSize: 20,
-                        ),
+          // RA3-UX-08: anillo anunciado con su cifra.
+          Semantics(
+            label: '$ok de $total suplementos cubiertos',
+            child: ExcludeSemantics(
+              child: TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: total == 0 ? 0 : ok / total),
+                duration: const Duration(milliseconds: 1100),
+                curve: Curves.easeOutCubic,
+                builder: (context, v, _) => SizedBox(
+                  width: 86,
+                  height: 86,
+                  child: CustomPaint(
+                    painter: _Anillo(v),
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '$ok/$total',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 20,
+                            ),
+                          ),
+                          const Text(
+                            'cubiertos',
+                            style:
+                                TextStyle(color: Colors.white, fontSize: 11.5),
+                          ),
+                        ],
                       ),
-                      const Text(
-                        'cubiertos',
-                        style: TextStyle(color: Colors.white, fontSize: 11.5),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -337,9 +345,9 @@ class _Globo extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.all(12),
-        decoration: const BoxDecoration(
-          color: Color(0xFFE8F7EE),
-          borderRadius: BorderRadius.only(
+        decoration: BoxDecoration(
+          color: fondoSuave(const Color(0xFFE8F7EE)),
+          borderRadius: const BorderRadius.only(
             topLeft: Radius.circular(18),
             topRight: Radius.circular(18),
             bottomRight: Radius.circular(18),
@@ -348,9 +356,9 @@ class _Globo extends StatelessWidget {
         ),
         child: Text(
           texto,
-          style: const TextStyle(
+          style: TextStyle(
             fontWeight: FontWeight.w700,
-            color: Color(0xFF14663C),
+            color: acentoTexto(const Color(0xFF14663C)),
           ),
         ),
       );
@@ -366,7 +374,8 @@ class _Tarjeta extends StatelessWidget {
   Widget build(BuildContext context) {
     final valorar = e.estado == EstadoSuplemento.valorar;
     final color = valorar ? const Color(0xFFF08C00) : const Color(0xFF14A05A);
-    final fondo = valorar ? const Color(0xFFFFF3E0) : const Color(0xFFE9F8EF);
+    final fondo =
+        fondoSuave(valorar ? const Color(0xFFFFF3E0) : const Color(0xFFE9F8EF));
     return Material(
       key: Key('suplemento_${e.ficha.id}'),
       color: fondo,
@@ -465,21 +474,21 @@ class _Tarjeta extends StatelessWidget {
                 ),
               ],
               const SizedBox(height: 6),
-              const Row(
+              Row(
                 children: [
                   Flexible(
                     child: Text(
                       'Ver detalle',
                       style: TextStyle(
                         fontSize: 11,
-                        color: ColoresApp.textoSecundario,
+                        color: colorTextoPanelSecundario,
                       ),
                     ),
                   ),
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 16,
-                    color: ColoresApp.textoSecundario,
+                    color: colorTextoPanelSecundario,
                   ),
                 ],
               ),
@@ -549,7 +558,7 @@ class _Apartado extends StatelessWidget {
         margin: const EdgeInsets.only(top: 10),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: const Color(0xFFF6F3FF),
+          color: fondoSuave(const Color(0xFFF6F3FF)),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Column(
@@ -557,11 +566,11 @@ class _Apartado extends StatelessWidget {
           children: [
             Text(
               '$emoji ${titulo.toUpperCase()}',
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
                 letterSpacing: 1.1,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF6B2FD1),
+                color: acentoTexto(const Color(0xFF6B2FD1)),
               ),
             ),
             const SizedBox(height: 4),

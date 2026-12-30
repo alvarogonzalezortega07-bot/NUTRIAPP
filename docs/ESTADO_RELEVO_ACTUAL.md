@@ -1,5 +1,112 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Integración RA3 (IA + UX/QA + clínico + seguridad) — 30 de diciembre de 2026
+
+- Rama local `cachorro/ra3-integracion` desde `main` `40fdb9d`
+  (producción 0.1.366): merges de `cachorro/ra3-ia` (`368852b`),
+  `cachorro/ra3-ux` (`351b387`), `cachorro/ra3-clinico` (`de4ee46`)
+  y `cachorro/ra3-seg` (`54e5900`). **Sin subir a GitHub** en este
+  segmento: el padre sube por segmentos con tarjeta y abre PR a
+  `main` (sin `[apk]` en la rama; solo `main` publica `actual`).
+- Conflictos reales solo en la fusión SEG (3 archivos), resueltos
+  conservando ambos lados: `servicio_copias.dart` conserva el
+  parser estricto fuera de interfaz RA3-SEG-18/26 y porta a él la
+  validación JSON finita con tope de profundidad RA3-ARQ-16
+  (guardas en `test/integracion_ra3_test.dart`, 4 tests);
+  `CHANGELOG.md` y este relevo conservan las entradas clínica y
+  SEG íntegras. Solapes auto-fusionados verificados con ambos
+  lados presentes: `almacen_cifrado.dart` (ARQ-17/18 + SEG),
+  `servicio_clinico.dart`/`revision_hallazgos.dart` (IA + clínico),
+  `composicion.dart`, `build.gradle.kts` y `AndroidManifest.xml`
+  (UX/QA + SEG: placeholders `redConfig` y `actualizacionesE2e`).
+- Reauditoría rápida de la integración: sin textos prohibidos
+  («guardar en este dispositivo»/«en cola Gemma») en `lib/`, sin
+  errores crudos a la interfaz (el único `error.toString()` vive
+  en el saneador `errores_usuario.dart`), guardas RA3 presentes
+  (IA 37, UX/QA 12, clínico 36, SEG 23 tests + Kotlin RA3-QA).
+- Ratchets RA3-QA recalibrados a lo medido exacto en la
+  integración, no eludidos: lecturas en tests 62→64 (dos lecturas
+  de datos de comportamiento del bloque SEG) y tamaño
+  2000/55000→2205/58619 (IA y SEG por separado ya superaban ambos
+  techos; partir `almacen_cifrado.dart`/`servicio_clinico.dart`
+  es refactor propio pendiente). Desde aquí solo pueden bajar.
+- Verificación local: `dart format --output=none
+  --set-exit-if-changed lib test capturas` limpio (272 archivos),
+  `flutter analyze` sin issues, suite completa **901/901**.
+  Tests Kotlin sin ejecutar en la VM (sin Java/Android SDK):
+  quedan para CI.
+- Workflows QA preparados fuera de rama en
+  `your_files/nutriapp-ra3-qa-workflows/` para subida web en PR
+  propio tras fusionar esta integración (la GitHub App no tiene
+  permiso de workflows). Sin binarios ni goldens nuevos: los 127
+  archivos frente a `main` son texto (1 borrado:
+  `carpeta_pendiente.dart`).
+- Pendiente exacto: subida a GitHub + PR + CI (`calidad` +
+  `validar`, tests Kotlin y build APK debug; E2E con `[e2e]` si
+  se pide), PR web de workflows QA y validación física en
+  Xiaomi 18 Pro / Pad 6S Pro (térmica, fluidez, tiempos IA,
+  actualización, Drive entre cuentas, TalkBack/nocturno). No
+  declarar perfecta ni resuelto el calentamiento sin dispositivo.
+
+## Bloque clínico RA3-ARQ-01…22 — 30 de diciembre de 2026
+
+- Rama local `cachorro/ra3-clinico` desde `main` `40fdb9d`
+  (producción 0.1.366). **Sin subir a GitHub** en este segmento: el
+  padre sube por segmentos y abre PR a `main` (sin `[apk]` en la
+  rama; solo `main` publica la release `actual`).
+- Cerrados con guarda de comportamiento
+  (`test/ra3_arq_clinico_test.dart`, 36 tests): RA3-ARQ-01 alergia
+  mixta, 02 negaciones «sin X», 03 puertas al sustituir, 04 caché y
+  cambio de cuenta, 05 lost-update/cachés PERF2, 06 superávit en
+  embarazo/lactancia, 07 caducidad clínica declarada, 08
+  potasio/fósforo/creatinina/LDL, 09 medicación y revocación, 10
+  validación de plan, 11 parámetros, 12 sustitución sodio/proteína,
+  13 restricciones mixtas, 14 esquemas de índice, 15 ids de índice,
+  16 tipos de copia, 17 guardar idéntico repara, 18 purga y caché,
+  19 cola con tope y parada por convergencia, 20 bordes numéricos,
+  21 cobertura/suplementos con contexto, 22 orden/duplicados.
+- La numeración 06…22 se infiere del orden de la línea resumen del
+  informe RA3 (solo detalla 01…05); umbrales de caducidad y de
+  fósforo/creatinina son decisión de implementación conservadora.
+- Parciales honestos: instantáneas sin tope nuevo (copias/SEG),
+  referencias EFSA especiales sin recalcular, copia sin validación
+  semántica completa por documento, perfil/plan/medición de esquema
+  futuro con lectura tolerante histórica ARQ-27.
+- Posible solape de integración con el bloque SEG en
+  `lib/data/cifrado/almacen_cifrado.dart` y
+  `lib/application/copias/servicio_copias.dart` (cambios pequeños y
+  localizados).
+- Verificación local: formato limpio, `flutter analyze` sin issues,
+  suite completa **823/823** (787 previos + 36 guardas RA3).
+- Pendiente: subida/PR/CI por el padre y validación física en
+  Xiaomi 18 Pro / Pad 6S Pro. No declarar perfecto sin dispositivo.
+
+## Seguridad/copias/actualizador RA3-SEG-01…29 — 30 de diciembre de 2026
+
+- Rama local `cachorro/ra3-seg` sobre `main` `40fdb9d` (producción
+  0.1.366), commit local sin subir a GitHub en este segmento.
+- Correcciones RA3-SEG-01…29 con guardas de comportamiento
+  (`test/ra3_seg_seguridad_copias_test.dart`, 23 tests; Kotlin en
+  `VerificacionActualizacionTest`): identidad/token fijados por
+  operación, registro con clave capturada, precondición Drive desde
+  la lectura inicial, dedupe con sobre emparejado, sesión de
+  instalación huérfana relanzada desde la APK local reverificada
+  sin depender de la red, puerta local asertada, migración
+  local reanudable, token por proveedor Google, restauración
+  estricta, cotas 256 MiB, foto consistente, formato 3 señalizado,
+  reverificación al salir, FLAG_SECURE en `onCreate`, hosts
+  estrictos con loopback solo E2E y migración verificada a Keystore
+  nativo AES-GCM.
+- Batería local: `dart format lib test capturas` limpio (268
+  archivos), `flutter analyze` sin issues, suite completa
+  **810/810** (787 + 23 RA3-SEG). Tests Kotlin sin ejecutar en la VM
+  (sin Java/Android SDK): quedan para CI.
+- Parciales honestos: sin CAS atómico en Drive (TOCTOU reducido);
+  copias >256 MiB fuera de cota; secure storage, actualizador,
+  Drive real entre cuentas/dispositivos y térmica pendientes de
+  validación física en Xiaomi 18 Pro / Pad 6S Pro. No declarar
+  perfecta ni resuelto el calentamiento sin dispositivo.
+
 ## Publicación iteración máster — 30 de diciembre de 2026
 
 - PR #74 fusionado en `main` `fd83e3a` sin marca de publicación

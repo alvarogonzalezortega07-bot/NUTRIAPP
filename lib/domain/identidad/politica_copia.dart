@@ -46,11 +46,16 @@ abstract final class RutasCopia {
   /// Identificador de cuenta Google apto para un segmento de ruta.
   static String uidGoogleSeguro(String uid) {
     final limpio = uid.trim();
+    // RA3-SEG-27: «.» (y «-», «_», «.algo») pasaba el filtro y
+    // `cuentas/google/.` resolvía a `cuentas/google`, mezclando el
+    // espacio con el de cualquier otra cuenta. El uid debe empezar
+    // por alfanumérico y tener longitud acotada (Firebase: ≤128).
     if (limpio.isEmpty ||
+        limpio.length > 128 ||
         limpio.contains('..') ||
         limpio.contains('/') ||
         limpio.contains('\\') ||
-        !RegExp(r'^[A-Za-z0-9._-]+$').hasMatch(limpio)) {
+        !RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$').hasMatch(limpio)) {
       throw ArgumentError.value(
         uid,
         'uid',

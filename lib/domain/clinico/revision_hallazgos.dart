@@ -125,8 +125,8 @@ Hallazgo _revisarUno(Hallazgo h, Set<String> conflictos, {String? documento}) {
   // no basta, porque sin alérgeno no hay exclusión garantizable.
   if ((h.tipo == TipoHallazgo.alergia || h.tipo == TipoHallazgo.intolerancia) &&
       !negado &&
-      h.alergeno == null &&
-      alergenosEnTexto(h.texto).isEmpty) {
+      (componentesAlergiaSinResolver(h.texto).isNotEmpty ||
+          (h.alergeno == null && alergenosEnTexto(h.texto).isEmpty))) {
     pendiente = true;
     certeza = CertezaHallazgo.incertidumbre;
     motivo = 'Alergia/intolerancia no resuelta a un alérgeno conocido '
@@ -168,8 +168,8 @@ Hallazgo _revisarUno(Hallazgo h, Set<String> conflictos, {String? documento}) {
   final sinResolver =
       (h.tipo == TipoHallazgo.alergia || h.tipo == TipoHallazgo.intolerancia) &&
           !negado &&
-          h.alergeno == null &&
-          alergenosEnTexto(h.texto).isEmpty;
+          (componentesAlergiaSinResolver(h.texto).isNotEmpty ||
+              (h.alergeno == null && alergenosEnTexto(h.texto).isEmpty));
   return h.copiar(
     certeza: certeza,
     // RA-01: la alergia sin resolver sigue pendiente aunque el
@@ -198,8 +198,8 @@ bool hallazgoBloqueaDieta(Hallazgo h) {
   if (h.descartado || h.negado) return false;
   if (h.pendienteRevision && !h.confirmado) return true;
   if ((h.tipo == TipoHallazgo.alergia || h.tipo == TipoHallazgo.intolerancia) &&
-      h.alergeno == null &&
-      alergenosEnTexto(h.texto).isEmpty &&
+      (componentesAlergiaSinResolver(h.texto).isNotEmpty ||
+          (h.alergeno == null && alergenosEnTexto(h.texto).isEmpty)) &&
       !hallazgoNegado(h.texto)) {
     return true;
   }
@@ -228,8 +228,12 @@ List<Hallazgo> hallazgosPendientesRevision(List<DocumentoClinico> docs) => [
 /// confirmación explícita del usuario.
 List<Hallazgo> fundamentarHallazgos(
   List<Hallazgo> hallazgos,
-  Map<int, String> fuentesPorPagina,
-) {
+  Map<int, String> fuentesPorPagina, {
+  // RA3-IA-09: folios cuya «fuente» es OCR sin verificar. Fundamentar
+  // contra el propio OCR es circular (el OCR puede haber leído mal la
+  // cifra y la IA repetirla): lo fundamentado así queda pendiente.
+  Set<int> paginasOcr = const {},
+}) {
   // IA2-11: las filas de cada fuente se parten y normalizan UNA vez por
   // bloque. Antes cada hallazgo re-partía y renormalizaba todas las
   // filas de todos los folios (30 hallazgos × 60 filas por bloque, en
@@ -238,7 +242,9 @@ List<Hallazgo> fundamentarHallazgos(
     for (final e in fuentesPorPagina.entries)
       e.key: [for (final fila in _filas(e.value)) _FilaFuente(fila)],
   };
-  return [for (final h in hallazgos) _fundamentarUno(h, filasPorPagina)];
+  return [
+    for (final h in hallazgos) _fundamentarUno(h, filasPorPagina, paginasOcr)
+  ];
 }
 
 /// Fila de la fuente con todo lo que la fundamentación necesita ya
@@ -254,12 +260,14 @@ class _FilaFuente {
 
   final String texto;
   final List<String> palabras;
+
+  /// Tokens tal como aparecen (con rangos, fechas y unidades pegadas),
+  /// para distinguir el valor del rango/fecha/otra columna (RA3-IA-08).
+  late final List<String> tokens = texto.split(RegExp(r'\s+'));
   final List<double?> valores;
   final String unidadPegada;
 
-  late final Set<String> canonicas = {
-    for (final w in palabras) _canonico(w),
-  };
+  late final Set<String> canonicas = {for (final w in palabras) _canonico(w)};
 }
 
 /// IA-29: visión sin texto fuente (OCR falló o no hay OCR): nada se da por
@@ -376,15 +384,6 @@ bool _tokensEnFrase(List<String> tokens, String frase) {
   return tokens.every((t) => _tokenEnPalabras(t, palabras));
 }
 
-bool _valorEnLinea(double valor, _FilaFuente fila) {
-  for (final v in fila.valores) {
-    if (v == null) continue;
-    final tol = valor.abs() * 0.001 + 0.001;
-    if ((v - valor).abs() <= tol) return true;
-  }
-  return false;
-}
-
 /// Unidad presente en la línea (normalizada: «mg/dL» ≡ «mg/dl»).
 /// Sin unidad declarada en el hallazgo no se exige nada; con unidad,
 /// debe aparecer en la misma fila (RA-05): un valor con otra unidad
@@ -428,11 +427,38 @@ List<String> _filas(String fuente) => [
 /// tokens de contenido deben estar en la misma fila, con tokens
 /// exactos o raíces controladas. Lo que no fundamenta así queda
 /// pendiente de confirmación: nunca entra en silencio.
-String? _filaFundamento(Hallazgo h, List<_FilaFuente> filas) {
+_FilaFuente? _filaFundamento(Hallazgo h, List<_FilaFuente> filas) {
   for (final fila in filas) {
-    if (_fundamentadoEnFila(h, fila)) return fila.texto;
+    if (_fundamentadoEnFila(h, fila)) return fila;
   }
   return null;
+}
+
+/// RA3-IA-08: números de un token que son rango/límite/fecha, no el
+/// valor del resultado («70-110», «<200», «12/03/2026», «(70»).
+bool _tokenEsRangoOFecha(String token) {
+  final t = token.trim();
+  if (RegExp(r'^\d{1,2}[/\-.]\d{1,2}[/\-.]\d{2,4}$').hasMatch(t)) {
+    return true; // fecha
+  }
+  if (RegExp(r'^[<>≤≥]').hasMatch(t)) return true; // límite
+  if (RegExp(r'\d\s*[-–—]\s*\d').hasMatch(t)) return true; // rango
+  return false;
+}
+
+double? _numeroToken(String token) {
+  final m = RegExp(r'-?\d+(?:[.,]\d+)?').firstMatch(token);
+  if (m == null) return null;
+  // El token debe ser esencialmente el número (con puntuación/unidad
+  // pegada), no una palabra con dígitos dentro («B12», «HbA1c»).
+  final resto = token.replaceAll(m.group(0)!, '');
+  if (RegExp(r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{3,}').hasMatch(resto) &&
+      !RegExp(r'(mg|dl|ng|ml|mmol|meq|ui|µg|μg|mcg|pg|g|l|%)',
+              caseSensitive: false)
+          .hasMatch(resto)) {
+    return null;
+  }
+  return double.tryParse(m.group(0)!.replaceAll(',', '.'));
 }
 
 bool _fundamentadoEnFila(Hallazgo h, _FilaFuente fila) {
@@ -444,22 +470,84 @@ bool _fundamentadoEnFila(Hallazgo h, _FilaFuente fila) {
       if (a != null) a.nombre,
       if (a != null) ...a.sinonimos,
     ];
-    final nombreOk = nombres.any((n) {
-      final tokens = _tokensContenido(n);
-      // Sinónimo de una sola palabra corta («hb», «tg», «k»): el
-      // token exacto en la fila también fundamenta el nombre.
-      if (tokens.isEmpty) {
-        final crudo = normalizarTexto(n);
-        return crudo.isNotEmpty &&
-            !crudo.contains(' ') &&
-            palabras.contains(crudo);
+    // RA3-IA-08: nombre, valor y unidad deben emparejarse en el mismo
+    // segmento de la fila: tras el nombre y antes de otro analito.
+    // Antes bastaba que el valor apareciera en cualquier parte de la
+    // fila: el límite del rango, la fecha o el valor de otra columna
+    // fundamentaban un resultado inventado como literal.
+    for (final n in nombres) {
+      final tokensNombre = _tokensContenido(n);
+      final buscados =
+          tokensNombre.isEmpty ? [normalizarTexto(n)] : tokensNombre;
+      if (buscados.any((t) => t.isEmpty || t.contains(' '))) continue;
+      // Posición del nombre en los tokens de la fila.
+      var inicio = -1;
+      for (var i = 0; i + buscados.length <= fila.tokens.length; i++) {
+        var coincide = true;
+        for (var k = 0; k < buscados.length; k++) {
+          final tokenNorm = normalizarTexto(fila.tokens[i + k]);
+          if (_canonico(tokenNorm) != _canonico(buscados[k]) &&
+              tokenNorm != buscados[k]) {
+            coincide = false;
+            break;
+          }
+        }
+        if (coincide) {
+          inicio = i + buscados.length;
+          break;
+        }
       }
-      return tokens.every((t) => _tokenEnFila(t, fila));
-    });
-    if (!nombreOk) return false;
-    if (h.valor != null && !_valorEnLinea(h.valor!, fila)) return false;
-    if (!_unidadEnLinea(h.unidad, fila)) return false;
-    return true;
+      if (inicio < 0) continue;
+      // Segmento: hasta otro analito conocido o 12 tokens.
+      var fin = fila.tokens.length;
+      for (var i = inicio; i < fila.tokens.length && i < inicio + 12; i++) {
+        final otro = identificarAnalito(normalizarTexto(fila.tokens[i]));
+        if (otro != null && a != null && otro.clave != a.clave) {
+          fin = i;
+          break;
+        }
+        if (i == inicio + 11) fin = i + 1;
+      }
+      final segmento = fila.tokens.sublist(inicio, fin);
+      if (h.valor != null) {
+        final tol = h.valor!.abs() * 0.001 + 0.001;
+        var valorOk = false;
+        for (var i = 0; i < segmento.length; i++) {
+          final token = segmento[i];
+          if (_tokenEsRangoOFecha(token)) continue;
+          // Límite o fecha partidos en tokens: «< 200», «12 / 03 / 2026».
+          final previo = i > 0 ? segmento[i - 1] : '';
+          if (previo == '<' ||
+              previo == '>' ||
+              previo == '≤' ||
+              previo == '≥' ||
+              previo == '/') {
+            continue;
+          }
+          final v = _numeroToken(token);
+          if (v != null && (v - h.valor!).abs() <= tol) {
+            valorOk = true;
+            break;
+          }
+        }
+        if (!valorOk) continue;
+      }
+      final segmentoTexto = segmento.join(' ');
+      final filaSegmento = _FilaFuente(segmentoTexto);
+      if (!_unidadEnLinea(h.unidad, filaSegmento) &&
+          !_unidadEnLinea(h.unidad, fila)) {
+        continue;
+      }
+      // La unidad, si se declara, debe estar en el segmento (no en la
+      // columna de otro analito de la misma fila).
+      if (h.unidad != null &&
+          h.unidad!.trim().isNotEmpty &&
+          !_unidadEnLinea(h.unidad, filaSegmento)) {
+        continue;
+      }
+      return true;
+    }
+    return false;
   }
   final tokens = _tokensContenido(h.texto);
   if (tokens.isEmpty) {
@@ -469,7 +557,46 @@ bool _fundamentadoEnFila(Hallazgo h, _FilaFuente fila) {
   return tokens.every((t) => _tokenEnFila(t, fila));
 }
 
-Hallazgo _fundamentarUno(Hallazgo h, Map<int, List<_FilaFuente>> fuentes) {
+/// RA3-IA-08: ¿el rango de referencia declarado aparece en la fila
+/// como rango/límite? Un rango inventado por la IA no se fundamenta.
+bool _refEnFila(double ref, _FilaFuente fila) {
+  final tol = ref.abs() * 0.001 + 0.001;
+  for (final token in fila.tokens) {
+    if (!_tokenEsRangoOFecha(token) &&
+        !token.startsWith('(') &&
+        !token.endsWith(')')) {
+      continue;
+    }
+    for (final m in RegExp(r'\d+(?:[.,]\d+)?').allMatches(token)) {
+      final v = double.tryParse(m.group(0)!.replaceAll(',', '.'));
+      if (v != null && (v - ref).abs() <= tol) return true;
+    }
+  }
+  // Límite partido o con palabra: «< 200», «hasta 110», «máximo 110».
+  for (final m in RegExp(
+    r'(?:[<>≤≥]|hasta|máximo|maximo|mínimo|minimo)\s*(\d+(?:[.,]\d+)?)',
+    caseSensitive: false,
+  ).allMatches(fila.texto)) {
+    final v = double.tryParse(m.group(1)!.replaceAll(',', '.'));
+    if (v != null && (v - ref).abs() <= tol) return true;
+  }
+  // Rango partido en tokens: «70 - 110» / «70 a 110».
+  final texto = fila.texto;
+  for (final m in RegExp(r'(\d+(?:[.,]\d+)?)\s*(?:[-–—]|a)\s*(\d+(?:[.,]\d+)?)')
+      .allMatches(texto)) {
+    for (final g in [m.group(1), m.group(2)]) {
+      final v = double.tryParse(g!.replaceAll(',', '.'));
+      if (v != null && (v - ref).abs() <= tol) return true;
+    }
+  }
+  return false;
+}
+
+Hallazgo _fundamentarUno(
+  Hallazgo h,
+  Map<int, List<_FilaFuente>> fuentes,
+  Set<int> paginasOcr,
+) {
   if (h.confirmado || h.descartado) return h;
   // La lectura determinista del motor ya trae cita literal de la fuente.
   if (h.certeza == CertezaHallazgo.literal && (h.cita?.isNotEmpty ?? false)) {
@@ -482,14 +609,51 @@ Hallazgo _fundamentarUno(Hallazgo h, Map<int, List<_FilaFuente>> fuentes) {
   ];
   for (final pagina in orden) {
     final fuente = fuentes[pagina]!;
-    final fila = _filaFundamento(h, fuente);
-    if (fila == null) continue;
+    final filaObj = _filaFundamento(h, fuente);
+    if (filaObj == null) continue;
+    final fila = filaObj.texto;
     final cita = fila.length <= 280 ? fila : '${recortarSinRomper(fila, 277)}…';
     // RA-06: negación solo con ámbito local sobre la fila que
     // fundamenta; «no se descarta…» deja el hallazgo pendiente.
     final tokens = _tokensContenido(h.texto);
     final negado = h.negado || hallazgoNegadoEnContexto(fila, tokens);
     final ambigua = !negado && negacionAmbigua(fila);
+    // RA3-IA-08: rango de referencia no presente en la fila = inventado:
+    // se retira y el hallazgo queda pendiente, no se usa para valorar.
+    final refMinOk = h.refMin == null || _refEnFila(h.refMin!, filaObj);
+    final refMaxOk = h.refMax == null || _refEnFila(h.refMax!, filaObj);
+    final rangoInventado = !refMinOk || !refMaxOk;
+    // RA3-IA-09: fundamentado solo contra OCR sin verificar.
+    final soloOcr = paginasOcr.contains(pagina);
+    if (rangoInventado || soloOcr) {
+      return Hallazgo(
+        tipo: h.tipo,
+        texto: h.texto,
+        pagina: pagina,
+        analito: h.analito,
+        valor: h.valor,
+        unidad: h.unidad,
+        refMin: refMinOk ? h.refMin : null,
+        refMax: refMaxOk ? h.refMax : null,
+        alergeno: h.alergeno,
+        descartado: h.descartado,
+        certeza: CertezaHallazgo.incertidumbre,
+        pendienteRevision: !negado,
+        confirmado: h.confirmado,
+        negado: negado,
+        motivoRevision: negado
+            ? 'La fuente lo niega (IA-30): no se aplica a la dieta.'
+            : rangoInventado
+                ? 'El rango de referencia no aparece en el documento '
+                    '(RA3-IA-08): se ha retirado. Confirma el resultado '
+                    'antes de usarlo en la dieta.'
+                : 'Fundamentado solo contra el texto OCR sin verificar '
+                    '(RA3-IA-09): confírmalo antes de usarlo en la dieta.',
+        documento: h.documento,
+        seccion: h.seccion,
+        cita: cita,
+      );
+    }
     return h.copiar(
       pagina: pagina,
       cita: cita,

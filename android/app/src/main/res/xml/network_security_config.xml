@@ -1,12 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Todo el tráfico va cifrado (https). Solo se permite http hacia el propio
-     dispositivo, que usa la prueba automática de actualizaciones. -->
+<!-- RA3-QA: producción sin cleartext en ningún host, ni loopback.
+     La prueba E2E usa network_security_config_e2e.xml vía placeholder
+     de compilación (NUTRIAPP_RED_E2E), nunca la APK de producción. -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false" />
-    <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="false">127.0.0.1</domain>
-        <domain includeSubdomains="false">localhost</domain>
-        <!-- Ordenador anfitrión visto desde el emulador (solo pruebas E2E). -->
-        <domain includeSubdomains="false">10.0.2.2</domain>
-    </domain-config>
 </network-security-config>

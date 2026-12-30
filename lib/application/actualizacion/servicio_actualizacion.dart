@@ -35,11 +35,13 @@ class VersionDisponible {
       s != null && RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(s);
 
   static VersionDisponible? deJson(Map<String, Object?> j) {
-    final b = (j['build'] as num?)?.toInt();
-    final url = j['apk'] as String?;
-    final t = (j['tamano'] as num?)?.toInt();
-    final h = j['sha256'] as String?;
-    final firma = j['firma_sha256'] as String?;
+    // RA3-SEG-26/28: tipos comprobados, sin casts que lancen.
+    final b = j['build'] is num ? (j['build'] as num).toInt() : null;
+    final url = j['apk'] is String ? j['apk'] as String : null;
+    final t = j['tamano'] is num ? (j['tamano'] as num).toInt() : null;
+    final h = j['sha256'] is String ? j['sha256'] as String : null;
+    final firma =
+        j['firma_sha256'] is String ? j['firma_sha256'] as String : null;
     if (b == null || b <= 0 || url == null || t == null) return null;
     if (t <= 0 || t > maxApkBytes) return null; // QA-12
     if (!_hex64(h) || !_hex64(firma)) return null; // QA-10: firma obligatoria
@@ -47,16 +49,21 @@ class VersionDisponible {
     if (uri == null ||
         uri.scheme != 'https' ||
         !hostsPermitidos.contains(uri.host) ||
-        uri.userInfo.isNotEmpty) {
-      return null; // QA-10: host fijado, sin credenciales en la URL
+        uri.userInfo.isNotEmpty ||
+        uri.hasFragment ||
+        (uri.hasPort && uri.port != 443)) {
+      // QA-10/RA3-SEG-28: host fijado, puerto 443 o ausente, sin
+      // credenciales ni fragmento.
+      return null;
     }
+    final notas = j['notas'] ?? j['novedades'];
     return VersionDisponible(
-      version: j['version'] as String? ?? '0.1.$b',
+      version: j['version'] is String ? j['version'] as String : '0.1.$b',
       build: b,
       url: url,
       tamano: t,
       sha256: h!.toLowerCase(),
-      notas: (j['notas'] ?? j['novedades']) as String?,
+      notas: notas is String ? notas : null,
     );
   }
 }
@@ -161,11 +168,42 @@ class ServicioActualizacion {
   /// entonces, se instala en el acto y al volver ya está actualizada.
   bool _fuera = false;
 
-  void _poner(FaseActualizacion f) {
+  void _poner(FaseActualizacion f, {bool forzarEmision = false}) {
     // PERF2-09: sin cambio de fase no se reconstruye la interfaz.
-    if (_fase == f) return;
+    // RA3-SEG-22: pero si cambió la versión disponible/publicada, la
+    // UI debe enterarse aunque la fase sea la misma.
+    if (_fase == f && !forzarEmision) return;
     _fase = f;
     _cambios.add(null);
+  }
+
+  Timer? _sondeoNativo;
+  int _sondeosNativo = 0;
+
+  /// RA3-SEG-22: la comprobación nativa corre en su hilo y el estado
+  /// leído al volver era el de antes de descargar. Sondeo acotado
+  /// (cada 3 s, máx. 10 min) mientras descarga o requiere toque.
+  void _sondearNativoSiHaceFalta() {
+    if (!instalador.nativo) return;
+    if (_fase != FaseActualizacion.descargando &&
+        _fase != FaseActualizacion.requiereToque) {
+      _sondeoNativo?.cancel();
+      _sondeoNativo = null;
+      _sondeosNativo = 0;
+      return;
+    }
+    if (_sondeoNativo != null) return;
+    _sondeosNativo = 0;
+    _sondeoNativo = Timer.periodic(const Duration(seconds: 3), (_) async {
+      _sondeosNativo++;
+      await refrescarEstadoNativo();
+      if (_sondeosNativo >= 200 ||
+          (_fase != FaseActualizacion.descargando &&
+              _fase != FaseActualizacion.requiereToque)) {
+        _sondeoNativo?.cancel();
+        _sondeoNativo = null;
+      }
+    });
   }
 
   Future<void> comprobar() async {
@@ -234,14 +272,21 @@ class ServicioActualizacion {
     if (!instalador.nativo) return;
     final e = await instalador.estadoNativo();
     if (e == null) return;
-    final publicada = (e['publicada'] as num?)?.toInt() ?? 0;
+    // RA3-SEG-22/26: tipos del canal comprobados, sin casts.
+    final publicada =
+        e['publicada'] is num ? (e['publicada'] as num).toInt() : 0;
+    final cambioPublicada = publicada > 0 && ultimaPublicada != publicada;
     ultimaPublicada = publicada > 0 ? publicada : ultimaPublicada;
     if (publicada <= buildInstalado) {
+      final habia = _disponible != null;
       _disponible = null;
-      _poner(FaseActualizacion.alDia);
+      _poner(FaseActualizacion.alDia, forzarEmision: habia || cambioPublicada);
+      _sondearNativoSiHaceFalta();
       return;
     }
+    var cambioDisponible = false;
     if (_disponible?.build != publicada) {
+      cambioDisponible = true;
       _disponible = VersionDisponible(
         version: '0.1.$publicada',
         build: publicada,
@@ -260,7 +305,9 @@ class ServicioActualizacion {
           : e['descargada'] == true
               ? FaseActualizacion.lista
               : FaseActualizacion.descargando,
+      forzarEmision: cambioDisponible || cambioPublicada,
     );
+    _sondearNativoSiHaceFalta();
   }
 
   /// Botón del aviso: da el permiso o confirma la instalación.

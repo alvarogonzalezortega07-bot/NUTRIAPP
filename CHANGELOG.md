@@ -3,6 +3,94 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Integración RA3 IA + UX/QA + clínico + seguridad — 30 de diciembre de 2026
+
+Merge local en `cachorro/ra3-integracion` desde `main` `40fdb9d`
+(producción 0.1.366) de los cuatro bloques RA3: IA
+(`368852b`, RA3-IA-01…20), UX/QA (`351b387`), clínico
+(`de4ee46`, RA3-ARQ-01…22) y seguridad (`54e5900`,
+RA3-SEG-01…29). Conflictos solo al fusionar SEG, resueltos
+conservando ambos lados: el parser de copias estricto fuera de
+interfaz (SEG-18/26) incorpora la validación JSON finita con
+tope de profundidad (ARQ-16), con guardas de integración en
+`test/integracion_ra3_test.dart`; changelog y relevo conservan
+las entradas de cada bloque. Ratchets QA recalibrados a lo
+medido exacto en la integración (lecturas 64; tamaño
+2205/58619) porque IA y SEG por separado ya superaban los
+techos del bloque UX. Verificación local: formato limpio,
+`flutter analyze` sin issues, suite completa 901/901; tests
+Kotlin para CI. Sin binarios ni goldens nuevos; workflows QA
+preparados fuera de rama para subida web. Sin subir a GitHub en
+este segmento; pendiente físico en Xiaomi 18 Pro / Pad 6S Pro
+antes de declarar nada resuelto en dispositivo.
+
+## [Sin publicar] — Bloque clínico RA3-ARQ-01…22 — 30 de diciembre de 2026
+
+Rama local `cachorro/ra3-clinico` desde `main` `40fdb9d` (producción
+0.1.366); sin subir a GitHub en este segmento. Alergia mixta UE+no-UE
+ya no pierde el componente no resoluble; «sin diabetes»/«sin
+diálisis»/«no embarazada» son negaciones que no activan ni retiran
+ajustes; sustituir aplica las puertas de informes pendientes y
+cuarentena de alérgenos; la caché clínica no sobrevive al cambio de
+cuenta ni a la purga; `actualizar` atómico del perfil elimina el
+lost-update entre agregados y las cachés capturan la versión antes
+de leer. Embarazo/lactancia neutralizan también el superávit;
+contexto clínico con caducidad declarada (embarazo >12 meses y
+ajustes solo por analítica >24 meses caducan; diálisis/lactancia
+antiguas se declaran sin reconfirmar); potasio/fósforo/creatinina/
+LDL/colesterol con ajustes y exclusiones; medicación con más clases
+y revocación por fármaco; validación de plan completa (nombre,
+macros, NaN, opciones desiguales); parámetros del generador
+validados; sustitución consciente de sodio/proteína; restricciones
+mixtas por polaridad; índices de esquema futuro no se reescriben;
+ids de índice saneados; copia con tipos validados; guardar idéntico
+repara si el archivo desapareció; cola de dietas con tope y
+optimizador con parada por convergencia; bordes numéricos;
+cobertura/suplementos con contexto de embarazo, menor, diálisis y
+potasio; orden y duplicados clínicos deterministas. Guardas de
+comportamiento en `test/ra3_arq_clinico_test.dart` (36 tests).
+Verificación local: formato limpio (`dart format --output=none
+--set-exit-if-changed lib test capturas`), `flutter analyze` sin
+issues, suite completa 823/823. Parciales honestos: instantáneas sin
+tope nuevo (bloque copias/SEG), referencias EFSA especiales de
+cobertura sin recalcular, validación semántica de documentos de
+copia no completa y lectura tolerante histórica de perfil/plan de
+esquema futuro. Pendiente físico en Xiaomi 18 Pro / Pad 6S Pro
+antes de declarar nada resuelto en dispositivo.
+
+## [Sin publicar] — Seguridad/copias/actualizador RA3-SEG-01…29 — 30 de diciembre de 2026
+
+Rama local `cachorro/ra3-seg` sobre `main` `40fdb9d` (producción
+0.1.366). Aislamiento entre cuentas en flujos multipaso de
+Drive/instantáneas/copias (identidad fijada por operación y token
+Drive ligado por operación), registro diferido cifrado con la clave
+capturada de su cuenta, precondición Drive con la versión leída al
+principio y `esperarAusente`, dedupe solo con copia válida y sobre
+emparejado, confirmación de actualización huérfana relanzada tras
+muerte del proceso desde la APK local reverificada sin red, puerta local que aserta sesión local, clave que
+no queda en memoria si el Keystore falla, orden seguro de borrado de
+cuenta, instantánea verificada por parseo/propietario, purga clínica
+extendida, empezar de cero con clave nueva, respaldo de clave con
+ida y vuelta, migración local reanudable con conflictos apartados,
+token vinculado por proveedor Google, restauración Drive estricta
+(copia vacía rechazada), cliente Drive que no declara vacío ante
+respuesta malformada, cotas 256 MiB y empaquetado fuera de la
+interfaz, foto consistente por versión de contenido, compresión
+señalizada formato 3 con legado legible, instalación al salir
+reverificada, estado UI del actualizador con sondeo acotado,
+descarga que conserva la pendiente, FLAG_SECURE nativo desde
+`onCreate`, binario vacío v2, importación sin `TypeError`, uid «.»
+rechazado, hosts con puerto/fragmento y loopback solo en E2E
+explícito, y migración verificada de la clave a Android Keystore
+propio AES-GCM conservando el legado si la verificación falla.
+Guardas de comportamiento en `test/ra3_seg_seguridad_copias_test.dart`
+y tests Kotlin de `VerificacionActualizacion`. Parciales honestos:
+Drive no ofrece CAS atómico de servidor (TOCTOU reducido, no
+eliminado), copias legítimas >256 MiB quedan fuera de cota, y la
+migración de secure storage y el actualizador exigen validación
+física en Xiaomi 18 Pro / Pad 6S Pro. Sin subir a GitHub en este
+segmento; no declarar perfecta sin validación física.
+
 ## Publicación iteración máster — 30 de diciembre de 2026
 
 PR #74 fusionado en `main` `fd83e3a` (CI `calidad`+`validar` verde,

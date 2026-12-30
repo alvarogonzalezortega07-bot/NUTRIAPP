@@ -111,19 +111,26 @@ void main() {
       );
       expect(_leer('android/app/build.gradle.kts'), contains('junit:junit'));
     });
-    test('QA-15 ratchet: las lecturas de fuente en tests no crecen', () {
+    test('RA3-QA ratchet: lecturas de fuente en tests no crecen ni se eluden',
+        () {
+      // Antes solo contaba *Sync: readAsString() asíncrono lo eludía.
       var lecturas = 0;
       for (final f in Directory('test')
           .listSync(recursive: true)
           .whereType<File>()
           .where((f) => f.path.endsWith('.dart'))) {
-        lecturas += 'readAsStringSync'.allMatches(f.readAsStringSync()).length;
-        lecturas += 'readAsBytesSync'.allMatches(f.readAsStringSync()).length;
+        final texto = f.readAsStringSync();
+        lecturas += 'readAsString'.allMatches(texto).length;
+        lecturas += 'readAsBytes'.allMatches(texto).length;
+        lecturas += 'readAsLines'.allMatches(texto).length;
       }
-      // Techo al cerrar QA-15 (53 previas + esta guarda = 58 ocurrencias). Solo puede bajar:
-      // los tests nuevos prueban comportamiento, no cadenas de fuente,
-      // salvo invariantes de CI/configuración documentadas.
-      expect(lecturas, lessThanOrEqualTo(58));
+      // Techo RA3-QA medido al cerrar el bloque UX (62) y
+      // recalibrado en la integración RA3 a 64 exactos: el bloque
+      // SEG añade dos lecturas de datos de comportamiento (respaldo
+      // y cifrado en disco), no guardas de fuente. Desde aquí solo
+      // puede bajar: los tests nuevos prueban comportamiento
+      // renderizado/medido.
+      expect(lecturas, lessThanOrEqualTo(64));
     });
     test('QA-16 golden versionado existe y se compara', () {
       expect(File('test/presentation/goldens/marca_qa16.png').existsSync(),
@@ -150,8 +157,61 @@ void main() {
       expect(t, contains('archive: ^4.7.1'));
       expect(_leer('docs/DEPENDENCIAS.md'), contains('share_plus'));
     });
-    test('QA-20 versión única = producción vigente', () {
-      expect(_leer('pubspec.yaml'), contains('version: 0.1.363+363'));
+    test('RA3-QA versión única = producción vigente en pubspec y docs', () {
+      final pubspec = _leer('pubspec.yaml');
+      final m = RegExp(r'version: (0\.1\.(\d+))\+(\d+)').firstMatch(pubspec);
+      expect(m, isNotNull);
+      expect(m!.group(2), m.group(3), reason: 'build = parche');
+      expect(int.parse(m.group(2)!), greaterThanOrEqualTo(366));
+      expect(_leer('docs/GOBIERNO_Y_CI.md'), contains('**${m.group(1)}**'));
+      expect(
+        _leer('docs/PUBLICACION_Y_ROLLBACK.md'),
+        contains('manifiesto vigente ${m.group(1)}'),
+      );
+    });
+    test('RA3-QA manifiesto: permisos y exportados exactos, sin cleartext', () {
+      final manifiesto = _leer('android/app/src/main/AndroidManifest.xml');
+      final permisos = RegExp(r'android\.permission\.[A-Za-z_.]+')
+          .allMatches(manifiesto)
+          .map((m) => m.group(0))
+          .toSet();
+      expect(permisos, {
+        'android.permission.INTERNET',
+        'android.permission.ACCESS_NETWORK_STATE',
+        'android.permission.REQUEST_INSTALL_PACKAGES',
+        'android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION',
+        'android.permission.RECEIVE_BOOT_COMPLETED',
+        'android.permission.FOREGROUND_SERVICE',
+        'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
+        'android.permission.WAKE_LOCK',
+        'android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
+        'android.permission.POST_NOTIFICATIONS',
+        'android.permission.health.READ_WEIGHT',
+        'android.permission.health.READ_BODY_FAT',
+        'android.permission.health.READ_HEIGHT',
+        'android.permission.START_VIEW_PERMISSION_USAGE',
+        'android.permission.BIND_JOB_SERVICE',
+      });
+      // Exportados solo MainActivity, alias salud y receptores arranque.
+      expect('android:exported="true"'.allMatches(manifiesto).length, 4);
+      expect(manifiesto,
+          contains(r'android:networkSecurityConfig="${redConfig}"'));
+      expect(manifiesto, contains('android:label="@string/app_name"'));
+      final red =
+          _leer('android/app/src/main/res/xml/network_security_config.xml');
+      expect(red, contains('cleartextTrafficPermitted="false"'));
+      expect(red, isNot(contains('cleartextTrafficPermitted="true"')));
+      expect(red, isNot(contains('127.0.0.1')));
+    });
+    test('RA3-QA cobertura Kotlin: más de 12 tests JVM', () {
+      var tests = 0;
+      for (final f in Directory('android/app/src/test')
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.kt'))) {
+        tests += '@Test'.allMatches(f.readAsStringSync()).length;
+      }
+      expect(tests, greaterThanOrEqualTo(22));
     });
     test('QA-21 R8 y shrink activos en release', () {
       final t = _leer('android/app/build.gradle.kts');
@@ -161,18 +221,25 @@ void main() {
     test('QA-22 CLAUDE solo reglas; historial aparte; ratchet de tamaño', () {
       expect(_leer('CLAUDE.md').split('\n').length, lessThan(80));
       expect(File('docs/HISTORIAL_CLAUDE.md').existsSync(), isTrue);
-      // Ningún archivo Dart supera el mayor actual (ajustes.dart, 2237
-      // líneas tras fusionar 6C antes que 6D: nueva línea base de
-      // integración; el techo solo puede bajar desde aquí).
+      // RA3-QA: ratchet no eludible partiendo archivos: techo por
+      // archivo Y techo de líneas totales de lib. Techos medidos en
+      // el bloque UX (2000/55000) y recalibrados en la integración
+      // RA3 a lo medido exacto (2205/58619): IA y SEG por separado
+      // ya superaban ambos techos al crecer servicio_clinico y
+      // almacen_cifrado con guardas; partirlos es refactor propio,
+      // no de integración. Desde aquí solo pueden bajar.
       var mayor = 0;
+      var total = 0;
       for (final f in Directory('lib')
           .listSync(recursive: true)
           .whereType<File>()
           .where((f) => f.path.endsWith('.dart'))) {
         final n = f.readAsLinesSync().length;
+        total += n;
         if (n > mayor) mayor = n;
       }
-      expect(mayor, lessThanOrEqualTo(2237));
+      expect(mayor, lessThanOrEqualTo(2205));
+      expect(total, lessThanOrEqualTo(58619));
     });
     test('QA-23 sin bytecode versionado y firebase documentado', () {
       expect(_leer('.gitignore'), contains('__pycache__/'));

@@ -7,6 +7,7 @@ import '../../application/informes/servicio_informes.dart';
 import '../../domain/dieta/plan.dart';
 import '../tema/carpetas.dart';
 import 'icono_carpeta.dart';
+import 'estilo.dart';
 
 const mesesTexto = [
   'ENERO', 'FEBRERO', 'MARZO', 'ABRIL', 'MAYO', 'JUNIO', 'JULIO', //
@@ -117,9 +118,9 @@ class _VistaPlanState extends State<VistaPlan> {
                         Text(
                           'Versión ${p.version} · modo '
                           '${p.modo == 'autonomo' ? 'autónomo' : 'inteligente'}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
-                            color: ColoresApp.textoSecundario,
+                            color: colorTextoPanelSecundario,
                           ),
                         ),
                         if (p.alergenosExcluidos.isNotEmpty)
@@ -235,19 +236,19 @@ class _VistaPlanState extends State<VistaPlan> {
         ],
         const SizedBox(height: 10),
         for (final c in p.comidas) ...[_comida(c), const SizedBox(height: 10)],
-        const Text(
+        Text(
           'Cómo usar las opciones: cada día se come una opción de cada comida, '
           'rotando por fecha; la preseleccionada es la de hoy. La lista de '
           'la compra sigue esta misma rotación.',
-          style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario),
+          style: TextStyle(fontSize: 12, color: colorTextoPanelSecundario),
         ),
         const SizedBox(height: 6),
         Text(
           'Datos nutricionales: ${p.fuenteDatos}. Valores orientativos; '
           'no sustituyen la valoración de un profesional.',
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11,
-            color: ColoresApp.textoSecundario,
+            color: colorTextoPanelSecundario,
           ),
         ),
       ],
@@ -285,9 +286,9 @@ class _VistaPlanState extends State<VistaPlan> {
               ),
               Text(
                 '${_g(t.kcal)} / ${c.kcalObjetivo} kcal',
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: ColoresApp.textoSecundario,
+                  color: colorTextoPanelSecundario,
                 ),
               ),
             ],
@@ -335,9 +336,9 @@ class _VistaPlanState extends State<VistaPlan> {
             'P ${_g(t.proteinaG)} g · G ${_g(t.grasaG)} g · '
             'HC ${_g(t.carbohidratosG)} g$pcts'
             '${t.fibraG == null ? '' : ' · Fibra ${_g(t.fibraG!)} g'}',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
-              color: ColoresApp.textoSecundario,
+              color: colorTextoPanelSecundario,
             ),
           ),
         ],

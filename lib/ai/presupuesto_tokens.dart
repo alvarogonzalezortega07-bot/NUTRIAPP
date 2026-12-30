@@ -138,8 +138,11 @@ int salidaEstimadaBloque(int caracteres, {int filasConDatos = 0}) {
 
 /// Verdadero si la salida estimada de transcribir [filasConDatos]
 /// filas cabe en el tope de salida de la sesión sin truncar.
+/// RA3-IA-03: sin holgura inventada sobre el tope: con «+76» un bloque
+/// de 24 filas estimaba 1 088 tokens de salida para una sesión de
+/// 1 024 y truncaba por diseño, repitiendo la decodificación al partir.
 bool salidaCabeEnSesion(int filasConDatos) =>
-    128 + filasConDatos * 40 <= tokensSalidaDocumento + 76;
+    128 + filasConDatos * 40 <= tokensSalidaDocumento;
 
 /// Tokens de entrada disponibles tras reservar la salida.
 int presupuestoEntrada({int salida = tokensSalidaDocumento}) {
