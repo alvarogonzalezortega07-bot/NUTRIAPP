@@ -98,7 +98,8 @@ object Salud {
             )
             salida.addAll(resp.records)
             token = resp.pageToken
-        } while (token != null)
+            // RA-49: cota dura de registros por importación.
+        } while (token != null && salida.size < 10_000)
         return salida
     }
 

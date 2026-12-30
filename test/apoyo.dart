@@ -36,6 +36,7 @@ import 'package:nutriapp/application/ajustes/servicio_ajustes.dart';
 import 'package:nutriapp/application/sistema/servicio_sistema.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
 import 'package:nutriapp/domain/alimentos/base_completa.dart';
+import 'package:nutriapp/domain/alimentos/buscador.dart';
 import 'package:nutriapp/domain/motor/modelos.dart';
 import 'package:nutriapp/domain/perfil/perfil.dart';
 
@@ -271,7 +272,7 @@ NutriApp appPrueba({
         ),
         instalador: const InstaladorApkNulo(),
       ),
-      cargarBaseCompleta: () async => baseCompletaPrueba,
+      cargarBaseCompleta: () async => BuscadorAlimentos(baseCompletaPrueba),
       ajustes: ajustes,
       sistema: sistema,
       agente: agente,

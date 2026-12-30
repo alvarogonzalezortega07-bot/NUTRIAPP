@@ -87,7 +87,9 @@ class ServicioAsistente {
         casoUso: CasoUsoIa.redaccion,
       ))
           .trim();
-      if (!narrativaValida(t, fuente: instruccion)) return null;
+      // IA2-17/RA-30: validar contra el prompt acotado que el modelo
+      // vio de verdad, no contra la instrucción completa.
+      if (!narrativaValida(t, fuente: acotada)) return null;
       await cache.guardar(efectiva, t);
       return t;
     } on Object {

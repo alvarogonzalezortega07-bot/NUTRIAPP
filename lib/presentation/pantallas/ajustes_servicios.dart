@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../widgets/errores_usuario.dart';
 
@@ -81,7 +82,7 @@ class _PanelInstantaneasState extends State<PanelInstantaneas> {
   @override
   void initState() {
     super.initState();
-    _cargar();
+    unawaited(_cargar());
   }
 
   Future<void> _cargar() async {
@@ -130,7 +131,7 @@ class _PanelInstantaneasState extends State<PanelInstantaneas> {
       SnackBar(
         content: Text(
           ok
-              ? 'Copia del ${fechaCorta(i.creada)} íntegra (SHA-256 correcta) y restaurable.'
+              ? 'Copia del ${fechaCorta(i.creada)} íntegra y restaurable.'
               : 'La copia del ${fechaCorta(i.creada)} está dañada: no la restaures.',
         ),
       ),
@@ -345,7 +346,7 @@ class _PanelInstantaneasState extends State<PanelInstantaneas> {
                   : Icons.gpp_maybe_rounded,
               titulo: Text(
                 '${fechaCorta(i.creada)} · ${_motivo(i.motivo)}\n'
-                '${i.documentos.length} documentos · SHA-256 ${i.sha256.substring(0, 10)}…',
+                '${i.documentos.length} documentos',
               ),
               derecha: PopupMenuButton<String>(
                 tooltip: 'Acciones de la copia',
@@ -399,7 +400,7 @@ class _PanelSaludState extends State<PanelSalud> {
   @override
   void initState() {
     super.initState();
-    _cargar();
+    unawaited(_cargar());
   }
 
   Future<void> _cargar() async {
@@ -540,7 +541,7 @@ class _PanelSaludState extends State<PanelSalud> {
               icon: const Icon(Icons.download_rounded),
               label: const Text('IMPORTAR MEDICIONES AHORA'),
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(46),
+                minimumSize: const Size.fromHeight(48),
               ),
             ),
           if (conectada)
@@ -590,9 +591,9 @@ class _PanelNotificacionesState extends State<PanelNotificaciones> {
   @override
   void initState() {
     super.initState();
-    widget.avisos.permiso().then((p) {
+    unawaited(widget.avisos.permiso().then((p) {
       if (mounted) setState(() => _permiso = p);
-    });
+    }));
   }
 
   Future<void> _cambiar(
@@ -709,11 +710,11 @@ class _PanelNotificacionesState extends State<PanelNotificaciones> {
                   avatar: const Icon(Icons.schedule_rounded, size: 16),
                   label: Text('${t.etiqueta} ${g.horaComida(t.name)}'),
                   onPressed: () => _hora(t.name, g.horaComida(t.name), (v) {
-                    _cambiar(
+                    unawaited(_cambiar(
                       (p) => p.copiar(
                         horasComidas: {...p.horasComidas, t.name: v},
                       ),
-                    );
+                    ));
                   }),
                 ),
             ],
@@ -741,7 +742,9 @@ class _PanelNotificacionesState extends State<PanelNotificaciones> {
                     ),
                 ],
                 onChanged: (v) {
-                  if (v != null) _cambiar((p) => p.copiar(diaProgreso: v));
+                  if (v != null) {
+                    unawaited(_cambiar((p) => p.copiar(diaProgreso: v)));
+                  }
                 },
               ),
               ActionChip(

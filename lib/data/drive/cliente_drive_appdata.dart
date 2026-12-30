@@ -11,10 +11,15 @@ class ArchivoDrive {
     required this.nombre,
     this.modificado,
     this.version,
+    this.propiedades = const {},
   });
   final String id;
   final String nombre;
   final DateTime? modificado;
+
+  /// PERF2-03: `appProperties` de Drive (p. ej. fecha de creación de
+  /// la copia): leer metadatos sin descargar el archivo entero.
+  final Map<String, String> propiedades;
 
   /// SEG-09: `version` de Drive (crece en cada escritura). Es la
   /// precondición optimista: si cambió desde que leímos, otro
@@ -64,6 +69,7 @@ abstract interface class ClienteDriveAppData {
     /// SEG-09: versión leída antes de preparar la subida. Si el archivo
     /// cambió entretanto, la subida se rechaza con código 412.
     String? versionEsperada,
+    Map<String, String> propiedades = const {},
   });
   Future<Uint8List> descargar(String id);
 
@@ -115,7 +121,7 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
     do {
       final uri = Uri.parse(
         '$_base/files?spaces=$_alcanceEspacio&q=$q'
-        '&fields=nextPageToken,files(id,name,modifiedTime,version)'
+        '&fields=nextPageToken,files(id,name,modifiedTime,version,appProperties)'
         '&orderBy=modifiedTime desc&pageSize=100'
         '${pagina == null ? '' : '&pageToken=${Uri.encodeQueryComponent(pagina)}'}',
       );
@@ -134,6 +140,13 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
                   ? DateTime.tryParse(f['modifiedTime']! as String)
                   : null,
               version: f['version']?.toString(),
+              propiedades: f['appProperties'] is Map
+                  ? {
+                      for (final e in (f['appProperties'] as Map).entries)
+                        if (e.key is String && e.value is String)
+                          e.key as String: e.value as String,
+                    }
+                  : const {},
             ),
       ]);
       pagina = j['nextPageToken'] as String?;
@@ -147,6 +160,7 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
     required Uint8List bytes,
     String? idExistente,
     String? versionEsperada,
+    Map<String, String> propiedades = const {},
   }) async {
     if (idExistente != null && versionEsperada != null) {
       // SEG-09: precondición — releer metadatos justo antes de escribir.
@@ -170,6 +184,7 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
     final meta = jsonEncode({
       'name': nombre,
       if (idExistente == null) 'parents': [_alcanceEspacio],
+      if (propiedades.isNotEmpty) 'appProperties': propiedades,
     });
     final cuerpo = BytesBuilder()
       ..add(utf8.encode('--$frontera\r\n'))
@@ -262,10 +277,10 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
         'Drive tardó demasiado en responder. Se reintentará.',
         sinRed: true,
       );
-    } on http.ClientException catch (e) {
-      throw ErrorDrive('Sin conexión con Drive: ${e.message}', sinRed: true);
-    } on Object catch (e) {
-      throw ErrorDrive('No se pudo hablar con Drive: $e', sinRed: true);
+    } on http.ClientException {
+      throw const ErrorDrive('Sin conexión con Drive.', sinRed: true);
+    } on Object {
+      throw const ErrorDrive('No se pudo hablar con Drive.', sinRed: true);
     }
   }
 
@@ -304,19 +319,25 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
         'Drive tardó demasiado en responder. Se reintentará.',
         sinRed: true,
       );
-    } on http.ClientException catch (e) {
-      throw ErrorDrive('Sin conexión con Drive: ${e.message}', sinRed: true);
-    } on Object catch (e) {
-      throw ErrorDrive('No se pudo hablar con Drive: $e', sinRed: true);
+    } on http.ClientException {
+      throw const ErrorDrive('Sin conexión con Drive.', sinRed: true);
+    } on Object {
+      throw const ErrorDrive('No se pudo hablar con Drive.', sinRed: true);
     }
   }
 }
 
 /// Drive en memoria para pruebas (sin red).
 class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
-  final Map<String,
-          ({String nombre, Uint8List bytes, DateTime modificado, int version})>
-      archivos = {};
+  final Map<
+      String,
+      ({
+        String nombre,
+        Uint8List bytes,
+        DateTime modificado,
+        int version,
+        Map<String, String> propiedades
+      })> archivos = {};
   int _n = 0;
   bool fallarSiguiente = false;
   bool sinRed = false;
@@ -346,6 +367,7 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
             nombre: nombre,
             modificado: e.value.modificado,
             version: '${e.value.version}',
+            propiedades: e.value.propiedades,
           ),
     ];
   }
@@ -356,6 +378,7 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
     required Uint8List bytes,
     String? idExistente,
     String? versionEsperada,
+    Map<String, String> propiedades = const {},
   }) async {
     _red();
     final previo = idExistente == null ? null : archivos[idExistente];
@@ -376,12 +399,14 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
       bytes: Uint8List.fromList(bytes),
       modificado: ahora,
       version: version,
+      propiedades: propiedades,
     );
     return ArchivoDrive(
       id: id,
       nombre: nombre,
       modificado: ahora,
       version: '$version',
+      propiedades: propiedades,
     );
   }
 

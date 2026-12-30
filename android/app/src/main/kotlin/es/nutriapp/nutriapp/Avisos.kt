@@ -54,7 +54,13 @@ object Avisos {
     /** Guarda la lista (JSON) y programa todos los avisos. */
     fun programar(ctx: Context, json: String) {
         val anterior = leer(ctx)
-        for (i in 0 until anterior.length()) cancelar(ctx, anterior.getJSONObject(i).getInt("id"))
+        // RA-49: un aviso guardado corrupto no tumba la reprogramación.
+        for (i in 0 until anterior.length()) {
+            try {
+                cancelar(ctx, anterior.getJSONObject(i).getInt("id"))
+            } catch (_: Exception) {
+            }
+        }
         ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(CLAVE, json).apply()
         reprogramarTodo(ctx)
     }
@@ -70,7 +76,13 @@ object Avisos {
     fun reprogramarTodo(ctx: Context) {
         crearCanal(ctx)
         val l = leer(ctx)
-        for (i in 0 until l.length()) programarUno(ctx, l.getJSONObject(i))
+        for (i in 0 until l.length()) {
+            try {
+                programarUno(ctx, l.optJSONObject(i) ?: continue)
+            } catch (_: Exception) {
+                // RA-49: se salta el aviso corrupto; el resto sigue.
+            }
+        }
     }
 
     private fun pendiente(ctx: Context, id: Int): PendingIntent {
@@ -85,21 +97,46 @@ object Avisos {
     }
 
     /** Próximo instante (ms) del aviso según su repetición. */
-    fun siguiente(a: JSONObject, desde: Calendar): Long {
+    fun siguiente(a: JSONObject, desde: Calendar): Long = siguienteMillis(
+        repeticion = a.getString("repeticion"),
+        dia = a.optInt("dia", 1),
+        hora = a.getInt("hora"),
+        minuto = a.getInt("minuto"),
+        desde = desde,
+    )
+
+    /** QA2-04: lógica pura testeable en JVM sin Android ni JSON. */
+    fun siguienteMillis(
+        repeticion: String,
+        dia: Int,
+        hora: Int,
+        minuto: Int,
+        desde: Calendar,
+    ): Long {
         val c = desde.clone() as Calendar
-        c.set(Calendar.HOUR_OF_DAY, a.getInt("hora"))
-        c.set(Calendar.MINUTE, a.getInt("minuto"))
+        c.set(Calendar.HOUR_OF_DAY, hora)
+        c.set(Calendar.MINUTE, minuto)
         c.set(Calendar.SECOND, 0)
         c.set(Calendar.MILLISECOND, 0)
-        when (a.getString("repeticion")) {
+        when (repeticion) {
             "semanal" -> {
                 // 1 = lunes … 7 = domingo (ISO), como en Dart.
-                val objetivo = a.getInt("dia") % 7 + 1 // Calendar: 1 = domingo
+                val objetivo = dia % 7 + 1 // Calendar: 1 = domingo
                 while (c.get(Calendar.DAY_OF_WEEK) != objetivo || !c.after(desde)) c.add(Calendar.DAY_OF_MONTH, 1)
             }
             "mensual" -> {
-                c.set(Calendar.DAY_OF_MONTH, a.getInt("dia"))
-                if (!c.after(desde)) c.add(Calendar.MONTH, 1)
+                // RA-49: día 31 en mes corto = último día del mes, sin
+                // saltar al mes siguiente por leniencia de Calendar.
+                fun fijarDia() {
+                    val ultimo = c.getActualMaximum(Calendar.DAY_OF_MONTH)
+                    c.set(Calendar.DAY_OF_MONTH, minOf(dia, ultimo))
+                }
+                fijarDia()
+                if (!c.after(desde)) {
+                    c.set(Calendar.DAY_OF_MONTH, 1)
+                    c.add(Calendar.MONTH, 1)
+                    fijarDia()
+                }
             }
             else -> if (!c.after(desde)) c.add(Calendar.DAY_OF_MONTH, 1)
         }
@@ -114,7 +151,10 @@ object Avisos {
     fun disparar(ctx: Context, id: Int) {
         val l = leer(ctx)
         var aviso: JSONObject? = null
-        for (i in 0 until l.length()) if (l.getJSONObject(i).getInt("id") == id) aviso = l.getJSONObject(i)
+        for (i in 0 until l.length()) {
+            val candidato = l.optJSONObject(i) ?: continue
+            if (candidato.optInt("id", -1) == id) aviso = candidato
+        }
         val a = aviso ?: return
         crearCanal(ctx)
         if (permiso(ctx)) {

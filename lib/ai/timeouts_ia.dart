@@ -75,9 +75,9 @@ Future<T> conTimeoutFase<T>(
   // Si venció, el error/valor tardío de la tarea no debe quedar sin
   // escuchar (error no capturado); finReal ya lo absorbe, y este
   // oyente evita que `resultado` tardío se reporte dos veces.
-  resultado.then((_) {}, onError: (Object _) {
+  unawaited(resultado.then((_) {}, onError: (Object _) {
     if (!vencido) return;
-  });
+  }));
   return (resultado: resultado, finReal: finReal);
 }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ai/motor_analisis.dart';
@@ -55,22 +56,39 @@ class _HojaAvisosState extends State<_HojaAvisos> {
   // UX-20: futuro creado una vez, no en cada build.
   late final Future<InfoIa> _infoIa = widget.clinico.infoIa();
 
+  // Para mostrar «Sin avisos» solo cuando todo resolvió sin filas.
+  bool _iaResueltaSinFila = false;
+  bool _planResueltoSinFila = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_infoIa.then((i) {
+      final sinFila = i.estado != EstadoIa.descargando &&
+          i.estado != EstadoIa.verificando &&
+          i.estado != EstadoIa.sinEspacio &&
+          i.estado != EstadoIa.error &&
+          i.estado != EstadoIa.enPausa;
+      if (mounted && sinFila) {
+        setState(() => _iaResueltaSinFila = true);
+      }
+    }, onError: (_) {}));
+    unawaited(widget.planDelMes.then((plan) {
+      if (mounted && plan != null) {
+        setState(() => _planResueltoSinFila = true);
+      }
+    }, onError: (_) {}));
+  }
+
   ServicioActualizacion get actualizacion => widget.actualizacion;
   Future<PlanMensual?> get planDelMes => widget.planDelMes;
   ValueChanged<Carpeta> get alAbrir => widget.alAbrir;
   VoidCallback get alAjustes => widget.alAjustes;
 
-  (IconData, Color, String) _actualizacion() => switch (actualizacion.fase) {
-        FaseActualizacion.desactivada => (
-            Icons.system_update_rounded,
-            Colors.blueGrey,
-            'Actualizaciones automáticas no disponibles en esta vista.',
-          ),
-        FaseActualizacion.alDia => (
-            Icons.verified_rounded,
-            const Color(0xFF1E9E1A),
-            'La app está al día.',
-          ),
+  /// Solo fases accionables o con progreso real; al día o desactivada
+  /// no ocupan fila (interfaz limpia).
+  (IconData, Color, String)? _actualizacion() => switch (actualizacion.fase) {
+        FaseActualizacion.desactivada || FaseActualizacion.alDia => null,
         FaseActualizacion.descargando => (
             Icons.downloading_rounded,
             const Color(0xFF1252C4),
@@ -95,7 +113,7 @@ class _HojaAvisosState extends State<_HojaAvisos> {
 
   @override
   Widget build(BuildContext context) {
-    final (iA, cA, tA) = _actualizacion();
+    final avisoActualizacion = _actualizacion();
     return Container(
       key: const Key('hoja_avisos'),
       margin: const EdgeInsets.all(10),
@@ -133,17 +151,32 @@ class _HojaAvisosState extends State<_HojaAvisos> {
               ],
             ),
             const SizedBox(height: 12),
-            _Aviso(
-              icono: iA,
-              color: cA,
-              texto: tA,
-              alPulsar: actualizacion.fase == FaseActualizacion.requiereToque
-                  ? () {
-                      Navigator.pop(context);
-                      alAjustes();
-                    }
-                  : null,
-            ),
+            if (avisoActualizacion == null &&
+                _iaResueltaSinFila &&
+                _planResueltoSinFila)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Text(
+                  'Sin avisos.',
+                  key: Key('sin_avisos'),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: ColoresApp.textoSecundario,
+                  ),
+                ),
+              ),
+            if (avisoActualizacion != null)
+              _Aviso(
+                icono: avisoActualizacion.$1,
+                color: avisoActualizacion.$2,
+                texto: avisoActualizacion.$3,
+                alPulsar: actualizacion.fase == FaseActualizacion.requiereToque
+                    ? () {
+                        Navigator.pop(context);
+                        alAjustes();
+                      }
+                    : null,
+              ),
             FutureBuilder<InfoIa>(
               future: _infoIa,
               builder: (context, s) {
@@ -157,46 +190,23 @@ class _HojaAvisosState extends State<_HojaAvisos> {
                 }
                 final i = s.data;
                 if (i == null) return const SizedBox.shrink();
-                final (ic, co, tx) = switch (i.estado) {
-                  EstadoIa.lista => (
-                      Icons.memory_rounded,
-                      const Color(0xFF1E9E1A),
-                      '${i.modelo} lista en el dispositivo.',
-                    ),
-                  EstadoIa.disponible => (
-                      Icons.memory_rounded,
-                      const Color(0xFF1252C4),
-                      '${i.modelo} verificada; falta la inferencia de comprobación.',
-                    ),
+                // Solo actividad real o error accionable: lista, espera,
+                // carga en memoria o sin conexión no ocupan fila.
+                final aviso = switch (i.estado) {
                   EstadoIa.descargando => (
                       Icons.memory_rounded,
                       const Color(0xFF1252C4),
-                      'Descargando ${i.modelo}${i.progreso != null ? ' (${i.progreso} %)' : ''}.',
-                    ),
-                  EstadoIa.noInstalada => (
-                      Icons.memory_rounded,
-                      const Color(0xFFE2580B),
-                      '${i.modelo} se descargará sola al entrar.',
+                      'Descargando la IA local${i.progreso != null ? ' (${i.progreso} %)' : ''}.',
                     ),
                   EstadoIa.verificando => (
                       Icons.memory_rounded,
                       const Color(0xFF1252C4),
-                      'Verificando ${i.modelo} (SHA-256).',
-                    ),
-                  EstadoIa.cargando => (
-                      Icons.memory_rounded,
-                      const Color(0xFF1252C4),
-                      'Cargando ${i.modelo} en memoria.',
-                    ),
-                  EstadoIa.sinConexion => (
-                      Icons.memory_rounded,
-                      const Color(0xFFE2580B),
-                      'Sin conexión: ${i.modelo} se reanudará sola.',
+                      'Comprobando que la descarga de la IA local es auténtica.',
                     ),
                   EstadoIa.sinEspacio => (
                       Icons.memory_rounded,
                       Tokens.colorError,
-                      i.detalle ?? 'Espacio insuficiente para ${i.modelo}.',
+                      i.detalle ?? 'Espacio insuficiente para la IA local.',
                     ),
                   EstadoIa.error => (
                       Icons.memory_rounded,
@@ -206,15 +216,13 @@ class _HojaAvisosState extends State<_HojaAvisos> {
                   EstadoIa.enPausa => (
                       Icons.memory_rounded,
                       const Color(0xFFE2580B),
-                      '${i.modelo}: descarga en pausa.',
+                      'Descarga de la IA local en pausa.',
                     ),
-                  EstadoIa.noDisponible => (
-                      Icons.memory_rounded,
-                      Colors.blueGrey,
-                      'La IA local no está disponible en esta vista.',
-                    ),
+                  _ => null,
                 };
-                return _Aviso(icono: ic, color: co, texto: tx);
+                if (aviso == null) return const SizedBox.shrink();
+                return _Aviso(
+                    icono: aviso.$1, color: aviso.$2, texto: aviso.$3);
               },
             ),
             FutureBuilder<PlanMensual?>(
@@ -235,15 +243,12 @@ class _HojaAvisosState extends State<_HojaAvisos> {
                     },
                   );
                 }
-                final p = s.data;
+                // Dieta vigente: sin fila; solo pendiente es accionable.
+                if (s.data != null) return const SizedBox.shrink();
                 return _Aviso(
                   icono: Icons.restaurant_menu_rounded,
-                  color: p == null
-                      ? const Color(0xFFE2580B)
-                      : const Color(0xFF1E9E1A),
-                  texto: p == null
-                      ? 'La dieta de este mes está pendiente de generar.'
-                      : 'Dieta del mes vigente: ${p.kcalObjetivo} kcal/día.',
+                  color: const Color(0xFFE2580B),
+                  texto: 'La dieta de este mes está pendiente de generar.',
                   alPulsar: () {
                     Navigator.pop(context);
                     alAbrir(Carpeta.dietaActual);

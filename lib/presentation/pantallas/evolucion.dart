@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -47,13 +48,13 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
   @override
   void didUpdateWidget(PantallaEvolucion old) {
     super.didUpdateWidget(old);
-    if (widget.visible && !old.visible) _cargar();
+    if (widget.visible && !old.visible) unawaited(_cargar());
   }
 
   @override
   void initState() {
     super.initState();
-    _cargar();
+    unawaited(_cargar());
   }
 
   Future<void> _cargar() async {
@@ -268,35 +269,37 @@ class _Cifras extends StatelessWidget {
                 Text(
                   titulo,
                   style: const TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11.5,
                     fontWeight: FontWeight.w700,
                     color: ColoresApp.textoSecundario,
                   ),
                 ),
                 const SizedBox(height: 4),
-                FittedBox(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (flecha != null)
-                        Text(
-                          flecha,
-                          style: TextStyle(
-                            fontSize: 18,
-                            color: color,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (flecha != null)
                       Text(
+                        flecha,
+                        style: TextStyle(
+                          fontSize: 18,
+                          color: color,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    Flexible(
+                      child: Text(
                         valor,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 19,
                           fontWeight: FontWeight.w900,
                           color: color,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -405,7 +408,7 @@ class _Indicadores extends StatelessWidget {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
-                '⚠️ $a',
+                'Aviso: $a',
                 style: const TextStyle(
                   color: Color(0xFFB45F00),
                   fontSize: 12.5,
@@ -417,7 +420,7 @@ class _Indicadores extends StatelessWidget {
             'IMC: OMS (< 18,5 · 18,5–24,9 · 25–29,9 · ≥ 30). Cintura/altura: NICE '
             '(0,40–0,49 · 0,50–0,59 · ≥ 0,60). Cintura/cadera: OMS (≥ 0,90 hombres, '
             '≥ 0,85 mujeres). Orientativo.',
-            style: TextStyle(fontSize: 10, color: ColoresApp.textoSecundario),
+            style: TextStyle(fontSize: 11.5, color: ColoresApp.textoSecundario),
           ),
         ],
       ),
@@ -542,7 +545,10 @@ class _Medidor extends StatelessWidget {
 }
 
 /// Línea de tiempo de mediciones con la diferencia respecto a la anterior.
-class _LineaTiempo extends StatelessWidget {
+/// PERF2-07: se construyen las 100 más recientes; el historial completo
+/// se despliega bajo demanda (antes, años de mediciones se construían
+/// enteros en cada reconstrucción de la pantalla).
+class _LineaTiempo extends StatefulWidget {
   const _LineaTiempo({
     required this.mediciones,
     required this.alBorrar,
@@ -558,8 +564,25 @@ class _LineaTiempo extends StatelessWidget {
   final Objetivo? objetivo;
 
   @override
+  State<_LineaTiempo> createState() => _LineaTiempoState();
+}
+
+class _LineaTiempoState extends State<_LineaTiempo> {
+  static const _iniciales = 100;
+  bool _todas = false;
+
+  List<Medicion> get mediciones => widget.mediciones;
+  Future<void> Function(Medicion) get alBorrar => widget.alBorrar;
+  Future<void> Function(Medicion) get alEditar => widget.alEditar;
+  Color get color => widget.color;
+  Objetivo? get objetivo => widget.objetivo;
+
+  @override
   Widget build(BuildContext context) {
-    final orden = [...mediciones]..sort((a, b) => b.fecha.compareTo(a.fecha));
+    final ordenCompleto = [...mediciones]
+      ..sort((a, b) => b.fecha.compareTo(a.fecha));
+    final orden =
+        _todas ? ordenCompleto : ordenCompleto.take(_iniciales).toList();
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 4, 6),
       decoration: BoxDecoration(
@@ -572,7 +595,7 @@ class _LineaTiempo extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.only(left: 4, bottom: 6),
             child: Text(
-              '🗓️ HISTORIAL',
+              'HISTORIAL',
               style: TextStyle(
                 fontSize: 11.5,
                 letterSpacing: 1.2,
@@ -583,7 +606,8 @@ class _LineaTiempo extends StatelessWidget {
           for (var i = 0; i < orden.length; i++)
             () {
               final x = orden[i];
-              final previa = i + 1 < orden.length ? orden[i + 1] : null;
+              final previa =
+                  i + 1 < ordenCompleto.length ? ordenCompleto[i + 1] : null;
               final d = previa == null ? null : x.pesoKg - previa.pesoKg;
               final cd = d == null
                   ? ColoresApp.textoSecundario
@@ -667,6 +691,14 @@ class _LineaTiempo extends StatelessWidget {
                 ],
               );
             }(),
+          if (!_todas && ordenCompleto.length > _iniciales)
+            TextButton(
+              key: const Key('mostrar_todas_mediciones'),
+              onPressed: () => setState(() => _todas = true),
+              child: Text(
+                'Mostrar las ${ordenCompleto.length} mediciones',
+              ),
+            ),
         ],
       ),
     );
@@ -823,7 +855,7 @@ class _PintorPeso extends CustomPainter {
         ..text = TextSpan(
           text: _n(hi - (hi - lo) * i / 3),
           style: const TextStyle(
-            fontSize: 10,
+            fontSize: 11.5,
             color: ColoresApp.textoSecundario,
           ),
         )
@@ -870,7 +902,8 @@ class _PintorPeso extends CustomPainter {
     texto
       ..text = TextSpan(
         text: '${_f(m.first.fecha)}  –  ${_f(m.last.fecha)}',
-        style: const TextStyle(fontSize: 10, color: ColoresApp.textoSecundario),
+        style:
+            const TextStyle(fontSize: 11.5, color: ColoresApp.textoSecundario),
       )
       ..layout();
     texto.paint(canvas, Offset(izq, size.height - 14));

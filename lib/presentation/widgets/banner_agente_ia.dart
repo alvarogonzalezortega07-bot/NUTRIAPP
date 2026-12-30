@@ -6,17 +6,13 @@ import '../../ai/estado_agente.dart';
 import '../../application/ia/agente_ia.dart';
 import '../tema/carpetas.dart';
 
-/// Estado único del agente: progreso, tamaño, tiempo restante, pausa y aviso
-/// de datos móviles. No forma parte del diseño cerrado de la portada.
+/// Actividad real del agente: progreso de descarga/análisis, pausa,
+/// reanudación, cancelación y error. Cuando todo funciona (lista o en
+/// espera) no ocupa espacio en ninguna pantalla, portada incluida.
 class BannerAgenteIa extends StatefulWidget {
-  const BannerAgenteIa(
-      {super.key, required this.agente, this.soloActividad = false});
+  const BannerAgenteIa({super.key, required this.agente});
 
   final AgenteIa agente;
-
-  /// UX-07: en la portada solo aparece con descarga/pausa/error, para
-  /// no alterar su diseño cerrado cuando la IA ya está lista.
-  final bool soloActividad;
 
   @override
   State<BannerAgenteIa> createState() => _BannerAgenteIaState();
@@ -38,21 +34,19 @@ class _BannerAgenteIaState extends State<BannerAgenteIa> {
 
   @override
   void dispose() {
-    _sub?.cancel();
+    unawaited(_sub?.cancel() ?? Future<void>.value());
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final e = _e;
-    if (e == null || e.fase == FaseAgente.noDisponible) {
-      return const SizedBox.shrink();
-    }
-    if (widget.soloActividad &&
-        e.fase != FaseAgente.descargando &&
-        e.fase != FaseAgente.verificando &&
-        e.fase != FaseAgente.enPausa &&
-        e.fase != FaseAgente.error) {
+    if (e == null ||
+        (e.fase != FaseAgente.descargando &&
+            e.fase != FaseAgente.verificando &&
+            e.fase != FaseAgente.analizando &&
+            e.fase != FaseAgente.enPausa &&
+            e.fase != FaseAgente.error)) {
       return const SizedBox.shrink();
     }
     final pct = e.progreso;
@@ -110,17 +104,21 @@ class _BannerAgenteIaState extends State<BannerAgenteIa> {
                     e.fase == FaseAgente.enPausa))
               Padding(
                 padding: const EdgeInsets.only(top: 6),
-                child: LinearProgressIndicator(
-                  value: pct / 100,
-                  minHeight: 6,
-                  borderRadius: BorderRadius.circular(6),
+                child: Semantics(
+                  label: 'Progreso de la descarga',
+                  value: '$pct %',
+                  child: LinearProgressIndicator(
+                    value: pct / 100,
+                    minHeight: 6,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
                 ),
               ),
             if (e.datosMoviles && e.fase == FaseAgente.descargando)
               const Padding(
                 padding: EdgeInsets.only(top: 6),
                 child: Text(
-                  'Aviso: estás usando datos móviles. Gemma ocupa unos 3,66 GB.',
+                  'Aviso: estás usando datos móviles. La descarga ocupa unos 3,66 GB.',
                   key: Key('aviso_datos_moviles_ia'),
                   style: TextStyle(
                     fontSize: 11.5,

@@ -35,7 +35,7 @@ abstract final class MigracionAlmacenLocal {
     return _enCurso.putIfAbsent(
       clave,
       () => _aplicarUnaVez(raiz).whenComplete(() {
-        _enCurso.remove(clave);
+        final _ = _enCurso.remove(clave);
         _hechas.add(clave);
       }),
     );

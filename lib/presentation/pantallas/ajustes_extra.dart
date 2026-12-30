@@ -104,7 +104,7 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
   @override
   void initState() {
     super.initState();
-    _leer();
+    unawaited(_leer());
     _programarSondeo();
   }
 
@@ -162,9 +162,9 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
       );
       r.stop();
       _prueba =
-          '✅ Respuesta en ${(r.elapsedMilliseconds / 1000).toStringAsFixed(1)} s:\n«${t.trim()}»';
+          'Respuesta en ${(r.elapsedMilliseconds / 1000).toStringAsFixed(1).replaceAll('.', ',')} s:\n«${t.trim()}»';
     } on Object catch (e) {
-      _prueba = '⚠️ No se pudo completar la prueba: ${mensajeIaParaUsuario(e)}';
+      _prueba = 'No se pudo completar la prueba: ${mensajeIaParaUsuario(e)}';
     }
     if (mounted) setState(() => _probando = false);
   }
@@ -173,46 +173,52 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
   Widget build(BuildContext context) {
     final i = _info;
     final prep = widget.clinico.preparacionIa;
-    final (emoji, estado) = switch (i?.estado) {
+    final (icono, estado) = switch (i?.estado) {
       EstadoIa.lista => (
-          '🧠',
-          'Lista: descargada y comprobada; se libera tras 3 min sin uso',
+          Icons.psychology_rounded,
+          'Lista y comprobada; se libera tras 3 min sin uso',
         ),
       EstadoIa.disponible => (
-          '🧠',
-          'Archivo verificado; falta la inferencia de comprobación',
+          Icons.psychology_rounded,
+          'Descarga comprobada; falta la prueba de arranque',
         ),
       EstadoIa.descargando => (
-          '📥',
-          'Descargando el modelo (${i?.progreso ?? prep ?? 0} %)',
+          Icons.download_rounded,
+          'Descargando la IA local (${i?.progreso ?? prep ?? 0} %)',
         ),
       EstadoIa.noInstalada => (
-          '📥',
+          Icons.download_rounded,
           'La descarga empieza sola al entrar en la app',
         ),
       EstadoIa.verificando => (
-          '🔎',
-          'Verificando la huella SHA-256 del modelo',
+          Icons.verified_rounded,
+          'Comprobando que la descarga es auténtica',
         ),
       EstadoIa.cargando => (
-          '⏳',
-          'Cargando el modelo para la comprobación o una tarea',
+          Icons.hourglass_top_rounded,
+          'Preparando la IA local',
         ),
       EstadoIa.sinConexion => (
-          '📶',
+          Icons.signal_cellular_alt_rounded,
           'Sin conexión: la descarga se reanudará sola donde se quedó',
         ),
       EstadoIa.sinEspacio => (
-          '💾',
-          i?.detalle ?? 'Espacio insuficiente para el modelo',
+          Icons.storage_rounded,
+          i?.detalle ?? 'Espacio insuficiente para la IA local',
         ),
-      EstadoIa.error => ('⚠️', i?.detalle ?? 'Incidencia: se reintenta sola'),
+      EstadoIa.error => (
+          Icons.warning_amber_rounded,
+          i?.detalle ?? 'Incidencia: se reintenta sola'
+        ),
       EstadoIa.enPausa => (
-          '⏸️',
-          'Descarga en pausa; los bytes recibidos se conservan',
+          Icons.pause_circle_rounded,
+          'Descarga en pausa; continúa donde se quedó',
         ),
-      EstadoIa.noDisponible => ('🚫', 'No disponible en este dispositivo'),
-      null => ('⏳', 'Consultando…'),
+      EstadoIa.noDisponible => (
+          Icons.block_rounded,
+          'No disponible en este dispositivo'
+        ),
+      null => (Icons.hourglass_top_rounded, 'Consultando…'),
     };
     final lista = i?.estado == EstadoIa.lista;
     final pct = i?.estado == EstadoIa.descargando
@@ -237,7 +243,7 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
               children: [
                 Row(
                   children: [
-                    Text(emoji, style: const TextStyle(fontSize: 34)),
+                    Icon(icono, size: 34, color: Colors.white),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
@@ -285,55 +291,55 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
           ),
           const SizedBox(height: 12),
           _Dato(
-            '💾',
+            Icons.storage_rounded,
             'Tamaño del modelo',
             i?.tamanoGb == null
                 ? '—'
-                : '${i!.tamanoGb!.toStringAsFixed(2)} GB desde Hugging Face',
+                : '${i!.tamanoGb!.toStringAsFixed(2).replaceAll('.', ',')} GB',
           ),
           const _Dato(
-            '📥',
+            Icons.download_rounded,
             'Descarga',
-            'Se descarga desde Hugging Face (unos 3,66 GB). Android la hace en segundo plano, se reanuda tras cortes y se verifica con SHA-256. Con datos móviles puede consumir tu tarifa.',
+            'La descarga (unos 3,66 GB) se hace en segundo plano, se reanuda tras cortes y se comprueba que es auténtica. Con datos móviles puede consumir tu tarifa.',
           ),
           const _Dato(
-            '📌',
+            Icons.push_pin_rounded,
             'Versión del modelo',
-            'Revisión fijada y huella SHA-256 comprobada. Se conserva al actualizar NUTRIAPP; puede volver a descargarse si cambias de variante o reinstalas.',
+            'Versión fijada y comprobada. Se conserva al actualizar NUTRIAPP; puede volver a descargarse si cambias de variante o reinstalas.',
           ),
           _Dato(
-              '⏱️',
+              Icons.timer_rounded,
               'Tiempos medidos en este dispositivo',
               switch (i?.medicion) {
                 null => 'Se miden en el primer uso real.',
                 final m =>
-                  'Carga ${(m.cargaMs / 1000).toStringAsFixed(1)} s · primera inferencia '
-                      '${(m.pruebaMs / 1000).toStringAsFixed(1)} s · ${m.motor}',
+                  'Carga ${(m.cargaMs / 1000).toStringAsFixed(1).replaceAll('.', ',')} s · primera respuesta '
+                      '${(m.pruebaMs / 1000).toStringAsFixed(1).replaceAll('.', ',')} s',
               }),
-          _Dato(
-            '⚡',
+          const _Dato(
+            Icons.bolt_rounded,
             'Arranque',
-            'La descarga empieza sola al entrar. Variante activa: ${i?.modelo ?? 'Gemma 4 E4B'}. El archivo permanece en disco y la RAM se libera tras 3 min sin uso.',
+            'La descarga empieza sola al entrar. Se conserva en el dispositivo y se libera de memoria tras 3 min sin uso.',
           ),
           if (i?.datosMoviles == true)
             const _Dato(
-              '📶',
+              Icons.signal_cellular_alt_rounded,
               'Datos móviles',
-              'Estás usando datos móviles: la descarga de Gemma ocupa unos 3,66 GB.',
+              'Estás usando datos móviles: la descarga ocupa unos 3,66 GB.',
             ),
           if (i?.restante != null)
             _Dato(
-              '⏱️',
+              Icons.timer_rounded,
               'Tiempo restante',
               '${i!.restante!.inMinutes} min aprox.',
             ),
           const _Dato(
-            '🔎',
+            Icons.verified_rounded,
             'Lectura rápida',
-            'Las analíticas se leen al instante con el motor; Gemma solo analiza lo clínico.',
+            'Las analíticas se leen al instante; la IA local analiza lo clínico.',
           ),
           const _Dato(
-            '🔒',
+            Icons.lock_rounded,
             'Privacidad',
             'El análisis es local: tus documentos no se envían a un servidor de IA. Solo salen del dispositivo si activas la copia en Drive o exportas/compartes un archivo.',
           ),
@@ -397,8 +403,8 @@ class _PantallaIaLocalState extends State<PantallaIaLocal> {
 }
 
 class _Dato extends StatelessWidget {
-  const _Dato(this.emoji, this.titulo, this.texto);
-  final String emoji;
+  const _Dato(this.icono, this.titulo, this.texto);
+  final IconData icono;
   final String titulo;
   final String texto;
 
@@ -407,13 +413,13 @@ class _Dato extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).colorScheme.surface,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(emoji, style: const TextStyle(fontSize: 20)),
+            Icon(icono, size: 20),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
@@ -470,7 +476,7 @@ class _PantallaDiagnosticoState extends State<PantallaDiagnostico> {
   @override
   void initState() {
     super.initState();
-    _generar();
+    unawaited(_generar());
   }
 
   Future<void> _generar() async {
@@ -547,7 +553,7 @@ class _PantallaDiagnosticoState extends State<PantallaDiagnostico> {
                     await Clipboard.setData(ClipboardData(text: t));
                     if (context.mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Diagnóstico copiado ✅')),
+                        const SnackBar(content: Text('Diagnóstico copiado')),
                       );
                     }
                   },

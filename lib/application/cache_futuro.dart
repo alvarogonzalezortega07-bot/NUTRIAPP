@@ -1,3 +1,5 @@
+import 'dart:async';
+
 /// Caché de un futuro en curso que NO cachea el fallo (ARQ-33).
 /// Antes `future ??= cargar()` guardaba el futuro fallido para
 /// siempre: un error transitorio dejaba la pantalla rota hasta
@@ -17,7 +19,7 @@ class CacheFuturo<T> {
     _futuro = futuro;
     // Si falla, se limpia solo si sigue siendo el futuro vigente
     // (otro intento posterior no debe perder su caché).
-    futuro.then<void>(
+    unawaited(futuro.then<void>(
       (_) {},
       onError: (Object _) {
         if (identical(_futuro, futuro)) {
@@ -25,7 +27,7 @@ class CacheFuturo<T> {
           _clave = null;
         }
       },
-    );
+    ));
     return futuro;
   }
 

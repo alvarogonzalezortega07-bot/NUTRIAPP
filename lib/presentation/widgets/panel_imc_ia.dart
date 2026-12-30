@@ -99,7 +99,7 @@ class _PanelImcIaState extends State<PanelImcIa> {
     return PanelConfort(
       key: const Key('panel_imc_ia'),
       titulo: 'IMC y análisis de la IA',
-      subtitulo: 'Cálculo exacto del motor · interpretación de Gemma',
+      subtitulo: 'Cálculo exacto del motor · interpretación de la IA local',
       icono: Icons.speed_rounded,
       color: c,
       child: Column(
@@ -107,7 +107,7 @@ class _PanelImcIaState extends State<PanelImcIa> {
         children: [
           if (r == null)
             Text(
-              '🧮 ${e.imc.motivo}',
+              e.imc.motivo ?? 'Faltan datos para calcular el IMC.',
               key: const Key('imc_falta'),
               style: const TextStyle(
                 fontWeight: FontWeight.w800,

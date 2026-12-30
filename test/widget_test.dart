@@ -138,7 +138,7 @@ void main() {
     await tester.tap(find.text('Hombre').last);
     await tester.pumpAndSettle();
 
-    expect(find.text('24.7 · Normopeso'), findsOneWidget);
+    expect(find.text('24,7 · Normopeso'), findsOneWidget);
     expect(find.text('1755 kcal'), findsOneWidget);
     expect(find.text('2720 kcal'), findsOneWidget);
   });
@@ -177,10 +177,10 @@ void main() {
     await tester.enterText(find.byKey(const Key('campo_edad')), '35');
     await tester.enterText(find.byKey(const Key('campo_peso')), '80');
     await tester.pump();
-    expect(find.text('Guardando cambios…'), findsOneWidget);
+    expect(find.text('Guardando cambios…'), findsNothing);
     await tester.tap(find.byKey(const Key('boton_guardar')));
     await tester.pumpAndSettle();
-    expect(find.text('Guardado en este dispositivo'), findsOneWidget);
+    expect(find.text('Guardado en este dispositivo'), findsNothing);
 
     final guardado = await repo.cargar();
     expect(guardado!.edad, 35);
@@ -429,8 +429,11 @@ void main() {
       '%PDF-',
     );
 
+    await tester.tap(find.byKey(const Key('boton_compartir_pdf')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('no va cifrado'), findsOneWidget);
     await tester.runAsync(() async {
-      await tester.tap(find.byKey(const Key('boton_compartir_pdf')));
+      await tester.tap(find.byKey(const Key('confirmar_descargar_pdf')));
       await Future<void>.delayed(const Duration(seconds: 2));
     });
     await tester.pumpAndSettle();
@@ -564,7 +567,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect((await repo.cargar())!.edad, 41);
-    expect(find.text('Guardado en este dispositivo'), findsOneWidget);
+    expect(find.text('Guardado en este dispositivo'), findsNothing);
   });
 
   testWidgets(

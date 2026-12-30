@@ -256,7 +256,7 @@ class ResumenEvolucion {
     // ARQ-08: una medición con peso no finito no contamina el resumen.
     final validas = [
       for (final x in mediciones)
-        if (x.pesoKg.isFinite) x,
+        if (x.pesoKg.isFinite && x.pesoKg > 0) x,
     ];
     if (validas.isEmpty) return null;
     final m = validas..sort((a, b) => a.fecha.compareTo(b.fecha));
@@ -285,6 +285,23 @@ class ResumenEvolucion {
       avisos.add(
         'Pérdida rápida (más del 1 % del peso por semana): conviene '
         'revisarla con un profesional.',
+      );
+    }
+    // RA-52: también ganancia rápida y peso bajo, no solo pérdida.
+    if (ritmo != null && ritmo > act.pesoKg * 0.01) {
+      avisos.add(
+        'Ganancia rápida (más del 1 % del peso por semana): conviene '
+        'revisarla con un profesional.',
+      );
+    }
+    final imcActual = evaluarImc(
+      pesoKg: act.pesoKg,
+      alturaCm: alturaCm ?? act.alturaCm,
+    ).resultado?.valor;
+    if (imcActual != null && imcActual < 18.5) {
+      avisos.add(
+        'IMC ${imcActual.toStringAsFixed(1).replaceAll('.', ',')} '
+        '(< 18,5, bajo peso): conviene revisarlo con un profesional.',
       );
     }
     final h = (alturaCm != null && alturaCm.isFinite) ? alturaCm : null;

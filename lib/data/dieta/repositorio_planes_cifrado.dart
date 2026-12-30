@@ -18,49 +18,115 @@ class RepositorioPlanesCifrado implements RepositorioPlanes {
   final AlmacenCifrado _almacen;
   static const _nombre = 'planes';
 
+  /// PERF2-05: índice y planes parseados en memoria; planDelMes y
+  /// Mis Dietas ya no re-parsean el plan entero en cada entrada.
+  /// Invalidación por versionDatos (restaurar/sesión) y en guardar.
+  List<ResumenPlan>? _cacheIndice;
+  final Map<String, PlanMensual> _cachePlanes = {};
+  int _cacheVersion = -1;
+
+  /// RA-51: guardar es leer-modificar-escribir el índice; se serializa.
+  Future<void> _fila = Future.value();
+
+  bool get _cacheValida =>
+      _cacheIndice != null && _cacheVersion == _almacen.versionDatos;
+
+  Future<T> _enFila<T>(Future<T> Function() tarea) {
+    final r = _fila.then((_) => tarea());
+    _fila = r.then((_) {}, onError: (_) {});
+    return r;
+  }
+
   static String _documentoPlan(String id) => 'plan_$id';
 
   /// Lee el índice; si el documento es el monolítico v1, lo migra.
   Future<List<ResumenPlan>> _indice() async {
+    if (_cacheValida) return _cacheIndice!;
     final datos = await _almacen.leer(_nombre);
-    if (datos == null) return const [];
+    if (datos == null) return _cachearIndice(const []);
     final indice = datos['indice'];
     if (indice is List) {
-      return [
+      return _cachearIndice([
         for (final e in indice)
           if (ResumenPlan.deJson(e) case final r?) r,
-      ];
+      ]);
     }
     final legado = datos['planes'];
     if (legado is List) {
-      final planes = [
-        for (final p in legado)
-          if (p is Map) PlanMensual.deJson(p.cast<String, Object?>()),
-      ];
+      // RA-29: un plan corrupto/futuro no tumba la migración; queda
+      // en cuarentena cruda dentro del índice, sin perderse.
+      final planes = <PlanMensual>[];
+      final cuarentena = <Object?>[];
+      for (final p in legado) {
+        try {
+          if (p is Map) {
+            planes.add(PlanMensual.deJson(p.cast<String, Object?>()));
+          } else {
+            cuarentena.add(p);
+          }
+        } on Object {
+          cuarentena.add(p);
+        }
+      }
       // Migración v1→v2: un documento por plan + índice ligero.
       for (final plan in planes) {
-        await _almacen.guardar(_documentoPlan(plan.id), {
-          'plan': plan.aJson(),
-        });
+        await _almacen.guardar(_documentoPlan(plan.id), {'plan': plan.aJson()});
       }
       final resumenes = [for (final p in planes) ResumenPlan.de(p)];
-      await _guardarIndice(resumenes);
-      return resumenes;
+      // RA-29 + PERF2-05: la cuarentena de la migración se escribe
+      // con el índice nuevo y el índice queda cacheado.
+      await _guardarIndice(resumenes, cuarentena: cuarentena);
+      return _cachearIndice(resumenes);
     }
-    return const [];
+    return _cachearIndice(const []);
   }
 
-  Future<void> _guardarIndice(List<ResumenPlan> indice) =>
-      _almacen.guardar(_nombre, {
-        'esquema': 2,
-        'indice': [for (final r in indice) r.aJson()],
-      });
+  List<ResumenPlan> _cachearIndice(List<ResumenPlan> indice) {
+    if (_cacheVersion != _almacen.versionDatos) _cachePlanes.clear();
+    _cacheIndice = List.unmodifiable(indice);
+    _cacheVersion = _almacen.versionDatos;
+    return _cacheIndice!;
+  }
+
+  Future<void> _guardarIndice(
+    List<ResumenPlan> indice, {
+    List<Object?>? cuarentena,
+  }) async {
+    final actual = await _almacen.leer(_nombre);
+    // RA-29: la cuarentena existente se conserva, y una entrada del
+    // índice que ya no parsea (corrupta/futura) pasa a cuarentena en
+    // vez de perderse al reescribir el índice.
+    final conservada = <Object?>[
+      ...?cuarentena,
+      if (cuarentena == null && actual?['cuarentena'] is List)
+        ...(actual!['cuarentena']! as List),
+      if (actual?['indice'] is List)
+        for (final e in actual!['indice']! as List)
+          if (ResumenPlan.deJson(e) == null) e,
+    ];
+    await _almacen.guardar(_nombre, {
+      'esquema': 2,
+      'indice': [for (final r in indice) r.aJson()],
+      if (conservada.isNotEmpty) 'cuarentena': conservada,
+    });
+  }
 
   Future<PlanMensual?> _leerPlan(String id) async {
+    if (_cacheValida && _cachePlanes.containsKey(id)) {
+      return _cachePlanes[id];
+    }
     final datos = await _almacen.leer(_documentoPlan(id));
     final plan = datos?['plan'];
     if (plan is! Map) return null;
-    return PlanMensual.deJson(plan.cast<String, Object?>());
+    try {
+      final parsed = PlanMensual.deJson(plan.cast<String, Object?>());
+      if (_cacheValida) _cachePlanes[id] = parsed;
+      return parsed;
+    } on Object {
+      // RA-29: registro corrupto o de una versión futura: cuarentena
+      // (sigue en el índice y en su documento), no tumba el listado.
+      return null;
+    }
   }
 
   @override
@@ -90,7 +156,9 @@ class RepositorioPlanesCifrado implements RepositorioPlanes {
   }
 
   @override
-  Future<void> guardar(PlanMensual plan) async {
+  Future<void> guardar(PlanMensual plan) => _enFila(() => _guardar(plan));
+
+  Future<void> _guardar(PlanMensual plan) async {
     final indice = await _indice();
     if (indice.any((r) => r.id == plan.id)) {
       throw StateError('Ya existe el plan ${plan.id}; no se sobrescribe.');
@@ -99,6 +167,9 @@ class RepositorioPlanesCifrado implements RepositorioPlanes {
     // proceso muere entre ambos, queda un documento huérfano
     // invisible, nunca un índice apuntando a un plan ausente.
     await _almacen.guardar(_documentoPlan(plan.id), {'plan': plan.aJson()});
-    await _guardarIndice([...indice, ResumenPlan.de(plan)]);
+    final nuevoIndice = [...indice, ResumenPlan.de(plan)];
+    await _guardarIndice(nuevoIndice);
+    _cachearIndice(nuevoIndice);
+    _cachePlanes[plan.id] = plan;
   }
 }

@@ -147,7 +147,30 @@ class ServicioAccesoLocal {
         );
       }
       datos.requiereContrasenaParaClave = true;
-      datos.fijarClaveEnMemoria(clave);
+      // RA-12: si al desbloquear rota la clave (llave_auto heredada
+      // con credencial v2), la nueva se re-envuelve en la credencial
+      // antes de borrar auto/diario.
+      datos.alRotarClave = (nueva) async {
+        final envuelta = await credencial.envolverClave(
+          registro.usuario,
+          contrasena,
+          nueva,
+        );
+        await almacen.guardar(
+          registro.copiar(
+            claveEnvuelta: envuelta,
+            intentosFallidos: 0,
+            limpiarBloqueo: true,
+          ),
+        );
+      };
+      try {
+        datos.fijarClaveEnMemoria(clave);
+        // Dispara la migración SEG-01 si quedaba llave_auto/diario.
+        await datos.claveActualBytes();
+      } finally {
+        datos.alRotarClave = null;
+      }
       await datos.retirarClaveDeKeystore();
     } else {
       await almacen.guardar(

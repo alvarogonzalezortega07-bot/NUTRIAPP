@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../widgets/estado_async.dart';
 import '../widgets/errores_usuario.dart';
@@ -326,7 +327,7 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
                     icon: const Icon(Icons.login_rounded),
                     label: const Text('Continuar con Google'),
                     style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(46),
+                      minimumSize: const Size.fromHeight(48),
                     ),
                   ),
                 ],
@@ -379,7 +380,7 @@ class _PuertaAccesoState extends State<PuertaAcceso>
     WidgetsBinding.instance.addObserver(this);
     widget.cuenta?.sesionNotifier.addListener(_resolver);
     widget.acceso?.estadoDesbloqueo.addListener(_resolver);
-    _resolver();
+    unawaited(_resolver());
   }
 
   @override
@@ -444,7 +445,12 @@ class _PuertaAccesoState extends State<PuertaAcceso>
         }
         return;
       }
-      if (cuenta.googleNoRestaurado) {
+      if (cuenta.sesionCorrupta) {
+        _avisoGoogle =
+            'El archivo de sesión estaba dañado y no se pudo saber qué cuenta '
+            'estaba activa. Tus datos de cada cuenta siguen guardados por '
+            'separado: entra con Google o en modo local para continuar.';
+      } else if (cuenta.googleNoRestaurado) {
         _avisoGoogle =
             'No se pudo restaurar la sesión de Google. Tus datos de esa cuenta '
             'siguen guardados. Entra en modo local o reintenta cuando Firebase esté disponible.';
@@ -489,7 +495,7 @@ class _PuertaAccesoState extends State<PuertaAcceso>
                       _error = null;
                       _cargando = true;
                     });
-                    _resolver();
+                    unawaited(_resolver());
                   },
                   child: const Text('Reintentar'),
                 ),
@@ -502,7 +508,7 @@ class _PuertaAccesoState extends State<PuertaAcceso>
                       _error = null;
                       _cargando = true;
                     });
-                    _resolver();
+                    unawaited(_resolver());
                   },
                   child: const Text('Entrar en modo local'),
                 ),

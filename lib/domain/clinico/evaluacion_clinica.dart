@@ -403,7 +403,7 @@ Nivel? _porRango(double v, double? min, double? max) {
       if (v >= 126) {
         return (
           Nivel.alerta,
-          '$txt: en el rango de diabetes (≥ 126). Requiere confirmación médica.',
+          '$txt: si fue en ayunas, en el rango de diabetes (≥ 126); sin ayuno demostrado no diagnostica. Requiere confirmación médica.',
           _ada,
           {AjusteDietetico.limitarAzucares, AjusteDietetico.reforzarFibra},
         );
@@ -411,7 +411,7 @@ Nivel? _porRango(double v, double? min, double? max) {
       if (v >= 100) {
         return (
           Nivel.atencion,
-          '$txt: glucosa alterada en ayunas (100–125).',
+          '$txt: si fue en ayunas, glucosa alterada (100–125); si no, puede ser normal tras comer.',
           _ada,
           {AjusteDietetico.limitarAzucares, AjusteDietetico.reforzarFibra},
         );
@@ -433,7 +433,7 @@ Nivel? _porRango(double v, double? min, double? max) {
           {},
         );
       }
-      return (Nivel.normal, '$txt: normal (70–99).', _ada, {});
+      return (Nivel.normal, '$txt: normal en ayunas (70–99).', _ada, {});
     case 'hba1c':
       if (v >= 6.5) {
         return (
@@ -822,6 +822,95 @@ const _diagnosticos = <String, (Set<AjusteDietetico>, Alergeno?)>{
   'intolerancia a la lactosa': ({}, Alergeno.leche),
 };
 
+/// RA-36: diagnóstico por palabras completas, no por subcadena:
+/// «prediabetes» no activa «diabetes» (tiene su propia clave),
+/// «diabetes insípida» no es diabetes mellitus y «gotas» no es gota.
+bool _diagnosticoEn(String textoNormalizado, String clave) {
+  final c = normalizarTexto(clave);
+  if (c == 'diabetes' &&
+      textoNormalizado.contains('diabetes insipida') &&
+      !RegExp(r'(^| )diabetes(?! insipida)( |$)').hasMatch(textoNormalizado)) {
+    return false;
+  }
+  return RegExp('(^| )${RegExp.escape(c)}( |\$)').hasMatch(textoNormalizado);
+}
+
+/// RA-11: avisos conservadores por medicación registrada. No prescriben
+/// ni cambian dosis: declaran la interacción alimentaria conocida para
+/// comentarla con el médico/farmacéutico. Antes la medicación se
+/// recogía y se ignoraba en silencio.
+List<String> avisosMedicacion(List<String> medicaciones) {
+  final avisos = <String>[];
+  void si(List<String> claves, String aviso) {
+    final hay = medicaciones.any((m) {
+      final n = normalizarTexto(m);
+      return claves.any((c) => RegExp('(^| )${RegExp.escape(c)}').hasMatch(n));
+    });
+    if (hay && !avisos.contains(aviso)) avisos.add(aviso);
+  }
+
+  si([
+    'acenocumarol',
+    'warfarina',
+    'sintrom',
+    'anticoagulante'
+  ], 'Medicación anticoagulante registrada: mantén estable el consumo de vitamina K (verdura de hoja verde) y no lo cambies de golpe; coméntalo con tu médico antes de suplementar omega 3 o vitamina E.');
+  si([
+    'metformina'
+  ], 'Metformina registrada: puede bajar la vitamina B12 con el tiempo; conviene vigilarla en analítica.');
+  si([
+    'levotiroxina',
+    'eutirox'
+  ], 'Levotiroxina registrada: se absorbe peor con comida, calcio, hierro y soja; respeta el horario que te pautaron.');
+  si([
+    'insulina',
+    'gliclazida',
+    'glimepirida',
+    'glibenclamida',
+    'repaglinida'
+  ], 'Medicación que puede bajar la glucosa registrada: el ayuno o un déficit fuerte pueden provocar hipoglucemia; coméntalo con tu médico antes de ayunar.');
+  si([
+    'litio'
+  ], 'Litio registrado: cambios bruscos de sal o de líquidos pueden alterarlo; mantén sal e hidratación estables y coméntalo con tu médico.');
+  si([
+    'enalapril',
+    'ramipril',
+    'losartan',
+    'valsartan',
+    'espironolactona',
+    'eplerenona',
+    'amilorida'
+  ], 'Medicación que puede subir el potasio registrada: no suplementes potasio ni uses sal «sin sodio» sin comentarlo con tu médico.');
+  si([
+    'furosemida',
+    'torasemida',
+    'hidroclorotiazida'
+  ], 'Diurético registrado: puede bajar potasio y magnesio; conviene vigilarlos en analítica.');
+  si([
+    'atorvastatina',
+    'rosuvastatina',
+    'simvastatina',
+    'estatina'
+  ], 'Estatina registrada: evita el pomelo en cantidad si tu médico no te ha dicho lo contrario.');
+  si([
+    'fenitoina',
+    'carbamazepina',
+    'valproico',
+    'levetiracetam'
+  ], 'Antiepiléptico registrado: puede afectar a vitamina D y folato; conviene vigilarlos en analítica.');
+  si([
+    'omeprazol',
+    'pantoprazol',
+    'esomeprazol',
+    'lansoprazol'
+  ], 'Protector gástrico (IBP) registrado: a largo plazo puede bajar B12, magnesio y hierro; conviene vigilarlos en analítica.');
+  if (medicaciones.isNotEmpty && avisos.isEmpty) {
+    avisos.add(
+        'Medicación registrada en tus informes: la dieta no la modifica; si cambias de medicación, adjunta el informe actualizado.');
+  }
+  return avisos;
+}
+
 /// Último resultado de cada analito, valorado por el motor.
 /// [sexo] aplica umbrales dependientes del sexo (ARQ-21). Los
 /// documentos excluidos por el usuario no cuentan (ARQ-20) y una
@@ -914,12 +1003,12 @@ PerfilClinico evaluarClinica(
             final n = normalizarTexto(h.texto);
             final claves = [
               for (final e in _diagnosticos.entries)
-                if (n.contains(normalizarTexto(e.key))) e.key,
+                if (_diagnosticoEn(n, e.key)) e.key,
             ];
             diagnosticos.removeWhere((previo) {
               final np = normalizarTexto(previo);
               final revocado =
-                  np == n || claves.any((k) => np.contains(normalizarTexto(k)));
+                  np == n || claves.any((k) => _diagnosticoEn(np, k));
               if (revocado) fechaDiagnostico.remove(previo);
               return revocado;
             });
@@ -1002,7 +1091,7 @@ PerfilClinico evaluarClinica(
           fechaDiagnostico[h.texto] = fechaDoc;
           final n = normalizarTexto(h.texto);
           for (final e in _diagnosticos.entries) {
-            if (n.contains(normalizarTexto(e.key))) {
+            if (_diagnosticoEn(n, e.key)) {
               anadir(e.value.$1, 'Diagnóstico: ${h.texto}');
               final al = e.value.$2;
               if (al != null) fechaAlergeno[al] = fechaDoc;
@@ -1047,7 +1136,7 @@ PerfilClinico evaluarClinica(
   for (final d in diagnosticos) {
     final n = normalizarTexto(d);
     for (final e in _diagnosticos.entries) {
-      if (n.contains(normalizarTexto(e.key))) {
+      if (_diagnosticoEn(n, e.key)) {
         anadir(e.value.$1, 'Diagnóstico: $d');
         final al = e.value.$2;
         if (al != null) alergenos.add(al);
@@ -1168,9 +1257,15 @@ PerfilClinico evaluarClinica(
 
 bool _purinas(Alimento a) {
   final id = a.id;
+  // RA-38: pescado azul rico en purinas completo (antes faltaban
+  // caballa, arenque y boquerón pese a anunciarse la exclusión).
   return id.contains('higado') ||
+      id.contains('rinon') ||
       id.contains('anchoa') ||
+      id.contains('boqueron') ||
       id.contains('sardina') ||
+      id.contains('caballa') ||
+      id.contains('arenque') ||
       a.alergenos.contains(Alergeno.crustaceos) ||
       a.alergenos.contains(Alergeno.moluscos);
 }
@@ -1200,18 +1295,16 @@ const _nutrientesDeAjuste = <AjusteDietetico, Set<String>>{
   AjusteDietetico.omega3: {'omega3'},
 };
 
-/// Aplica la valoración clínica a los parámetros del generador. Solo hace
-/// la dieta más prudente (excluye alimentos, limita proteína); nunca
-/// relaja una restricción del perfil.
-ParametrosDieta aplicarClinica(
-  ParametrosDieta par,
+/// RA-26: alimentos excluidos por los ajustes clínicos de nutrientes
+/// (azúcares, saturada, sodio, purinas). Única fuente para el
+/// generador y para las fuentes sugeridas de micronutrientes: antes
+/// la cobertura sugería alimentos que la clínica excluía.
+Set<String> exclusionesClinicasPorNutrientes(
   PerfilClinico pc,
-  BaseAlimentos base, {
-  double? pesoKg,
-  double? alturaCm,
-}) {
+  BaseAlimentos base,
+) {
   final aj = pc.ajustes.keys.toSet();
-  final excluir = <String>{...par.alimentosExcluidos};
+  final excluir = <String>{};
   for (final a in base.alimentos) {
     final azucar = a.micros['azucares_g'];
     final saturada = a.micros['grasa_saturada_g'];
@@ -1237,9 +1330,75 @@ ParametrosDieta aplicarClinica(
       excluir.add(a.id);
     }
   }
+  return excluir;
+}
+
+/// RA-28: restricción de líquidos registrada (diagnóstico,
+/// recomendación, diálisis o ajuste renal): la hidratación no debe
+/// empujar a beber por encima de lo pautado.
+bool restriccionLiquidosDetectada(PerfilClinico pc) {
+  if (pc.dialisisDetectada ||
+      pc.ajustes.containsKey(AjusteDietetico.proteinaRenal)) {
+    return true;
+  }
+  final textos = [...pc.diagnosticos, ...pc.recomendaciones];
+  return textos.any((t) {
+    final n = normalizarTexto(t);
+    return n.contains('restriccion de liquidos') ||
+        n.contains('restriccion hidrica') ||
+        n.contains('insuficiencia cardiaca') ||
+        n.contains('limitar liquidos') ||
+        n.contains('control de liquidos');
+  });
+}
+
+/// Aplica la valoración clínica a los parámetros del generador. Solo hace
+/// la dieta más prudente (excluye alimentos, limita proteína); nunca
+/// relaja una restricción del perfil.
+ParametrosDieta aplicarClinica(
+  ParametrosDieta par,
+  PerfilClinico pc,
+  BaseAlimentos base, {
+  double? pesoKg,
+  double? alturaCm,
+}) {
+  final aj = pc.ajustes.keys.toSet();
+  final excluir = <String>{
+    ...par.alimentosExcluidos,
+    ...exclusionesClinicasPorNutrientes(pc, base),
+  };
   var reparto = par.reparto;
   var limiteProteinaG = par.limiteProteinaG;
-  final avisos = <String>[];
+  final avisos = <String>[...avisosMedicacion(pc.medicaciones)];
+  // RA-38: limitar un nutriente con datos ausentes no es «cumplido»:
+  // se declara no verificable en los alimentos sin ese dato.
+  void noVerificable(AjusteDietetico ajuste, String clave, String nombre) {
+    if (!aj.contains(ajuste)) return;
+    final sinDato = base.alimentos.where((a) => a.micros[clave] == null).length;
+    if (sinDato > 0) {
+      avisos.add(
+        'Limitar $nombre no es verificable en $sinDato alimentos sin '
+        'ese dato: no se excluyen por ello, pero tampoco se garantiza '
+        'que lo cumplan.',
+      );
+    }
+  }
+
+  noVerificable(AjusteDietetico.limitarAzucares, 'azucares_g', 'azúcares');
+  noVerificable(AjusteDietetico.limitarGrasaSaturada, 'grasa_saturada_g',
+      'grasa saturada');
+  if (aj.contains(AjusteDietetico.limitarSodio) ||
+      aj.contains(AjusteDietetico.proteinaRenal)) {
+    final sinDato =
+        base.alimentos.where((a) => a.micros['sodio_mg'] == null).length;
+    if (sinDato > 0) {
+      avisos.add(
+        'Limitar sodio no es verificable en $sinDato alimentos sin ese '
+        'dato: no se excluyen por ello, pero tampoco se garantiza que '
+        'lo cumplan.',
+      );
+    }
+  }
   if (aj.contains(AjusteDietetico.proteinaRenal)) {
     if (pesoKg == null || pesoKg <= 0 || !pesoKg.isFinite) {
       // Sin peso no hay tope calculable: se declara, no se finge.

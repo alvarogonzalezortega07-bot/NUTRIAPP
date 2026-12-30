@@ -86,7 +86,8 @@ class _PantallaSuplementacionState extends State<PantallaSuplementacion> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('💊', style: TextStyle(fontSize: 56)),
+                  const ExcludeSemantics(
+                      child: Text('💊', style: TextStyle(fontSize: 56))),
                   const SizedBox(height: 12),
                   const Text(
                     'Genera la dieta del mes para evaluar tu suplementación '
@@ -131,7 +132,7 @@ class _PantallaSuplementacionState extends State<PantallaSuplementacion> {
                 child: _Globo(
                   key: Key('sin_suplementos'),
                   texto:
-                      '✅ No se recomienda suplementación adicional: tu plan cubre lo evaluado.',
+                      'No se recomienda suplementación adicional: tu plan cubre lo evaluado.',
                 ),
               ),
             Builder(
@@ -172,7 +173,7 @@ class _PantallaSuplementacionState extends State<PantallaSuplementacion> {
               'un profesional. Toca cada tarjeta para ver dosis estudiadas, '
               'precauciones y fuente oficial.',
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 11.5,
                 color: ColoresApp.textoSecundario,
               ),
             ),
@@ -236,7 +237,7 @@ class _Resumen extends StatelessWidget {
                       ),
                       const Text(
                         'cubiertos',
-                        style: TextStyle(color: Colors.white, fontSize: 10),
+                        style: TextStyle(color: Colors.white, fontSize: 11.5),
                       ),
                     ],
                   ),
@@ -263,8 +264,8 @@ class _Resumen extends StatelessWidget {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    _Pastilla('✅ $ok no necesarios'),
-                    _Pastilla('⚠️ $valorar a valorar'),
+                    _Pastilla('$ok no necesarios'),
+                    _Pastilla('$valorar a valorar'),
                   ],
                 ),
               ],
@@ -394,7 +395,9 @@ class _Tarjeta extends StatelessWidget {
                         ),
                       ],
                     ),
-                    child: Text(icono, style: const TextStyle(fontSize: 22)),
+                    child: ExcludeSemantics(
+                      child: Text(icono, style: const TextStyle(fontSize: 22)),
+                    ),
                   ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -412,10 +415,10 @@ class _Tarjeta extends StatelessWidget {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Text(
-                            valorar ? '⚠️ Valorar' : '✓ Cubierto',
+                            valorar ? 'Valorar' : 'Cubierto',
                             style: const TextStyle(
                               color: Colors.white,
-                              fontSize: 10.5,
+                              fontSize: 11.5,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -503,7 +506,9 @@ class _Tarjeta extends StatelessWidget {
           children: [
             Row(
               children: [
-                Text(icono, style: const TextStyle(fontSize: 34)),
+                ExcludeSemantics(
+                  child: Text(icono, style: const TextStyle(fontSize: 34)),
+                ),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(

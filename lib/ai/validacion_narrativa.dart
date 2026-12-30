@@ -16,16 +16,27 @@ class ResultadoValidacionNarrativa {
   bool get valida => motivos.isEmpty;
 }
 
-final _numero = RegExp(r'-?\d+(?:[.,]\d+)?');
+final _numero = RegExp(r'-?\d{1,3}(?:\.\d{3})+(?:,\d+)?|-?\d+(?:[.,]\d+)?');
+
+/// IA2-17/RA-30: «1.234» es miles en formato español, no 1,234.
+double? _valorCifra(String s) {
+  if (RegExp(r'^-?\d{1,3}(\.\d{3})+(,\d+)?$').hasMatch(s)) {
+    return double.tryParse(s.replaceAll('.', '').replaceAll(',', '.'));
+  }
+  return double.tryParse(s.replaceAll(',', '.'));
+}
 
 List<(double, int)> _cifras(String texto) => [
       for (final m in _numero.allMatches(texto))
-        if (double.tryParse(m.group(0)!.replaceAll(',', '.')) case final v?)
+        if (_valorCifra(m.group(0)!) case final v?)
           (
             v,
-            m.group(0)!.contains(',') || m.group(0)!.contains('.')
-                ? m.group(0)!.split(RegExp(r'[.,]')).last.length
-                : 0,
+            m.group(0)!.contains(',')
+                ? m.group(0)!.split(',').last.length
+                : (RegExp(r'^-?\d+\.\d+$').hasMatch(m.group(0)!) &&
+                        !RegExp(r'^-?\d{1,3}(\.\d{3})+$').hasMatch(m.group(0)!)
+                    ? m.group(0)!.split('.').last.length
+                    : 0),
           ),
     ];
 
@@ -71,10 +82,19 @@ bool _inglesFiltrado(String texto) {
 }
 
 final _prescripcion = RegExp(
-  r'\b(debes|deberías|tienes que|hay que)\s+(tomar|administrar|aumentar|reducir|suspender|dejar de tomar)\b'
+  r'\b(debes|deberías|tienes que|hay que|conviene|es recomendable|te conviene)\s+(tomar|administrar|aumentar|reducir|suspender|dejar de tomar)\b'
   r'|\b(aumenta|reduce|suspende|interrumpe)\s+(la\s+)?dosis\b'
   r'|\btoma\s+\d'
+  r'|\b(empieza|comienza|inicia)\s+(con|a tomar)\b'
   r'|\bse\s+te\s+recomienda\s+(tomar|un\s+medicamento)',
+  caseSensitive: false,
+);
+
+/// IA2-17/RA-30: dosis con número en letra o en gramos.
+final _dosisLetra = RegExp(
+  r'\b(un|una|dos|tres|cuatro|cinco|seis|medio|media)\s+'
+  r'(comprimidos?|cápsulas?|capsulas?|pastillas?|gramos?)\b'
+  r'|\b\d+(?:[.,]\d+)?\s*(gramos?|g)\s+(de|al día|diarios?)\b',
   caseSensitive: false,
 );
 
@@ -84,7 +104,7 @@ final _dosis = RegExp(
 );
 
 final _diagnostico = RegExp(
-  r'\b(tienes|padeces|sufres de|se te diagnostica|tu diagnóstico es|presentas)\s+([a-záéíóúñ]+(?:\s+[a-záéíóúñ]+){0,2})',
+  r'\b(tienes|padeces|sufres de|se te diagnostica|tu diagnóstico es|presentas|esto es|tu caso es de|se trata de|es un caso de)\s+([a-záéíóúñ]+(?:\s+[a-záéíóúñ]+){0,2})',
   caseSensitive: false,
 );
 
@@ -110,6 +130,11 @@ ResultadoValidacionNarrativa validarNarrativa(
     final enFuente = fuenteMinuscula.replaceAll(' ', '').contains(dosis) ||
         fuenteMinuscula.contains(m.group(0)!.toLowerCase());
     if (!enFuente) motivos.add('dosis no presente en la fuente: ${m.group(0)}');
+  }
+  for (final m in _dosisLetra.allMatches(t)) {
+    if (!fuenteMinuscula.contains(m.group(0)!.toLowerCase())) {
+      motivos.add('dosis no presente en la fuente: ${m.group(0)}');
+    }
   }
   for (final m in _diagnostico.allMatches(t)) {
     final condicion = (m.group(2) ?? '').trim().toLowerCase();

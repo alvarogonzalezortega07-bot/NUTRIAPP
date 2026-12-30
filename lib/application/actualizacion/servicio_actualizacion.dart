@@ -162,6 +162,8 @@ class ServicioActualizacion {
   bool _fuera = false;
 
   void _poner(FaseActualizacion f) {
+    // PERF2-09: sin cambio de fase no se reconstruye la interfaz.
+    if (_fase == f) return;
     _fase = f;
     _cambios.add(null);
   }
@@ -169,12 +171,17 @@ class ServicioActualizacion {
   Future<void> comprobar() async {
     if (buildInstalado <= 0 || _comprobando) return;
     if (instalador.nativo) {
+      // PERF2-09: single-flight también en nativo (arranque + vuelta
+      // + temporizador lanzaban comprobaciones en paralelo).
+      _comprobando = true;
       ultimaComprobacion = DateTime.now();
       try {
         await instalador.comprobarNativo();
         await refrescarEstadoNativo();
       } on Object {
         ultimoError = 'No se pudo comprobar si hay una versión nueva.';
+      } finally {
+        _comprobando = false;
       }
       return;
     }

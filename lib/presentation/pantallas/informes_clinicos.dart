@@ -42,7 +42,6 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
   bool _guardando = false;
   List<String> _errores = const [];
   StreamSubscription<void>? _sub;
-  StreamSubscription<void>? _subActividad;
   bool _sucio = false;
   bool _cargando = false;
 
@@ -52,16 +51,13 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _cargar();
+    unawaited(_cargar());
     _sub = _s.cambios.listen((_) {
       if (widget.visible) {
-        _cargar();
+        unawaited(_cargar());
       } else {
         _sucio = true;
       }
-    });
-    _subActividad = _s.actividad.listen((_) {
-      if (mounted && widget.visible) setState(() {});
     });
     // Los documentos guardan el último folio confirmado. Si Android cerró el
     // proceso mientras la app estaba en segundo plano, reanuda desde ese
@@ -76,8 +72,9 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _sub?.cancel();
-    _subActividad?.cancel();
+    // La suscripción de actividad vive en el sub-widget de progreso
+    // (PERF2-07) y se cancela en su propio dispose.
+    unawaited(_sub?.cancel() ?? Future<void>.value());
     super.dispose();
   }
 
@@ -93,7 +90,7 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
     super.didUpdateWidget(old);
     if (widget.visible && !old.visible && _sucio) {
       _sucio = false;
-      _cargar();
+      unawaited(_cargar());
     }
   }
 
@@ -181,9 +178,9 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
         if (!p.vacio) ...[
           const SizedBox(height: 10),
           _Documentos(
+            servicio: _s,
+            visible: widget.visible,
             documentos: p.documentos,
-            progreso: progreso,
-            preparando: preparando,
             alBorrar: (d) async {
               final ok = await showDialog<bool>(
                 context: context,
@@ -212,38 +209,14 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
                 _s.excluirDocumento(d.id, excluir: !d.excluidoPorUsuario),
           ),
         ],
-        if (pendientes > 0) ...[
-          const SizedBox(height: 8),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              '$pendientes ${pendientes == 1 ? 'documento pendiente' : 'documentos pendientes'} de analizar',
-              key: const Key('pendientes_informes'),
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
-          ),
-          if (ia?.estado == EstadoIa.noDisponible)
-            const Text(
-              'La IA local no está disponible ahora: los documentos quedan '
-              'guardados y se analizarán cuando vuelva.',
-              style: TextStyle(fontSize: 12),
-            ),
-        ],
+        // Sin contadores ni avisos de espera: solo el botón accionable
+        // cuando hay documentos por analizar y nada está en curso. El
+        // progreso real de descarga lo muestra el banner del agente.
         if (pendientes > 0 &&
             ia?.estado != EstadoIa.noDisponible &&
             progreso == null &&
             preparando == null) ...[
           const SizedBox(height: 8),
-          if (ia?.estado == EstadoIa.noInstalada ||
-              ia?.estado == EstadoIa.descargando)
-            Text(
-              'Gemma se está descargando sola (${(ia?.tamanoGb ?? 3.66).toStringAsFixed(2)} GB). '
-              'Los documentos quedan en cola y se analizarán cuando esté lista.',
-              style: const TextStyle(
-                fontSize: 11.5,
-                color: ColoresApp.textoSecundario,
-              ),
-            ),
           FilledButton.icon(
             key: const Key('reanudar_analisis_pendiente'),
             onPressed: () => unawaited(_s.reanudarPendientes()),
@@ -538,24 +511,61 @@ class _LineaEstado extends StatelessWidget {
       );
 }
 
-class _Documentos extends StatelessWidget {
+/// PERF2-07: el progreso (actividad cada 250 ms) reconstruye solo
+/// esta lista, no toda la pantalla con resumen y revisión.
+class _Documentos extends StatefulWidget {
   const _Documentos({
+    required this.servicio,
+    required this.visible,
     required this.documentos,
-    required this.progreso,
-    required this.preparando,
     required this.alBorrar,
     required this.alReanudar,
     required this.alExcluir,
   });
 
+  final ServicioClinico servicio;
+  final bool visible;
   final List<DocumentoClinico> documentos;
-  final ProgresoAnalisis? progreso;
-  final int? preparando;
   final void Function(DocumentoClinico) alBorrar;
   final void Function(DocumentoClinico) alReanudar;
 
   /// ARQ-20: excluir/reincluir sin borrar.
   final void Function(DocumentoClinico) alExcluir;
+
+  @override
+  State<_Documentos> createState() => _DocumentosState();
+}
+
+class _DocumentosState extends State<_Documentos> {
+  StreamSubscription<void>? _subActividad;
+
+  List<DocumentoClinico> get documentos => widget.documentos;
+  ProgresoAnalisis? get progreso => widget.servicio.progreso;
+  int? get preparando => widget.servicio.preparacionIa;
+  void Function(DocumentoClinico) get alBorrar => widget.alBorrar;
+  void Function(DocumentoClinico) get alReanudar => widget.alReanudar;
+  void Function(DocumentoClinico) get alExcluir => widget.alExcluir;
+
+  @override
+  void initState() {
+    super.initState();
+    _subActividad = widget.servicio.actividad.listen((_) {
+      // Panel oculto en el IndexedStack: ni reconstruir.
+      if (mounted && widget.visible) setState(() {});
+    });
+  }
+
+  @override
+  void didUpdateWidget(_Documentos old) {
+    super.didUpdateWidget(old);
+    if (widget.visible && !old.visible) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    unawaited(_subActividad?.cancel() ?? Future<void>.value());
+    super.dispose();
+  }
 
   static IconData _icono(TipoDocumento t) => switch (t) {
         TipoDocumento.analitica => Icons.science_rounded,
@@ -628,7 +638,10 @@ class _Documentos extends StatelessWidget {
                             !d.excluidoPorUsuario)
                           IconButton(
                             tooltip: 'Reanudar el análisis',
-                            visualDensity: VisualDensity.compact,
+                            constraints: const BoxConstraints(
+                              minWidth: 48,
+                              minHeight: 48,
+                            ),
                             icon: const Icon(Icons.refresh_rounded, size: 20),
                             onPressed: () => alReanudar(d),
                           ),
@@ -637,7 +650,10 @@ class _Documentos extends StatelessWidget {
                           tooltip: d.excluidoPorUsuario
                               ? 'Volver a incluir en la dieta'
                               : 'Excluir de la dieta (no se borra)',
-                          visualDensity: VisualDensity.compact,
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
                           icon: Icon(
                             d.excluidoPorUsuario
                                 ? Icons.visibility_rounded
@@ -677,7 +693,7 @@ class _Documentos extends StatelessWidget {
                         child: _LineaEstado(
                           key: const Key('progreso_analisis'),
                           texto:
-                              'Gemma está analizando · folio ${progreso!.pagina}/${progreso!.total}',
+                              'Analizando · folio ${progreso!.pagina}/${progreso!.total}',
                           valor: progreso!.total == 0
                               ? null
                               : progreso!.pagina / progreso!.total,
@@ -691,46 +707,20 @@ class _Documentos extends StatelessWidget {
                         child: _LineaEstado(
                           key: const Key('tarjeta_preparando_ia'),
                           texto:
-                              'Preparando Gemma 4 · $preparando % (solo la primera vez)',
+                              'Preparando la IA local · $preparando % (solo la primera vez)',
                           valor: preparando! / 100,
                         ),
                       )
                     else if (d.estado == EstadoAnalisis.analizado)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
-                        child: Row(
+                        child: Text(
+                          '${d.hallazgos.length} ${d.hallazgos.length == 1 ? 'dato extraído' : 'datos extraídos'}',
                           key: Key('analizado_${d.id}'),
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE6F6EC),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: const Text(
-                                'Analizado ✅',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  color: Color(0xFF14663C),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                '${d.hallazgos.length} ${d.hallazgos.length == 1 ? 'dato extraído' : 'datos extraídos'}',
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: ColoresApp.textoSecundario,
-                                ),
-                              ),
-                            ),
-                          ],
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: ColoresApp.textoSecundario,
+                          ),
                         ),
                       )
                     else if (d.estado == EstadoAnalisis.error)
@@ -741,27 +731,6 @@ class _Documentos extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11,
                             color: Color(0xFFB45F00),
-                          ),
-                        ),
-                      )
-                    else
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(30, 2, 8, 4),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Chip(
-                            key: Key('estado_doc_${d.id}'),
-                            visualDensity: VisualDensity.compact,
-                            avatar: const Icon(
-                              Icons.schedule_rounded,
-                              size: 16,
-                            ),
-                            label: Text(
-                              d.estado == EstadoAnalisis.sinIa
-                                  ? 'En cola · esperando a Gemma'
-                                  : 'En cola · pendiente de analizar',
-                              style: const TextStyle(fontSize: 11),
-                            ),
                           ),
                         ),
                       ),

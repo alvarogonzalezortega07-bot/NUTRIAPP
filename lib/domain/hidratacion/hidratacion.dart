@@ -13,11 +13,18 @@ const mlPorHoraEjercicio = 500;
 const mlPorCalor = 500;
 const maximoObjetivoMl = 4000;
 
+/// Tope prudente con restricción de líquidos registrada (RA-28): no
+/// se suma ejercicio ni calor y nunca se supera este objetivo sin
+/// confirmación profesional.
+const maximoObjetivoRestriccionMl = 1500;
+
 int objetivoBebidaMl({
   Sexo? sexo,
   int minutosEjercicio = 0,
   bool calor = false,
+  bool restriccionLiquidos = false,
 }) {
+  if (restriccionLiquidos) return maximoObjetivoRestriccionMl;
   final base = switch (sexo) {
     Sexo.hombre => 2000, // 80 % de 2,5 L
     Sexo.mujer => 1600, // 80 % de 2,0 L

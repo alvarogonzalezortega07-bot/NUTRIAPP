@@ -52,7 +52,8 @@ void main() {
             '/Resources << /XObject << /Im1 8 0 R >> >> >>',
         6: _stream('BT (Primer folio ferritina 11) Tj ET'),
         7: _stream('BT (NO DEBE APARECER) Tj ET'),
-        8: '<< /Type /XObject /Subtype /Image /Width 10 /Height 10 >>',
+        // IA2-01: imagen de contenido (un logo pequeño no contaría).
+        8: '<< /Type /XObject /Subtype /Image /Width 1200 /Height 900 >>',
       });
       final e = extraerPdfDigital(pdf);
       expect(e.correspondenciaDemostrable, isTrue);

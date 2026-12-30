@@ -45,7 +45,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('estado_gemma')), findsOneWidget);
       expect(
-        find.textContaining('Lista: descargada y comprobada'),
+        find.textContaining('Lista y comprobada'),
         findsOneWidget,
       );
       await tester.scrollUntilVisible(

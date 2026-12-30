@@ -226,17 +226,19 @@ void main() {
     await montar(MotorEstado(EstadoIa.verificando));
     await tester.pump();
     expect(find.byKey(const Key('estado_agente_ia')), findsOneWidget);
-    expect(find.textContaining('Verificando'), findsWidgets);
+    expect(find.textContaining('Comprobando la descarga'), findsWidgets);
 
+    // Interfaz limpia: lista no reserva banner ni texto.
     await montar(MotorEstado(EstadoIa.lista));
-    expect(find.textContaining('Lista'), findsWidgets);
+    expect(find.byKey(const Key('estado_agente_ia')), findsNothing);
+    expect(find.textContaining('Lista'), findsNothing);
 
     await montar(MotorEstado(EstadoIa.enPausa, progreso: 40));
-    expect(find.textContaining('En pausa'), findsWidgets);
+    expect(find.textContaining('en pausa'), findsWidgets);
     expect(find.byKey(const Key('reanudar_descarga_ia')), findsOneWidget);
 
     await montar(MotorEstado(EstadoIa.error, detalle: 'Sin espacio'));
-    expect(find.textContaining('Error'), findsWidgets);
+    expect(find.textContaining('tuvo un error'), findsWidgets);
 
     final red = ValueNotifier(EstadoRed.conectadaMovil);
     await montar(MotorEstado(EstadoIa.descargando, progreso: 10), red: red);
@@ -300,7 +302,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 20));
     expect(ia.pausada, isTrue);
-    expect(find.textContaining('En pausa'), findsWidgets);
+    expect(find.textContaining('en pausa'), findsWidgets);
     await tester.tap(find.byKey(const Key('reanudar_descarga_ia')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 20));

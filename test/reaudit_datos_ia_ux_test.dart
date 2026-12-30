@@ -67,6 +67,7 @@ class _DriveQueFalla extends ClienteDriveAppDataMemoria {
     required Uint8List bytes,
     String? idExistente,
     String? versionEsperada,
+    Map<String, String> propiedades = const {},
   }) async {
     if (nombre == fallarAlSubir) {
       fallarAlSubir = null;
@@ -77,6 +78,7 @@ class _DriveQueFalla extends ClienteDriveAppDataMemoria {
       bytes: bytes,
       idExistente: idExistente,
       versionEsperada: versionEsperada,
+      propiedades: propiedades,
     );
   }
 }
@@ -564,7 +566,7 @@ void main() {
     expect(find.text('APP'), findsOneWidget);
   });
 
-  testWidgets('UX-10 chip de pendientes y confirmar/descartar revisión',
+  testWidgets('UX-10 sin chip de pendientes; confirmar/descartar revisión',
       (tester) async {
     final repo = RepositorioClinicoMemoria();
     await repo.guardar(
@@ -599,7 +601,8 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
-    expect(find.byKey(const Key('pendientes_informes')), findsOneWidget);
+    expect(find.byKey(const Key('pendientes_informes')), findsNothing);
+    expect(find.textContaining('En cola'), findsNothing);
     expect(find.byKey(const Key('revision_pendiente_titulo')), findsOneWidget);
     await tester.ensureVisible(find.byKey(const Key('confirmar_doc1_0')));
     await tester.tap(find.byKey(const Key('confirmar_doc1_0')));

@@ -76,7 +76,7 @@ void main() {
     expect(find.byKey(const Key('aviso_datos_moviles_ia')), findsOneWidget);
   });
 
-  testWidgets('el banner muestra Lista cuando el agente ya está listo', (
+  testWidgets('interfaz limpia: sin banner cuando el agente ya está listo', (
     tester,
   ) async {
     final ia = MotorIaFalso();
@@ -91,8 +91,9 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.byKey(const Key('banner_agente_ia')), findsOneWidget);
-    expect(find.textContaining('Lista'), findsWidgets);
+    expect(find.byKey(const Key('banner_agente_ia')), findsNothing);
+    expect(find.textContaining('Lista'), findsNothing);
+    expect(find.textContaining('en cola'), findsNothing);
   });
 
   testWidgets('recorrer pestañas no dispara inferencias', (tester) async {

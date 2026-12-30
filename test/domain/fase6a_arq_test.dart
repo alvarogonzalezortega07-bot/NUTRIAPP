@@ -619,7 +619,7 @@ void main() {
         clinico: pc,
       );
       final vitD = ev.firstWhere((e) => e.ficha.id == 'vitamina_d');
-      expect(vitD.motivo, contains('desactualizada'));
+      expect(vitD.motivo, contains('no decide; repítela'));
       final omega = ev.firstWhere((e) => e.ficha.id == 'omega3');
       expect(omega.motivo, contains('medicación registrada'));
     });

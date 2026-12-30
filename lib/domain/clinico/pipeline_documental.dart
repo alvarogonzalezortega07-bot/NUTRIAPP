@@ -8,13 +8,17 @@ import 'analitos.dart';
 
 /// Versión del pipeline. Si cambia, un documento ya analizado se vuelve a
 /// leer: el checkpoint se indexa por huella del archivo + esta versión.
-const versionPipelineDocumental = 'ia02-2026.12.3';
+const versionPipelineDocumental = 'ia02-2026.12.4';
 
-/// Límite de caracteres por fragmento. El español clínico denso tokeniza a
-/// ~2 caracteres/token; 2 800 caracteres más el esquema JSON caben en el
-/// 85 % de la ventana de 4 096. Nunca se recorta en silencio: el resto va
-/// al fragmento siguiente.
-const maxCaracteresFragmento = 2800;
+/// Límite de caracteres por fragmento (IA2-03). La instrucción del bloque
+/// ocupa ~512 tokens estimados; con 2 800 caracteres se pagaba esa
+/// instrucción cada ~2 folios y la ventana quedaba infrautilizada.
+/// 4 200 caracteres + instrucción caben en el presupuesto estimado
+/// (85 % de 4 096 con 1 024 de salida) y la cabida real se verifica con
+/// el tokenizador de la sesión antes de generar: si desborda, el bloque
+/// se parte sin haber generado nada. Nunca se recorta en silencio: el
+/// resto va al fragmento siguiente.
+const maxCaracteresFragmento = 4200;
 
 enum OrigenUnidad { textoDirecto, ocr, imagen, mixto, vacio, error }
 

@@ -7,6 +7,8 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nutriapp/presentation/tema/carpetas.dart';
+import 'package:nutriapp/presentation/widgets/barra_inferior.dart';
 
 void main() {
   testWidgets('QA-16 golden de marca comparado', (tester) async {
@@ -41,6 +43,35 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/marca_qa16.png'),
+    );
+  });
+
+  // QA2-01: golden de UI real (barra inferior completa con píldora
+  // INICIO), no solo formas sintéticas. Regenerar a propósito con
+  // --update-goldens y revisar el PNG.
+  testWidgets('QA2-01 golden de la barra inferior real', (tester) async {
+    tester.view.physicalSize = const Size(390, 160);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          backgroundColor: const Color(0xFF061B3B),
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: BarraInferior(
+              activa: Carpeta.inicio,
+              alSeleccionar: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/barra_inferior_qa2.png'),
     );
   });
 }

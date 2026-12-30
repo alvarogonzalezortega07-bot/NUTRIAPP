@@ -107,8 +107,10 @@ void main() {
     final estado = kt.substring(kt.indexOf('fun estado('));
     expect(estado.substring(0, estado.indexOf('private fun error')),
         isNot(contains('asegurar(c)')));
+    // IA2-13: el single-flight pasó a global por destino+huella
+    // (_listoGlobal), más fuerte que el de instancia _listoEnCurso.
     expect(fuente('lib/data/descargas/descarga_verificada.dart'),
-        contains('_listoEnCurso'));
+        contains('_listoGlobal'));
     expect(fuente('lib/data/descargas/descarga_modelo_android.dart'),
         contains('_listoEnCurso'));
   });

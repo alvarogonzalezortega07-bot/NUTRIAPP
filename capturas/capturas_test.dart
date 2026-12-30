@@ -1,6 +1,7 @@
-// Capturas visuales de las pantallas para revisión de diseño. Se ejecuta en
-// CI con `flutter test capturas --update-goldens`; las imágenes se publican
-// en la rama ci-status (carpeta capturas/). No forma parte de las pruebas.
+// Capturas visuales para revisión de diseño (QA2-01): manuales con
+// `flutter test capturas --update-goldens`, salida en capturas/salida/.
+// No se ejecutan en CI ni se publican en ramas de estado; la guarda
+// automática es el golden real de test/presentation/golden_fase6d_test.dart.
 import 'dart:io';
 
 import 'package:flutter/services.dart';

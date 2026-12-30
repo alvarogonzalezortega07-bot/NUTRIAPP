@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'application/ajustes/servicio_ajustes.dart' show ModoVisual;
 import 'application/cache_futuro.dart';
 import 'application/suplementacion/servicio_suplementacion.dart';
 import 'application/actualizacion/servicio_actualizacion.dart';
@@ -28,7 +29,6 @@ import 'presentation/tema/version.dart';
 import 'presentation/widgets/barra_inferior.dart';
 import 'presentation/widgets/comentario_ia.dart';
 import 'presentation/widgets/insignia_ia.dart';
-import 'presentation/widgets/aviso_sin_conexion.dart';
 import 'presentation/widgets/banner_agente_ia.dart';
 import 'presentation/widgets/barra_superior.dart';
 import 'presentation/widgets/estilo.dart';
@@ -48,70 +48,77 @@ class NutriApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'NUTRIAPP',
-      // UX-01: Material, menús de texto y TalkBack siempre en español.
-      locale: const Locale('es', 'ES'),
-      supportedLocales: const [Locale('es', 'ES')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      debugShowCheckedModeBanner: false,
-      theme: temaClaro(),
-      darkTheme: temaOscuro(),
-      themeMode: ThemeMode.light,
-      // El asistente Gemma está disponible en todas las pantallas.
-      // Tamaño de texto elegido en Ajustes (se aplica al instante).
-      builder: (context, child) => ValueListenableBuilder<double>(
-        valueListenable: dependencias.ajustes.escalaTexto,
-        builder: (context, escala, _) => ValueListenableBuilder(
-          valueListenable: dependencias.ajustes.visual,
-          builder: (context, visual, _) {
-            // Apariencia elegida en Ajustes: modo, brillo, animaciones y contraste.
-            estiloActual = visual;
-            // SEG-14: FLAG_SECURE según la opción guardada (solo al cambiar).
-            if (_privacidadAplicada != visual.privacidadVisual) {
-              _privacidadAplicada = visual.privacidadVisual;
-              unawaited(PrivacidadVisual.aplicar(visual.privacidadVisual));
-            }
-            return MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                // UX-02: escala del sistema combinada con el ajuste
-                // interno, nunca sustituida; tope para no desbordar.
-                textScaler: TextScaler.linear(
-                  (MediaQuery.textScalerOf(context).scale(10) / 10 * escala)
-                      .clamp(0.85, 2.2),
+    // UX2-11: el modo nocturno de Ajustes aplica el tema oscuro real
+    // (antes themeMode era siempre claro y solo cambiaban los paneles).
+    return ValueListenableBuilder(
+      valueListenable: dependencias.ajustes.visual,
+      builder: (context, visual, _) => MaterialApp(
+        title: 'NUTRIAPP',
+        // UX-01: Material, menús de texto y TalkBack siempre en español.
+        locale: const Locale('es', 'ES'),
+        supportedLocales: const [Locale('es', 'ES')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        debugShowCheckedModeBanner: false,
+        theme: temaClaro(),
+        darkTheme: temaOscuro(),
+        themeMode: visual.modo == ModoVisual.nocturno
+            ? ThemeMode.dark
+            : ThemeMode.light,
+        // El asistente Gemma está disponible en todas las pantallas.
+        // Tamaño de texto elegido en Ajustes (se aplica al instante).
+        builder: (context, child) => ValueListenableBuilder<double>(
+          valueListenable: dependencias.ajustes.escalaTexto,
+          builder: (context, escala, _) => ValueListenableBuilder(
+            valueListenable: dependencias.ajustes.visual,
+            builder: (context, visual, _) {
+              // Apariencia elegida en Ajustes: modo, brillo, animaciones y contraste.
+              estiloActual = visual;
+              // SEG-14: FLAG_SECURE según la opción guardada (solo al cambiar).
+              if (_privacidadAplicada != visual.privacidadVisual) {
+                _privacidadAplicada = visual.privacidadVisual;
+                unawaited(PrivacidadVisual.aplicar(visual.privacidadVisual));
+              }
+              return MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  // UX-02: escala del sistema combinada con el ajuste
+                  // interno, nunca sustituida; tope para no desbordar.
+                  textScaler: TextScaler.linear(
+                    (MediaQuery.textScalerOf(context).scale(10) / 10 * escala)
+                        .clamp(0.85, 2.2),
+                  ),
+                  disableAnimations: !visual.animaciones ||
+                      MediaQuery.of(context).disableAnimations,
+                  highContrast: visual.altoContraste ||
+                      MediaQuery.of(context).highContrast,
+                  boldText:
+                      visual.altoContraste || MediaQuery.of(context).boldText,
                 ),
-                disableAnimations: !visual.animaciones ||
-                    MediaQuery.of(context).disableAnimations,
-                highContrast:
-                    visual.altoContraste || MediaQuery.of(context).highContrast,
-                boldText:
-                    visual.altoContraste || MediaQuery.of(context).boldText,
-              ),
-              child: AmbitoAsistente(
-                servicio: dependencias.asistente,
-                child: child!,
-              ),
-            );
-          },
+                child: AmbitoAsistente(
+                  servicio: dependencias.asistente,
+                  child: child!,
+                ),
+              );
+            },
+          ),
         ),
-      ),
-      // SEG-04: primero sesión y contraseña local; después el estado de
-      // la clave del espacio activo (un local dañado no bloquea Google).
-      home: PuertaAcceso(
-        acceso: dependencias.accesoLocal,
-        cuenta: dependencias.cuenta,
-        omitir: omitirAccesoLocalEnE2e(),
-        app: Arranque(
-          gestor: dependencias.gestorClave,
-          esGoogle: dependencias.cuenta?.sesion.esGoogle ?? false,
-          alCerrarSesion: dependencias.cuenta == null
-              ? null
-              : () async {
-                  await dependencias.cuenta!.continuarSinCuenta();
-                },
-          app: Armazon(
-            reloj: reloj ?? DateTime.now,
-            dependencias: dependencias,
+        // SEG-04: primero sesión y contraseña local; después el estado de
+        // la clave del espacio activo (un local dañado no bloquea Google).
+        home: PuertaAcceso(
+          acceso: dependencias.accesoLocal,
+          cuenta: dependencias.cuenta,
+          omitir: omitirAccesoLocalEnE2e(),
+          app: Arranque(
+            gestor: dependencias.gestorClave,
+            esGoogle: dependencias.cuenta?.sesion.esGoogle ?? false,
+            alCerrarSesion: dependencias.cuenta == null
+                ? null
+                : () async {
+                    await dependencias.cuenta!.continuarSinCuenta();
+                  },
+            app: Armazon(
+              reloj: reloj ?? DateTime.now,
+              dependencias: dependencias,
+            ),
           ),
         ),
       ),
@@ -149,10 +156,9 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     super.initState();
     _diaMontado = widget.reloj();
     // ARQ-32: vigila el cambio de día con la app abierta.
-    _temporizadorDia = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) => _comprobarCambioDia(),
-    );
+    // PERF2-09: un temporizador hasta pasada la medianoche en vez
+    // de despertar cada minuto durante toda la sesión.
+    _programarCambioDia();
     WidgetsBinding.instance.addObserver(this);
     unawaited(_preparacionSiFalta());
     unawaited(_iniciarCuenta());
@@ -268,6 +274,19 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
 
   /// ARQ-32: si cambió el día, las carpetas se remontan con la
   /// fecha nueva (plan/compra/hidratación dejan de mostrar ayer).
+  void _programarCambioDia() {
+    _temporizadorDia?.cancel();
+    final ahora = widget.reloj();
+    final manana = DateTime(ahora.year, ahora.month, ahora.day + 1);
+    _temporizadorDia = Timer(
+      manana.difference(ahora) + const Duration(seconds: 5),
+      () {
+        _comprobarCambioDia();
+        _programarCambioDia();
+      },
+    );
+  }
+
   void _comprobarCambioDia() {
     final hoy = widget.reloj();
     if (hoy.year == _diaMontado.year &&
@@ -540,18 +559,13 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
                           ? InsigniaIa(servicio: widget.dependencias.clinico)
                           : null,
                     ),
-                    // Sin conexión: aviso discreto en los interiores (la portada
-                    // no cambia). Todo sigue funcionando y guardándose en local.
-                    if (_activa != Carpeta.inicio &&
-                        widget.dependencias.red != null)
-                      AvisoSinConexion(red: widget.dependencias.red!),
-                    // UX-07: la descarga de la IA también se ve en la
-                    // portada (el banner solo aparece si hay actividad).
+                    // Interfaz limpia: el banner solo aparece con actividad
+                    // real o error accionable (descarga con progreso y
+                    // pausa, análisis con folio y cancelación, pausa con
+                    // reanudación o error). Sin conexión, «lista» o espera
+                    // no ocupan espacio en ninguna carpeta ni en portada.
                     if (widget.dependencias.agente != null)
-                      BannerAgenteIa(
-                        agente: widget.dependencias.agente!,
-                        soloActividad: _activa == Carpeta.inicio,
-                      ),
+                      BannerAgenteIa(agente: widget.dependencias.agente!),
                     Expanded(
                       // ARQ-35: IndexedStack perezoso: cada carpeta se
                       // monta al visitarla y conserva su estado; las

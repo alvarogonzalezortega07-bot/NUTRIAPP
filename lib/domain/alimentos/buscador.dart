@@ -129,6 +129,14 @@ class _Termino {
   final String espanol;
   final List<String> ingles;
 
+  /// PERF2-06: palabras de cada equivalencia, calculadas una vez.
+  /// Antes contieneExpresion las re-derivaba (regex incluida) para
+  /// cada uno de los ~7.800 alimentos en cada búsqueda síncrona.
+  late final List<List<String>> inglesPalabras = [
+    for (final e in ingles) palabras(e),
+  ];
+  late final List<String> espanolPalabras = palabras(espanol);
+
   static List<String> _traducir(String t) {
     final directo = _diccionario[t];
     if (directo != null) return directo;
@@ -145,18 +153,76 @@ class _Termino {
   }
 
   bool coincide(List<String> nombreEs, List<String> descripcion) =>
-      contieneExpresion(nombreEs, espanol) ||
-      ingles.any((e) => contieneExpresion(descripcion, e));
+      _contienePalabras(nombreEs, espanolPalabras) ||
+      inglesPalabras.any((e) => _contienePalabras(descripcion, e));
+}
+
+/// ¿Aparece la expresión (palabras ya derivadas) consecutiva?
+bool _contienePalabras(List<String> texto, List<String> expresion) {
+  if (expresion.isEmpty) return false;
+  for (var i = 0; i + expresion.length <= texto.length; i++) {
+    var ok = true;
+    for (var j = 0; j < expresion.length; j++) {
+      if (!_coincidePalabra(texto[i + j], expresion[j])) {
+        ok = false;
+        break;
+      }
+    }
+    if (ok) return true;
+  }
+  return false;
 }
 
 class BuscadorAlimentos {
-  BuscadorAlimentos(this.base)
+  /// PERF2-06: una instancia por base (índice reutilizado entre
+  /// aperturas del buscador; construirlo costaba ~135 ms en VM).
+  factory BuscadorAlimentos(BaseCompleta base) =>
+      _instancias[base] ??= BuscadorAlimentos._(base);
+
+  BuscadorAlimentos._(this.base)
       : _es = [for (final a in base.alimentos) palabras(a.nombreEs ?? '')],
-        _en = [for (final a in base.alimentos) palabras(a.descripcion)];
+        _en = [for (final a in base.alimentos) palabras(a.descripcion)] {
+    for (var i = 0; i < base.alimentos.length; i++) {
+      for (final w in _es[i].toSet()) {
+        (_indiceEs[w] ??= []).add(i);
+      }
+      for (final w in _en[i].toSet()) {
+        (_indiceEn[w] ??= []).add(i);
+      }
+    }
+  }
+
+  static final _instancias = Expando<BuscadorAlimentos>();
 
   final BaseCompleta base;
   final List<List<String>> _es;
   final List<List<String>> _en;
+
+  /// Índice invertido palabra → alimentos (PERF2-06).
+  final Map<String, List<int>> _indiceEs = {};
+  final Map<String, List<int>> _indiceEn = {};
+
+  /// Candidatos de un término según el índice: alimentos con alguna
+  /// palabra igual al término o su plural, en español o en inglés.
+  /// Es un superconjunto de las coincidencias reales (las expresiones
+  /// de varias palabras se verifican después con [coincide]).
+  Set<int> _candidatos(_Termino t) {
+    final salida = <int>{};
+    void anadir(Map<String, List<int>> indice, String termino) {
+      for (final sufijo in _sufijos) {
+        final lista = indice['$termino$sufijo'];
+        if (lista != null) salida.addAll(lista);
+      }
+    }
+
+    if (t.espanolPalabras.isNotEmpty) {
+      anadir(_indiceEs, t.espanolPalabras.first);
+    }
+    for (final e in t.inglesPalabras) {
+      if (e.isNotEmpty) anadir(_indiceEn, e.first);
+    }
+    return salida;
+  }
 
   /// Devuelve hasta [limite] alimentos que contienen todos los términos.
   /// Primero los nombres en español verificados (los habituales de la dieta
@@ -174,8 +240,16 @@ class BuscadorAlimentos {
         terminos.add(_Termino(p[i]));
       }
     }
+    // PERF2-06: intersección de candidatos por índice en vez de
+    // barrer los ~7.800 alimentos con regex por término.
+    Set<int>? candidatos;
+    for (final t in terminos) {
+      final c = _candidatos(t);
+      candidatos = candidatos == null ? c : candidatos.intersection(c);
+      if (candidatos.isEmpty) return const [];
+    }
     final resultados = <(int, AlimentoCompleto)>[];
-    for (var i = 0; i < base.alimentos.length; i++) {
+    for (final i in candidatos!) {
       if (terminos.every((t) => t.coincide(_es[i], _en[i]))) {
         final a = base.alimentos[i];
         final puntos = (a.nombreEs != null ? 0 : 1000) +

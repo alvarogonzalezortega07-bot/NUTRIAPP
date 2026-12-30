@@ -178,39 +178,81 @@ const _claves = [
   'conclusion',
   'hallazgo',
   'positivo para',
+  'positivo',
+  // IA2-10/RA-19: diagnósticos cortos frecuentes que el catálogo de
+  // analitos no cubre («VIH positivo», «Hepatitis C»): nunca se cierran
+  // sin IA aunque la línea sea corta o lleve cabecera administrativa.
+  'vih',
+  'hepatitis',
+  'sifilis',
+  'tuberculosis',
+  'epilepsia',
+  'asma',
+  'artritis',
+  'lupus',
+  'esclerosis',
+  'parkinson',
+  'alzheimer',
+  'depresion',
+  'ansiedad',
   'se detecta',
   'aislado',
   'resistente',
   'sensible a',
 ];
 
-final _numero = RegExp(r'(?<![a-z0-9.,])([<>≤≥]\s*)?(\d+(?:[.,]\d+)?)(?![\d])');
+final _numero = RegExp(
+  r'(?<![a-z0-9.,])([<>≤≥]\s*)?(\d{1,3}(?:\.\d{3})+,\d+|\d+(?:[.,]\d+)?)(?![\d])',
+);
 final _rango = RegExp(r'(\d+(?:[.,]\d+)?)\s*(?:-|–|—|a)\s*(\d+(?:[.,]\d+)?)');
 final _limite = RegExp(r'([<>≤≥])\s*(\d+(?:[.,]\d+)?)');
 final _tokenUnidad = RegExp(
   r'^[\s:]*\(?\s*([a-zµμ%][a-zµμ0-9%/.^²]*(?:/[a-z0-9.²]+)*)\s*\)?',
 );
 
-double _num(String s) => double.parse(s.replaceAll(',', '.'));
+double _num(String s) {
+  // IA2-10/RA-40: miles español con decimales («1.234,5» = 1234.5).
+  if (RegExp(r'^\d{1,3}(\.\d{3})+,\d+$').hasMatch(s)) {
+    return double.parse(s.replaceAll('.', '').replaceAll(',', '.'));
+  }
+  return double.parse(s.replaceAll(',', '.'));
+}
+
+/// IA2-10: sinónimos precomputados una sola vez. Antes cada línea
+/// renormalizaba todos los sinónimos de todos los analitos (y
+/// `_lineasSinContabilizar` lo repetía): en un documento de 500 folios
+/// eran millones de normalizaciones en el isolate de UI.
+final _sinonimosSinTildes = <(Analito, String)>[
+  for (final a in analitos)
+    for (final s in a.sinonimos) (a, _sinTildes(s)),
+];
+
+final _sinonimosNormalizados = <String, List<String>>{
+  for (final a in analitos)
+    a.clave: [for (final s in a.sinonimos) normalizarTexto(s)],
+};
+
+/// Claves clínicas como una sola expresión (antes: ~110 `contains`
+/// por línea y por folio).
+final _clavesRegex = RegExp(
+  r'\b(?:' + _claves.map(RegExp.escape).join('|') + r')',
+);
 
 /// Analito cuyo sinónimo aparece al inicio de la línea (el más largo).
 (Analito, int)? _nombreAlInicio(String l) {
   (Analito, int)? mejor;
-  for (final a in analitos) {
-    for (final s in a.sinonimos) {
-      final n = _sinTildes(s);
-      if (!l.startsWith(n)) continue;
-      final sig = l.length > n.length ? l[n.length] : ' ';
-      if (RegExp(r'[a-z0-9]').hasMatch(sig)) continue; // «k» ≠ «kcal»
-      if (mejor == null || n.length > mejor.$2) mejor = (a, n.length);
-    }
+  for (final (a, n) in _sinonimosSinTildes) {
+    if (!l.startsWith(n)) continue;
+    final sig = l.length > n.length ? l[n.length] : ' ';
+    final c = sig.codeUnitAt(0);
+    if ((c >= 97 && c <= 122) || (c >= 48 && c <= 57)) continue; // «k»≠«kcal»
+    if (mejor == null || n.length > mejor.$2) mejor = (a, n.length);
   }
   return mejor;
 }
 
 bool _contieneSinonimo(String normalizado, Analito a) {
-  for (final s in a.sinonimos) {
-    final n = normalizarTexto(s);
+  for (final n in _sinonimosNormalizados[a.clave]!) {
     if (n.length < 4 && !n.contains(' ')) continue; // «k», «na», «hb»…
     if (' $normalizado '.contains(' $n ')) return true;
   }
@@ -262,7 +304,7 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
       dudas = true; // «< 5»: valor no exacto, que lo valore la IA
       continue;
     }
-    final valor = _num(v.group(2)!);
+    var valor = _num(v.group(2)!);
     var tras = resto.substring(v.end);
     final u = _tokenUnidad.firstMatch(tras);
     if (u != null &&
@@ -279,8 +321,24 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
       dudas = true; // sin unidad no se adivina
       continue;
     }
-    final base = convertir(a, valor, unidad);
+    var base = convertir(a, valor, unidad);
     final p = _plausible[a.clave];
+    // IA2-10/RA-40: «1.234» en formato español puede ser 1234 (miles) o
+    // 1.234 (decimal). Si solo una lectura es fisiológicamente plausible
+    // se toma esa; si ambas lo son (ferritina 1.234), no se adivina: IA.
+    if (RegExp(r'^\d{1,3}\.\d{3}$').hasMatch(v.group(2)!) && p != null) {
+      final miles = convertir(a, valor * 1000, unidad);
+      final decimalOk = base != null && base >= p.$1 && base <= p.$2;
+      final milesOk = miles != null && miles >= p.$1 && miles <= p.$2;
+      if (decimalOk && milesOk) {
+        dudas = true;
+        continue;
+      }
+      if (!decimalOk && milesOk) {
+        valor = valor * 1000;
+        base = miles;
+      }
+    }
     if (base == null || (p != null && (base < p.$1 || base > p.$2))) {
       dudas = true;
       continue;
@@ -303,8 +361,24 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
         }
       }
     }
-    if (resultados.any((h) => h.analito == a.clave)) {
-      continue; // primera aparición
+    final previo = resultados.indexWhere((h) => h.analito == a.clave);
+    if (previo >= 0) {
+      // IA2-10/RA-18: duplicado con valor distinto en el mismo folio
+      // (tabla histórica frente a corrección): no gana el primero en
+      // silencio. Queda pendiente de revisión y el folio pasa por la IA.
+      final h0 = resultados[previo];
+      final base0 = convertir(a, h0.valor!, h0.unidad ?? unidad);
+      if (base0 == null || (base - base0).abs() > base0.abs() * 0.01 + 0.001) {
+        dudas = true;
+        resultados[previo] = h0.copiar(
+          pendienteRevision: true,
+          certeza: CertezaHallazgo.incertidumbre,
+          motivoRevision:
+              'El mismo analito aparece dos veces con valores distintos '
+              'en el folio (RA-18): confírmalo antes de usarlo.',
+        );
+      }
+      continue;
     }
     resultados.add(
       Hallazgo(
@@ -323,16 +397,14 @@ LecturaRapida lecturaRapida(String texto, int pagina) {
   }
   final n = normalizarTexto(texto);
   final relleno = ' $n ';
-  final clinico = _claves.any((k) => relleno.contains(' $k')) ||
-      alergenosEnTexto(texto).isNotEmpty;
+  final clinico =
+      _clavesRegex.hasMatch(relleno) || alergenosEnTexto(texto).isNotEmpty;
   // Analitos del catálogo mencionados que no se han podido leer con seguridad.
   final leidos = {for (final h in resultados) h.analito};
   // Se quitan antes los nombres de lo ya leído («hemoglobina glicada» no
   // cuenta como «hemoglobina» pendiente).
   final sinonimosLeidos = [
-    for (final a in analitos)
-      if (leidos.contains(a.clave))
-        for (final x in a.sinonimos) normalizarTexto(x),
+    for (final clave in leidos) ..._sinonimosNormalizados[clave]!,
   ]..sort((x, y) => y.length.compareTo(x.length));
   var resto = ' $n ';
   for (final x in sinonimosLeidos) {
@@ -398,13 +470,20 @@ int _lineasSinContabilizar(String texto) {
         .trim()
         .replaceFirst(RegExp(r'^[*•·\-–>\s]+'), '')
         .replaceFirst(RegExp(r'^[sp]\s*-\s*'), '');
-    final palabras =
-        l.split(RegExp(r'[^a-z]+')).where((w) => w.length >= 3).toList();
-    if (palabras.length < 4) continue;
     if (_nombreAlInicio(l) != null) continue;
     final normalizada = normalizarTexto(l);
-    if (_administrativo.any((k) => ' $normalizada '.contains(' $k'))) {
-      continue;
+    // IA2-10/RA-19: una línea con clave clínica nunca se contabiliza
+    // como administrativa ni se ignora por corta («VIH positivo»,
+    // «Informe: hepatitis crónica activa»).
+    final clinica = _clavesRegex.hasMatch(' $normalizada ') ||
+        alergenosEnTexto(l).isNotEmpty;
+    if (!clinica) {
+      final palabras =
+          l.split(RegExp(r'[^a-z]+')).where((w) => w.length >= 3).toList();
+      if (palabras.length < 4) continue;
+      if (_administrativo.any((k) => ' $normalizada '.contains(' $k'))) {
+        continue;
+      }
     }
     // Línea de tabla con valor y unidad reconocibles ya contabilizada.
     if (RegExp(r'\d').hasMatch(l) &&

@@ -25,7 +25,7 @@ abstract final class Tokens {
   static const anchoMaximoContenido = 1100.0;
 
   static const colorError = Color(0xFFB3261E);
-  static const colorOk = Color(0xFF14A05A);
+  static const colorOk = Color(0xFF0C7F39); // UX2-07: AA como texto
   static const colorAviso = Color(0xFFB45F00);
 }
 

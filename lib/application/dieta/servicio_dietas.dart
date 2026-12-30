@@ -443,12 +443,15 @@ class ServicioDietas {
   ) async {
     // Las restricciones clínicas no van aquí: se resuelven aparte como
     // exclusión dura (ARQ-01) y nunca dependen de la IA.
+    // RA-35: las preferencias directas se resuelven TODAS (antes la
+    // 31.ª se ignoraba en silencio); solo el prompt a la IA se acota.
     final conTipo = perfil.instrucciones
         .where((i) => i.tipo != TipoInstruccion.restriccionClinica)
         .where((i) => i.texto.trim().isNotEmpty)
-        .take(30)
         .toList();
-    final instrucciones = [for (final i in conTipo) i.texto.trim()];
+    final instrucciones = [
+      for (final i in conTipo.take(30)) i.texto.trim(),
+    ];
     final directas = _preferenciasDirectas(conTipo, base);
 
     final io = interpretarConIa;
@@ -846,6 +849,18 @@ class ServicioDietas {
   /// Palabras genéricas de preparación/color en los nombres de la base:
   /// no identifican un alimento («sin cocido» no excluye media base).
   static const _palabrasGenericas = {
+    // RA-35: con palabras de 3 letras («pan») las partículas ya no
+    // pueden identificar alimentos («sin sal» excluía media base).
+    'sin',
+    'con',
+    'de',
+    'la',
+    'el',
+    'en',
+    'los',
+    'las',
+    'una',
+    'del',
     'crudo',
     'cruda',
     'cocido',
@@ -891,12 +906,15 @@ class ServicioDietas {
   /// palabra completa (raíz), nunca por subcadena («repollo» no es
   /// «pollo»).
   Set<String> _alimentosEnClausula(String clausula, BaseAlimentos base) {
-    final raices = {for (final t in _tokens(clausula)) _raiz(t)};
+    final raices = {
+      for (final t in _tokens(clausula))
+        if (t.length >= 3 && !_palabrasGenericas.contains(_raiz(t))) _raiz(t),
+    };
     final resultado = <String>{};
     for (final alimento in base.alimentos) {
       final palabras = _tokens(_normalizar(alimento.nombre))
           .map(_raiz)
-          .where((p) => p.length >= 4 && !_palabrasGenericas.contains(p));
+          .where((p) => p.length >= 3 && !_palabrasGenericas.contains(p));
       if (palabras.any(raices.contains)) resultado.add(alimento.id);
     }
     return resultado;
@@ -918,10 +936,10 @@ class ServicioDietas {
     if (palabra.endsWith('ces') && palabra.length > 4) {
       return '${palabra.substring(0, palabra.length - 3)}z';
     }
-    if (palabra.endsWith('es') && palabra.length > 5) {
+    if (palabra.endsWith('es') && palabra.length >= 5) {
       return palabra.substring(0, palabra.length - 2);
     }
-    if (palabra.endsWith('s') && palabra.length > 4) {
+    if (palabra.endsWith('s') && palabra.length >= 4) {
       return palabra.substring(0, palabra.length - 1);
     }
     return palabra;
@@ -1202,16 +1220,30 @@ class ServicioDietas {
     // ARQ-22: las fuentes sugeridas excluyen igual que el generador
     // (alérgenos del perfil + restricciones clínicas resueltas).
     final clinicas = p == null ? null : _resolverRestriccionesClinicas(p, base);
+    // RA-26: las fuentes sugeridas excluyen también por ajustes
+    // clínicos de nutrientes y evitan potasio alto en contexto renal.
+    final pc = await clinico?.call();
     return coberturaPlan(
       plan,
       base,
       sexo: p?.sexo,
       edad: p?.edadEn(),
-      alimentosExcluidos: clinicas?.alimentos ?? const {},
+      alimentosExcluidos: {
+        ...?clinicas?.alimentos,
+        if (pc != null) ...exclusionesClinicasPorNutrientes(pc, base),
+      },
       alergenosExcluidos: {
         ...?p?.alergenosExcluidos,
         ...?clinicas?.alergenos,
+        ...?pc?.alergenos,
       },
+      evitarPotasioAlto: pc != null &&
+          (pc.ajustes.containsKey(AjusteDietetico.proteinaRenal) ||
+              pc.resultados.any(
+                (r) =>
+                    r.analito.clave == 'potasio' &&
+                    (r.nivel == Nivel.atencion || r.nivel == Nivel.alerta),
+              )),
     );
   }
 }

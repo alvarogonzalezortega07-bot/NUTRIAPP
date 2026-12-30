@@ -230,7 +230,36 @@ List<Hallazgo> fundamentarHallazgos(
   List<Hallazgo> hallazgos,
   Map<int, String> fuentesPorPagina,
 ) {
-  return [for (final h in hallazgos) _fundamentarUno(h, fuentesPorPagina)];
+  // IA2-11: las filas de cada fuente se parten y normalizan UNA vez por
+  // bloque. Antes cada hallazgo re-partía y renormalizaba todas las
+  // filas de todos los folios (30 hallazgos × 60 filas por bloque, en
+  // el isolate de UI). El resultado es idéntico.
+  final filasPorPagina = {
+    for (final e in fuentesPorPagina.entries)
+      e.key: [for (final fila in _filas(e.value)) _FilaFuente(fila)],
+  };
+  return [for (final h in hallazgos) _fundamentarUno(h, filasPorPagina)];
+}
+
+/// Fila de la fuente con todo lo que la fundamentación necesita ya
+/// calculado: palabras canónicas, valores numéricos y unidad pegada.
+class _FilaFuente {
+  _FilaFuente(this.texto)
+      : palabras = normalizarTexto(texto).split(' '),
+        valores = [
+          for (final m in RegExp(r'\d+(?:[.,]\d+)?').allMatches(texto))
+            double.tryParse(m.group(0)!.replaceAll(',', '.')),
+        ],
+        unidadPegada = normalizarUnidad(texto.replaceAll(' ', ''));
+
+  final String texto;
+  final List<String> palabras;
+  final List<double?> valores;
+  final String unidadPegada;
+
+  late final Set<String> canonicas = {
+    for (final w in palabras) _canonico(w),
+  };
 }
 
 /// IA-29: visión sin texto fuente (OCR falló o no hay OCR): nada se da por
@@ -338,15 +367,17 @@ bool _tokenEnPalabras(String token, List<String> palabras) {
   return palabras.any((w) => _canonico(w) == objetivo);
 }
 
+bool _tokenEnFila(String token, _FilaFuente fila) =>
+    fila.canonicas.contains(_canonico(token));
+
 bool _tokensEnFrase(List<String> tokens, String frase) {
   if (tokens.isEmpty) return false;
   final palabras = normalizarTexto(frase).split(' ');
   return tokens.every((t) => _tokenEnPalabras(t, palabras));
 }
 
-bool _valorEnLinea(double valor, String linea) {
-  for (final m in RegExp(r'\d+(?:[.,]\d+)?').allMatches(linea)) {
-    final v = double.tryParse(m.group(0)!.replaceAll(',', '.'));
+bool _valorEnLinea(double valor, _FilaFuente fila) {
+  for (final v in fila.valores) {
     if (v == null) continue;
     final tol = valor.abs() * 0.001 + 0.001;
     if ((v - valor).abs() <= tol) return true;
@@ -358,10 +389,10 @@ bool _valorEnLinea(double valor, String linea) {
 /// Sin unidad declarada en el hallazgo no se exige nada; con unidad,
 /// debe aparecer en la misma fila (RA-05): un valor con otra unidad
 /// en la fila no fundamenta este emparejamiento.
-bool _unidadEnLinea(String? unidad, String linea) {
+bool _unidadEnLinea(String? unidad, _FilaFuente fila) {
   if (unidad == null || unidad.trim().isEmpty) return true;
   final u = normalizarUnidad(unidad);
-  final n = normalizarUnidad(linea.replaceAll(' ', ''));
+  final n = fila.unidadPegada;
   // La línea normalizada como unidad pierde los separadores: se
   // busca la unidad pegada («112mg/dl») o suelta («112 mg/dl»).
   if (n.contains(u)) return true;
@@ -397,15 +428,15 @@ List<String> _filas(String fuente) => [
 /// tokens de contenido deben estar en la misma fila, con tokens
 /// exactos o raíces controladas. Lo que no fundamenta así queda
 /// pendiente de confirmación: nunca entra en silencio.
-String? _filaFundamento(Hallazgo h, String fuente) {
-  for (final fila in _filas(fuente)) {
-    if (_fundamentadoEnFila(h, fila)) return fila;
+String? _filaFundamento(Hallazgo h, List<_FilaFuente> filas) {
+  for (final fila in filas) {
+    if (_fundamentadoEnFila(h, fila)) return fila.texto;
   }
   return null;
 }
 
-bool _fundamentadoEnFila(Hallazgo h, String fila) {
-  final palabras = normalizarTexto(fila).split(' ');
+bool _fundamentadoEnFila(Hallazgo h, _FilaFuente fila) {
+  final palabras = fila.palabras;
   if (h.tipo == TipoHallazgo.resultado) {
     final a = identificarAnalito(h.analito ?? h.texto);
     final nombres = <String>[
@@ -423,7 +454,7 @@ bool _fundamentadoEnFila(Hallazgo h, String fila) {
             !crudo.contains(' ') &&
             palabras.contains(crudo);
       }
-      return tokens.every((t) => _tokenEnPalabras(t, palabras));
+      return tokens.every((t) => _tokenEnFila(t, fila));
     });
     if (!nombreOk) return false;
     if (h.valor != null && !_valorEnLinea(h.valor!, fila)) return false;
@@ -435,10 +466,10 @@ bool _fundamentadoEnFila(Hallazgo h, String fila) {
     final crudo = normalizarTexto(h.texto);
     return crudo.isNotEmpty && palabras.contains(crudo);
   }
-  return tokens.every((t) => _tokenEnPalabras(t, palabras));
+  return tokens.every((t) => _tokenEnFila(t, fila));
 }
 
-Hallazgo _fundamentarUno(Hallazgo h, Map<int, String> fuentes) {
+Hallazgo _fundamentarUno(Hallazgo h, Map<int, List<_FilaFuente>> fuentes) {
   if (h.confirmado || h.descartado) return h;
   // La lectura determinista del motor ya trae cita literal de la fuente.
   if (h.certeza == CertezaHallazgo.literal && (h.cita?.isNotEmpty ?? false)) {

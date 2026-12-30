@@ -231,18 +231,19 @@ class ServicioInterpretacionImc {
           pc,
           estricta: intento > 0,
         );
+        final acotada = ajustarPromptAlPresupuesto(
+          instruccion,
+          salida: CasoUsoIa.redaccion.tokensSalida,
+        );
         final texto = (await ia.redactar(
-          ajustarPromptAlPresupuesto(
-            instruccion,
-            salida: CasoUsoIa.redaccion.tokensSalida,
-          ),
+          acotada,
           casoUso: CasoUsoIa.redaccion,
         ))
             .trim();
-        // IA-25: grounding completo además del IMC exacto.
+        // IA-25/IA2-17: grounding contra el prompt realmente enviado.
         if (texto.isNotEmpty &&
             respetaImc(texto, r.valor) &&
-            narrativaValida(texto, fuente: instruccion)) {
+            narrativaValida(texto, fuente: acotada)) {
           String modelo = '';
           try {
             modelo = (await ia.info()).modelo;

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:cryptography/dart.dart';
 
+import 'compresion_copia.dart';
 import 'servicio_copias.dart';
 
 /// Instantánea (snapshot) de todos los datos del usuario en un momento dado.
@@ -20,6 +21,8 @@ class Instantanea {
     required this.motivo,
     required this.verificada,
     this.propietario = propietarioLocal,
+    this.huellaContenido,
+    this.clinicos = const [],
   });
 
   /// Perfil dueño de los datos. Hoy NUTRIAPP tiene un único perfil local
@@ -45,6 +48,15 @@ class Instantanea {
   final bool verificada;
   final String propietario;
 
+  /// PERF2-02: huella del contenido (documentos + huella de adjuntos)
+  /// sin la fecha: permite no crear otra copia idéntica.
+  final String? huellaContenido;
+
+  /// PERF2-02: ids clínicos incluidos; la purga SEG-08 decide con el
+  /// índice sin descifrar cada instantánea. Vacío en índices antiguos
+  /// (la purga abre esas, como antes).
+  final List<String> clinicos;
+
   Map<String, Object?> aJson() => {
         'id': id,
         'creada': creada.toIso8601String(),
@@ -54,6 +66,8 @@ class Instantanea {
         'motivo': motivo,
         'verificada': verificada,
         'propietario': propietario,
+        if (huellaContenido != null) 'huella_contenido': huellaContenido,
+        if (clinicos.isNotEmpty) 'clinicos': clinicos,
       };
 
   static Instantanea deJson(Map<String, Object?> j) => Instantanea(
@@ -68,6 +82,11 @@ class Instantanea {
         motivo: (j['motivo'] as String?) ?? 'manual',
         verificada: j['verificada'] == true,
         propietario: (j['propietario'] as String?) ?? propietarioLocal,
+        huellaContenido: j['huella_contenido'] as String?,
+        clinicos: [
+          for (final c in (j['clinicos'] as List<Object?>? ?? const []))
+            if (c is String) c,
+        ],
       );
 }
 
@@ -229,9 +248,26 @@ class ServicioInstantaneas {
     return v;
   }
 
+  /// PERF2-02 + RA-51: una sola fila serializa crear y restaurar;
+  /// diaria + manual + antes_restaurar concurrentes ya no chocan en
+  /// id ni en el índice (lectura-modificación-escritura), ni una
+  /// creación fotografía un estado a medio restaurar.
+  Future<void> _fila = Future<void>.value();
+
+  Future<T> _enFila<T>(Future<T> Function() tarea) {
+    final r = _fila.then((_) => tarea());
+    _fila = r.then<void>((_) {}, onError: (Object _) {});
+    return r;
+  }
+
+  Future<Instantanea> crear({String motivo = 'manual'}) =>
+      _enFila(() => _crear(motivo: motivo));
+
   /// Crea una instantánea con todos los documentos del usuario, la
   /// verifica (lectura, descifrado y huella) y aplica la retención.
-  Future<Instantanea> crear({String motivo = 'manual'}) async {
+  /// Si el contenido es idéntico al de la última, devuelve esa sin
+  /// escribir otra copia completa.
+  Future<Instantanea> _crear({String motivo = 'manual'}) async {
     final ahora = reloj();
     try {
       final docs = <String, Object?>{};
@@ -240,6 +276,31 @@ class ServicioInstantaneas {
           continue;
         }
         docs[n] = await datos.leer(n);
+      }
+      // PERF2-02: huella previa barata (documentos + tamaño/fecha de
+      // adjuntos cifrados). Si nada cambió desde la última copia, no
+      // se descifran originales ni se escribe otra copia idéntica.
+      final huellasAdjuntos = datos is AlmacenHuellasAdjuntos
+          ? await (datos as AlmacenHuellasAdjuntos).huellasAdjuntosCopia()
+          : const <String, (int, DateTime)>{};
+      final huellaContenido = await _ejecutar(
+        () => _huellaContenido(docs, huellasAdjuntos),
+      );
+      final ultima = await this.ultima();
+      // Solo intradía: la copia de cada día se conserva aunque el
+      // contenido no cambie (retención e historial fechado).
+      if (ultima != null &&
+          ultima.huellaContenido != null &&
+          ultima.huellaContenido == huellaContenido &&
+          ultima.verificada &&
+          ultima.creada.year == ahora.year &&
+          ultima.creada.month == ahora.month &&
+          ultima.creada.day == ahora.day) {
+        await datos.guardar(
+          _estado,
+          EstadoInstantaneas(ultimoIntento: ahora, ok: true).aJson(),
+        );
+        return ultima;
       }
       final almacenaAdjuntos = datos;
       if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
@@ -258,7 +319,10 @@ class ServicioInstantaneas {
       final creada = ahora.toIso8601String();
       final (comprimido, huella) = await _ejecutar(
         () => _empaquetar(
-            docs, creada, propietario?.call() ?? Instantanea.propietarioLocal),
+          docs,
+          creada,
+          propietario?.call() ?? Instantanea.propietarioLocal,
+        ),
       );
       var id = _id(ahora);
       final existentes = {for (final i in await destino.indice()) i.id};
@@ -279,6 +343,8 @@ class ServicioInstantaneas {
         motivo: motivo,
         verificada: verificada,
         propietario: propietario?.call() ?? Instantanea.propietarioLocal,
+        huellaContenido: huellaContenido,
+        clinicos: _clinicosDe(docs),
       );
       await destino.guardarIndice([...await destino.indice(), inst]);
       await _retencion();
@@ -294,13 +360,14 @@ class ServicioInstantaneas {
         throw StateError('La copia se creó pero no superó la verificación.');
       }
       return inst;
-    } on Object catch (e) {
+    } on Object {
       await datos.guardar(
         _estado,
         EstadoInstantaneas(
           ultimoIntento: ahora,
           ok: false,
-          error: '$e',
+          // RA-33: sin errores crudos persistidos/mostrados.
+          error: 'No se pudo crear la instantánea.',
         ).aJson(),
       );
       rethrow;
@@ -310,6 +377,17 @@ class ServicioInstantaneas {
   /// Crea la copia diaria si hoy todavía no hay ninguna.
   Future<Instantanea?> diariaSiToca() async {
     final hoy = reloj();
+    // PERF2-02: si hoy ya se creó o se comprobó que nada cambió, no
+    // se releen todos los documentos en cada vuelta a la app.
+    final est = await estado();
+    final intento = est.ultimoIntento;
+    if (est.ok &&
+        intento != null &&
+        intento.year == hoy.year &&
+        intento.month == hoy.month &&
+        intento.day == hoy.day) {
+      return null;
+    }
     final u = await ultima();
     if (u != null &&
         u.creada.year == hoy.year &&
@@ -318,8 +396,9 @@ class ServicioInstantaneas {
       return null;
     }
     if ((await datos.nombres())
-        .where((n) =>
-            !internos.contains(n) && ServicioCopias.esDocumentoUsuario(n))
+        .where(
+          (n) => !internos.contains(n) && ServicioCopias.esDocumentoUsuario(n),
+        )
         .isEmpty) {
       return null;
     }
@@ -332,8 +411,8 @@ class ServicioInstantaneas {
   ) async {
     final b = await destino.leer(id);
     if (b == null) return null;
-    final claro = b;
-    if (await _huella(claro) != huella) return null;
+    if (await _huella(b) != huella) return null;
+    final claro = await _ejecutar(() => descomprimirPaquete(b));
     final j = jsonDecode(utf8.decode(claro)) as Map<String, Object?>;
     final d = j['documentos'];
     if (d is! Map) return null;
@@ -345,8 +424,12 @@ class ServicioInstantaneas {
   }
 
   Future<bool> _comprobar(String id, String huella) async {
+    // PERF2-02: verificar = huella de los bytes guardados. Antes se
+    // parseaba el paquete JSON entero en el hilo de la interfaz en
+    // cada copia diaria; el parseo solo hace falta al restaurar.
     try {
-      return await _abrir(id, huella) != null;
+      final b = await destino.leer(id);
+      return b != null && await _huella(b) == huella;
     } on Object {
       return false;
     }
@@ -368,12 +451,15 @@ class ServicioInstantaneas {
   /// Restaura una instantánea sin perder nada: antes guarda el estado actual
   /// en otra instantánea («antes_restaurar»). Devuelve los documentos
   /// restaurados.
-  Future<int> restaurar(String id) async {
+  Future<int> restaurar(String id) => _enFila(() => _restaurar(id));
+
+  Future<int> _restaurar(String id) async {
     final docs = await contenido(id);
     if (docs == null) {
       throw StateError('La instantánea no existe o está dañada.');
     }
-    await crear(motivo: 'antes_restaurar');
+    // Ya dentro de la fila: _crear directo, sin reencolar (deadlock).
+    await _crear(motivo: 'antes_restaurar');
     final almacenaAdjuntos = datos;
     final adjuntos = <MapEntry<String, Uint8List>>[];
     final documentos = <MapEntry<String, Map<String, Object?>>>[];
@@ -391,10 +477,7 @@ class ServicioInstantaneas {
         final nombreAdjunto = e.key.substring(_prefijoAdjunto.length);
         if (!ServicioCopias.esAdjuntoUsuario(nombreAdjunto)) continue;
         adjuntos.add(
-          MapEntry(
-            nombreAdjunto,
-            Uint8List.fromList(base64Decode(encoded)),
-          ),
+          MapEntry(nombreAdjunto, Uint8List.fromList(base64Decode(encoded))),
         );
       } else if (ServicioCopias.esDocumentoUsuario(e.key)) {
         documentos.add(e);
@@ -402,11 +485,30 @@ class ServicioInstantaneas {
       // Instantáneas antiguas podían contener secretos/internos
       // (drive_dek, SEG-05): nunca se restauran.
     }
+    final restaurados = {for (final e in documentos) e.key};
+    final borrarDocs = {
+      for (final n in await datos.nombres())
+        if (ServicioCopias.esDocumentoUsuario(n) && !restaurados.contains(n)) n,
+    };
+    final borrarAdj = <String>{};
+    if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+      final adjuntosRestaurados = {for (final e in adjuntos) e.key};
+      for (final n in await (almacenaAdjuntos as AlmacenAdjuntosCopia)
+          .nombresAdjuntosCopia()) {
+        if (ServicioCopias.esAdjuntoUsuario(n) &&
+            !adjuntosRestaurados.contains(n)) {
+          borrarAdj.add(n);
+        }
+      }
+    }
     final atomica = datos;
     if (atomica is AlmacenRestauracionAtomica) {
+      // RA-15: borrados dentro de la misma transacción recuperable.
       await (atomica as AlmacenRestauracionAtomica).restaurarAtomico(
         documentos: Map.fromEntries(documentos),
         adjuntos: Map.fromEntries(adjuntos),
+        borrarDocumentos: borrarDocs,
+        borrarAdjuntos: borrarAdj,
       );
     } else {
       if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
@@ -420,21 +522,15 @@ class ServicioInstantaneas {
       for (final e in documentos) {
         await datos.guardar(e.key, e.value);
       }
-    }
-    // Sustitución (SEG-10): lo que no venga en la instantánea se borra.
-    final restaurados = {for (final e in documentos) e.key};
-    for (final n in await datos.nombres()) {
-      if (ServicioCopias.esDocumentoUsuario(n) && !restaurados.contains(n)) {
+      // Sustitución (SEG-10) sin transacción: fuera lo que no venga.
+      for (final n in borrarDocs) {
         await datos.borrar(n);
       }
-    }
-    if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
-      final proveedor = almacenaAdjuntos as AlmacenAdjuntosCopia;
-      final adjuntosRestaurados = {for (final e in adjuntos) e.key};
-      for (final n in await proveedor.nombresAdjuntosCopia()) {
-        if (ServicioCopias.esAdjuntoUsuario(n) &&
-            !adjuntosRestaurados.contains(n)) {
-          await proveedor.borrarAdjuntoCopia(n);
+      if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+        for (final n in borrarAdj) {
+          await (almacenaAdjuntos as AlmacenAdjuntosCopia).borrarAdjuntoCopia(
+            n,
+          );
         }
       }
     }
@@ -477,16 +573,20 @@ String _hexSha256(List<int> b) => const DartSha256()
     .map((x) => x.toRadixString(16).padLeft(2, '0'))
     .join();
 
-/// Serializa los documentos de forma canónica y calcula su huella. Solo
-/// datos puros: se puede ejecutar en otro isolate.
+/// Serializa los documentos de forma canónica, comprime el paquete
+/// (PERF2-02) y calcula la huella de los bytes guardados. Solo datos
+/// puros: se puede ejecutar en otro isolate.
 (Uint8List, String) _empaquetar(
-    Map<String, Object?> docs, String creada, String propietario) {
+  Map<String, Object?> docs,
+  String creada,
+  String propietario,
+) {
   final claro = Uint8List.fromList(
     utf8.encode(
       jsonEncode(
         ServicioInstantaneas._canonico({
           'app': 'NUTRIAPP',
-          'formato': 1,
+          'formato': 2,
           'creada': creada,
           'propietario': propietario,
           'documentos': docs,
@@ -494,5 +594,64 @@ String _hexSha256(List<int> b) => const DartSha256()
       ),
     ),
   );
-  return (claro, _hexSha256(claro));
+  final paquete = comprimirPaquete(claro);
+  return (paquete, _hexSha256(paquete));
+}
+
+/// Huella del contenido sin fecha ni adjuntos descifrados: documentos
+/// canónicos + nombre/tamaño/fecha de cada adjunto cifrado.
+String _huellaContenido(
+  Map<String, Object?> docs,
+  Map<String, (int, DateTime)> huellasAdjuntos,
+) {
+  final adjuntos = huellasAdjuntos.entries
+      .where((e) => ServicioCopias.esAdjuntoUsuario(e.key))
+      .map(
+        (e) => '${e.key}:${e.value.$1}:${e.value.$2.microsecondsSinceEpoch}',
+      )
+      .toList()
+    ..sort();
+  return _hexSha256(
+    utf8.encode(
+      jsonEncode(
+        ServicioInstantaneas._canonico({
+          'documentos': docs,
+          'adjuntos': adjuntos,
+        }),
+      ),
+    ),
+  );
+}
+
+/// Ids clínicos presentes en los documentos de la instantánea.
+List<String> _clinicosDe(Map<String, Object?> docs) {
+  final ids = <String>{};
+  for (final nombre in docs.keys) {
+    if (nombre.startsWith('clinico_doc_')) {
+      ids.add(nombre.substring('clinico_doc_'.length));
+    } else if (nombre.startsWith(
+      '${ServicioInstantaneas._prefijoAdjunto}clinico_original_',
+    )) {
+      ids.add(
+        nombre.substring(
+          ServicioInstantaneas._prefijoAdjunto.length +
+              'clinico_original_'.length,
+        ),
+      );
+    }
+  }
+  final clinico = docs['clinico'];
+  if (clinico is Map) {
+    final indice = clinico['indice'];
+    if (indice is List) {
+      ids.addAll(indice.whereType<String>());
+    }
+    final documentos = clinico['documentos'];
+    if (documentos is List) {
+      for (final d in documentos) {
+        if (d is Map && d['id'] is String) ids.add(d['id'] as String);
+      }
+    }
+  }
+  return ids.toList()..sort();
 }

@@ -96,6 +96,8 @@ class ServicioSalud {
   /// Primera importación: el último año.
   static const diasIniciales = 365;
 
+  DateTime? _ultimaImportacion;
+
   Future<EstadoSalud> estado() async {
     try {
       return await fuente.estado();
@@ -118,7 +120,21 @@ class ServicioSalud {
     double? grasaDe(LecturaSalud p) {
       var mejor = -1;
       var mejorDif = 1 << 62;
-      for (var i = 0; i < grasas.length; i++) {
+      // PERF2-11: ventana ±120 s por búsqueda binaria; antes cada
+      // peso barría todas las grasas (cuadrático con años de datos).
+      var lo = 0;
+      var hi = grasas.length;
+      final desdeVentana = p.fecha.subtract(const Duration(seconds: 120));
+      while (lo < hi) {
+        final mid = (lo + hi) ~/ 2;
+        if (grasas[mid].fecha.isBefore(desdeVentana)) {
+          lo = mid + 1;
+        } else {
+          hi = mid;
+        }
+      }
+      for (var i = lo; i < grasas.length; i++) {
+        if (grasas[i].fecha.difference(p.fecha).inSeconds > 120) break;
         if (usadas.contains(i)) continue;
         final g = grasas[i];
         if (g.valor <= 2 || g.valor >= 75) continue;
@@ -152,21 +168,46 @@ class ServicioSalud {
     ];
   }
 
-  /// Importa lo nuevo desde [desde] (o el último año). Las mediciones que ya
-  /// existen en esa misma fecha y minuto no se tocan.
+  /// Importa lo nuevo desde [desde] (o el último año). La misma pesada
+  /// (instante, peso y origen) no se duplica.
   Future<ResultadoImportacion> importar({DateTime? desde}) async {
-    final inicio =
-        desde ?? reloj().subtract(const Duration(days: diasIniciales));
-    final lecturas = await fuente.leer(inicio);
-    final existentes = {
-      for (final m in await evolucion.listar()) _clave(m.fecha),
+    // PERF2-11: tras la primera importación de la sesión, solo se
+    // relee desde un día antes de la anterior (antes, un año entero
+    // de Health Connect en cada vuelta a la app).
+    final inicio = desde ??
+        (_ultimaImportacion == null
+            ? reloj().subtract(const Duration(days: diasIniciales))
+            : _ultimaImportacion!.subtract(const Duration(days: 1)));
+    final momento = reloj();
+    // RA-49: lecturas futuras (reloj de la báscula mal) no entran;
+    // tolerancia de 1 h por desfases menores.
+    final limite = momento.add(const Duration(hours: 1));
+    final lecturas = [
+      for (final l in await fuente.leer(inicio))
+        if (!l.fecha.isAfter(limite)) l,
+    ];
+    final previas = await evolucion.listar();
+    final existentes = {for (final m in previas) _clave(m)};
+    // RA-49: una medición manual en el mismo instante manda: la
+    // lectura de Health Connect no la duplica ni la sobrescribe.
+    final instantesManuales = {
+      for (final m in previas)
+        if (!m.origen.startsWith('Health Connect'))
+          m.fecha.toUtc().toIso8601String(),
     };
     final nuevas = agrupar(lecturas)
-        .where((m) => !existentes.contains(_clave(m.fecha)))
+        .where(
+          (m) =>
+              !existentes.contains(_clave(m)) &&
+              !instantesManuales.contains(m.fecha.toUtc().toIso8601String()),
+        )
         .toList();
     // Altura de Health Connect solo si es reciente (ARQ-31: antes
     // cualquier altura histórica rellenaba el perfil sin fecha).
     await evolucion.anadirVarias(nuevas);
+    // PERF2-11: la marca incremental solo avanza si la importación
+    // terminó; si algo falló, la siguiente relee la ventana entera.
+    _ultimaImportacion = momento;
     // Altura: solo si el perfil no la tiene (no se sobrescribe la del usuario).
     var altura = false;
     final alturas = lecturas
@@ -192,10 +233,9 @@ class ServicioSalud {
     );
   }
 
-  /// Clave de deduplicación por minuto en UTC: la misma pesada
-  /// importada dos veces (o tras viajar) no se duplica.
-  static String _clave(DateTime f) {
-    final u = f.toUtc();
-    return '${u.year}-${u.month}-${u.day}-${u.hour}-${u.minute}';
-  }
+  /// RA-49: deduplicación por instante exacto + peso + origen: dos
+  /// pesadas distintas en el mismo minuto ya no se descartan, y una
+  /// corrección de Health Connect con otro valor sí entra.
+  static String _clave(Medicion m) =>
+      '${m.fecha.toUtc().toIso8601String()}|${m.pesoKg}|${m.origen}';
 }

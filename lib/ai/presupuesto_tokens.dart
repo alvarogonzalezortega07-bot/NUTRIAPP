@@ -56,9 +56,17 @@ const tokensSalidaRedaccion = 512;
 /// Tokens de la inferencia de humo.
 const tokensSalidaHumo = 8;
 
-/// Tope de caracteres del texto clínico enviado en una consulta.
-/// ~2 800 caracteres × 0,5 token/carácter ≈ 1 400 tokens, más el esquema.
-const maxCaracteresFragmentoSeguro = 2800;
+/// Tope de caracteres del texto clínico enviado en una consulta (IA2-03).
+/// ~4 200 caracteres de texto clínico ≈ 1 600 tokens reales, más la
+/// instrucción (~512) y la salida reservada (1 024): dentro del 85 % de
+/// la ventana. La cabida exacta la confirma el tokenizador nativo.
+const maxCaracteresFragmentoSeguro = 4200;
+
+/// IA2-08: tokens que se reservan a la imagen en una consulta de visión.
+/// Antes solo se contaba la instrucción y el prompt visual podía superar
+/// la ventana nativa (RA-46). Reserva conservadora: el codificador visual
+/// de Gemma 4 emite del orden de cientos de tokens por imagen.
+const tokensReservaImagen = 1024;
 
 /// Mínimo al partir un fragmento que aún desborda el contexto. Debe ser
 /// pequeño: la instrucción (prompt + delimitadores) ya ocupa ~1 100
@@ -90,6 +98,48 @@ int estimarTokens(String texto) {
   if (tokens > texto.length) tokens = texto.length;
   return tokens;
 }
+
+/// IA2-03: estimación para DIMENSIONAR bloques documentales. La
+/// estimación conservadora de [estimarTokens] (2,0 caracteres/token)
+/// infrautilizaba la ventana: el español clínico real tokeniza a
+/// ~3 caracteres/token y la cabida exacta la verifica el tokenizador
+/// nativo antes de generar ([MotorGemma] `_asegurarCabe`); si un bloque
+/// desborda de verdad, se parte sin haber generado nada. Dimensionar
+/// con 2,6 caracteres/token agrupa más folios por inferencia sin
+/// arriesgar la ventana. No usar para recortar prompts críticos.
+int estimarTokensTextoClinico(String texto) {
+  if (texto.isEmpty) return 0;
+  var densos = 0;
+  for (final c in texto.codeUnits) {
+    if ((c >= 48 && c <= 57) || c == 37 || c == 47 || c == 181 || c == 956) {
+      densos++;
+    }
+  }
+  // Las tablas densas (microbiota: latín + notación científica)
+  // tokenizan mucho peor: los caracteres densos pesan más.
+  return (texto.length / 2.6).ceil() + (densos / 2).ceil();
+}
+
+/// IA2-03: salida estimada de un bloque documental según su tamaño,
+/// para dimensionar el bloque. Reservar siempre 1 024 tokens de salida
+/// infrautilizaba la ventana: con los resultados ya leídos omitidos
+/// (IA2-02), la salida real de un bloque es mucho menor. La sesión
+/// conserva el tope de 1 024 y la cabida exacta la verifica el
+/// tokenizador nativo; si la salida se trunca, el bloque se parte.
+int salidaEstimadaBloque(int caracteres, {int filasConDatos = 0}) {
+  // Cada fila de tabla que la IA debe transcribir como resultado JSON
+  // cuesta ~40 tokens de salida. Sin contarlas, un bloque de microbiota
+  // (36 especies/folio) truncaba la salida, se partía y repetía
+  // decodificaciones completas: más lento que ir folio a folio.
+  final porFilas = 128 + filasConDatos * 40;
+  final porTamano = 256 + caracteres ~/ 16;
+  return (porFilas > porTamano ? porFilas : porTamano).clamp(320, 1024);
+}
+
+/// Verdadero si la salida estimada de transcribir [filasConDatos]
+/// filas cabe en el tope de salida de la sesión sin truncar.
+bool salidaCabeEnSesion(int filasConDatos) =>
+    128 + filasConDatos * 40 <= tokensSalidaDocumento + 76;
 
 /// Tokens de entrada disponibles tras reservar la salida.
 int presupuestoEntrada({int salida = tokensSalidaDocumento}) {

@@ -87,6 +87,31 @@ List<EspecModelo> candidatos(EspecModelo fijado, EspecModelo? catalogo) => [
         catalogo,
     ];
 
+/// IA2-09/RA-45: clave de la marca «comprobada». No incluye el backend:
+/// antes se guardaba con el backend real (CPU en dispositivos sin GPU)
+/// pero al arrancar se comparaba contra GPU, así que el humo se repetía
+/// en cada arranque en esos dispositivos. Se aceptan marcas legadas
+/// `sha|tamano|backend|runtime` con el mismo runtime.
+String claveComprobacionModelo({
+  required String sha256,
+  required int tamano,
+  required String runtime,
+}) =>
+    '$sha256|$tamano|$runtime';
+
+bool claveComprobacionValida(
+  String guardada, {
+  required String sha256,
+  required int tamano,
+  required String runtime,
+}) {
+  final partes = guardada.trim().split('|');
+  if (partes.length < 3) return false;
+  if (partes[0] != sha256 || partes[1] != '$tamano') return false;
+  // Formato actual: sha|tamano|runtime. Legado: sha|tamano|backend|runtime.
+  return partes.last == runtime;
+}
+
 /// Espacio libre que hace falta para descargar lo que queda (con un margen
 /// de 300 MB para el sistema y la verificación).
 int espacioNecesario(EspecModelo m, int yaDescargado) =>
