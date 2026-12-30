@@ -120,13 +120,13 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
   @override
   void initState() {
     super.initState();
-    _cargar();
+    unawaited(_cargar());
     final g = widget.ajustes?.general.value;
     _nombre.text = g?.nombre ?? '';
     _correo.text = g?.correo ?? '';
-    widget.perfiles?.cargar().then((p) {
+    unawaited(widget.perfiles?.cargar().then((p) {
       if (mounted) setState(() => _perfil = p);
-    }).catchError((Object _) {});
+    }).catchError((Object _) {}));
   }
 
   @override
@@ -170,11 +170,11 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
     final c = _secciones[seccion]?.currentContext;
     if (c != null) {
       _navegando = true;
-      Scrollable.ensureVisible(
+      unawaited(Scrollable.ensureVisible(
         c,
         duration: const Duration(milliseconds: 350),
         curve: Curves.easeOutCubic,
-      ).whenComplete(() => _navegando = false);
+      ).whenComplete(() => _navegando = false));
     }
   }
 
@@ -509,18 +509,15 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                       Icon(Icons.settings_rounded, color: Colors.white),
                       SizedBox(width: 8),
                       Flexible(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'AJUSTES',
-                            maxLines: 1,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 18,
-                              letterSpacing: 0.6,
-                            ),
+                        child: Text(
+                          'AJUSTES',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 18,
+                            letterSpacing: 0.6,
                           ),
                         ),
                       ),
@@ -606,8 +603,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
           FilaAjuste(
             icono: Icons.mail_rounded,
             etiqueta: 'Correo vinculado',
-            nota:
-                'Se guarda cifrado en este dispositivo y forma parte de tus copias si las activas.',
+            nota: 'Forma parte de tus copias si las activas.',
             control: TextField(
               key: const Key('ajuste_correo'),
               controller: _correo,
@@ -705,7 +701,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                       m.etiqueta,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 11.5,
                         height: 1.05,
                         fontWeight: FontWeight.w900,
                         color: m == ModoVisual.confort
@@ -799,7 +795,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                   onChanged: (x) => setState(() => _intensidadEnCurso = x),
                   onChangeEnd: (x) {
                     _intensidadEnCurso = null;
-                    _guardarVisual((p) => p.copiar(intensidad: x));
+                    unawaited(_guardarVisual((p) => p.copiar(intensidad: x)));
                   },
                 ),
                 const Row(
@@ -969,7 +965,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                 icon: const Icon(Icons.logout_rounded),
                 label: const Text('Cerrar sesión de Google'),
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(46),
+                  minimumSize: const Size.fromHeight(48),
                 ),
               ),
           ],
@@ -1295,7 +1291,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
               icon: const Icon(Icons.restore_rounded),
               label: const Text('RESTAURAR UNA COPIA'),
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(46),
+                minimumSize: const Size.fromHeight(48),
               ),
             ),
           ],
@@ -1369,7 +1365,7 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                     icon: const Icon(Icons.cloud_download_rounded),
                     label: const Text('Restaurar desde Google Drive'),
                     style: OutlinedButton.styleFrom(
-                      minimumSize: const Size.fromHeight(46),
+                      minimumSize: const Size.fromHeight(48),
                     ),
                   ),
                 ],
@@ -1750,7 +1746,9 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
                     DropdownMenuItem(value: r, child: Text(r)),
                 ],
                 onChanged: (r) {
-                  if (r != null) _guardarGeneral((p) => p.copiar(region: r));
+                  if (r != null) {
+                    unawaited(_guardarGeneral((p) => p.copiar(region: r)));
+                  }
                 },
               ),
             ),
@@ -1928,7 +1926,7 @@ class _DiagnosticoActualizacionState extends State<_DiagnosticoActualizacion>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _leer();
+    unawaited(_leer());
   }
 
   @override
@@ -1940,7 +1938,7 @@ class _DiagnosticoActualizacionState extends State<_DiagnosticoActualizacion>
   // Al volver de la pantalla de Android se refresca el estado del permiso.
   @override
   void didChangeAppLifecycleState(AppLifecycleState e) {
-    if (e == AppLifecycleState.resumed) _leer();
+    if (e == AppLifecycleState.resumed) unawaited(_leer());
   }
 
   Future<void> _leer() async {

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'errores_usuario.dart';
 
@@ -444,9 +445,13 @@ class _BotonesPdfState extends State<BotonesPdf> {
       await accion();
     } on Object catch (e) {
       mensajero.showSnackBar(
-        SnackBar(
-            content:
-                Text(mensajeErrorUsuario(e, 'No se pudo preparar el PDF'))),
+        snackErrorUsuario(
+          e,
+          'No se pudo preparar el PDF',
+          alReintentar: () {
+            unawaited(_ejecutar(accion));
+          },
+        ),
       );
     } finally {
       if (mounted) setState(() => _ocupado = false);
@@ -477,9 +482,37 @@ class _BotonesPdfState extends State<BotonesPdf> {
             key: const Key('boton_compartir_pdf'),
             onPressed: _ocupado
                 ? null
-                : () => _ejecutar(
-                      () => widget.informes.compartirPlan(widget.plan),
-                    ),
+                : () async {
+                    // RA-52: el PDF lleva datos de salud sin cifrar; se
+                    // confirma antes de abrir la hoja de compartir.
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (context) => AlertDialog(
+                        title: const Text('Descargar el plan en PDF'),
+                        content: const Text(
+                          'El PDF contiene datos de tu dieta y tu salud y '
+                          'no va cifrado. Compártelo solo con quien tú '
+                          'decidas.',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(context, false),
+                            child: const Text('Cancelar'),
+                          ),
+                          FilledButton(
+                            key: const Key('confirmar_descargar_pdf'),
+                            onPressed: () => Navigator.pop(context, true),
+                            child: const Text('Descargar'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (ok == true && mounted) {
+                      await _ejecutar(
+                        () => widget.informes.compartirPlan(widget.plan),
+                      );
+                    }
+                  },
             icon: const Icon(Icons.download_rounded),
             label: const Text('Descargar'),
             style: OutlinedButton.styleFrom(

@@ -11,15 +11,28 @@ class SesionCuenta {
       : metodo = MetodoAcceso.local,
         uid = null,
         correo = null,
-        nombre = null;
+        nombre = null,
+        corrupta = false;
 
   const SesionCuenta.google({required this.uid, this.correo, this.nombre})
-      : metodo = MetodoAcceso.google;
+      : metodo = MetodoAcceso.google,
+        corrupta = false;
+
+  /// RA-50: `sesion.json` existía pero no se pudo interpretar. No es
+  /// «modo local» en silencio: la puerta de acceso lo declara y se
+  /// intenta restaurar Google antes de abrir el espacio local.
+  const SesionCuenta.corrupta()
+      : metodo = MetodoAcceso.local,
+        uid = null,
+        correo = null,
+        nombre = null,
+        corrupta = true;
 
   final MetodoAcceso metodo;
   final String? uid;
   final String? correo;
   final String? nombre;
+  final bool corrupta;
 
   bool get esLocal => metodo == MetodoAcceso.local;
   bool get esGoogle => metodo == MetodoAcceso.google;
@@ -36,14 +49,18 @@ class SesionCuenta {
 
   static SesionCuenta deJson(Map<String, Object?> j) {
     if (j['metodo'] == 'google') {
-      final uid = j['uid'] as String? ?? '';
+      final uid = j['uid'];
+      if (uid is! String || uid.isEmpty) {
+        return const SesionCuenta.corrupta();
+      }
       return SesionCuenta.google(
         uid: RutasCopia.uidGoogleSeguro(uid),
-        correo: j['correo'] as String?,
-        nombre: j['nombre'] as String?,
+        correo: j['correo'] is String ? j['correo'] as String : null,
+        nombre: j['nombre'] is String ? j['nombre'] as String : null,
       );
     }
-    return const SesionCuenta.local();
+    if (j['metodo'] == 'local') return const SesionCuenta.local();
+    return const SesionCuenta.corrupta();
   }
 
   @override
@@ -52,8 +69,9 @@ class SesionCuenta {
       other.metodo == metodo &&
       other.uid == uid &&
       other.correo == correo &&
-      other.nombre == nombre;
+      other.nombre == nombre &&
+      other.corrupta == corrupta;
 
   @override
-  int get hashCode => Object.hash(metodo, uid, correo, nombre);
+  int get hashCode => Object.hash(metodo, uid, correo, nombre, corrupta);
 }

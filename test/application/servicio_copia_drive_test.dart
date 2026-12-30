@@ -141,6 +141,7 @@ void main() {
       bytes: roto,
       modificado: copia.value.modificado,
       version: copia.value.version,
+      propiedades: copia.value.propiedades,
     );
 
     final otro = AlmacenDocumentosMemoria();

@@ -32,7 +32,12 @@ class DescargaVerificada implements Descarga {
   final int tamano;
   final String sha256;
 
-  Future<bool>? _listoEnCurso; // IA-04 single-flight revalidación
+  /// IA2-13/RA-47: single-flight GLOBAL por destino+huella, como en
+  /// Android. El motor crea instancias nuevas en cada consulta; sin
+  /// esto, varias consultas concurrentes podían re-hashear 3,66 GB en
+  /// paralelo en varios isolates.
+  static final _listoGlobal = <String, Future<bool>>{};
+  static final _listoConfirmado = <String>{};
   File get _parte => File('${destino.path}.parte');
   File get _verificado => File('${destino.path}.ok');
 
@@ -40,8 +45,31 @@ class DescargaVerificada implements Descarga {
   /// Si tamaño + mtime + marca coinciden, no se re-hashean los 3,66 GB.
   /// Si el tamaño o el mtime cambiaron, se re-verifica SHA-256 en un aislado.
   @override
-  Future<bool> listo() =>
-      _listoEnCurso ??= _listoUnaVez().whenComplete(() => _listoEnCurso = null);
+  Future<bool> listo() async {
+    final clave = '${destino.path}|$sha256|$tamano';
+    if (_listoConfirmado.contains(clave)) {
+      // Confirmado en esta sesión: solo se comprueba que el archivo
+      // sigue presente con su tamaño (1 stat, sin re-hash).
+      try {
+        return await destino.length() == tamano;
+      } on Object {
+        return false;
+      }
+    }
+    // IA-04/IA2-13: el single-flight global por destino+huella ya
+    // cubre esta instancia (su clave es fija); no hace falta otro.
+    return _listoGlobal.putIfAbsent(clave, () => _listoYConfirmar(clave));
+  }
+
+  Future<bool> _listoYConfirmar(String clave) async {
+    try {
+      final ok = await _listoUnaVez();
+      if (ok) _listoConfirmado.add(clave);
+      return ok;
+    } finally {
+      _listoGlobal.removeWhere((k, _) => k == clave);
+    }
+  }
 
   Future<bool> _listoUnaVez() async {
     if (!await destino.exists() || await destino.length() != tamano) {

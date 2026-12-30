@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show debugPrint;
@@ -29,6 +30,28 @@ MotorAnalisis crearMotorIa() => MotorGemma();
 bool respuestaHumoValida(String r) =>
     RegExp(r'^\s*OK[.!]?\s*$', caseSensitive: false).hasMatch(r);
 
+/// IA2-09/RA-45: una respuesta real solo confirma el runtime si es
+/// utilizable. Antes cualquier texto no vacío (basura o JSON truncado)
+/// marcaba «comprobada» y se saltaba el humo de IA-16 para siempre.
+bool esRespuestaUtilParaComprobacion(String r) {
+  final t = r.trim();
+  if (t.length < 2) return false;
+  if (!RegExp(r'[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]').hasMatch(t)) return false;
+  if (t.startsWith('{')) {
+    try {
+      return jsonDecode(t) is Map;
+    } on Object {
+      return false; // JSON truncado o inválido no confirma nada
+    }
+  }
+  return true;
+}
+
+/// IA2-08/RA-46: extracción documental determinista (temperatura 0,
+/// como el humo); la redacción conserva algo de variedad.
+double temperaturaPara(CasoUsoIa casoUso) =>
+    casoUso == CasoUsoIa.redaccion ? 0.1 : 0;
+
 /// Gemma 4 en el dispositivo (LiteRT-LM).
 /// - Al entrar en la app se descarga sola E4B (3,66 GB) desde el repositorio
 ///   oficial litert-community (Apache 2.0, sin cuenta), con la revisión y la
@@ -57,6 +80,7 @@ class MotorGemma implements MotorAnalisis {
   bool _varianteElegida = false;
   bool _usarE2b = false;
   bool _registrado = false;
+  String? _registradoRuta; // IA2-09/RA-45
   bool _comprobada = false;
   bool _fallaContada = false;
   int? _progreso;
@@ -452,7 +476,7 @@ class MotorGemma implements MotorAnalisis {
 
   Stream<int> _preparar() {
     final c = StreamController<int>();
-    () async {
+    unawaited(() async {
       try {
         // Descargar/verificar el archivo no necesita cargar LiteRT-LM.
         _trazaE2e('seleccion de variante iniciada');
@@ -513,7 +537,7 @@ class MotorGemma implements MotorAnalisis {
         _inicioDescarga = null;
         await c.close();
       }
-    }();
+    }());
     return c.stream;
   }
 
@@ -525,6 +549,7 @@ class MotorGemma implements MotorAnalisis {
     // Single-flight: una sola carga; si la carga en curso no cubre visión
     // y esta tarea la necesita, se espera y se reevalúa (no se cargan dos
     // modelos a la vez ni se devuelve uno sin visión).
+    var reintentoPropio = false;
     while (true) {
       final m = _modelo;
       if (m != null && !m.isClosed && (!vision || _visionCargada)) return m;
@@ -533,7 +558,15 @@ class MotorGemma implements MotorAnalisis {
         return _cargando =
             _cargarModelo(vision: vision).whenComplete(() => _cargando = null);
       }
-      await enCurso;
+      try {
+        await enCurso;
+      } on Object {
+        // IA2-08/RA-46: el error de la carga ajena no se propaga a quien
+        // esperaba (p. ej. visión esperando una carga de texto): cada
+        // tarea reintenta su propia carga una vez.
+        if (reintentoPropio) rethrow;
+        reintentoPropio = true;
+      }
     }
   }
 
@@ -586,7 +619,10 @@ class MotorGemma implements MotorAnalisis {
         _visionCargada = false;
         await anterior.close();
       }
-      if (!_registrado) {
+      if (!_registrado || _registradoRuta != d.destino.path) {
+        // IA2-09/RA-45: el registro va ligado al archivo candidato real;
+        // si cambia el candidato aceptado se vuelve a registrar, en vez
+        // de seguir usando el archivo anterior con otra especificación.
         // Registra el archivo ya verificado (no lo copia ni lo descarga).
         await conTimeoutFase(
           FlutterEdgeAi.installModel(
@@ -597,6 +633,7 @@ class MotorGemma implements MotorAnalisis {
           limite: LimitesFaseIa.registrarModelo,
         );
         _registrado = true;
+        _registradoRuta = d.destino.path;
       }
       // Gráfica del móvil (GPU): según la ficha oficial del modelo, el
       // primer token llega mucho antes que en el procesador. Si la GPU no
@@ -685,6 +722,7 @@ class MotorGemma implements MotorAnalisis {
       if (fallos >= fallosParaRetroceso) {
         _usarE2b = true;
         _registrado = false;
+        _registradoRuta = null;
         _comprobada = false;
         _errorCarga = null;
         _error =
@@ -842,7 +880,10 @@ class MotorGemma implements MotorAnalisis {
       return;
     }
     try {
-      await _cola.ejecutar(() async {
+      // IA2-08/RA-46: la precarga es fondo; antes entraba como
+      // interactiva, adelantaba al análisis en cola y bloqueaba las
+      // peticiones del usuario durante la carga.
+      await _cola.ejecutar(prioridad: PrioridadInferencia.fondo, () async {
         final propietario = await _adquirirMutexNativo();
         try {
           await _obtenerModelo();
@@ -880,15 +921,29 @@ class MotorGemma implements MotorAnalisis {
   Future<File> _archivoComprobacion() async =>
       File('${(await _carpeta()).path}${Platform.pathSeparator}.comprobada');
 
-  /// IA-06/IA-16: huella del candidato activo + backend + runtime.
-  String get _claveComprobacion =>
-      '${_activa.sha256}|${_activa.tamano}|${_backendActual.name}|${const String.fromEnvironment('NUTRIAPP_RUNTIME_VERSION', defaultValue: 'runtime-no-especificado')}';
+  static const _runtimeVersion = String.fromEnvironment(
+    'NUTRIAPP_RUNTIME_VERSION',
+    defaultValue: 'runtime-no-especificado',
+  );
+
+  /// IA-06/IA-16/IA2-09: huella del candidato activo + runtime (sin
+  /// backend: ver [claveComprobacionModelo]).
+  String get _claveComprobacion => claveComprobacionModelo(
+        sha256: _activa.sha256,
+        tamano: _activa.tamano,
+        runtime: _runtimeVersion,
+      );
 
   Future<bool> _comprobacionGuardada() async {
     try {
       final f = await _archivoComprobacion();
       return await f.exists() &&
-          (await f.readAsString()).trim() == _claveComprobacion &&
+          claveComprobacionValida(
+            await f.readAsString(),
+            sha256: _activa.sha256,
+            tamano: _activa.tamano,
+            runtime: _runtimeVersion,
+          ) &&
           await (await _descarga()).listo();
     } on Object {
       return false;
@@ -920,7 +975,7 @@ class MotorGemma implements MotorAnalisis {
     String respuesta,
     Stopwatch reloj,
   ) async {
-    if (respuesta.trim().isEmpty) return;
+    if (!esRespuestaUtilParaComprobacion(respuesta)) return;
     _medicion = MedicionIa(
       cargaMs: _cargaMs,
       pruebaMs: reloj.elapsedMilliseconds,
@@ -1207,9 +1262,14 @@ class MotorGemma implements MotorAnalisis {
   Future<void> _asegurarCabe(
     InferenceModelSession s,
     String prompt,
-    int salida,
-  ) async {
-    final tokens = await _tokensDe(s, prompt);
+    int salida, {
+    int tokensExtra = 0,
+  }) async {
+    // IA2-08: si la estimación conservadora ya deja holgura amplia, no
+    // se paga la tokenización nativa en cada inferencia.
+    final estimado = estimarTokens(prompt) + salida + tokensExtra;
+    if (estimado <= presupuestoTotalTokens * 0.8) return;
+    final tokens = await _tokensDe(s, prompt) + tokensExtra;
     if (tokens + salida > presupuestoTotalTokens ||
         tokens + salida > ventanaUsableGemma) {
       throw const LimiteContextoIa();
@@ -1244,11 +1304,17 @@ class MotorGemma implements MotorAnalisis {
           modelo,
           vision: true,
           maxOutputTokens: casoUso.tokensSalida,
-          temperature: 0.1,
+          temperature: temperaturaPara(casoUso),
         );
         final propietario = _registrarSesion(s);
         try {
-          await _asegurarCabe(s, instruccion, casoUso.tokensSalida);
+          // IA2-08/RA-46: los tokens de la imagen también cuentan.
+          await _asegurarCabe(
+            s,
+            instruccion,
+            casoUso.tokensSalida,
+            tokensExtra: tokensReservaImagen,
+          );
           return await _responder(
             s,
             limiteRespuesta,
@@ -1289,7 +1355,7 @@ class MotorGemma implements MotorAnalisis {
         final s = await _abrirSesion(
           modelo,
           maxOutputTokens: casoUso.tokensSalida,
-          temperature: 0.1,
+          temperature: temperaturaPara(casoUso),
         );
         final propietario = _registrarSesion(s);
         try {

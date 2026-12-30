@@ -56,14 +56,26 @@ class EstadoAgente {
         FaseAgente.error => 'Error',
       };
 
+  /// Texto visible del banner: solo actividad real (descarga, análisis,
+  /// pausa o error). Sin nombre de modelo ni estados de espera: la
+  /// interfaz limpia pedida por Álvaro no reserva espacio para ellos.
   String get resumen {
-    final partes = <String>[rotulo, modelo];
+    final partes = <String>[
+      switch (fase) {
+        FaseAgente.descargando => 'Descargando la IA local',
+        FaseAgente.verificando => 'Comprobando la descarga de la IA local',
+        FaseAgente.enPausa => 'Descarga de la IA local en pausa',
+        FaseAgente.analizando => 'Analizando tus documentos',
+        FaseAgente.error => 'La IA local tuvo un error',
+        _ => '', // lista/en espera/no disponible: sin texto
+      },
+    ];
     if (progreso != null &&
         (fase == FaseAgente.descargando || fase == FaseAgente.enPausa)) {
       partes.add('$progreso %');
     }
     if (tamanoGb != null && fase == FaseAgente.descargando) {
-      partes.add('${tamanoGb!.toStringAsFixed(2)} GB');
+      partes.add('${tamanoGb!.toStringAsFixed(2).replaceAll('.', ',')} GB');
     }
     if (restante != null && fase == FaseAgente.descargando) {
       partes.add(_tiempo(restante!));

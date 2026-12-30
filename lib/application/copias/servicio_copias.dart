@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import '../../domain/motor/modelos.dart';
+import 'compresion_copia.dart';
 import 'gestor_clave.dart';
 
 /// Conjunto de documentos guardados por la aplicación (perfil, planes,
@@ -24,11 +25,24 @@ abstract interface class AlmacenAdjuntosCopia {
   Future<void> borrarAdjuntoCopia(String nombre);
 }
 
+/// PERF2-02: huella barata de los adjuntos (tamaño y fecha del archivo
+/// cifrado) para detectar «sin cambios» sin descifrar los originales
+/// en cada copia diaria.
+abstract interface class AlmacenHuellasAdjuntos {
+  Future<Map<String, (int, DateTime)>> huellasAdjuntosCopia();
+}
+
 /// A storage adapter that can apply an entire restore as a recoverable unit.
 abstract interface class AlmacenRestauracionAtomica {
+  /// RA-15: la sustitución entera es una unidad recuperable: también
+  /// los borrados de lo que no viene en la copia entran en la
+  /// transacción (antes se borraban después, fuera del diario, y un
+  /// cierre a mitad dejaba una mezcla).
   Future<void> restaurarAtomico({
     required Map<String, Map<String, Object?>> documentos,
     Map<String, Uint8List> adjuntos = const {},
+    Set<String> borrarDocumentos = const {},
+    Set<String> borrarAdjuntos = const {},
   });
 }
 
@@ -54,13 +68,18 @@ class AlmacenDocumentosMemoria
   Future<void> restaurarAtomico({
     required Map<String, Map<String, Object?>> documentos,
     Map<String, Uint8List> adjuntos = const {},
+    Set<String> borrarDocumentos = const {},
+    Set<String> borrarAdjuntos = const {},
   }) async {
-    if (adjuntos.isNotEmpty) {
+    if (adjuntos.isNotEmpty || borrarAdjuntos.isNotEmpty) {
       throw StateError(
         'El almacén en memoria no admite adjuntos de restauración.',
       );
     }
     final siguientes = Map<String, Map<String, Object?>>.from(this.documentos);
+    for (final n in borrarDocumentos) {
+      siguientes.remove(n);
+    }
     for (final entrada in documentos.entries) {
       siguientes[entrada.key] =
           jsonDecode(jsonEncode(entrada.value)) as Map<String, Object?>;
@@ -251,7 +270,9 @@ class ServicioCopias {
         'adjuntos': adjuntos,
       }),
     );
-    return cifrador.cifrar(claro, contrasena);
+    // PERF2-04: paquete comprimido antes de cifrar (las copias
+    // anteriores sin comprimir se siguen abriendo).
+    return cifrador.cifrar(comprimirPaquete(claro), contrasena);
   }
 
   /// Crea la copia, comprueba que se puede abrir de nuevo (verificación de
@@ -302,7 +323,16 @@ class ServicioCopias {
       ]);
     }
     try {
-      final claro = await cifrador.descifrar(bytes, contrasena);
+      final descifrado = await cifrador.descifrar(bytes, contrasena);
+      if (descifrado.length > maxBytesArchivoCopia) {
+        throw const CopiaNoValida('La copia descifrada es demasiado grande.');
+      }
+      final Uint8List claro;
+      try {
+        claro = descomprimirPaquete(descifrado);
+      } on Object {
+        throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+      }
       if (claro.length > maxBytesArchivoCopia) {
         throw const CopiaNoValida('La copia descifrada es demasiado grande.');
       }
@@ -433,12 +463,28 @@ class ServicioCopias {
     if ((await _datos()).isNotEmpty) {
       await antesRestaurar?.call();
     }
+    final borrarDocs = {
+      for (final n in await _datos())
+        if (!c.documentos.containsKey(n)) n,
+    };
+    final borrarAdj = <String>{};
+    if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+      for (final n in await (almacenaAdjuntos as AlmacenAdjuntosCopia)
+          .nombresAdjuntosCopia()) {
+        if (esAdjuntoUsuario(n) && !c.adjuntos.containsKey(n)) {
+          borrarAdj.add(n);
+        }
+      }
+    }
     final atomica = almacen;
     if (atomica is AlmacenRestauracionAtomica) {
       await (atomica as AlmacenRestauracionAtomica).restaurarAtomico(
         documentos: c.documentos,
         adjuntos: c.adjuntos,
+        borrarDocumentos: borrarDocs,
+        borrarAdjuntos: borrarAdj,
       );
+      return c.documentos.length;
     } else {
       if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
         for (final e in c.adjuntos.entries) {

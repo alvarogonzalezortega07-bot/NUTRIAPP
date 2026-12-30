@@ -265,13 +265,29 @@ List<Evaluacion> evaluarSuplementos(
     ResultadoEvaluado r,
     bool valorar,
     String motivo,
-  ) =>
-      Evaluacion(
-        fichasSuplementos.firstWhere((f) => f.id == id),
-        valorar ? EstadoSuplemento.valorar : EstadoSuplemento.noIndicado,
-        '$motivo (analítica, folio ${r.pagina}).${notaAntiguedad(r)}',
-        dato: '${n(r.valor)} ${r.analito.unidad}',
-      );
+  ) {
+    // RA-27: una analítica de hace ≥12 meses no decide suplementar;
+    // y la nota de medicación/alergia va en todas las ramas, también
+    // con analítica (antes omega 3 con TG altos la omitía).
+    final f = r.fecha;
+    final caducada = f != null && hoy.difference(f).inDays >= 365;
+    final nombre = fichasSuplementos.firstWhere((x) => x.id == id).nombre;
+    final alergiaPescado = id == 'omega3' &&
+        (perfil.alergenosExcluidos.contains(Alergeno.pescado) ||
+            (clinico?.alergenos.contains(Alergeno.pescado) ?? false));
+    return Evaluacion(
+      fichasSuplementos.firstWhere((x) => x.id == id),
+      valorar && !caducada
+          ? EstadoSuplemento.valorar
+          : EstadoSuplemento.noIndicado,
+      '$motivo (analítica, folio ${r.pagina}).'
+      '${caducada ? ' Analítica de hace ${hoy.difference(f).inDays ~/ 30} meses: no decide; repítela antes de suplementar.' : notaAntiguedad(r)}'
+      '${alergiaPescado ? ' Con alergia al pescado, la fuente debe ser de algas.' : ''}'
+      '${notaMedicacion(nombre.toLowerCase())}',
+      dato: '${n(r.valor)} ${r.analito.unidad}',
+    );
+  }
+
   return [
     e(
       'creatina',
@@ -325,7 +341,9 @@ List<Evaluacion> evaluarSuplementos(
                   'vitamina_d',
                   labD,
                   false,
-                  'Vitamina D ${n(labD.valor)} ng/mL: suficiente (≥ 20)',
+                  labD.valor < 30
+                      ? 'Vitamina D ${n(labD.valor)} ng/mL: suficiente según IOM (≥ 20); algunas guías usan 30 como objetivo, coméntalo con tu médico'
+                      : 'Vitamina D ${n(labD.valor)} ng/mL: suficiente (≥ 30)',
                 )
     else
       e(
@@ -360,19 +378,21 @@ List<Evaluacion> evaluarSuplementos(
         'El plan aporta el ${hierro.round()} % de la referencia.',
         cob: hierro,
       ),
-    if (labB12 != null && labB12.refMin != null)
-      labB12.valor < labB12.refMin!
+    // RA-27: sin refMin del laboratorio manda el umbral absoluto
+    // habitual (200 pg/mL), no la estimación de la dieta.
+    if (labB12 != null)
+      labB12.valor < (labB12.refMin ?? 200)
           ? conLab(
               'vitamina_b12',
               labB12,
               true,
-              'Vitamina B12 ${n(labB12.valor)} pg/mL, por debajo del rango del laboratorio',
+              'Vitamina B12 ${n(labB12.valor)} pg/mL, por debajo de ${labB12.refMin == null ? '200 pg/mL (umbral habitual)' : 'del rango del laboratorio'}',
             )
           : conLab(
               'vitamina_b12',
               labB12,
               false,
-              'Vitamina B12 ${n(labB12.valor)} pg/mL, dentro del rango del laboratorio',
+              'Vitamina B12 ${n(labB12.valor)} pg/mL, sin déficit según ${labB12.refMin == null ? 'el umbral habitual de 200 pg/mL' : 'el rango del laboratorio'}',
             )
     else
       e(

@@ -132,7 +132,7 @@ class TarjetaValoracion extends StatelessWidget {
             const Text(
               ValoracionSalud.fuentes,
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 11.5,
                 color: ColoresApp.textoSecundario,
               ),
             ),

@@ -146,6 +146,13 @@ class Cobertura {
   bool get atencion => referencia.tipo == TipoReferencia.limite
       ? porcentaje > 100
       : porcentaje < 80;
+
+  /// RA-26: límite (sodio) con datos incompletos y cota inferior bajo
+  /// el límite: no es «cumplido», es no verificable.
+  bool get noVerificable =>
+      referencia.tipo == TipoReferencia.limite &&
+      !datosCompletos &&
+      porcentaje <= 100;
 }
 
 /// Estimación diaria del plan y comparación con las referencias.
@@ -159,6 +166,7 @@ List<Cobertura> coberturaPlan(
   int? edad,
   Set<String> alimentosExcluidos = const {},
   Set<Alergeno> alergenosExcluidos = const {},
+  bool evitarPotasioAlto = false,
 }) {
   final refs = referenciasEfsa(sexo: sexo, edad: edad);
   return [
@@ -169,6 +177,7 @@ List<Cobertura> coberturaPlan(
         base,
         alimentosExcluidos: alimentosExcluidos,
         alergenosExcluidos: alergenosExcluidos,
+        evitarPotasioAlto: evitarPotasioAlto,
       ),
   ];
 }
@@ -179,6 +188,7 @@ Cobertura _cobertura(
   BaseAlimentos base, {
   Set<String> alimentosExcluidos = const {},
   Set<Alergeno> alergenosExcluidos = const {},
+  bool evitarPotasioAlto = false,
 }) {
   var total = 0.0;
   var completo = true;
@@ -209,6 +219,11 @@ Cobertura _cobertura(
       if (a.roles.isNotEmpty &&
           !alimentosExcluidos.contains(a.id) &&
           a.alergenos.intersection(excluidos).isEmpty &&
+          // RA-26: con contexto renal/hiperpotasemia no se sugiere
+          // potasio ni alimentos muy ricos en potasio como fuente.
+          !(evitarPotasioAlto &&
+              (r.clave == 'potasio_mg' ||
+                  (a.micros['potasio_mg'] ?? 0) > 600)) &&
           (r.clave == 'fibra_g' ? a.por100g.fibraG : a.micros[r.clave]) != null)
         a,
   ];

@@ -20,14 +20,4 @@ enum EstadoRed {
       this == EstadoRed.sinRed || this == EstadoRed.sinInternet;
 
   bool get esMovil => this == EstadoRed.conectadaMovil;
-
-  String get mensaje => switch (this) {
-        EstadoRed.sinRed =>
-          'Sin conexión: todo sigue funcionando y se guarda en este dispositivo.',
-        EstadoRed.sinInternet =>
-          'Red sin Internet: todo sigue funcionando y se guarda en este dispositivo.',
-        EstadoRed.conectada => 'Conectada',
-        EstadoRed.conectadaMovil => 'Datos móviles',
-        EstadoRed.desconocida => 'Conexión desconocida',
-      };
 }

@@ -77,12 +77,12 @@ class ResumenClinicoVisual extends StatelessWidget {
                         spacing: 6,
                         runSpacing: 6,
                         children: [
-                          _Pastilla('✅ ${p.enRango} en rango'),
-                          _Pastilla('⚠️ ${p.aVigilar} a vigilar'),
+                          _Pastilla('${p.enRango} en rango'),
+                          _Pastilla('${p.aVigilar} a vigilar'),
                           if (p.sinValorar > 0)
-                            _Pastilla('❔ ${p.sinValorar} sin valorar'),
-                          _Pastilla('📄 ${p.documentos.length} documentos'),
-                          _Pastilla('🗂️ $folios folios'),
+                            _Pastilla('${p.sinValorar} sin valorar'),
+                          _Pastilla('${p.documentos.length} documentos'),
+                          _Pastilla('$folios folios'),
                         ],
                       ),
                     ],
@@ -147,7 +147,7 @@ class ResumenClinicoVisual extends StatelessWidget {
         ],
         if (resultados.isNotEmpty) ...[
           const SizedBox(height: 14),
-          const _Titulo('🧪 RESULTADOS ANALIZADOS'),
+          const _Titulo('RESULTADOS ANALIZADOS'),
           if (compacto)
             Aparicion(
               orden: orden++,
@@ -177,7 +177,7 @@ class ResumenClinicoVisual extends StatelessWidget {
         ],
         if (p.ajustes.isNotEmpty) ...[
           const SizedBox(height: 14),
-          const _Titulo('🥗 ASÍ SE ADAPTA TU DIETA'),
+          const _Titulo('ASÍ SE ADAPTA TU DIETA'),
           Aparicion(
             orden: orden++,
             child: Wrap(
@@ -211,7 +211,7 @@ class ResumenClinicoVisual extends StatelessWidget {
                 p.medicaciones.isNotEmpty ||
                 p.alergenos.isNotEmpty)) ...[
           const SizedBox(height: 14),
-          const _Titulo('📋 DATOS DETECTADOS EN TUS INFORMES'),
+          const _Titulo('DATOS DETECTADOS EN TUS INFORMES'),
           Aparicion(
             orden: orden++,
             child: Card(
@@ -225,12 +225,12 @@ class ResumenClinicoVisual extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (p.diagnosticos.isNotEmpty)
-                      _Lista('🩺 Diagnósticos', p.diagnosticos),
+                      _Lista('Diagnósticos', p.diagnosticos),
                     if (p.medicaciones.isNotEmpty)
-                      _Lista('💊 Medicación', p.medicaciones),
+                      _Lista('Medicación', p.medicaciones),
                     if (p.alergenos.isNotEmpty)
                       _Lista(
-                        '🚫 Alergias e intolerancias (se excluyen de la dieta)',
+                        'Alergias e intolerancias (se excluyen de la dieta)',
                         [for (final a in p.alergenos) a.etiqueta],
                       ),
                   ],
@@ -603,7 +603,8 @@ class ResumenClinicoVacio extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              const Text('🧬', style: TextStyle(fontSize: 30)),
+              const ExcludeSemantics(
+                  child: Text('🧬', style: TextStyle(fontSize: 30))),
               const SizedBox(width: 12),
               Expanded(child: Text(mensaje)),
             ],
@@ -717,7 +718,7 @@ class _GloboNarrativaState extends State<_GloboNarrativa> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                '✨ ${widget.texto}',
+                widget.texto,
                 maxLines: _abierto ? null : 3,
                 overflow:
                     _abierto ? TextOverflow.visible : TextOverflow.ellipsis,
@@ -728,7 +729,8 @@ class _GloboNarrativaState extends State<_GloboNarrativa> {
                 _abierto
                     ? 'Gemma 4 · orientativo · toca para plegar'
                     : 'Gemma 4 · toca para leer todo',
-                style: const TextStyle(fontSize: 10, color: Color(0xFF7A6BA8)),
+                style:
+                    const TextStyle(fontSize: 11.5, color: Color(0xFF7A6BA8)),
               ),
             ],
           ),

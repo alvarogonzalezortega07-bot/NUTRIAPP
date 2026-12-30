@@ -24,7 +24,7 @@ class PantallaAlimentos extends StatefulWidget {
     this.alergenosPerfil,
   });
 
-  final Future<BaseCompleta> Function() cargarBase;
+  final Future<BuscadorAlimentos> Function() cargarBase;
 
   /// ARQ-26: base de 326 y alérgenos del perfil para avisar en el
   /// analizador cruzando por fdcId. Sin ellos no se afirma nada.
@@ -58,7 +58,7 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
   @override
   void initState() {
     super.initState();
-    _cargar();
+    unawaited(_cargar());
   }
 
   @override
@@ -71,12 +71,12 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
   Future<void> _cargar() async {
     setState(() => _error = null);
     try {
-      final b = await widget.cargarBase();
+      final buscador = await widget.cargarBase();
       final base326 = await widget.cargarBase326?.call();
       final alergenos = await widget.alergenosPerfil?.call() ?? const {};
       if (mounted) {
         setState(() {
-          _buscador = BuscadorAlimentos(b);
+          _buscador = buscador;
           _base326 = base326;
           _alergenos = alergenos;
         });
@@ -209,9 +209,9 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
                                         ? a.categoria
                                         : '${a.categoria} · ${a.descripcion}',
                                     if (conflicto == null)
-                                      '⚠ Alérgenos desconocidos en esta base: revisa la etiqueta'
+                                      'Alérgenos desconocidos en esta base: revisa la etiqueta'
                                     else if (conflicto.isNotEmpty)
-                                      '⚠ Contiene ${conflicto.map((x) => x.etiqueta).join(', ')}: excluido en tu perfil',
+                                      'Contiene ${conflicto.map((x) => x.etiqueta).join(', ')}: excluido en tu perfil',
                                   ].join('\n'),
                                   key: Key('alergeno_${a.fdcId}'),
                                 ),
@@ -332,7 +332,7 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
               style: const TextStyle(color: ColoresApp.textoSecundario),
             ),
           Text(
-            '${a.categoria} · USDA FDC ${a.fdcId}',
+            a.categoria,
             style: const TextStyle(
               fontSize: 12,
               color: ColoresApp.textoSecundario,

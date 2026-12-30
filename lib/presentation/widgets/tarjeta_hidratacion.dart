@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
@@ -23,9 +24,9 @@ class _TarjetaHidratacionState extends State<TarjetaHidratacion> {
   @override
   void initState() {
     super.initState();
-    widget.servicio.hoy().then((e) {
+    unawaited(widget.servicio.hoy().then((e) {
       if (mounted) setState(() => _e = e);
-    });
+    }));
   }
 
   Future<void> _sumar(int ml) async {
@@ -147,7 +148,8 @@ class _TarjetaHidratacionState extends State<TarjetaHidratacion> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Text('💧', style: TextStyle(fontSize: 22)),
+                            const Icon(Icons.water_drop_rounded,
+                                color: Colors.white, size: 22),
                             Text(
                               '${(v * 100).round()} %',
                               style: const TextStyle(
@@ -199,6 +201,18 @@ class _TarjetaHidratacionState extends State<TarjetaHidratacion> {
                           fontWeight: FontWeight.w900,
                         ),
                       ),
+                      if (e.restriccionLiquidos) ...[
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Restricción de líquidos en tus informes: objetivo conservador. Sigue la pauta de tu médico.',
+                          key: Key('aviso_restriccion_liquidos'),
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 6),
                       Wrap(
                         spacing: 6,

@@ -291,6 +291,16 @@ class GeneradorDietas {
     // El redondeo a decenas nunca puede bajar del suelo.
     var kcalDia = (kcal / 10).round() * 10;
     if (kcalDia < suelo) kcalDia = (suelo / 10).ceil() * 10;
+    // RA-52: techo declarado con aviso, no rechazo sin explicación al
+    // generar (perfiles muy grandes/activos superaban 5.000 kcal).
+    if (kcalDia > 5000) {
+      avisos.add(
+        'Objetivo calculado de $kcalDia kcal/día limitado a 5.000 '
+        'kcal/día, el máximo que genera la app. Si tu gasto real es '
+        'mayor, coméntalo con un profesional.',
+      );
+      kcalDia = 5000;
+    }
     return Resultado.ok(
       ParametrosDieta(
         kcalDia: kcalDia,

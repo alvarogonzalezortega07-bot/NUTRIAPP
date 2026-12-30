@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../widgets/estado_async.dart';
 import '../widgets/errores_usuario.dart';
@@ -42,13 +43,13 @@ class _PantallaCompraState extends State<PantallaCompra> {
   @override
   void didUpdateWidget(PantallaCompra old) {
     super.didUpdateWidget(old);
-    if (widget.visible && !old.visible) _cargar();
+    if (widget.visible && !old.visible) unawaited(_cargar());
   }
 
   @override
   void initState() {
     super.initState();
-    _cargar();
+    unawaited(_cargar());
   }
 
   Future<void> _cargar() async {
@@ -176,13 +177,13 @@ class _PantallaCompraState extends State<PantallaCompra> {
             showSelectedIcon: false,
             onSelectionChanged: (s) {
               _periodo = s.first;
-              _cargar();
+              unawaited(_cargar());
             },
           ),
         ),
         const SizedBox(height: 6),
         Text(
-          '📅 ${l.periodo.etiqueta} · $pendientes por comprar',
+          '${l.periodo.etiqueta} · $pendientes por comprar',
           key: const Key('resumen_compra'),
           style: const TextStyle(
             fontSize: 12,
@@ -200,10 +201,10 @@ class _PantallaCompraState extends State<PantallaCompra> {
         ],
         const SizedBox(height: 12),
         const Text(
-          '🔎 Cantidades de compra redondeadas a 50 g. 🍳 = en el plan se '
+          'Cantidades de compra redondeadas a 50 g. «Peso cocinado» = en el plan se '
           'pesa cocinado/escurrido; la cantidad ya va convertida a peso '
-          'de compra (crudo o neto de la conserva). 🧊 = perecedero.',
-          style: TextStyle(fontSize: 10.5, color: ColoresApp.textoSecundario),
+          'de compra (crudo o neto de la conserva). «Perecedero» = consúmelo pronto.',
+          style: TextStyle(fontSize: 11.5, color: ColoresApp.textoSecundario),
         ),
       ],
     );
@@ -262,7 +263,8 @@ class _Cesta extends StatelessWidget {
                   Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text('🛒', style: TextStyle(fontSize: 22)),
+                      const ExcludeSemantics(
+                          child: Text('🛒', style: TextStyle(fontSize: 22))),
                       Text(
                         '${(x * 100).round()} %',
                         style: const TextStyle(
@@ -364,7 +366,9 @@ class _GrupoCompra extends StatelessWidget {
                   color: color.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(emoji, style: const TextStyle(fontSize: 20)),
+                child: ExcludeSemantics(
+                  child: Text(emoji, style: const TextStyle(fontSize: 20)),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -465,7 +469,7 @@ class _Ficha extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          '${a.nombre}${a.perecedero ? ' 🧊' : ''}${a.pesoCocinado ? ' 🍳' : ''}',
+                          '${a.nombre}${a.perecedero ? ' (perecedero)' : ''}${a.pesoCocinado ? ' (peso cocinado)' : ''}',
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
                             decoration:

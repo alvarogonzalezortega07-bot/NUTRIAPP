@@ -41,7 +41,7 @@ String normalizarUnidad(String u) => u
 const analitos = <Analito>[
   Analito(
     clave: 'glucosa',
-    nombre: 'Glucosa en ayunas',
+    nombre: 'Glucosa',
     unidad: 'mg/dl',
     sinonimos: [
       'glucosa',

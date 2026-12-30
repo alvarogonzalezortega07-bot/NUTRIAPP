@@ -270,8 +270,33 @@ class CifradorDriveAesGcm {
     }
   }
 
+  /// PERF2-03: paquetes grandes fuera del hilo de la interfaz
+  /// (AES-GCM + base64 + JSON de todo el paquete).
+  static const umbralAislado = 256 * 1024;
+
   /// Cifra el paquete JSON de documentos y adjuntos.
   Future<Uint8List> cifrarCopia({
+    required String uid,
+    required List<int> dek,
+    required List<int> claro,
+    required DateTime creada,
+  }) async {
+    if (claro.length >= umbralAislado) {
+      final bytes = Uint8List.fromList(claro);
+      final dekCopia = List<int>.of(dek);
+      return Isolate.run(
+        () => CifradorDriveAesGcm()._cifrarCopiaEnHilo(
+          uid: uid,
+          dek: dekCopia,
+          claro: bytes,
+          creada: creada,
+        ),
+      );
+    }
+    return _cifrarCopiaEnHilo(uid: uid, dek: dek, claro: claro, creada: creada);
+  }
+
+  Future<Uint8List> _cifrarCopiaEnHilo({
     required String uid,
     required List<int> dek,
     required List<int> claro,
@@ -300,6 +325,22 @@ class CifradorDriveAesGcm {
   }
 
   Future<({DateTime creada, Uint8List claro})> descifrarCopia({
+    required String uid,
+    required List<int> dek,
+    required List<int> archivo,
+  }) async {
+    if (archivo.length >= umbralAislado) {
+      final bytes = Uint8List.fromList(archivo);
+      final dekCopia = List<int>.of(dek);
+      return Isolate.run(
+        () => CifradorDriveAesGcm()
+            ._descifrarCopiaEnHilo(uid: uid, dek: dekCopia, archivo: bytes),
+      );
+    }
+    return _descifrarCopiaEnHilo(uid: uid, dek: dek, archivo: archivo);
+  }
+
+  Future<({DateTime creada, Uint8List claro})> _descifrarCopiaEnHilo({
     required String uid,
     required List<int> dek,
     required List<int> archivo,

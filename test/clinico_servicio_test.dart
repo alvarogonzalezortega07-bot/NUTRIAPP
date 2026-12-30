@@ -405,7 +405,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       await tester.pumpAndSettle();
-      expect(find.text('Analizado ✅'), findsOneWidget); // aviso persistente
+      expect(find.text('Analizado ✅'), findsNothing); // interfaz limpia
       // UX-10: la revisión pendiente va antes del resumen; se desplaza.
       await tester.dragUntilVisible(
         find.byKey(const Key('resumen_clinico')),

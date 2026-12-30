@@ -43,6 +43,9 @@ class ServicioCuenta {
   /// Había una sesión Google persistida y Firebase no pudo restaurarla.
   bool googleNoRestaurado = false;
 
+  /// RA-50: `sesion.json` estaba dañado al arrancar.
+  bool sesionCorrupta = false;
+
   Future<bool> googleDisponible() => auth.disponible();
 
   /// Arranque: restaura la sesión persistida. Si Google no está disponible,
@@ -51,6 +54,29 @@ class ServicioCuenta {
     if (_iniciado) return sesion;
     _iniciado = true;
     final guardada = await sesiones.leer();
+    if (guardada.corrupta) {
+      sesionCorrupta = true;
+      // Intentar restaurar Google; si no hay sesión, modo local pero
+      // declarado (la puerta de acceso avisa), sin pisar sesion.json
+      // hasta que el usuario elija cuenta.
+      if (await auth.disponible()) {
+        final usuario =
+            await auth.sesionActual() ?? await auth.entrarSilencioso();
+        if (usuario != null) {
+          await _activar(
+            SesionCuenta.google(
+              uid: usuario.uid,
+              correo: usuario.correo,
+              nombre: usuario.nombre,
+            ),
+            persistir: true,
+          );
+          return sesion;
+        }
+      }
+      await _activar(const SesionCuenta.local(), persistir: false);
+      return sesion;
+    }
     if (guardada.esLocal) {
       await _activar(const SesionCuenta.local(), persistir: false);
       return sesion;

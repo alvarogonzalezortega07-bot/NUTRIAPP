@@ -6,7 +6,7 @@ import 'package:nutriapp/presentation/widgets/insignia_ia.dart';
 import '../apoyo.dart';
 
 void main() {
-  testWidgets('la insignia no marca IA lista antes de la inferencia de humo', (
+  testWidgets('interfaz limpia: sin insignia antes de la inferencia de humo', (
     tester,
   ) async {
     // Archivo verificado, humo pendiente: no puede mostrarse como lista.
@@ -19,10 +19,10 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 20));
     expect(find.textContaining('IA ✓'), findsNothing);
-    expect(find.textContaining('IA …'), findsOneWidget);
+    expect(find.textContaining('IA …'), findsNothing);
   });
 
-  testWidgets('la insignia marca IA lista solo en EstadoIa.lista', (
+  testWidgets('interfaz limpia: sin insignia permanente con IA lista', (
     tester,
   ) async {
     final servicio = clinicoPrueba(ia: MotorIaFalso(lista: true));
@@ -33,7 +33,8 @@ void main() {
     );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 20));
-    expect(find.textContaining('IA ✓'), findsOneWidget);
+    expect(find.textContaining('IA ✓'), findsNothing);
+    expect(find.byType(InsigniaIa), findsOneWidget);
   });
 }
 

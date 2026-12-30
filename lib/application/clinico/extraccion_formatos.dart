@@ -434,8 +434,19 @@ ExtraccionFormato _extraerZipXml(
       });
     final textos = <String>[];
     for (final f in partes) {
+      // IA2-13/RA-43: el tamaño declarado en la cabecera zip puede
+      // mentir; se verifica el contenido REAL ya descomprimido antes
+      // de decodificarlo.
+      final contenido = f.content as List;
+      if (contenido.length > maxBytesEntradaZip) {
+        return const ExtraccionFormato(
+          paginas: [],
+          origen: OrigenUnidad.error,
+          error: 'Una parte del documento es demasiado grande.',
+        );
+      }
       final xml = utf8.decode(
-        List<int>.from(f.content as List),
+        List<int>.from(contenido),
         allowMalformed: true,
       );
       final texto = xmlOfficeATexto(xml, esDocx: esDocx).trim();
@@ -462,7 +473,14 @@ ExtraccionFormato _extraerZipXml(
         );
         break;
       }
-      imagenes.add(Uint8List.fromList(List<int>.from(f.content as List)));
+      final contenidoImagen = f.content as List;
+      if (contenidoImagen.length > maxBytesEntradaZip) {
+        avisos.add(
+          'Imagen incrustada no procesada por su tamaño: ${f.name}.',
+        );
+        continue;
+      }
+      imagenes.add(Uint8List.fromList(List<int>.from(contenidoImagen)));
     }
     final texto = textos.join('\n').trim();
     if (texto.isEmpty && imagenes.isEmpty) {
@@ -848,10 +866,25 @@ bool _paginaConImagenPdf(Map<int, _ObjetoPdf> objetos, String recursos) {
   for (final ref
       in RegExp(r'/[A-Za-z0-9]+\s+(\d+)\s+\d+\s+R').allMatches(zona)) {
     final objeto = objetos[int.parse(ref.group(1)!)];
-    if (objeto != null &&
-        RegExp(r'/Subtype\s*/Image\b').hasMatch(objeto.diccionario)) {
-      return true;
+    if (objeto == null ||
+        !RegExp(r'/Subtype\s*/Image\b').hasMatch(objeto.diccionario)) {
+      continue;
     }
+    // IA2-01: un logo/membrete pequeño no convierte el folio en mixto.
+    // Antes cualquier XObject de imagen (el logo del laboratorio en
+    // cada folio) obligaba a rasterizar a 200 dpi, pasar OCR y, si el
+    // OCR del logo era corto, a una inferencia de visión por folio
+    // pese a tener el texto digital completo. Solo cuentan imágenes
+    // con tamaño de contenido (foto, escaneo, gráfico); sin
+    // dimensiones declaradas se conserva el criterio conservador.
+    final ancho =
+        RegExp(r'/Width\s+(\d+)').firstMatch(objeto.diccionario)?.group(1);
+    final alto =
+        RegExp(r'/Height\s+(\d+)').firstMatch(objeto.diccionario)?.group(1);
+    if (ancho == null || alto == null) return true;
+    final w = int.parse(ancho);
+    final h = int.parse(alto);
+    if (w * h >= 300000 && (w < h ? w : h) >= 250) return true;
   }
   return false;
 }

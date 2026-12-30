@@ -55,9 +55,11 @@ class ColaInferencia {
     final c = Completer<T>();
     if (clave != null) {
       _porClave[clave] = c.future;
-      c.future.then((_) {}, onError: (_) {}).whenComplete(
-            () => _porClave.remove(clave),
-          );
+      unawaited(
+        c.future.then((_) {}, onError: (_) {}).whenComplete(() {
+          final _ = _porClave.remove(clave);
+        }),
+      );
     }
     final trabajo = _Trabajo<T>(
       tarea: tarea,
@@ -122,7 +124,7 @@ class ColaInferencia {
     _prioridadEnCurso = siguiente.prioridad;
     _enCurso++;
     if (_enCurso > _maxConcurrente) _maxConcurrente = _enCurso;
-    () async {
+    unawaited(() async {
       try {
         final r = await siguiente.tarea();
         if (!siguiente.completer.isCompleted) {
@@ -138,7 +140,7 @@ class ColaInferencia {
         _prioridadEnCurso = null;
         _bombear();
       }
-    }();
+    }());
   }
 }
 

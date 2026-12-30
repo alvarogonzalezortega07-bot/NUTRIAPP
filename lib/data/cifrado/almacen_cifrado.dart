@@ -7,6 +7,7 @@ import 'dart:math';
 
 import 'package:cryptography/cryptography.dart';
 
+import '../../application/copias/compresion_copia.dart';
 import '../../application/copias/gestor_clave.dart';
 import '../../application/copias/instantaneas.dart';
 import '../../application/copias/servicio_copias.dart';
@@ -76,6 +77,7 @@ class AlmacenCifrado
     implements
         AlmacenDocumentos,
         AlmacenAdjuntosCopia,
+        AlmacenHuellasAdjuntos,
         AlmacenRestauracionAtomica,
         GestorClave,
         ClaveDesbloqueable,
@@ -120,6 +122,13 @@ class AlmacenCifrado
   static const marcaCuarentenaMigracion = 'cuarentena_migracion.json';
   static const _directorioTransaccion = '.restauracion_nutriapp';
   Completer<void>? _restauracionEnCurso;
+
+  /// PERF2-10: versión de los datos del espacio. Crece cuando el
+  /// contenido puede cambiar por fuera de los repositorios (restaurar,
+  /// cambio de sesión, borrado, migración): las cachés de repositorio
+  /// se invalidan comparándola, sin relistar ni reparsear en cada uso.
+  int _versionDatos = 0;
+  int get versionDatos => _versionDatos;
 
   /// Cola serializada de operaciones + generación de sesión (SEG-07):
   /// una operación encolada en una sesión nunca se ejecuta en otra.
@@ -177,12 +186,28 @@ class AlmacenCifrado
       final copiaNombre = entrada['copia'];
       if (nombre is! String ||
           !_nombreAdjuntoValido(nombre) ||
-          (tipo != 'documento' && tipo != 'adjunto') ||
+          (tipo != 'documento' && tipo != 'adjunto' && tipo != 'historial') ||
           copiaNombre is! String ||
-          !RegExp(r'^original_[0-9]+\.bin$').hasMatch(copiaNombre)) {
+          !RegExp(r'^(original_[0-9]+\.bin|historial_[0-9]+)$')
+              .hasMatch(copiaNombre)) {
         throw StateError(
           'El diario de restauración contiene una ruta no válida.',
         );
+      }
+      if (tipo == 'historial') {
+        // RA-15: devolver el historial movido a su sitio.
+        final respaldo = Directory(
+          '${transaccion.path}${Platform.pathSeparator}$copiaNombre',
+        );
+        if (await respaldo.exists()) {
+          final destinoHistorial = await _dirHistorial(nombre);
+          if (await destinoHistorial.exists()) {
+            await destinoHistorial.delete(recursive: true);
+          }
+          await destinoHistorial.parent.create(recursive: true);
+          await respaldo.rename(destinoHistorial.path);
+        }
+        continue;
       }
       final destino = tipo == 'documento'
           ? await _archivo(nombre)
@@ -209,6 +234,8 @@ class AlmacenCifrado
   Future<void> _restaurarAtomicoEnCola({
     required Map<String, Map<String, Object?>> documentos,
     Map<String, Uint8List> adjuntos = const {},
+    Set<String> borrarDocumentos = const {},
+    Set<String> borrarAdjuntos = const {},
   }) async {
     await _recuperarRestauracionPendiente();
     while (_restauracionEnCurso != null) {
@@ -220,10 +247,16 @@ class AlmacenCifrado
     final puerta = Completer<void>();
     _restauracionEnCurso = puerta;
     try {
-      await _restaurarAtomico(documentos: documentos, adjuntos: adjuntos);
+      await _restaurarAtomico(
+        documentos: documentos,
+        adjuntos: adjuntos,
+        borrarDocumentos: borrarDocumentos,
+        borrarAdjuntos: borrarAdjuntos,
+      );
     } finally {
       _restauracionEnCurso = null;
       _cache.clear();
+      _versionDatos++;
       puerta.complete();
     }
   }
@@ -231,9 +264,16 @@ class AlmacenCifrado
   Future<void> _restaurarAtomico({
     required Map<String, Map<String, Object?>> documentos,
     required Map<String, Uint8List> adjuntos,
+    Set<String> borrarDocumentos = const {},
+    Set<String> borrarAdjuntos = const {},
   }) async {
     await _revertirRestauracionPendiente();
-    for (final nombre in [...documentos.keys, ...adjuntos.keys]) {
+    for (final nombre in [
+      ...documentos.keys,
+      ...adjuntos.keys,
+      ...borrarDocumentos,
+      ...borrarAdjuntos,
+    ]) {
       if (!_nombreAdjuntoValido(nombre)) {
         throw ArgumentError.value(nombre, 'nombre');
       }
@@ -249,6 +289,19 @@ class AlmacenCifrado
     }
     for (final nombre in adjuntos.keys) {
       destinos.add(('adjunto', nombre, await _archivoBinario(nombre)));
+    }
+    // RA-15: los borrados de la sustitución también se respaldan en
+    // el diario; un cierre a mitad revierte escrituras Y borrados.
+    for (final nombre in borrarDocumentos) {
+      if (!documentos.containsKey(nombre)) {
+        destinos.add(('documento', nombre, await _archivo(nombre)));
+      }
+    }
+    for (final nombre in borrarAdjuntos) {
+      if (!adjuntos.containsKey(nombre)) {
+        destinos.add(('adjunto', nombre, await _archivoBinario(nombre)));
+        destinos.add(('documento', nombre, await _archivo(nombre)));
+      }
     }
     final entradas = <Map<String, Object?>>[];
     try {
@@ -266,6 +319,26 @@ class AlmacenCifrado
           'copia': copiaNombre,
         });
       }
+      // Historiales de los borrados: entrada propia en el diario para
+      // poder devolverlos en la reversión (RA-15).
+      final historiales = <String, String>{};
+      var indiceHistorial = 0;
+      for (final nombre in {...borrarDocumentos, ...borrarAdjuntos}) {
+        if (documentos.containsKey(nombre) || adjuntos.containsKey(nombre)) {
+          continue;
+        }
+        final h = await _dirHistorial(nombre);
+        if (await h.exists()) {
+          final destino = 'historial_${indiceHistorial++}';
+          historiales[nombre] = destino;
+          entradas.add({
+            'tipo': 'historial',
+            'nombre': nombre,
+            'existia': true,
+            'copia': destino,
+          });
+        }
+      }
       final manifiesto = _archivoTransaccion(raiz, 'journal.json');
       await manifiesto.writeAsString(
         jsonEncode({'entries': entradas}),
@@ -276,6 +349,41 @@ class AlmacenCifrado
       }
       for (final e in adjuntos.entries) {
         await _guardarAdjuntoSinRecuperacion(e.key, e.value);
+      }
+      // Borrados dentro de la transacción: el archivo principal ya
+      // está respaldado en el diario; el historial se MUEVE a la
+      // transacción (no se borra) hasta el commit, para poder
+      // revertirlo si el proceso muere antes.
+      for (final nombre in borrarDocumentos) {
+        if (documentos.containsKey(nombre)) continue;
+        _cache.remove(nombre);
+        final archivo = await _archivo(nombre);
+        if (await archivo.exists()) await archivo.delete();
+        final destinoHistorial = historiales[nombre];
+        if (destinoHistorial != null) {
+          final h = await _dirHistorial(nombre);
+          if (await h.exists()) {
+            await h.rename(
+              '${transaccion.path}${Platform.pathSeparator}$destinoHistorial',
+            );
+          }
+        }
+      }
+      for (final nombre in borrarAdjuntos) {
+        if (adjuntos.containsKey(nombre)) continue;
+        await _borrarBinarioInterno(nombre);
+        _cache.remove(nombre);
+        final archivo = await _archivo(nombre);
+        if (await archivo.exists()) await archivo.delete();
+        final destinoHistorial = historiales[nombre];
+        if (destinoHistorial != null) {
+          final h = await _dirHistorial(nombre);
+          if (await h.exists()) {
+            await h.rename(
+              '${transaccion.path}${Platform.pathSeparator}$destinoHistorial',
+            );
+          }
+        }
       }
       // Removing the journal marks the commit before cleanup. If the process
       // dies during cleanup, recovery removes the orphan directory only.
@@ -319,6 +427,7 @@ class AlmacenCifrado
   /// operaciones encoladas de la sesión anterior se cancelan (SEG-07).
   void invalidarSesion() {
     _generacion++;
+    _versionDatos++;
     _claveEnMemoria = null;
     _claveUsadaEn = null;
     _cache.clear();
@@ -349,6 +458,10 @@ class AlmacenCifrado
   @override
   bool requiereContrasenaParaClave = false;
 
+  /// RA-12: re-envoltura de la clave nueva en la credencial local.
+  @override
+  Future<void> Function(List<int> nueva)? alRotarClave;
+
   @override
   void fijarClaveEnMemoria(List<int> clave) {
     _claveEnMemoria = List.of(clave);
@@ -361,6 +474,7 @@ class AlmacenCifrado
     _claveEnMemoria = null;
     _claveUsadaEn = null;
     _cache.clear();
+    _versionDatos++;
   }
 
   @override
@@ -485,6 +599,17 @@ class AlmacenCifrado
     _cache.clear();
     if (!requiereContrasenaParaClave) {
       await clave.escribir(nueva);
+    } else if (alRotarClave != null) {
+      // RA-12: la credencial envolvía la clave antigua; se re-envuelve
+      // la nueva ANTES de borrar auto/diario. Si falla, no se borra
+      // nada y el próximo desbloqueo reintenta desde el diario.
+      await alRotarClave!(List.of(nueva));
+    } else {
+      // Sin quien re-envuelva en esta sesión: se conservan auto y
+      // diario (la clave antigua sigue abriendo el diario) y la
+      // migración se completa en el próximo desbloqueo con contraseña.
+      _migracionComprobada = true;
+      return;
     }
     // El respaldo con contraseña envolvía la clave antigua: ya no abre
     // estos datos. Se retira y se deja marca para pedir uno nuevo en
@@ -721,7 +846,20 @@ class AlmacenCifrado
     // ni anota registro (autoguardados y marcas repetidas).
     final json = jsonEncode(datos);
     final enCache = _cache[nombre];
-    if (enCache != null && jsonEncode(enCache.datos) == json) return;
+    // PERF2-10: comparar contra el JSON cacheado, sin re-codificar el
+    // documento entero en cada autoguardado/marca.
+    if (enCache != null &&
+        (enCache.json ?? jsonEncode(enCache.datos)) == json) {
+      if (enCache.json == null) {
+        _cache[nombre] = (
+          fecha: enCache.fecha,
+          tamano: enCache.tamano,
+          datos: enCache.datos,
+          json: json,
+        );
+      }
+      return;
+    }
     _cache.remove(nombre);
     // Documentos grandes: cifrado en otro isolate (interfaz fluida).
     final contenido = json.length >= umbralAislado
@@ -735,7 +873,7 @@ class AlmacenCifrado
     await temporal.writeAsString(contenido, flush: true);
     await temporal.rename(archivo.path);
     final st = await archivo.stat();
-    _guardarEnCache(nombre, st, datos);
+    _guardarEnCache(nombre, st, datos, json: json);
     // PERF-ARQ-02: el registro (O(n) hasta 2000) no bloquea el guardado;
     // registroCambios() espera a su cola antes de leer.
     unawaited(_anotar(nombre, existia ? 'modificado' : 'creado', anterior));
@@ -752,36 +890,82 @@ class AlmacenCifrado
     return File('${d.path}${s}registro${s}cambios.bin');
   }
 
+  /// PERF2-01: anotaciones pendientes de volcar. Antes cada guardado
+  /// reescribía el registro entero (hasta [maxRegistro] entradas:
+  /// descifrar, parsear, codificar y cifrar ~300 KB en el hilo de la
+  /// interfaz), así que cada toque en compra/hidratación/autoguardado
+  /// costaba más cuanto más se usaba la app. Ahora se acumulan y se
+  /// vuelcan en una sola escritura por ráfaga; leer el registro o
+  /// [esperarRegistroPendiente] fuerzan el volcado, y el borrado
+  /// definitivo descarta lo pendiente de ese espacio (SEG-08).
+  final List<({Future<Directory> raiz, Map<String, Object?> entrada})>
+      _pendientesRegistro = [];
+  Timer? _temporizadorRegistro;
+  static const _esperaRegistro = Duration(milliseconds: 1500);
+  static const _maxPendientesRegistro = 50;
+
   /// Anota cada cambio (fecha, documento, tipo, propietario y referencia a
   /// la versión anterior conservada en el historial). Sin datos sanitarios:
   /// solo nombres de documento.
   Future<void> _anotar(String nombre, String tipo, String? versionAnterior) {
     // El registro pertenece al espacio donde ocurrió el cambio, aunque la
     // sesión cambie mientras espera en su cola (SEG-07).
-    final raizFutura = directorio();
+    _pendientesRegistro.add((
+      raiz: directorio(),
+      entrada: {
+        'fecha': DateTime.now().toIso8601String(),
+        'documento': nombre,
+        'tipo': tipo,
+        'propietario': propietario?.call() ?? 'perfil_local',
+        if (versionAnterior != null) 'version_anterior': versionAnterior,
+      },
+    ));
+    if (_pendientesRegistro.length >= _maxPendientesRegistro) {
+      return _vaciarRegistro();
+    }
+    _temporizadorRegistro ??= Timer(_esperaRegistro, () {
+      _temporizadorRegistro = null;
+      unawaited(_vaciarRegistro());
+    });
+    return Future<void>.value();
+  }
+
+  /// Vuelca las anotaciones pendientes en una escritura por espacio.
+  Future<void> _vaciarRegistro() {
+    _temporizadorRegistro?.cancel();
+    _temporizadorRegistro = null;
+    if (_pendientesRegistro.isEmpty) return _colaRegistro;
+    final lote = List.of(_pendientesRegistro);
+    _pendientesRegistro.clear();
     final siguiente = _colaRegistro.then((_) async {
-      try {
-        final f = await _archivoRegistro(await raizFutura);
-        final previo = await _leerBinarioDeInterno(f);
-        final lista = previo == null
-            ? <Object?>[]
-            : (jsonDecode(utf8.decode(previo)) as List<Object?>);
-        lista.add({
-          'fecha': DateTime.now().toIso8601String(),
-          'documento': nombre,
-          'tipo': tipo,
-          'propietario': propietario?.call() ?? 'perfil_local',
-          if (versionAnterior != null) 'version_anterior': versionAnterior,
-        });
-        final recorte = lista.length > maxRegistro
-            ? lista.sublist(lista.length - maxRegistro)
-            : lista;
-        await _escribirBinarioInterno(
-          f,
-          Uint8List.fromList(utf8.encode(jsonEncode(recorte))),
-        );
-      } on Object {
-        // El registro nunca impide guardar los datos.
+      // Agrupar por ruta resuelta: cada directorio() es un Future
+      // nuevo aunque apunte al mismo espacio.
+      final porRaiz = <String, List<Map<String, Object?>>>{};
+      final raices = <String, Directory>{};
+      for (final e in lote) {
+        final raiz = await e.raiz;
+        raices[raiz.path] = raiz;
+        (porRaiz[raiz.path] ??= []).add(e.entrada);
+      }
+      for (final grupo in porRaiz.entries) {
+        final entradas = grupo.value;
+        try {
+          final f = await _archivoRegistro(raices[grupo.key]);
+          final previo = await _leerBinarioDeInterno(f);
+          final lista = previo == null
+              ? <Object?>[]
+              : (jsonDecode(utf8.decode(previo)) as List<Object?>);
+          lista.addAll(entradas);
+          final recorte = lista.length > maxRegistro
+              ? lista.sublist(lista.length - maxRegistro)
+              : lista;
+          await _escribirBinarioInterno(
+            f,
+            Uint8List.fromList(utf8.encode(jsonEncode(recorte))),
+          );
+        } on Object {
+          // El registro nunca impide guardar los datos.
+        }
       }
     });
     _colaRegistro = siguiente;
@@ -792,7 +976,7 @@ class AlmacenCifrado
   Future<List<Map<String, Object?>>> _registroCambiosInterno({
     int maximo = 100,
   }) async {
-    await _colaRegistro;
+    await _vaciarRegistro();
     final b = await _leerBinarioDeInterno(await _archivoRegistro());
     if (b == null) return const [];
     final l = (jsonDecode(utf8.decode(b)) as List<Object?>)
@@ -803,6 +987,15 @@ class AlmacenCifrado
   // ---------------- Instantáneas (snapshots inmutables) ----------------
 
   Future<File> archivoEn(String carpeta, String nombre) async {
+    // RA-51: defensa en profundidad; ningún segmento puede salir del
+    // espacio activo aunque el id venga de un índice manipulado.
+    final segmento = RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]*$');
+    if (!segmento.hasMatch(carpeta) ||
+        !segmento.hasMatch(nombre) ||
+        carpeta.contains('..') ||
+        nombre.contains('..')) {
+      throw ArgumentError('Ruta de instantánea no válida.');
+    }
     final d = await directorio();
     final s = Platform.pathSeparator;
     return File('${d.path}$s$carpeta$s$nombre');
@@ -863,6 +1056,10 @@ class AlmacenCifrado
       );
     } on FormatException {
       throw const ErrorDescifrado('El archivo no tiene un formato válido.');
+    } on TypeError {
+      // RA-31: cualquier resto de forma inesperada sigue el mismo
+      // camino recuperable (historial), nunca escapa crudo.
+      throw const ErrorDescifrado('El archivo no tiene un formato válido.');
     }
   }
 
@@ -887,21 +1084,54 @@ class AlmacenCifrado
     List<int> k,
     String nombre,
   ) async {
-    final envoltorio = jsonDecode(texto) as Map<String, Object?>;
-    final caja = SecretBox(
-      base64Decode(envoltorio['datos']! as String),
-      nonce: base64Decode(envoltorio['nonce']! as String),
-      mac: Mac(base64Decode(envoltorio['mac']! as String)),
-    );
-    final v = (envoltorio['v'] as num?)?.toInt() ?? _versionLegada;
-    final claro = await AesGcm.with256bits().decrypt(
-      caja,
-      secretKey: SecretKeyData(k),
-      // SEG-17: v2 exige el AAD del documento (un archivo renombrado o
-      // trasplantado a otro documento no descifra); v1 legado sin AAD.
-      aad: v >= 2 ? _aadDocumento(nombre) : const <int>[],
-    );
-    return jsonDecode(utf8.decode(claro)) as Map<String, Object?>;
+    // RA-31 (ambas guardas): forma validada campo a campo y todo
+    // fallo de forma es ErrorDescifrado, no TypeError/FormatException:
+    // así _leerInterno recupera la versión válida del historial en
+    // vez de tumbarse. La autenticación AES-GCM se relanza tal cual
+    // para que el llamador la distinga.
+    try {
+      // RA-31: forma validada; un envoltorio JSON válido pero inesperado
+      // es ErrorDescifrado (con fallback al historial), no un TypeError.
+      final crudo = jsonDecode(texto);
+      if (crudo is! Map) {
+        throw const FormatException('Envoltorio no válido.');
+      }
+      final envoltorio = crudo.cast<String, Object?>();
+      String campo(String clave) {
+        final v = envoltorio[clave];
+        if (v is! String || v.isEmpty) {
+          throw FormatException('Falta $clave en el envoltorio.');
+        }
+        return v;
+      }
+
+      final caja = SecretBox(
+        base64Decode(campo('datos')),
+        nonce: base64Decode(campo('nonce')),
+        mac: Mac(base64Decode(campo('mac'))),
+      );
+      final vCruda = envoltorio['v'];
+      if (vCruda != null && vCruda is! num) {
+        throw const FormatException('Versión no válida.');
+      }
+      final v = (vCruda as num?)?.toInt() ?? _versionLegada;
+      final claro = await AesGcm.with256bits().decrypt(
+        caja,
+        secretKey: SecretKeyData(k),
+        // SEG-17: v2 exige el AAD del documento (un archivo renombrado o
+        // trasplantado a otro documento no descifra); v1 legado sin AAD.
+        aad: v >= 2 ? _aadDocumento(nombre) : const <int>[],
+      );
+      final claroJson = jsonDecode(utf8.decode(claro));
+      if (claroJson is! Map) {
+        throw const FormatException('Documento descifrado no válido.');
+      }
+      return claroJson.cast<String, Object?>();
+    } on SecretBoxAuthenticationError {
+      rethrow;
+    } on Object {
+      throw const ErrorDescifrado('El archivo no tiene un formato válido.');
+    }
   }
 
   static Future<String> _cifrarTexto(
@@ -925,19 +1155,31 @@ class AlmacenCifrado
   /// Caché de documentos ya descifrados, validada con la fecha y el tamaño
   /// del archivo (si otro proceso lo cambia, se vuelve a leer). Se entrega
   /// siempre una COPIA para que nadie altere la caché.
-  final Map<String, ({DateTime fecha, int tamano, Map<String, Object?> datos})>
-      _cache = {};
+  final Map<
+      String,
+      ({
+        DateTime fecha,
+        int tamano,
+        Map<String, Object?> datos,
+        String? json
+      })> _cache = {};
 
   /// PERF-ARQ-11: caché descifrada con tope LRU; antes crecía sin límite
   /// durante toda la sesión.
   static const maxDocumentosCache = 48;
 
-  void _guardarEnCache(String nombre, FileStat st, Map<String, Object?> datos) {
+  void _guardarEnCache(
+    String nombre,
+    FileStat st,
+    Map<String, Object?> datos, {
+    String? json,
+  }) {
     _cache.remove(nombre);
     _cache[nombre] = (
       fecha: st.modified,
       tamano: st.size,
       datos: _copia(datos)! as Map<String, Object?>,
+      json: json,
     );
     while (_cache.length > maxDocumentosCache) {
       _cache.remove(_cache.keys.first);
@@ -1069,9 +1311,11 @@ class AlmacenCifrado
   Future<void> _escribirBinarioInterno(File f, Uint8List datos) async {
     final clave = await (await _obtenerClave()).extractBytes();
     final contexto = f.uri.pathSegments.last;
-    final cifrado = await Isolate.run(
-      () => _cifrarBinario(datos, clave, contexto),
-    );
+    // PERF2-10: binarios pequeños (índice, registro) sin coste de
+    // arrancar un isolate en cada escritura.
+    final cifrado = datos.length < umbralAislado
+        ? await _cifrarBinario(datos, clave, contexto)
+        : await Isolate.run(() => _cifrarBinario(datos, clave, contexto));
     await f.parent.create(recursive: true);
     final tmp = File('${f.path}.tmp');
     await tmp.writeAsBytes(cifrado, flush: true);
@@ -1087,7 +1331,9 @@ class AlmacenCifrado
     }
     try {
       final contexto = f.uri.pathSegments.last;
-      return await Isolate.run(() => _descifrarBinario(todo, clave, contexto));
+      return todo.length < umbralAislado
+          ? await _descifrarBinario(todo, clave, contexto)
+          : await Isolate.run(() => _descifrarBinario(todo, clave, contexto));
     } on SecretBoxAuthenticationError {
       throw const ErrorDescifrado(
         'El archivo está dañado o se cifró con otra clave.',
@@ -1130,13 +1376,45 @@ class AlmacenCifrado
     );
     if (!await dir.exists()) return;
     final retiradas = <String>{};
+    // PERF2-02: el índice dice qué ids clínicos lleva cada
+    // instantánea nueva; solo las antiguas sin ese dato se abren.
+    // Antes purgar un documento descifraba y parseaba las hasta 42
+    // copias completas retenidas.
+    final clinicosPorId = <String, List<Object?>?>{};
+    try {
+      final claroIndice = await _leerBinarioDeInterno(
+        File('${dir.path}${Platform.pathSeparator}indice.bin'),
+      );
+      if (claroIndice != null) {
+        final lista = jsonDecode(utf8.decode(claroIndice));
+        if (lista is List) {
+          for (final x in lista) {
+            if (x is Map && x['id'] is String) {
+              clinicosPorId[x['id'] as String] =
+                  x['clinicos'] is List ? x['clinicos'] as List<Object?> : null;
+            }
+          }
+        }
+      }
+    } on Object {
+      clinicosPorId.clear();
+    }
     await for (final e in dir.list()) {
       if (e is! File || !e.path.endsWith('.bin')) continue;
       final nombre = e.uri.pathSegments.last;
       if (nombre == 'indice.bin') continue;
+      final idInstantanea = nombre.substring(0, nombre.length - 4);
+      final clinicos = clinicosPorId[idInstantanea];
+      if (clinicos != null) {
+        if (!clinicos.contains(id)) continue;
+        retiradas.add(idInstantanea);
+        await e.delete();
+        continue;
+      }
       var contiene = false;
       try {
-        final claro = await _leerBinarioDeInterno(e);
+        final guardado = await _leerBinarioDeInterno(e);
+        final claro = guardado == null ? null : descomprimirPaquete(guardado);
         if (claro != null) {
           final j = jsonDecode(utf8.decode(claro));
           final docs = j is Map ? j['documentos'] : null;
@@ -1201,10 +1479,16 @@ class AlmacenCifrado
   Future<void> restaurarAtomico({
     required Map<String, Map<String, Object?>> documentos,
     Map<String, Uint8List> adjuntos = const {},
+    Set<String> borrarDocumentos = const {},
+    Set<String> borrarAdjuntos = const {},
   }) =>
       _enCola(
-        () =>
-            _restaurarAtomicoEnCola(documentos: documentos, adjuntos: adjuntos),
+        () => _restaurarAtomicoEnCola(
+          documentos: documentos,
+          adjuntos: adjuntos,
+          borrarDocumentos: borrarDocumentos,
+          borrarAdjuntos: borrarAdjuntos,
+        ),
       );
 
   @override
@@ -1229,7 +1513,7 @@ class AlmacenCifrado
   /// Quien vaya a borrar el directorio (borrado definitivo, pruebas) debe
   /// esperarla para que una anotación tardía no recree `registro/` tras
   /// el borrado ni compita con él.
-  Future<void> esperarRegistroPendiente() => _colaRegistro;
+  Future<void> esperarRegistroPendiente() => _vaciarRegistro();
 
   Future<List<File>> versiones(String nombre) =>
       _enCola(() => _versionesInterno(nombre));
@@ -1255,6 +1539,28 @@ class AlmacenCifrado
   @override
   Future<void> borrarAdjuntoCopia(String nombre) =>
       _enCola(() => _borrarAdjuntoInterno(nombre));
+
+  @override
+  Future<Map<String, (int, DateTime)>> huellasAdjuntosCopia() =>
+      _enCola(() async {
+        await _recuperarRestauracionPendiente();
+        final dir = Directory(
+          '${(await directorio()).path}${Platform.pathSeparator}originales',
+        );
+        if (!await dir.exists()) return const {};
+        final huellas = <String, (int, DateTime)>{};
+        await for (final e in dir.list()) {
+          if (e is File && e.path.endsWith('.bin')) {
+            final nombre = e.uri.pathSegments.last;
+            final st = await e.stat();
+            huellas[nombre.substring(0, nombre.length - 4)] = (
+              st.size,
+              st.modified,
+            );
+          }
+        }
+        return huellas;
+      });
 
   Future<void> escribirBinarioEn(File f, Uint8List datos) =>
       _enCola(() => _escribirBinarioInterno(f, datos));
@@ -1350,6 +1656,7 @@ class AlmacenCifrado
   /// Aparta los datos ilegibles con caducidad de 30 días (SEG-08): los
   /// apartados caducados se borran de verdad en cada uso.
   Future<void> _empezarDeCeroInterno() async {
+    _versionDatos++;
     final d = await directorio();
     final s = Platform.pathSeparator;
     await _purgarApartadosCaducados(d);
@@ -1407,8 +1714,13 @@ class AlmacenCifrado
   /// instantáneas, originales, registro, apartados, respaldos y clave.
   Future<void> _borrarDefinitivamenteInterno() async {
     // PERF-ARQ-02/SEG-08: ninguna anotación tardía puede recrear el
-    // registro después del borrado definitivo.
+    // registro después del borrado definitivo. Lo pendiente de este
+    // espacio se descarta (se borra con él) y lo ya en vuelo se espera.
+    _temporizadorRegistro?.cancel();
+    _temporizadorRegistro = null;
+    _pendientesRegistro.clear();
     await _colaRegistro;
+    _versionDatos++;
     final d = await directorio();
     _claveEnMemoria = null;
     _cache.clear();

@@ -14,7 +14,8 @@ class PanelMicronutrientes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bajos = coberturas.where((c) => c.atencion).toList();
+    final bajos =
+        coberturas.where((c) => c.atencion || c.noVerificable).toList();
     return Card(
       key: const Key('panel_micronutrientes'),
       color: Colors.white,
@@ -61,10 +62,12 @@ class PanelMicronutrientes extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 6),
                   child: Text(
-                    c.referencia.tipo == TipoReferencia.limite
-                        ? '🧂 ${c.referencia.nombre}: por encima del límite. Reduce sal y envasados.'
-                        : '💡 ${c.referencia.nombre}: aporte bajo. Alimentos que lo aportan: '
-                            '${c.fuentes.join(', ')}.',
+                    c.noVerificable
+                        ? '${c.referencia.nombre}: no verificable con los datos del plan (faltan datos de sodio en algunos alimentos); la cifra es una cota inferior.'
+                        : c.referencia.tipo == TipoReferencia.limite
+                            ? '${c.referencia.nombre}: por encima del límite. Reduce sal y envasados.'
+                            : '${c.referencia.nombre}: aporte bajo. Alimentos que lo aportan: '
+                                '${c.fuentes.join(', ')}.',
                     key: Key('sugerencia_${c.referencia.clave}'),
                     style: const TextStyle(fontSize: 12.5),
                   ),
@@ -76,7 +79,7 @@ class PanelMicronutrientes extends StatelessWidget {
               'baja no diagnostica una deficiencia: ante dudas, analítica y '
               'consulta profesional. La vitamina D también se obtiene con el sol.',
               style: TextStyle(
-                fontSize: 10.5,
+                fontSize: 11.5,
                 color: ColoresApp.textoSecundario,
               ),
             ),

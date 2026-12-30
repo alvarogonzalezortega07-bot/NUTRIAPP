@@ -10,26 +10,39 @@ class CacheAsistenteCifrada implements CacheAsistente {
   static const _maximo = 80;
   Future<void> _fila = Future.value();
 
-  @override
-  Future<String?> leer(String clave) async {
+  /// PERF2-11: entradas en memoria; leer ya no copia el documento
+  /// entero (80 comentarios) en cada pantalla.
+  Map<String, Object?>? _cache;
+  int _cacheVersion = -1;
+
+  Future<Map<String, Object?>> _entradas() async {
+    if (_cache != null && _cacheVersion == _almacen.versionDatos) {
+      return _cache!;
+    }
     final d = await _almacen.leer(_nombre);
-    return (d?['entradas'] as Map<Object?, Object?>?)?[clave] as String?;
+    _cache = Map<String, Object?>.from(
+      (d?['entradas'] as Map<Object?, Object?>?)?.cast<String, Object?>() ?? {},
+    );
+    _cacheVersion = _almacen.versionDatos;
+    return _cache!;
   }
+
+  @override
+  Future<String?> leer(String clave) async =>
+      (await _entradas())[clave] as String?;
 
   @override
   Future<void> guardar(String clave, String texto) {
     final r = _fila.then((_) async {
-      final d = await _almacen.leer(_nombre) ?? {};
-      final e = Map<String, Object?>.from(
-        (d['entradas'] as Map<Object?, Object?>?)?.cast<String, Object?>() ??
-            {},
-      );
+      final e = Map<String, Object?>.of(await _entradas());
       e.remove(clave);
       e[clave] = texto;
       while (e.length > _maximo) {
         e.remove(e.keys.first);
       }
       await _almacen.guardar(_nombre, {'entradas': e});
+      _cache = e;
+      _cacheVersion = _almacen.versionDatos;
     });
     _fila = r.then((_) {}, onError: (_) {});
     return r;

@@ -280,6 +280,11 @@ ContextoDieta construirContextoDieta({
       ),
     for (final d in clinico.diagnosticos)
       DatoConProcedencia(clave: 'diagnostico', valor: d, origen: 'informe'),
+    // RA-11: la medicación entra en el contexto (antes solo en la
+    // huella): Gemma organiza preferencias conociéndola y el motor
+    // añade sus avisos conservadores en aplicarClinica.
+    for (final m in clinico.medicaciones)
+      DatoConProcedencia(clave: 'medicacion', valor: m, origen: 'informe'),
     for (final a in clinico.alergenos.difference(perfil.alergenosExcluidos))
       DatoConProcedencia(
         clave: 'alergeno_informe',

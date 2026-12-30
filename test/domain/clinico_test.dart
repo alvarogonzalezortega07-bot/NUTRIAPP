@@ -193,9 +193,14 @@ void main() {
         final a = base.porId(id)!;
         final azucar = a.micros['azucares_g'] ?? 0;
         final sodio = a.micros['sodio_mg'] ?? 0;
+        // RA-38: lista completa de purinas.
         final purinas = id.contains('higado') ||
+            id.contains('rinon') ||
             id.contains('anchoa') ||
+            id.contains('boqueron') ||
             id.contains('sardina') ||
+            id.contains('caballa') ||
+            id.contains('arenque') ||
             a.alergenos.contains(Alergeno.crustaceos) ||
             a.alergenos.contains(Alergeno.moluscos);
         expect(azucar > 22.5 || sodio > 600 || purinas, isTrue, reason: id);

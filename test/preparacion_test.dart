@@ -54,7 +54,7 @@ void main() {
     expect(sistema.pedidos, ['instalar']);
     expect(find.byKey(const Key('prep_bateria')), findsNothing);
     expect(find.byKey(const Key('prep_inicio')), findsNothing);
-    expect(find.text('PERMISO ACTIVADO ✅'), findsOneWidget);
+    expect(find.text('PERMISO ACTIVADO'), findsOneWidget);
     await tester.tap(find.byKey(const Key('prep_listo')));
     await tester.pumpAndSettle();
     expect(find.text('ACTUALIZACIONES AUTOMÁTICAS'), findsNothing);

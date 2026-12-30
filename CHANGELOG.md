@@ -3,6 +3,107 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Integración máster IA2 + PERF2 + interfaz limpia — 29 de diciembre de 2026
+
+Merge local en `cachorro/iteracion-master` de IA2 (`6087d92`), PERF2
+(`0aec7b4`) e interfaz limpia (`a477b05`) conservando ambos lados en
+los 12 archivos en conflicto: velocidad documental, coste permanente
+y copias comprimidas, e interfaz sin textos de espera con
+RA/UX2/QA2. Solapes RA-31/32/33 con una sola implementación y ambas
+guardas; instantáneas con una sola fila crear/restaurar; perfil
+clínico cacheado por identidad de documentos e invalidado por sexo;
+Health Connect incremental sin lecturas futuras ni pisar la manual;
+cuarentenas RA-29 conservadas con las cachés PERF2. Guardas nuevas
+de integración en `test/integracion_master_test.dart` (5 tests).
+Verificación local: formato limpio, `flutter analyze` sin issues,
+suite completa 787/787. Sin subir a GitHub en este bloque; pendiente
+físico en Xiaomi 18 Pro / Pad 6S Pro (térmica, fluidez, tiempos IA,
+actualización) antes de declarar nada resuelto en dispositivo.
+
+## [Sin publicar] — Velocidad del agente IA documental IA2 — 29 de diciembre de 2026
+
+Álvaro: el agente IA analiza documentos muy lento. Auditoría completa del
+pipeline (extracción, troceo, prompts, sesiones Gemma, cola, cancelación,
+grounding, reintentos, presupuesto de sesión y liberación) con
+correcciones IA2-01…IA2-17 y guardas en `test/ai/ia2_velocidad_test.dart`
+(27 tests, con fuzz determinista del troceo). Causas principales: el logo
+del laboratorio en cada folio PDF obligaba a rasterizar + OCR + visión;
+la IA retranscribía en JSON los resultados ya leídos por el motor
+(salida truncada y reintentos completos); bloques de 2 800 caracteres/4
+folios infrautilizaban la ventana de 4 096; y cada documento se extraía
+dos veces (al adjuntar y al analizar). Ahora: imagen pequeña no fuerza
+visión, resultados leídos no se piden a la IA, bloque de 6 000
+caracteres/6 folios dimensionado por tokens con verificación nativa,
+truncado que parte el bloque, caché del documento abierto, checkpoints
+sin listar toda la colección, narrativa sin reinferir sin cambios,
+temperatura 0 en extracción, precarga en fondo, reserva de tokens de
+imagen, clave de comprobación sin backend, RA-18/19/40 en lectura
+rápida, RA-30 en validación narrativa y presupuesto de sesión también
+dentro de documentos largos. Pipeline documental `ia02-2026.12.4` (los
+documentos ya analizados no se reanalizan solos). Benchmark sintético
+21 folios: 14 → 7 inferencias de texto; lectura rápida −38 %; grounding
+peor caso −70 %. Pendiente físico: tiempos reales E4B, térmica y
+legibilidad en Xiaomi 18 Pro / Pad 6S Pro; no se declara perfecto sin
+dispositivo.
+
+## [Sin publicar] — Rendimiento sostenido y copias PERF2 — 29 de diciembre de 2026
+
+Álvaro: al rato usándola, la app se ralentiza bastante. Auditoría de
+coste permanente tras uso prolongado y corrección con guardas
+`test/perf2_rendimiento_copias_test.dart`:
+
+- PERF2-01: el registro de cambios ya no se reescribe entero (hasta
+  2.000 entradas) en cada guardado; se vuelca por lotes.
+- PERF2-02: instantáneas diarias comprimidas (gzip), sin duplicada
+  intradía idéntica, creación serializada, verificación por huella
+  sin parsear el paquete en la interfaz y purga SEG-08 por índice
+  sin descifrar las 42 copias retenidas.
+- PERF2-03: Drive no descarga la copia remota para leer su fecha
+  (`appProperties`), no re-sube si el contenido no cambió, paquete
+  comprimido, cifrado en isolate y sin descifrado de ida y vuelta.
+- PERF2-04: copia manual comprimida y cifrado completo en isolate;
+  RA-32 (errores malformados como `CopiaNoValida`) y RA-33 (sin
+  errores crudos en Drive/instantáneas).
+- PERF2-05: repositorios clínico/planes/mediciones/perfil/marcas/
+  asistente con caché invalidada por versión de datos; avisos
+  clínicos acotados; refresco del agente agrupado.
+- PERF2-06: buscador de alimentos con índice invertido construido
+  en isolate (antes barrido síncrono de ~7.800 alimentos por
+  búsqueda: 39–45 ms en VM; después 0,3–10 ms).
+- PERF2-07: progreso de Informes reconstruye solo la lista de
+  documentos; historial de Evolución paginado a 100.
+- PERF2-08: marcas de compra con poda de periodos >13 meses.
+- PERF2-09: actualizador single-flight también en nativo y sin
+  emisiones sin cambio; temporizador de cambio de día hasta
+  medianoche en vez de cada minuto.
+- PERF2-10: comparación de guardado contra JSON cacheado, binarios
+  pequeños sin isolate y RA-31 (envoltorio dañado recupera historial).
+- PERF2-11: Health Connect incremental tras la primera importación
+  y agrupación peso/grasa por ventana binaria.
+
+Compatibilidad: paquetes antiguos sin comprimir se siguen leyendo;
+los nuevos comprimidos los lee esta versión en adelante. Pendiente
+físico: protocolo térmico/fluidez en Xiaomi 18 Pro y Pad 6S Pro; no
+se declara resuelto el calentamiento sin dispositivo.
+
+## [Sin publicar] — Interfaz limpia y pendientes de reauditoría — 29 de diciembre de 2026
+
+Álvaro pidió ver solo que todo funciona, sin espacios reservados para
+estados de espera: fuera «guardado en este dispositivo», «en cola
+Gemma», banner e insignia permanentes, contador de pendientes y
+filas positivas en Avisos. Quedan progreso real de descarga/análisis,
+errores con reintento y confirmaciones de seguridad. Portada intacta
+salvo píldora INICIO con contraste AA y foco de teclado.
+
+Además se cierran pendientes medios/bajos de la reauditoría fuera de
+IA/rendimiento (RA-11/12/15/25/26/27/28/29/31/32/33/35/36/37/38/39/
+49/50/51/52, UX2-04…12, QA-08 y QA2-01…08) con guardas de regresión,
+lints estrictos de futuros/recursos y golden de la barra real. Los
+workflows CI2 quedan preparados para subida web fuera de la rama
+(environment `produccion` antes de subir ci.yml); Dependabot y
+ruleset analizados sin actuar en Settings. Rama local
+`cachorro/interfaz-limpia`, sin subir a GitHub por encargo del bloque.
+
 ## Publicación — Actualizador ACT-01 — 29 de diciembre de 2026
 
 PR #72 fusionado a `main` (`090803c`) con CI completa en verde.

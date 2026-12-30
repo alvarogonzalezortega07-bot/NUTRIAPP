@@ -65,6 +65,7 @@ import 'data/plataforma/plataforma_avisos_salud.dart';
 import 'data/plataforma/exportador_pdf_sistema.dart';
 import 'domain/alimentos/alimento.dart';
 import 'domain/alimentos/base_completa.dart';
+import 'domain/alimentos/buscador.dart';
 
 /// Dependencias de la aplicación, creadas en un único punto.
 class Dependencias {
@@ -80,7 +81,7 @@ class Dependencias {
     required this.clinico,
     required this.actualizacion,
     required this.asistente,
-    required Future<BaseCompleta> Function() cargarBaseCompleta,
+    required Future<BuscadorAlimentos> Function() cargarBaseCompleta,
     ServicioAjustes? ajustes,
     this.sistema,
     this.red,
@@ -175,27 +176,29 @@ class Dependencias {
   /// Usuario y contraseña del modo local. Null en pruebas que no lo ejercitan.
   final ServicioAccesoLocal? accesoLocal;
 
-  final Future<BaseCompleta> Function() _cargarBaseCompleta;
+  final Future<BuscadorAlimentos> Function() _cargarBaseCompleta;
 
   /// ARQ-33: si la carga falla no queda cacheada para siempre.
-  final _baseCompleta = CacheFuturo<BaseCompleta>();
+  final _baseCompleta = CacheFuturo<BuscadorAlimentos>();
 
-  /// Base completa (≈7.800 alimentos), cargada una sola vez y bajo demanda.
-  Future<BaseCompleta> baseCompleta() =>
+  /// Base completa (≈7.800 alimentos) con su índice de búsqueda,
+  /// cargada una sola vez y bajo demanda (PERF2-06).
+  Future<BuscadorAlimentos> baseCompleta() =>
       _baseCompleta.obtener('base', _cargarBaseCompleta);
 }
 
 BaseAlimentos _decodificarAlimentos(String texto) =>
     BaseAlimentos.deJson(jsonDecode(texto) as Map<String, Object?>);
 
-BaseCompleta _decodificarBase(String texto) =>
-    BaseCompleta.deJson(jsonDecode(texto) as Map<String, Object?>);
+BuscadorAlimentos _decodificarBase(String texto) => BuscadorAlimentos(
+      BaseCompleta.deJson(jsonDecode(texto) as Map<String, Object?>),
+    );
 
-Future<BaseCompleta> cargarBaseCompleta() async {
+Future<BuscadorAlimentos> cargarBaseCompleta() async {
   final texto = await rootBundle.loadString(
     'assets/alimentos/base_completa.json',
   );
-  // Decodificación fuera del hilo de la interfaz para no bloquearla.
+  // Decodificación e índice fuera del hilo de la interfaz (PERF2-06).
   return compute(_decodificarBase, texto);
 }
 
@@ -403,6 +406,7 @@ Dependencias _dependenciasArmadas({
     selector: const SelectorDocumentosSistema(),
     ocr: enWeb ? null : LectorTextoMlKit(),
     reloj: DateTime.now,
+    sexo: () async => (await perfiles.cargar())?.sexo,
   );
   // IA-44/SEG-07: cambiar de cuenta cancela el análisis en curso.
   cuenta?.registrarOyenteAntesDeCambiar(() async {
@@ -472,7 +476,11 @@ Dependencias _dependenciasArmadas({
         ),
     gestorClave: gestor,
     evolucion: evolucion,
-    hidratacion: ServicioHidratacion(repositorio: agua, perfiles: perfiles),
+    hidratacion: ServicioHidratacion(
+      repositorio: agua,
+      perfiles: perfiles,
+      clinico: clinico.perfil,
+    ),
     clinico: clinico,
     asistente: ServicioAsistente(ia: motorIa, cache: cacheAsistente),
     agente: AgenteIa(ia: motorIa, clinico: clinico, red: red?.estado),

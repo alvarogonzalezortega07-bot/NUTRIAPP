@@ -212,8 +212,11 @@ void main() {
       partes.join().replaceAll('\n', '').length,
       greaterThan(maxCaracteresFragmento),
     );
-    expect(ServicioClinico.maxCaracteresBloque, maxCaracteresFragmento);
-    expect(ServicioClinico.maxFoliosBloque, 4);
+    expect(ServicioClinico.maxCaracteresBloque, 6000);
+    // IA2-03: bloque mayor (4 200 caracteres / 6 folios) con cabida
+    // estimada verificada; menos inferencias por documento.
+    expect(maxCaracteresFragmento, 4200);
+    expect(ServicioClinico.maxFoliosBloque, 6);
   });
 
   test('archivo malformado o vacío falla en español y no congela la cola',

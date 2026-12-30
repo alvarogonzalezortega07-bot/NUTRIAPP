@@ -60,7 +60,7 @@ class AgenteIa {
   Future<void> arrancar() {
     if (_arrancado) return _ciclo ?? Future<void>.value();
     _arrancado = true;
-    _subClinico = clinico.cambios.listen((_) => unawaited(refrescar()));
+    _subClinico = clinico.cambios.listen((_) => _programarRefresco());
     _alRed = () => unawaited(_siHayRedReanudar());
     red?.addListener(_alRed!);
     return _lanzarCiclo();
@@ -132,6 +132,20 @@ class AgenteIa {
 
   bool _refrescando = false;
   bool _refrescoPendiente = false;
+  Timer? _temporizadorRefresco;
+
+  /// PERF2-05: ráfagas de cambios clínicos (checkpoints, marcas)
+  /// se agrupan en un cálculo; antes cada aviso recalculaba estado
+  /// con info() nativo + listado clínico.
+  void _programarRefresco() {
+    _temporizadorRefresco ??= Timer(
+      const Duration(milliseconds: 300),
+      () {
+        _temporizadorRefresco = null;
+        unawaited(refrescar());
+      },
+    );
+  }
 
   /// PERF-IA-05: coalescing; ráfagas de cambios clínicos = un cálculo.
   Future<void> refrescar() async {
@@ -225,8 +239,17 @@ class AgenteIa {
           return;
         }
         await telemetria.medirAsync(EtapaIa.humo, ia.precalentar);
+        final foliosAntes = (await clinico.documentos())
+            .fold<int>(0, (s, d) => s + d.paginasAnalizadas);
         await clinico.reanudarPendientes();
         await clinico.esperar();
+        // IA2-16: si hubo progreso real, el contador de reintentos se
+        // reinicia. Antes, pausas de sesión repetidas en un documento
+        // largo agotaban los 6 reintentos y el análisis se detenía
+        // hasta volver a la app pese a avanzar en cada ciclo.
+        final foliosDespues = (await clinico.documentos())
+            .fold<int>(0, (s, d) => s + d.paginasAnalizadas);
+        if (foliosDespues > foliosAntes) _intentosReintento = 0;
         await refrescar();
         final docsTrasAnalisis = await clinico.documentos();
         final quedan = docsTrasAnalisis.any(
@@ -354,6 +377,8 @@ class AgenteIa {
   }
 
   Future<void> dispose() async {
+    _temporizadorRefresco?.cancel();
+    _temporizadorRefresco = null;
     _reintento?.cancel();
     _reintento = null;
     await _subClinico?.cancel();

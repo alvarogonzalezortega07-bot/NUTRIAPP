@@ -10,6 +10,7 @@ import 'package:nutriapp/application/dieta/repositorio_planes.dart';
 import 'package:nutriapp/application/perfil/repositorio_perfil.dart';
 import 'package:nutriapp/domain/alimentos/alimento.dart';
 import 'package:nutriapp/domain/alimentos/base_completa.dart';
+import 'package:nutriapp/domain/alimentos/buscador.dart';
 import 'package:nutriapp/domain/dieta/plan.dart';
 import 'package:nutriapp/domain/perfil/perfil.dart';
 import 'package:nutriapp/presentation/pantallas/alimentos.dart';
@@ -151,7 +152,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: PantallaAlimentos(
-          cargarBase: () async => completa,
+          cargarBase: () async => BuscadorAlimentos(completa),
           cargarBase326: () async => basePrueba,
           alergenosPerfil: () async => {Alergeno.pescado},
         ),

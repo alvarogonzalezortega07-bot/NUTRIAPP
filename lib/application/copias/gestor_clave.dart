@@ -77,6 +77,12 @@ abstract interface class ClaveDesbloqueable {
 
   /// Hay documentos de usuario en el espacio activo.
   Future<bool> hayDatosUsuario();
+
+  /// RA-12: aviso de rotación SEG-01 con contraseña activa. Quien
+  /// desbloquea debe re-envolver la clave NUEVA en la credencial
+  /// antes de que se borren `llave_auto.json` y el diario; si el
+  /// aviso falla, la migración no borra nada y se reintenta.
+  set alRotarClave(Future<void> Function(List<int> nueva)? aviso);
 }
 
 class GestorClaveMemoria implements GestorClave, ClaveDesbloqueable {
@@ -90,6 +96,9 @@ class GestorClaveMemoria implements GestorClave, ClaveDesbloqueable {
   String? contrasena;
   bool automatica;
   List<int>? _claveMemoria;
+
+  @override
+  Future<void> Function(List<int> nueva)? alRotarClave;
 
   @override
   bool requiereContrasenaParaClave = false;

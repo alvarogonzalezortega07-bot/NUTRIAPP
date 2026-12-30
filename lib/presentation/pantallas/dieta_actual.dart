@@ -73,13 +73,13 @@ class _PantallaDietaActualState extends State<PantallaDietaActual> {
   @override
   void didUpdateWidget(PantallaDietaActual old) {
     super.didUpdateWidget(old);
-    if (widget.visible && !old.visible && !_generando) _cargar();
+    if (widget.visible && !old.visible && !_generando) unawaited(_cargar());
   }
 
   @override
   void initState() {
     super.initState();
-    _cargar();
+    unawaited(_cargar());
     final precargar = widget.precargarIa;
     if (precargar != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -787,7 +787,7 @@ class _TarjetaPersonalizacion extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              '🧠 DIETA PERSONALIZADA: AJUSTES APLICADOS',
+              'DIETA PERSONALIZADA: AJUSTES APLICADOS',
               style: TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w900,
@@ -799,7 +799,7 @@ class _TarjetaPersonalizacion extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text(
-                  '✔️ $a',
+                  '• $a',
                   style: const TextStyle(color: Colors.white, height: 1.3),
                 ),
               ),

@@ -43,10 +43,12 @@ class AlmacenSesionArchivo implements AlmacenSesion {
     if (!await f.exists()) return const SesionCuenta.local();
     try {
       final j = jsonDecode(await f.readAsString());
-      if (j is! Map) return const SesionCuenta.local();
+      if (j is! Map) return const SesionCuenta.corrupta();
       return SesionCuenta.deJson(j.cast<String, Object?>());
     } on Object {
-      return const SesionCuenta.local();
+      // RA-50: corrupta ≠ local; se declara para no abrir el espacio
+      // local creyendo que no había sesión Google.
+      return const SesionCuenta.corrupta();
     }
   }
 

@@ -46,7 +46,9 @@ class Red(private val contexto: Context) : EventChannel.StreamHandler {
         enviar(try { estadoActual() } catch (e: Exception) { "desconocida" })
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = enviar(estadoDe(caps))
-            override fun onLost(network: Network) = enviar("sin_red")
+            // RA-49: perder una red no es quedarse sin red si queda otra.
+            override fun onLost(network: Network) =
+                enviar(try { estadoActual() } catch (e: Exception) { "desconocida" })
             override fun onUnavailable() = enviar("sin_red")
         }
         try {

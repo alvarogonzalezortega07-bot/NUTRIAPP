@@ -214,23 +214,21 @@ class _Elemento extends StatelessWidget {
               ),
               const SizedBox(height: 2),
               Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    alto < 60 ? c.etiquetaCorta : c.etiquetaBarra,
-                    textAlign: TextAlign.center,
-                    maxLines: alto < 60 ? 1 : 2,
-                    style: TextStyle(
-                      fontFamily: 'Montserrat',
-                      fontSize: (alto * 0.118).clamp(10.0, 12.5),
-                      height: 1.05,
-                      color: tituloBarra,
-                      fontWeight: FontWeight.w900,
-                      shadows: [
-                        const Shadow(color: Color(0xB3FFFFFF), blurRadius: 3),
-                        if (activa) Shadow(color: c.colorClaro, blurRadius: 9),
-                      ],
-                    ),
+                child: Text(
+                  alto < 60 ? c.etiquetaCorta : c.etiquetaBarra,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: alto < 60 ? 1 : 2,
+                  style: TextStyle(
+                    fontFamily: 'Montserrat',
+                    fontSize: (alto * 0.118).clamp(11.5, 12.5),
+                    height: 1.05,
+                    color: tituloBarra,
+                    fontWeight: FontWeight.w900,
+                    shadows: [
+                      const Shadow(color: Color(0xB3FFFFFF), blurRadius: 3),
+                      if (activa) Shadow(color: c.colorClaro, blurRadius: 9),
+                    ],
                   ),
                 ),
               ),
@@ -262,75 +260,82 @@ class _BotonInicio extends StatelessWidget {
       selected: activa,
       label: 'Inicio',
       excludeSemantics: true,
-      child: GestureDetector(
-        key: const Key('barra_inicio'),
-        behavior: HitTestBehavior.opaque,
-        onTap: alPulsar,
-        child: OverflowBox(
-          maxHeight: alto * 1.32,
-          alignment: Alignment.bottomCenter,
-          child: AnimatedScale(
-            duration: const Duration(milliseconds: 260),
-            curve: Curves.easeOutBack,
-            scale: activa ? 1.06 : 1.0,
-            child: Container(
-              width: alto * 1.08,
-              height: alto * 1.22,
-              margin: EdgeInsets.only(bottom: alto * 0.04),
-              padding: EdgeInsets.all(alto * 0.02),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Expanded(
-                    child: IconoBarraColor(
-                      key: const Key('icono_barra_inicio'),
-                      carpeta: Carpeta.inicio,
-                      tamano: alto * 0.98,
-                      activo: activa,
-                    ),
-                  ),
-                  // Rótulo en píldora verde luminosa, como la referencia.
-                  Container(
-                    key: const Key('pildora_inicio'),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: alto * 0.10,
-                      vertical: alto * 0.025,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(alto),
-                      gradient: const LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0xFF3CEB7A), Color(0xFF12B44E)],
+      // UX2-09: InkWell da foco de teclado y activación con Enter/Espacio.
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: const Key('barra_inicio'),
+          customBorder: const CircleBorder(),
+          onTap: alPulsar,
+          child: OverflowBox(
+            maxHeight: alto * 1.32,
+            alignment: Alignment.bottomCenter,
+            child: AnimatedScale(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutBack,
+              scale: activa ? 1.06 : 1.0,
+              child: Container(
+                width: alto * 1.08,
+                height: alto * 1.22,
+                margin: EdgeInsets.only(bottom: alto * 0.04),
+                padding: EdgeInsets.all(alto * 0.02),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Expanded(
+                      child: IconoBarraColor(
+                        key: const Key('icono_barra_inicio'),
+                        carpeta: Carpeta.inicio,
+                        tamano: alto * 0.98,
+                        activo: activa,
                       ),
-                      border: Border.all(
-                        color: const Color(0xFFD9FFE6),
-                        width: 1.6,
-                      ),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x9928E06A), blurRadius: 8),
-                      ],
                     ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        'INICIO',
-                        maxLines: 1,
-                        softWrap: false,
-                        style: TextStyle(
-                          fontFamily: 'Montserrat',
-                          color: Colors.white,
-                          fontSize: (alto * 0.14).clamp(11.0, 13.5),
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.0,
-                          shadows: const [
-                            Shadow(color: Color(0x80006A2A), blurRadius: 2),
-                          ],
+                    // Rótulo en píldora verde luminosa, como la referencia.
+                    Container(
+                      key: const Key('pildora_inicio'),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: alto * 0.10,
+                        vertical: alto * 0.025,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(alto),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color(0xFF0C7F39),
+                            Color(0xFF076B2C)
+                          ], // UX2-07 AA
+                        ),
+                        border: Border.all(
+                          color: const Color(0xFFD9FFE6),
+                          width: 1.6,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(color: Color(0x9928E06A), blurRadius: 8),
+                        ],
+                      ),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'INICIO',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(
+                            fontFamily: 'Montserrat',
+                            color: Colors.white,
+                            fontSize: (alto * 0.14).clamp(11.0, 13.5),
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.0,
+                            shadows: const [
+                              Shadow(color: Color(0x80006A2A), blurRadius: 2),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

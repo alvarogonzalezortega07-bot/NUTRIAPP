@@ -554,7 +554,7 @@ class PedestalIa extends StatelessWidget {
                       'ANALIZAR ALIMENTOS',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 10,
+                        fontSize: 11.5,
                         letterSpacing: 1,
                         fontWeight: FontWeight.w900,
                         shadows: [Shadow(color: neonCian, blurRadius: 6)],
@@ -927,7 +927,7 @@ class FichaDato extends StatelessWidget {
                 estado!,
                 style: const TextStyle(
                   color: Colors.white,
-                  fontSize: 10.5,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w800,
                 ),
               ),

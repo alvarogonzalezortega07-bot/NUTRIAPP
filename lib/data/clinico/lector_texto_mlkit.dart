@@ -17,20 +17,19 @@ class LectorTextoMlKit implements LectorTextoConConfianza, LectorTextoCerrable {
   LectorTextoMlKit();
 
   TextRecognizer? _reconocedor;
-  bool _limpio = false;
+  Future<Directory>? _dirEnCurso;
 
-  Future<Directory> _dirPrivado() async {
-    final base = await getApplicationSupportDirectory();
-    final dir = Directory('${base.path}${Platform.pathSeparator}ocr_tmp');
-    await dir.create(recursive: true);
-    if (!_limpio) {
-      _limpio = true;
-      await for (final e in dir.list()) {
-        if (e is File) await _borrarSeguro(e);
-      }
-    }
-    return dir;
-  }
+  /// IA2-14: directorio privado resuelto y limpiado una sola vez
+  /// (antes: crear + listar en cada folio OCR).
+  Future<Directory> _dirPrivado() => _dirEnCurso ??= () async {
+        final base = await getApplicationSupportDirectory();
+        final dir = Directory('${base.path}${Platform.pathSeparator}ocr_tmp');
+        await dir.create(recursive: true);
+        await for (final e in dir.list()) {
+          if (e is File) await _borrarSeguro(e);
+        }
+        return dir;
+      }();
 
   Future<void> _borrarSeguro(File f) async {
     try {

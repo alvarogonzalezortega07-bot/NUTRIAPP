@@ -47,7 +47,7 @@ class PantallaPrivacidad extends StatelessWidget {
             'Copia en Google Drive',
             'Solo si la activas. Se cifra en el móvil con tu frase de '
                 'copia y se guarda en la carpeta privada de la app '
-                '(appDataFolder). Google guarda el archivo cifrado y '
+                'privada de la app. Google guarda el archivo cifrado y '
                 'metadatos (tamaño y fecha), pero no puede leer su '
                 'contenido. Sin tu frase no hay recuperación, ni con '
                 'la cuenta Google. Puedes borrarla en Ajustes.',

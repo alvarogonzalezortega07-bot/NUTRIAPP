@@ -257,6 +257,8 @@ class MainActivity : FlutterActivity() {
 
     override fun onResume() {
         super.onResume()
+        // RA-25: volver a primer plano cancela la instalación diferida.
+        principal.removeCallbacks(instalarAlSalir)
         if (esE2EModelo()) return // SEG-20: sin trazas en release
         Actualizador.enPrimerPlano = true
         Actualizador.programar(this)
@@ -280,11 +282,31 @@ class MainActivity : FlutterActivity() {
         Actualizador.pedirPermisoAlArrancar(this)
     }
 
+    // RA-25: instalar solo tras segundo plano SOSTENIDO. onPause se
+    // dispara también al abrir el selector de documentos, la pantalla
+    // de permisos de Health Connect o un diálogo del sistema: instalar
+    // ahí mataba el proceso con el flujo en curso. Al parar se programa
+    // a 90 s y onResume lo cancela; si la actividad termina de verdad
+    // (isFinishing) se instala sin esperar.
+    private val instalarAlSalir = Runnable {
+        if (!esE2EModelo()) Actualizador.alSalir(this)
+    }
+
     override fun onPause() {
         super.onPause()
         if (esE2EModelo()) return
         Actualizador.enPrimerPlano = false
-        Actualizador.alSalir(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (esE2EModelo()) return
+        if (isFinishing) {
+            Actualizador.alSalir(this)
+        } else {
+            principal.removeCallbacks(instalarAlSalir)
+            principal.postDelayed(instalarAlSalir, 90_000)
+        }
     }
 
     override fun onDestroy() {

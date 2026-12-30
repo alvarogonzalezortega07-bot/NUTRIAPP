@@ -8,9 +8,15 @@ analyzer:
   language:
     strict-casts: true
     strict-raw-types: true
+    strict-inference: true
 
 linter:
   rules:
     - prefer_const_constructors
     - prefer_final_locals
     - avoid_print
+    # QA2-07: futuros y recursos con dueño explícito.
+    - unawaited_futures
+    - discarded_futures
+    - cancel_subscriptions
+    - close_sinks

@@ -47,9 +47,20 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
         try {
           // IA-36: GIF con todos sus fotogramas (tope 10), no solo el 1º.
           // IA-39: imagen grande troceada en teselas con solape.
-          final imagenes = fmt == 'gif'
-              ? await _pngsGif(bytes)
-              : await _pngsConTeselas(bytes, rotacion: rot);
+          if (fmt == 'gif') {
+            final (imagenes, fotogramas) = await _pngsGif(bytes);
+            return DocumentoEnMemoria([
+              for (final png in imagenes) PaginaDocumento.imagen(png),
+              // IA2-12/RA-44: truncado declarado, sin inferencia.
+              if (fotogramas > imagenes.length)
+                PaginaDocumento.aviso(
+                  'El GIF trae $fotogramas fotogramas; se procesaron '
+                  'los ${imagenes.length} primeros y el resto no se '
+                  'analizó.',
+                ),
+            ]);
+          }
+          final imagenes = await _pngsConTeselas(bytes, rotacion: rot);
           return DocumentoEnMemoria([
             for (final png in imagenes) PaginaDocumento.imagen(png),
           ]);
@@ -76,17 +87,16 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
             paginas.add(PaginaDocumento.imagen(await _png(imagen)));
           } on Object {
             paginas.add(
-              const PaginaDocumento.texto(
-                '[Aviso de extracción] Una imagen incrustada no se pudo '
-                'abrir en este dispositivo y no se ha analizado.',
+              const PaginaDocumento.aviso(
+                'Una imagen incrustada no se pudo abrir en este '
+                'dispositivo y no se ha analizado.',
               ),
             );
           }
         }
         for (final aviso in extraccion.avisos) {
-          paginas.add(
-            PaginaDocumento.texto('[Aviso de extracción] $aviso'),
-          );
+          // IA2-12: aviso del conversor; se registra sin inferencia.
+          paginas.add(PaginaDocumento.aviso(aviso));
         }
         if (paginas.isEmpty) {
           throw const FormatoNoCompatible(
@@ -172,7 +182,7 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
     }
   }
 
-  Future<List<Uint8List>> _pngsGif(Uint8List bytes) async {
+  Future<(List<Uint8List>, int)> _pngsGif(Uint8List bytes) async {
     ui.Codec? codec;
     try {
       codec = await ui.instantiateImageCodec(
@@ -193,7 +203,7 @@ class ConversorDocumentosSistema implements ConversorDocumentos {
       if (salida.isEmpty) {
         throw const FormatoNoCompatible('No se pudo leer la imagen.');
       }
-      return salida;
+      return (salida, codec.frameCount);
     } on FormatoNoCompatible {
       rethrow;
     } on Object {

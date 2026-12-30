@@ -1,5 +1,131 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Integración máster IA2 + PERF2 + interfaz limpia — 29 de diciembre de 2026
+
+- Rama local `cachorro/iteracion-master`: merge IA2 (`6087d92`) +
+  PERF2 (`0aec7b4`) en `a5f8d7f` y merge de `cachorro/interfaz-limpia`
+  (`a477b05`) resuelto conservando ambos lados en los 12 archivos en
+  conflicto (20 hunks). **Sin subir a GitHub** en este bloque: el
+  padre sube por segmentos con tarjeta y abre PR a `main` (sin
+  `[apk]` en la rama; solo `main` publica la release `actual`).
+- Solapes RA-31/32/33: una sola implementación con ambas guardas
+  (validación campo a campo + error tipado recuperable). Instantáneas:
+  una sola fila serializa crear y restaurar. Perfil clínico: caché
+  por identidad de documentos + sexo. Salud: incremental PERF2-11 +
+  RA-49. Planes/mediciones: cuarentena RA-29 + caché PERF2-05.
+  Descarga verificada: single-flight global IA2-13 bajo los lints
+  estrictos QA2-07.
+- Guardas nuevas: `test/integracion_master_test.dart` (5 tests de
+  combinaciones entre ramas). Dos guardas actualizadas sin debilitar:
+  IA-04 busca `_listoGlobal`; IA2-02/03 espera el nombre canónico
+  «Glucosa» de interfaz limpia.
+- Verificación local: `dart format lib test capturas` 0 cambios,
+  `flutter analyze` sin issues, suite completa **787/787**.
+- Pendiente exacto: subida a GitHub + PR + CI (incluye tests Kotlin
+  y build APK debug; E2E con `[e2e]` si se pide), y validación física
+  en Xiaomi 18 Pro / Pad 6S Pro: térmica y fluidez tras uso
+  prolongado, tiempos reales del agente IA, actualización dentro de
+  la app, TalkBack/escala máxima/nocturno. No declarar perfecto ni
+  resuelto el calentamiento sin dispositivo.
+
+## Velocidad IA documental IA2 — 29 de diciembre de 2026
+
+- Rama `cachorro/ia-velocidad` sobre `main` `2e8769e` (0.1.365
+  publicada, suite 717/717). Trabajo local verificado; el padre sube por
+  segmentos con tarjeta y abre PR a `main` (sin `[apk]` en la rama).
+- Mandato de Álvaro: probar todo lo probable en VM, iniciativa total,
+  perfeccionar el agente IA a nivel máster; solo lo físico queda
+  pendiente explícito.
+- Hallazgos y correcciones IA2-01…IA2-17 (guardas en
+  `test/ai/ia2_velocidad_test.dart`, 27 tests): logo PDF sin
+  raster/visión, resultados ya leídos no pedidos a Gemma, bloque
+  6 000/6 dimensionado por tokens (fragmento 4 200), truncado parte el
+  bloque, caché documento abierto adjuntar→análisis, `obtener(id)` y
+  checkpoints sin listar todo, narrativa sin reinferir con igual
+  huella, temperatura extracción 0, precarga fondo, reserva tokens
+  imagen, tokenización nativa solo sin holgura, clave comprobación sin
+  backend (legado CPU aceptado), registro ligado a ruta, inferencia
+  útil validada, RA-18/19/40 lectura rápida, grounding con filas
+  precomputadas, avisos de extracción sin inferencia (GIF truncado
+  declarado RA-44), zip verificado tras descomprimir (RA-43 parcial),
+  single-flight global en descarga verificada (RA-47 parcial),
+  presupuesto de sesión dentro del documento y reintentos del agente
+  reiniciados con progreso, RA-30 validación narrativa contra el
+  prompt realmente enviado.
+- Pipeline `ia02-2026.12.4`: no reanaliza solos los ya analizados.
+- Dimensionado también por filas con datos (salida JSON estimada por
+  fila y fragmento adaptativo en tablas densas tipo microbiota) para
+  no truncar ni repetir decodificaciones.
+- Verificación local: `dart format lib test` (263 archivos, 0 cambios),
+  `flutter analyze` sin issues y suite completa **744/744**.
+- Mediciones VM (fixtures sintéticos): corpus 21 folios 14 → 7
+  inferencias de texto y prompt estimado 22 765 → 18 917 tokens;
+  lectura rápida ×2000 8 704 → 5 423 ms; grounding peor caso
+  18 720 → 5 673 ms.
+- Pendiente físico exacto: PDF real de 21 folios y analítica con logo
+  en Xiaomi 18 Pro (tiempo total, folios/min, térmica), Pad 6S Pro
+  (E4B 8 GB), HEIC/teselas IA-36/IA-39, bloque IA-52/QA-18/UX-22,
+  confianza OCR ML Kit y si `installModel.fromFile` copia el modelo.
+  No declarar perfecto sin dispositivo.
+
+## Rendimiento sostenido y copias PERF2 — 29 de diciembre de 2026
+
+- Rama `cachorro/rendimiento-sostenido` sobre `main` `2e8769e`
+  (0.1.365). Álvaro: la app se ralentiza bastante al rato de uso.
+  Auditoría de coste permanente (fugas, paneles ocultos, rebuilds,
+  listas/scroll/clics síncronos, imágenes, cifrado/serialización,
+  caché, Drive/copias, actualizador, Android) y corrección PERF2-01
+  a PERF2-11 con guardas en `test/perf2_rendimiento_copias_test.dart`
+  (incluye property tests del buscador contra referencia sin índice
+  y de compresión). Detalle en CHANGELOG «Sin publicar — PERF2».
+- Causas principales: registro de cambios reescrito entero en cada
+  guardado; instantáneas diarias sin comprimir con verificación que
+  parseaba todo el paquete en la interfaz y purga que descifraba
+  las 42 copias; Drive descargaba la copia remota para leer su fecha
+  y re-subía sin cambios; listados clínicos/planes/mediciones
+  re-parseados en cada entrada; buscador de alimentos con barrido
+  síncrono de ~7.800 alimentos y regex por término (39–45 ms en VM
+  por búsqueda; 0,3–10 ms con índice invertido en isolate).
+- También corregidos de la re-auditoría en esta área: RA-31, RA-32
+  y RA-33 (parcial Drive/instantáneas).
+- Compatibilidad de copias: se leen paquetes antiguos sin comprimir;
+  los comprimidos nuevos requieren esta versión en adelante
+  (restaurar en una versión anterior no los abre).
+- Verificación local: formato limpio, `flutter analyze` sin issues,
+  suite completa 725/725 (717 previas + 8 PERF2).
+- Pendiente físico: sesiones 5/30/120 min en Xiaomi 18 Pro y Pad
+  6S Pro (temperatura, batería, PSS, jank, navegación repetida,
+  copia Drive con adjuntos reales). No declarar resuelto el
+  calentamiento ni la lentitud sin esa validación.
+
+## Interfaz limpia + pendientes reauditoría — 29 de diciembre de 2026
+
+- Rama local `cachorro/interfaz-limpia` sobre `main` `2e8769e`
+  (0.1.365). **Sin subir a GitHub** por encargo del bloque; commit
+  local al cierre. Workflows CI2 preparados fuera de la rama en
+  `~/workspace/your_files/nutriapp-ci2-workflows/` para subida web.
+- Interfaz limpia pedida por Álvaro: sin «guardado en este
+  dispositivo», sin «en cola Gemma», sin banner/insignia permanentes,
+  sin contador de pendientes ni filas positivas en Avisos. Solo
+  progreso real, error con reintento y confirmaciones de seguridad.
+  Portada intacta salvo píldora INICIO con contraste AA y foco.
+- Cerrados con guarda: RA-11, RA-12, RA-15, RA-25, RA-26, RA-27,
+  RA-28, RA-29, RA-31, RA-32, RA-33, RA-35, RA-36, RA-37, RA-38,
+  RA-39, RA-49, RA-50, RA-51, RA-52; UX2-04 a UX2-12; QA-08,
+  QA2-01 a QA2-04, QA2-06 (ratchet en workflow preparado),
+  QA2-07, QA2-08. RA-34 ya cerrado por RA-09.
+- Fuera de bloque (IA/rendimiento, worktrees paralelos): RA-18,
+  RA-19, RA-23, RA-30, RA-40, RA-41, RA-42 (resto), RA-43 a RA-48.
+- CI2: archivos preparados + README (environment `produccion`
+  antes de subir ci.yml; ruleset checks `calidad`/`validar` +
+  Code Owners; Dependabot analizado sin actuar en Settings).
+- Verificación: formato, analyze sin issues, suite completa
+  747/747; test Kotlin de Avisos añadido (sin Java/SDK local:
+  lo ejecuta CI).
+- Pendiente físico: TalkBack, escala máxima, nocturno, RA-25
+  (instalación diferida 90 s), actualización y térmica en
+  Xiaomi 18 Pro / Pad 6S Pro, arranque APK release R8 firmada.
+
 ## Actualizador ACT-01 — 29 de diciembre de 2026
 
 - Álvaro en 0.1.363: aviso de actualización visible, botón

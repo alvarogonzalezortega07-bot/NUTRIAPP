@@ -49,7 +49,7 @@ ThemeData temaClaro() {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: Color(0xFF17DFFF), width: 2),
+        borderSide: const BorderSide(color: Color(0xFF0077B6), width: 2.5),
       ),
     ),
     // Interruptores verdes como en el diseño.
@@ -57,19 +57,19 @@ ThemeData temaClaro() {
       thumbColor: WidgetStateProperty.resolveWith((s) => Colors.white),
       trackColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? const Color(0xFF17C943)
+            ? const Color(0xFF0C7F39)
             : const Color(0xFFB4C6D6),
       ),
       trackOutlineColor: WidgetStateProperty.resolveWith(
         (s) => s.contains(WidgetState.selected)
-            ? const Color(0xFF11A836)
+            ? const Color(0xFF076B2C)
             : const Color(0xFF93A9BD),
       ),
     ),
     sliderTheme: const SliderThemeData(
-      activeTrackColor: Color(0xFF17DFFF),
+      activeTrackColor: Color(0xFF0077B6),
       inactiveTrackColor: Color(0xFF0D3A5A),
-      thumbColor: Color(0xFF29E8FF),
+      thumbColor: Color(0xFF0077B6),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -131,7 +131,7 @@ ThemeData temaOscuro() {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFF17DFFF), width: 2),
+        borderSide: const BorderSide(color: Color(0xFF0077B6), width: 2.5),
       ),
     ),
   );

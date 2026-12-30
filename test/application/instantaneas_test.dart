@@ -30,14 +30,22 @@ class _AlmacenAdjuntosMemoria extends AlmacenDocumentosMemoria
   Future<void> restaurarAtomico({
     required Map<String, Map<String, Object?>> documentos,
     Map<String, Uint8List> adjuntos = const {},
+    Set<String> borrarDocumentos = const {},
+    Set<String> borrarAdjuntos = const {},
   }) async {
     final siguientesDocs = Map<String, Map<String, Object?>>.from(
       this.documentos,
     );
+    for (final n in borrarDocumentos) {
+      siguientesDocs.remove(n);
+    }
     for (final e in documentos.entries) {
       siguientesDocs[e.key] = Map<String, Object?>.from(e.value);
     }
     final siguientesAdjuntos = Map<String, Uint8List>.from(this.adjuntos);
+    for (final n in borrarAdjuntos) {
+      siguientesAdjuntos.remove(n);
+    }
     for (final e in adjuntos.entries) {
       siguientesAdjuntos[e.key] = Uint8List.fromList(e.value);
     }

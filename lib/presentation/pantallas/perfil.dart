@@ -121,16 +121,16 @@ class _PantallaPerfilState extends State<PantallaPerfil>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _cargar();
-    _cargarExtra();
+    unawaited(_cargar());
+    unawaited(_cargarExtra());
   }
 
   @override
   void didUpdateWidget(PantallaPerfil old) {
     super.didUpdateWidget(old);
     if (widget.visible && !old.visible && _cargaFallida) {
-      _cargar();
-      _cargarExtra();
+      unawaited(_cargar());
+      unawaited(_cargarExtra());
     }
   }
 
@@ -405,20 +405,16 @@ class _PantallaPerfilState extends State<PantallaPerfil>
       if (!mounted) return;
       setState(() => _cambios = false);
       _generacionImc++;
-      mensajero.showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Perfil guardado cifrado en este dispositivo. '
-            'Exporta una copia .nutriapp para recuperarlo si pierdes el móvil.',
-          ),
-        ),
-      );
+      // Guardar basta: sin aviso de éxito (interfaz limpia).
     } on Object catch (e) {
       // ARQ-29: también Error (StateError/TypeError), no solo Exception.
+      // UX2-10: error accionable con reintento y tiempo para leerlo.
       mensajero.showSnackBar(
         SnackBar(
-            content:
-                Text(mensajeErrorUsuario(e, 'No se pudo guardar el perfil'))),
+          content: Text(mensajeErrorUsuario(e, 'No se pudo guardar el perfil')),
+          duration: const Duration(seconds: 8),
+          action: SnackBarAction(label: 'Reintentar', onPressed: _guardar),
+        ),
       );
     }
   }
@@ -428,8 +424,21 @@ class _PantallaPerfilState extends State<PantallaPerfil>
   Future<void> _descargarInforme() async {
     final informes = widget.informes;
     if (informes == null) return;
-    _sincronizarCampos();
+    // RA-52: el informe se genera desde el perfil GUARDADO; primero
+    // se guarda lo escrito y si falla no se comparte un borrador.
+    await _autoguardar();
+    if (!mounted) return;
     final mensajero = ScaffoldMessenger.of(context);
+    if (_errorGuardado != null || _cargaFallida) {
+      mensajero.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'No se pudo guardar el perfil; el informe no se ha generado.',
+          ),
+        ),
+      );
+      return;
+    }
     setState(() => _generandoInforme = true);
     try {
       final plan = await widget.planVigente?.call();
@@ -533,35 +542,36 @@ class _PantallaPerfilState extends State<PantallaPerfil>
 
   Widget _barraGuardar() {
     final c = Carpeta.perfil;
+    // Solo estados accionables ocupan texto: guardar (automático o con
+    // el botón) no se anuncia ni reserva espacio.
+    final aviso = _cargaFallida
+        ? 'Sin guardar: perfil no leído'
+        : _errorGuardado != null
+            ? 'No se pudo guardar: reintenta'
+            : _erroresCampo.isNotEmpty
+                ? 'Revisa los campos marcados'
+                : null;
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
       padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
       decoration: decoracionCristal(c.colorOscuro, radio: 18),
       child: Row(
         children: [
-          Icon(
-            _cambios ? Icons.edit_note_rounded : Icons.phone_android_rounded,
-            color: _cambios ? const Color(0xFFE2780B) : const Color(0xFF1E9E1A),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              _cargaFallida
-                  ? 'Sin guardar: perfil no leído'
-                  : _errorGuardado != null
-                      ? 'No se pudo guardar: reintenta'
-                      : _erroresCampo.isNotEmpty
-                          ? 'Revisa los campos marcados'
-                          : _cambios
-                              ? 'Guardando cambios…'
-                              : 'Guardado en este dispositivo',
-              key: const Key('estado_guardado'),
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: _cambios ? const Color(0xFF8A4A00) : c.colorOscuro,
+          if (aviso != null) ...[
+            const Icon(Icons.error_outline_rounded, color: Color(0xFFE2580B)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                aviso,
+                key: const Key('estado_guardado'),
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: c.colorOscuro,
+                ),
               ),
             ),
-          ),
+          ] else
+            const Spacer(),
           if (widget.informes != null) ...[
             IconButton.filledTonal(
               key: const Key('boton_informe_completo'),
@@ -628,7 +638,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
               const Padding(
                 padding: EdgeInsets.only(left: 4, bottom: 8),
                 child: Text(
-                  '🧬 RESUMEN DE TUS INFORMES CLÍNICOS',
+                  'RESUMEN DE TUS INFORMES CLÍNICOS',
                   style: TextStyle(
                       fontWeight: FontWeight.w900, letterSpacing: 1.0),
                 ),
@@ -1077,7 +1087,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
       hijos: [
         _fila(
           'IMC',
-          '${imc.toStringAsFixed(1)} · ${_calc.categoriaImc(imc).etiqueta}',
+          '${imc.toStringAsFixed(1).replaceAll('.', ',')} · ${_calc.categoriaImc(imc).etiqueta}',
           const Key('resultado_imc'),
         ),
         _fila(

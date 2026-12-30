@@ -118,7 +118,7 @@ class PanelComposicion extends StatelessWidget {
                       Text(
                         'Estimación de la báscula (${m!.origen}).',
                         style: const TextStyle(
-                          fontSize: 10.5,
+                          fontSize: 11.5,
                           color: Color(0xFF6A7C93),
                         ),
                       ),

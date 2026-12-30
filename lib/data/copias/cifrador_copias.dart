@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -24,17 +25,40 @@ class CifradorCopiasArgon2 implements CifradorCopias {
   final bool enAislado;
   static final _aes = AesGcm.with256bits();
 
+  /// PERF2-04: paquetes grandes se cifran/descifran enteros (JSON,
+  /// base64 y AES-GCM) fuera del hilo de la interfaz; antes solo
+  /// Argon2id iba en isolate y el resto congelaba la pantalla.
+  static const umbralAislado = 256 * 1024;
+
   @override
   Future<Uint8List> cifrar(List<int> claro, String contrasena) async {
-    final r = Random.secure();
-    final sal = List<int>.generate(16, (_) => r.nextInt(256));
-    final clave = await _derivar(
+    if (enAislado && claro.length >= umbralAislado) {
+      final bytes = Uint8List.fromList(claro);
+      return Isolate.run(
+        () => _cifrarCompleto(bytes, contrasena, memoriaKiB, pasadas),
+      );
+    }
+    return _cifrarCompleto(
+      claro,
       contrasena,
-      sal,
       memoriaKiB,
       pasadas,
-      enAislado,
+      derivarEnAislado: enAislado,
     );
+  }
+
+  static Future<Uint8List> _cifrarCompleto(
+    List<int> claro,
+    String contrasena,
+    int memoriaKiB,
+    int pasadas, {
+    bool derivarEnAislado = false,
+  }) async {
+    final r = Random.secure();
+    final sal = List<int>.generate(16, (_) => r.nextInt(256));
+    final clave = derivarEnAislado
+        ? await _derivar(contrasena, sal, memoriaKiB, pasadas, true)
+        : await _derivarAislado((contrasena, sal, memoriaKiB, pasadas));
     final caja = await _aes.encrypt(claro, secretKey: SecretKey(clave));
     return Uint8List.fromList(
       utf8.encode(
@@ -56,38 +80,90 @@ class CifradorCopiasArgon2 implements CifradorCopias {
 
   @override
   Future<Uint8List> descifrar(List<int> archivo, String contrasena) async {
+    if (enAislado && archivo.length >= umbralAislado) {
+      final bytes = Uint8List.fromList(archivo);
+      return Isolate.run(
+        () => _descifrarCompleto(bytes, contrasena, memoriaKiB, pasadas),
+      );
+    }
+    return _descifrarCompleto(
+      archivo,
+      contrasena,
+      memoriaKiB,
+      pasadas,
+      derivarEnAislado: enAislado,
+    );
+  }
+
+  static Future<Uint8List> _descifrarCompleto(
+    List<int> archivo,
+    String contrasena,
+    int memoriaKiB,
+    int pasadas, {
+    bool derivarEnAislado = false,
+  }) async {
+    // RA-32: cualquier forma inesperada es CopiaNoValida, nunca
+    // TypeError escapando a la interfaz.
     final Map<String, Object?> j;
+    final int m;
+    final int t;
+    final List<int> sal;
+    final SecretBox caja;
     try {
-      j = (jsonDecode(utf8.decode(archivo)) as Map).cast<String, Object?>();
+      final crudo = jsonDecode(utf8.decode(archivo));
+      if (crudo is! Map) {
+        throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+      }
+      j = crudo.cast<String, Object?>();
+      if (j['app'] != 'NUTRIAPP-COPIA' || j['kdf'] != 'Argon2id') {
+        throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+      }
+      // RA-32 (ambas guardas): forma completa validada campo a campo
+      // (tipos, base64 y longitudes sal/nonce/mac) antes de derivar,
+      // y cualquier resto inesperado es CopiaNoValida, nunca un
+      // TypeError escapando a la interfaz.
+      final mCrudo = j['memoria_kib'];
+      final tCrudo = j['pasadas'];
+      if (mCrudo is! num || tCrudo is! num) {
+        throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+      }
+      m = mCrudo.toInt();
+      t = tCrudo.toInt();
+      List<int> campo(String clave, {int? longitud}) {
+        final v = j[clave];
+        if (v is! String || v.isEmpty) {
+          throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+        }
+        final bytes = base64Decode(v);
+        if (longitud != null && bytes.length != longitud) {
+          throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+        }
+        return bytes;
+      }
+
+      sal = campo('sal', longitud: 16);
+      caja = SecretBox(
+        campo('datos'),
+        nonce: campo('nonce', longitud: 12),
+        mac: Mac(campo('mac', longitud: 16)),
+      );
+    } on CopiaNoValida {
+      rethrow;
     } on Object {
       throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
     }
-    if (j['app'] != 'NUTRIAPP-COPIA' || j['kdf'] != 'Argon2id') {
-      throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
-    }
-    final m = (j['memoria_kib'] as num).toInt();
-    final t = (j['pasadas'] as num).toInt();
     // Límites de seguridad: ni parámetros débiles ajenos ni abusivos.
     final propios = m == memoriaKiB && t == pasadas;
     if (!propios && (m < 19456 || m > 262144 || t < 1 || t > 10)) {
       throw const CopiaNoValida('Parámetros de cifrado no admitidos.');
     }
-    final clave = await _derivar(
-      contrasena,
-      base64Decode(j['sal']! as String),
-      m,
-      t,
-      enAislado,
-    );
+    // PERF2-04: dentro del isolate completo se deriva en línea; en
+    // el hilo de la interfaz, Argon2id va a compute.
+    final clave = derivarEnAislado
+        ? await _derivar(contrasena, sal, m, t, true)
+        : await _derivarAislado((contrasena, sal, m, t));
     try {
-      final claro = await _aes.decrypt(
-        SecretBox(
-          base64Decode(j['datos']! as String),
-          nonce: base64Decode(j['nonce']! as String),
-          mac: Mac(base64Decode(j['mac']! as String)),
-        ),
-        secretKey: SecretKey(clave),
-      );
+      final claro = await _aes.decrypt(caja, secretKey: SecretKey(clave));
       return Uint8List.fromList(claro);
     } on SecretBoxAuthenticationError {
       throw const ContrasenaIncorrecta();

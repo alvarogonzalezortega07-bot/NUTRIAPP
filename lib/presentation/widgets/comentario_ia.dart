@@ -89,7 +89,7 @@ class _ComentarioIaState extends State<ComentarioIa> {
           return const Padding(
             padding: EdgeInsets.symmetric(vertical: 6),
             child: Text(
-              '✨ Gemma está redactando…',
+              'Redactando…',
               style: TextStyle(fontSize: 11, color: Color(0xFF6B2FD1)),
             ),
           );
@@ -126,7 +126,8 @@ class _ComentarioIaState extends State<ComentarioIa> {
                     colors: [Color(0xFF8E5CFF), Color(0xFF4FA3FF)],
                   ),
                 ),
-                child: const Text('✨', style: TextStyle(fontSize: 16)),
+                child: const Icon(Icons.auto_awesome_rounded,
+                    size: 16, color: Colors.white),
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -154,7 +155,7 @@ class _ComentarioIaState extends State<ComentarioIa> {
                       const Text(
                         'Gemma 4 · orientativo, sobre datos validados por el motor',
                         style: TextStyle(
-                          fontSize: 10,
+                          fontSize: 11.5,
                           color: Color(0xFF7A6BA8),
                         ),
                       ),

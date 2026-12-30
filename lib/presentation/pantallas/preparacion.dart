@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import '../widgets/estado_async.dart';
 
@@ -5,9 +6,9 @@ import '../../application/sistema/servicio_sistema.dart';
 import '../tema/carpetas.dart';
 
 /// Preparación opcional del sistema: Android requiere el permiso para instalar
-/// actualizaciones descargadas por NUTRIAPP. JobScheduler se ocupa de las
-/// comprobaciones en segundo plano; no se exige desactivar el ahorro de batería
-/// ni autorizar inicio automático del fabricante. Gemma se descarga sola al entrar.
+/// actualizaciones descargadas por NUTRIAPP. Las comprobaciones en
+/// segundo plano son automáticas; no se exige desactivar el ahorro de
+/// batería ni autorizar inicio automático. La IA local se descarga sola.
 class PantallaPreparacion extends StatefulWidget {
   const PantallaPreparacion({super.key, required this.sistema});
 
@@ -35,7 +36,7 @@ class _PantallaPreparacionState extends State<PantallaPreparacion>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _leer();
+    unawaited(_leer());
   }
 
   @override
@@ -46,7 +47,7 @@ class _PantallaPreparacionState extends State<PantallaPreparacion>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.resumed) _leer();
+    if (s == AppLifecycleState.resumed) unawaited(_leer());
   }
 
   Future<void> _leer() async {
@@ -104,7 +105,8 @@ class _PantallaPreparacionState extends State<PantallaPreparacion>
             ),
             const SizedBox(width: 8),
             hecho
-                ? const Text('✅', style: TextStyle(fontSize: 22))
+                ? const ExcludeSemantics(
+                    child: Text('✅', style: TextStyle(fontSize: 22)))
                 : FilledButton(
                     onPressed: alPulsar, child: const Text('ACTIVAR')),
           ],
@@ -124,7 +126,7 @@ class _PantallaPreparacionState extends State<PantallaPreparacion>
               children: [
                 const Text(
                   'Android necesita este permiso para que NUTRIAPP instale sus actualizaciones. '
-                  'Las comprobaciones en segundo plano usan JobScheduler; Gemma se descarga sola '
+                  'Las comprobaciones en segundo plano son automáticas; la IA local se descarga sola '
                   'al entrar en la app.',
                   style: TextStyle(fontSize: 14),
                 ),
@@ -144,7 +146,7 @@ class _PantallaPreparacionState extends State<PantallaPreparacion>
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(50),
                   ),
-                  child: Text(todo ? 'PERMISO ACTIVADO ✅' : 'CONTINUAR'),
+                  child: Text(todo ? 'PERMISO ACTIVADO' : 'CONTINUAR'),
                 ),
               ],
             ),
