@@ -3,6 +3,17 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## Publicación iteración máster — 30 de diciembre de 2026
+
+PR #74 fusionado en `main` `fd83e3a` (CI `calidad`+`validar` verde,
+suite 787/787) y publicado desde `main` según
+`docs/PUBLICACION_Y_ROLLBACK.md`. Incluye IA2-01…17, PERF2-01…11,
+interfaz limpia sin «guardado en este dispositivo» ni «en cola
+Gemma» y cierres RA/UX2/QA2 de la reauditoría. Versión, build,
+tamaño, SHA-256 y firma verificados en el manifiesto tras publicar.
+Pendiente físico en Xiaomi 18 Pro / Pad 6S Pro antes de declarar
+resueltos calentamiento, lentitud o tiempos del agente IA.
+
 ## [Sin publicar] — Integración máster IA2 + PERF2 + interfaz limpia — 29 de diciembre de 2026
 
 Merge local en `cachorro/iteracion-master` de IA2 (`6087d92`), PERF2

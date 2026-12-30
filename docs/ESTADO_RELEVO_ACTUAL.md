@@ -1,5 +1,21 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Publicación iteración máster — 30 de diciembre de 2026
+
+- PR #74 fusionado en `main` `fd83e3a` sin marca de publicación
+  (golden `barra_inferior_qa2.png` subido por web en `a8fa029`,
+  10.085 bytes, SHA-256 `140ca022…8101d` verificado exacto; CI
+  `calidad`+`validar` verde en rama, PR y `main`; suite 787/787).
+- Este PR de relevo/changelog publica la iteración máster desde
+  `main` según `docs/PUBLICACION_Y_ROLLBACK.md`; la versión, build,
+  tamaño, SHA-256 y firma verificados del manifiesto se anotan tras
+  la publicación. Producción anterior: 0.1.365 verificada.
+- Pendiente físico tras publicar: Xiaomi 18 Pro / Pad 6S Pro
+  (térmica y fluidez tras uso prolongado, tiempos reales del agente
+  IA con PDF real, actualización dentro de la app desde 0.1.365,
+  TalkBack/escala máxima/nocturno). No declarar perfecto ni
+  resuelto el calentamiento sin esa validación.
+
 ## Integración máster IA2 + PERF2 + interfaz limpia — 29 de diciembre de 2026
 
 - Rama local `cachorro/iteracion-master`: merge IA2 (`6087d92`) +
