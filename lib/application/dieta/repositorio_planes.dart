@@ -52,6 +52,22 @@ class ResumenPlan {
     }
     final fecha = DateTime.tryParse(creado);
     if (fecha == null) return null;
+    // RA3-ARQ-15/20: id de índice saneado y rangos plausibles; un
+    // NaN en anio/mes/version explotaba en toInt() y un id con
+    // barras llegaba tal cual al nombre de documento del almacén.
+    if (!RegExp(r'^[A-Za-z0-9._-]{1,128}$').hasMatch(id) ||
+        id == '.' ||
+        id == '..' ||
+        !anio.isFinite ||
+        !mes.isFinite ||
+        !version.isFinite ||
+        anio < 2000 ||
+        anio > 2100 ||
+        mes < 1 ||
+        mes > 12 ||
+        version < 1) {
+      return null;
+    }
     return ResumenPlan(
       id: id,
       anio: anio.toInt(),
@@ -83,8 +99,9 @@ class RepositorioPlanesMemoria implements RepositorioPlanes {
   Future<List<PlanMensual>> listar() async => List.unmodifiable(_planes);
 
   @override
-  Future<List<ResumenPlan>> indice() async =>
-      [for (final p in _planes) ResumenPlan.de(p)];
+  Future<List<ResumenPlan>> indice() async => [
+        for (final p in _planes) ResumenPlan.de(p),
+      ];
 
   @override
   Future<PlanMensual?> ultimoDelMes(int anio, int mes) async {

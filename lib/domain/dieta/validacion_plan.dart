@@ -60,6 +60,25 @@ ResultadoValidacionPlan validarPlanAntesDeGuardar(
 }) {
   final errores = <String>[];
   final avisos = <String>[];
+  // RA3-ARQ-10: límites no finitos/negativos desactivaban en
+  // silencio las comprobaciones de sodio/proteína (comparar con
+  // NaN siempre es falso).
+  if (limiteProteinaG != null &&
+      (!limiteProteinaG.isFinite || limiteProteinaG <= 0)) {
+    errores.add('Límite de proteína no válido (debe ser finito y positivo).');
+  }
+  if (!limiteSodioMg.isFinite || limiteSodioMg <= 0) {
+    errores.add('Límite de sodio no válido (debe ser finito y positivo).');
+  }
+  // RA3-ARQ-03/10: alérgenos en cuarentena del propio plan bloquean
+  // guardar/sustituir igual que los del perfil bloquean generar.
+  if (plan.alergenosDesconocidos.isNotEmpty) {
+    errores.add(
+      'El plan conserva alérgenos no reconocidos '
+      '(${plan.alergenosDesconocidos.join(', ')}): su exclusión no '
+      'es garantizable.',
+    );
+  }
   if (plan.kcalObjetivo < 1000 || plan.kcalObjetivo > 5000) {
     errores.add('Energía fuera del rango seguro.');
   }
@@ -85,6 +104,17 @@ ResultadoValidacionPlan validarPlanAntesDeGuardar(
     errores.add('La versión del plan debe ser ≥ 1.');
   }
   if (plan.comidas.isEmpty) errores.add('El plan no tiene comidas.');
+  // RA3-ARQ-10: opciones desiguales entre comidas dejaban las
+  // alternativas sobrantes sin validar como día completo.
+  if (plan.comidas.isNotEmpty) {
+    final cuentas = plan.comidas.map((c) => c.alternativas.length).toSet();
+    if (cuentas.length > 1) {
+      errores.add(
+        'Las comidas tienen distinto número de opciones '
+        '(${cuentas.join('/')}); el día completo no es validable.',
+      );
+    }
+  }
   final tiposVistos = <TipoComida>{};
   for (final c in plan.comidas) {
     if (!tiposVistos.add(c.tipo)) {
@@ -104,9 +134,7 @@ ResultadoValidacionPlan validarPlanAntesDeGuardar(
     for (var ai = 0; ai < c.alternativas.length; ai++) {
       final alt = c.alternativas[ai];
       if (alt.raciones.isEmpty) {
-        errores.add(
-          '${c.tipo.etiqueta}, opción ${ai + 1}: alternativa vacía.',
-        );
+        errores.add('${c.tipo.etiqueta}, opción ${ai + 1}: alternativa vacía.');
       }
       final t = _Totales();
       for (final r in alt.raciones) {
@@ -173,15 +201,41 @@ ResultadoValidacionPlan validarPlanAntesDeGuardar(
         } else {
           t.saturada += saturada * r.gramos / 100;
         }
-        // Coherencia ración ↔ nutrientes guardados.
-        if ((n.kcal - r.nutrientes.kcal).abs() > 1.5) {
+        // RA3-ARQ-10: el nombre guardado debe ser el del alimento
+        // de la base (un nombre manipulado presentaba otro alimento).
+        if (r.nombre != a.nombre) {
           errores.add(
-            '${r.nombre}: las kcal de la ración no coinciden con ${r.gramos} g.',
+            'La ración «${r.nombre}» no coincide con el alimento '
+            '«${a.nombre}» de la base.',
+          );
+        }
+        // Coherencia ración ↔ nutrientes guardados, todos los
+        // macros y con finitud explícita: un NaN guardado pasaba
+        // porque (x - NaN).abs() > tolerancia es falso.
+        bool incoherente(double esperado, double guardado, double tol) =>
+            !guardado.isFinite || (esperado - guardado).abs() > tol;
+        if (incoherente(n.kcal, r.nutrientes.kcal, 1.5) ||
+            incoherente(n.proteinaG, r.nutrientes.proteinaG, 0.6) ||
+            incoherente(n.grasaG, r.nutrientes.grasaG, 0.6) ||
+            incoherente(n.carbohidratosG, r.nutrientes.carbohidratosG, 0.6) ||
+            (r.nutrientes.fibraG != null &&
+                incoherente(n.fibraG ?? 0, r.nutrientes.fibraG!, 0.6))) {
+          errores.add(
+            '${r.nombre}: los nutrientes de la ración no coinciden '
+            'con ${r.gramos} g según la base.',
           );
         }
       }
       totalesComida.add(t);
-      if (alt.raciones.isNotEmpty && (t.kcal - alt.totales.kcal).abs() > 2) {
+      if (alt.raciones.isNotEmpty &&
+          (!alt.totales.kcal.isFinite ||
+              !alt.totales.proteinaG.isFinite ||
+              !alt.totales.grasaG.isFinite ||
+              !alt.totales.carbohidratosG.isFinite ||
+              (t.kcal - alt.totales.kcal).abs() > 2 ||
+              (t.p - alt.totales.proteinaG).abs() > 1 ||
+              (t.g - alt.totales.grasaG).abs() > 1 ||
+              (t.h - alt.totales.carbohidratosG).abs() > 1)) {
         errores.add(
           '${c.tipo.etiqueta}: la energía de la alternativa no cuadra.',
         );
@@ -332,7 +386,5 @@ Resultado<PlanMensual> aceptarPlanSiValido(
   // superar un límite sin dejar aviso nuevo.
   final nuevos = v.avisos.where((a) => !plan.avisos.contains(a)).toList();
   if (nuevos.isEmpty) return generado;
-  return Resultado.ok(
-    plan.conMetadatos(avisos: [...plan.avisos, ...nuevos]),
-  );
+  return Resultado.ok(plan.conMetadatos(avisos: [...plan.avisos, ...nuevos]));
 }

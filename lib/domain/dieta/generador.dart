@@ -202,8 +202,10 @@ class GeneradorDietas {
     // ARQ-16: actividad y sesiones reconciliadas; turnos y ayuno se
     // declaran (no alteran las kcal: el ayuno cambia la ventana, no
     // el objetivo; los turnos cambian el horario, no el gasto).
-    final (factorActividad, avisoActividad) =
-        calc.factorActividadReconciliado(p.actividad, p.sesionesSemana);
+    final (factorActividad, avisoActividad) = calc.factorActividadReconciliado(
+      p.actividad,
+      p.sesionesSemana,
+    );
     final gasto = valorTmb.kcal * factorActividad;
     // ARQ-02: guardarraíl IMC/objetivo. Sin confirmación profesional en
     // la interfaz, un ajuste contraindicado por el IMC se neutraliza
@@ -241,7 +243,19 @@ class GeneradorDietas {
         'gasto total sin reducción. La dieta debe supervisarla un '
         'profesional sanitario.',
       );
-      if (ajuste < 0) ajuste = 0;
+      // RA3-ARQ-06: tampoco superávit de objetivo (ganar músculo /
+      // subir peso +10 %): el guardarraíl neutraliza el ajuste
+      // entero, no solo el déficit.
+      if (ajuste != 0) {
+        avisos.add(
+          'Guardarraíl $situacion (RA3-ARQ-06): el ajuste del '
+          'objetivo «${p.objetivo?.etiqueta}» '
+          '(${ajuste > 0 ? '+' : ''}${ajuste.toStringAsFixed(0)} %) '
+          'no se aplica durante el $situacion sin supervisión '
+          'profesional; se calcula con el gasto total.',
+        );
+        ajuste = 0;
+      }
     }
     if (menor) {
       avisos.add(
@@ -341,6 +355,46 @@ class GeneradorDietas {
       return const Resultado.error([
         ErrorValidacion('reparto', 'Los porcentajes deben sumar 100.'),
       ]);
+    }
+    // RA3-ARQ-11: parámetros que antes no se validaban y producían
+    // planes absurdos o coste sin tope (alternativas 0/10000, reparto
+    // 150/-25/-25 sumando 100, límites NaN/negativos, fecha inválida).
+    final erroresParametros = <ErrorValidacion>[
+      if (par.reparto.pctProteina < 0 ||
+          par.reparto.pctProteina > 100 ||
+          par.reparto.pctGrasa < 0 ||
+          par.reparto.pctGrasa > 100 ||
+          par.reparto.pctCarbohidratos < 0 ||
+          par.reparto.pctCarbohidratos > 100)
+        const ErrorValidacion(
+          'reparto',
+          'Cada porcentaje de macros debe estar entre 0 y 100.',
+        ),
+      if (par.alternativas < 1 || par.alternativas > 8)
+        ErrorValidacion(
+          'alternativas',
+          'El número de alternativas debe estar entre 1 y 8 '
+              '(ahora ${par.alternativas}).',
+        ),
+      if (par.limiteProteinaG != null &&
+          (!par.limiteProteinaG!.isFinite || par.limiteProteinaG! <= 0))
+        const ErrorValidacion(
+          'limite_proteina',
+          'El límite de proteína debe ser finito y positivo.',
+        ),
+      if (!par.limiteSodioMg.isFinite || par.limiteSodioMg <= 0)
+        const ErrorValidacion(
+          'limite_sodio',
+          'El límite de sodio debe ser finito y positivo.',
+        ),
+      if (mes < 1 || mes > 12 || anio < 2000 || anio > 2100 || version < 1)
+        const ErrorValidacion(
+          'plan',
+          'Año, mes o versión del plan no válidos.',
+        ),
+    ];
+    if (erroresParametros.isNotEmpty) {
+      return Resultado.error(erroresParametros);
     }
     final distribucion = PoliticaObjetivos.distribucion(par.numeroComidas);
     final pesos = distribucion.values.toList();
@@ -703,8 +757,10 @@ class GeneradorDietas {
           // ARQ-36: la verdura ya no es 150 g a cualquier kcal: escala
           // con la comida entre ×0,7 y ×1,5 (105–225 g). Ni siquiera
           // el hueco fijo supera la ración máxima (ARQ-04).
-          final escalaVerdura =
-              (kcalComida / _kcalReferencia[tipo]!).clamp(0.7, 1.5);
+          final escalaVerdura = (kcalComida / _kcalReferencia[tipo]!).clamp(
+            0.7,
+            1.5,
+          );
           final fijoBase = hueco.fijoG! * escalaVerdura;
           final fijo = math.min(fijoBase, a.racionMaxG ?? fijoBase);
           limites.add((fijo, fijo));
@@ -932,9 +988,18 @@ class GeneradorDietas {
         final v = x[j] - paso * g;
         nuevo[j] = v.clamp(limites[j].$1, limites[j].$2).toDouble();
       }
+      // RA3-ARQ-19: parada por convergencia; antes eran siempre
+      // 4.000 iteraciones por intento aunque la solución ya no se
+      // moviera (coste sostenido al generar/sustituir).
+      var cambioMax = 0.0;
+      for (var j = 0; j < n; j++) {
+        final c = (nuevo[j] - x[j]).abs();
+        if (c > cambioMax) cambioMax = c;
+      }
       final tmp = x;
       x = nuevo;
       nuevo = tmp;
+      if (cambioMax < 1e-9) break;
     }
     return [
       for (var j = 0; j < n; j++)

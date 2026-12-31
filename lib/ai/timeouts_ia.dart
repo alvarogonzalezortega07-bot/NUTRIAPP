@@ -56,9 +56,32 @@ Future<T> conTimeoutFase<T>(
   required String fase,
   required Duration limite,
   Future<void> Function()? alVencer,
+  Future<void> Function()? alEscalar,
+  Duration plazoGracia = const Duration(seconds: 20),
 }) {
   final futuro = tarea();
-  final finReal = futuro.then<void>((_) {}, onError: (Object _) {});
+  final finTarea = futuro.then<void>((_) {}, onError: (Object _) {});
+  // RA3-IA-06: escalada acotada. Si `stopGeneration` no mata lo nativo,
+  // esperar el fin real para siempre colgaba cola y mutex. Pasado el
+  // plazo de gracia se escala (cerrar sesión/modelo) y finReal se
+  // completa aunque la tarea nativa nunca vuelva: la cola se libera
+  // sobre un motor ya invalidado, no sobre la sesión colgada.
+  final finReal = () async {
+    final espera = Completer<bool>();
+    final temporizador = Timer(limite + plazoGracia, () {
+      if (!espera.isCompleted) espera.complete(false);
+    });
+    unawaited(finTarea.then((_) {
+      temporizador.cancel();
+      if (!espera.isCompleted) espera.complete(true);
+    }));
+    if (await espera.future) return;
+    try {
+      await alEscalar?.call().timeout(const Duration(seconds: 10));
+    } on Object {
+      // Escalar es de mejor esfuerzo; la cota manda igualmente.
+    }
+  }();
   var vencido = false;
   final resultado = futuro.timeout(
     limite,

@@ -384,11 +384,11 @@ void main() {
     });
 
     test('UX-20 slider diferido, sondeo backoff y caché acotada', () {
-      expect(leer('lib/presentation/pantallas/ajustes.dart'),
+      expect(leer('lib/presentation/pantallas/ajustes_dialogos.dart'),
           contains('onChangeEnd'));
       expect(leer('lib/presentation/pantallas/ajustes_extra.dart'),
           contains('_programarSondeo'));
-      expect(leer('lib/main.dart'), contains('64 << 20'));
+      expect(leer('lib/main.dart'), contains('32 << 20'));
       expect(leer('lib/presentation/pantallas/avisos.dart'),
           contains('late final Future<InfoIa> _infoIa'));
     });

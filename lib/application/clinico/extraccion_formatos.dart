@@ -22,6 +22,63 @@ const maxBytesInfladoPdf = 32 * 1024 * 1024;
 const maxBytesInfladoTotalPdf = 96 * 1024 * 1024;
 const maxImagenesOffice = 50;
 
+/// RA3-IA-13: salida de descompresión con tope duro. El tamaño
+/// declarado en la cabecera ZIP puede mentir; el tope se aplica
+/// DURANTE la descompresión, no tras materializar el contenido.
+class _SalidaAcotada extends OutputMemoryStream {
+  _SalidaAcotada(this.maximo);
+  final int maximo;
+
+  void _comprobar(int extra) {
+    if (length + extra > maximo) {
+      throw const _ExcedeTopeDescompresion();
+    }
+  }
+
+  @override
+  void reserve(int total) {
+    if (total > maximo) throw const _ExcedeTopeDescompresion();
+    super.reserve(total);
+  }
+
+  @override
+  void writeByte(int value) {
+    _comprobar(1);
+    super.writeByte(value);
+  }
+
+  @override
+  void writeBytes(List<int> bytes, {int? length}) {
+    _comprobar(length ?? bytes.length);
+    super.writeBytes(bytes, length: length);
+  }
+
+  @override
+  void writeStream(InputStream stream) {
+    // Sin atajo: byte a byte por el tope (las entradas Office son
+    // XML/imágenes acotadas; el coste es asumible frente a un zip-bomb).
+    while (!stream.isEOS) {
+      writeByte(stream.readByte());
+    }
+  }
+}
+
+class _ExcedeTopeDescompresion implements Exception {
+  const _ExcedeTopeDescompresion();
+}
+
+/// Contenido de una entrada ZIP descomprimido con tope duro, o null
+/// si lo supera (RA3-IA-13). Nunca materializa más de [maximo] bytes.
+Uint8List? contenidoZipAcotado(ArchiveFile entrada, int maximo) {
+  final salida = _SalidaAcotada(maximo);
+  try {
+    entrada.writeContent(salida);
+  } on _ExcedeTopeDescompresion {
+    return null;
+  }
+  return Uint8List.fromList(salida.getBytes());
+}
+
 class ExtraccionFormato {
   const ExtraccionFormato({
     required this.paginas,
@@ -142,8 +199,25 @@ ExtraccionFormato extraerTextoPlano(Uint8List bytes) {
       error: 'El archivo no contiene texto.',
     );
   }
+  // RA3-IA-13: tope antes de paginar/materializar miles de folios.
+  if (t.length > maxCaracteresDocumento) {
+    return const ExtraccionFormato(
+      paginas: [],
+      origen: OrigenUnidad.error,
+      error: 'El documento contiene demasiado texto para analizarlo.',
+    );
+  }
+  final paginas = paginarTexto(t);
+  if (paginas.length > maxPaginasDocumento) {
+    return const ExtraccionFormato(
+      paginas: [],
+      origen: OrigenUnidad.error,
+      error: 'El documento supera el máximo de folios. '
+          'Divide el documento para analizarlo.',
+    );
+  }
   return ExtraccionFormato(
-    paginas: paginarTexto(t),
+    paginas: paginas,
     origen: OrigenUnidad.textoDirecto,
   );
 }
@@ -238,8 +312,24 @@ ExtraccionFormato extraerRtf(Uint8List bytes) {
       error: 'El RTF no contiene texto legible.',
     );
   }
+  if (t.length > maxCaracteresDocumento) {
+    return const ExtraccionFormato(
+      paginas: [],
+      origen: OrigenUnidad.error,
+      error: 'El documento contiene demasiado texto para analizarlo.',
+    );
+  }
+  final paginas = paginarTexto(t);
+  if (paginas.length > maxPaginasDocumento) {
+    return const ExtraccionFormato(
+      paginas: [],
+      origen: OrigenUnidad.error,
+      error: 'El documento supera el máximo de folios. '
+          'Divide el documento para analizarlo.',
+    );
+  }
   return ExtraccionFormato(
-    paginas: paginarTexto(t),
+    paginas: paginas,
     origen: OrigenUnidad.textoDirecto,
   );
 }
@@ -433,22 +523,28 @@ ExtraccionFormato _extraerZipXml(
         return c != 0 ? c : a.name.compareTo(b.name);
       });
     final textos = <String>[];
+    var totalReal = 0;
     for (final f in partes) {
-      // IA2-13/RA-43: el tamaño declarado en la cabecera zip puede
-      // mentir; se verifica el contenido REAL ya descomprimido antes
-      // de decodificarlo.
-      final contenido = f.content as List;
-      if (contenido.length > maxBytesEntradaZip) {
+      // IA2-13/RA-43 + RA3-IA-13: el tamaño declarado puede mentir;
+      // se descomprime con tope duro durante la descompresión y se
+      // acumula el total REAL, no el declarado.
+      final contenido = contenidoZipAcotado(f, maxBytesEntradaZip);
+      if (contenido == null) {
         return const ExtraccionFormato(
           paginas: [],
           origen: OrigenUnidad.error,
           error: 'Una parte del documento es demasiado grande.',
         );
       }
-      final xml = utf8.decode(
-        List<int>.from(contenido),
-        allowMalformed: true,
-      );
+      totalReal += contenido.length;
+      if (totalReal > maxBytesDescomprimidosZip) {
+        return const ExtraccionFormato(
+          paginas: [],
+          origen: OrigenUnidad.error,
+          error: 'El documento descomprimido supera el tamaño permitido.',
+        );
+      }
+      final xml = utf8.decode(contenido, allowMalformed: true);
       final texto = xmlOfficeATexto(xml, esDocx: esDocx).trim();
       if (texto.isNotEmpty) textos.add(texto);
     }
@@ -473,14 +569,21 @@ ExtraccionFormato _extraerZipXml(
         );
         break;
       }
-      final contenidoImagen = f.content as List;
-      if (contenidoImagen.length > maxBytesEntradaZip) {
+      final contenidoImagen = contenidoZipAcotado(f, maxBytesEntradaZip);
+      if (contenidoImagen == null) {
         avisos.add(
           'Imagen incrustada no procesada por su tamaño: ${f.name}.',
         );
         continue;
       }
-      imagenes.add(Uint8List.fromList(List<int>.from(contenidoImagen)));
+      totalReal += contenidoImagen.length;
+      if (totalReal > maxBytesDescomprimidosZip) {
+        avisos.add(
+          'Imagen incrustada no procesada por el tamaño total: ${f.name}.',
+        );
+        continue;
+      }
+      imagenes.add(contenidoImagen);
     }
     final texto = textos.join('\n').trim();
     if (texto.isEmpty && imagenes.isEmpty) {
@@ -699,33 +802,51 @@ ExtraccionPdf extraerPdfDigital(Uint8List bytes) {
       final (diccionario, recursosHeredados) = paginas[i];
       final recursos =
           _recursosPdf(objetos, diccionario) ?? recursosHeredados ?? '';
-      conImagen.add(_paginaConImagenPdf(objetos, recursos));
       final fuentes = _fuentesPdf(objetos, recursos);
       final buffer = StringBuffer();
       var fiable = true;
+      var imagenRelevante = false;
       for (final ref in _referenciasContenidoPdf(diccionario)) {
         final objeto = objetos[ref];
         if (objeto?.stream == null) {
           fiable = false;
           continue;
         }
-        final datos = _inflarStreamPdf(objeto!);
+        // RA3-IA-13: presupuesto total aplicado durante la inflación.
+        final datos = _inflarStreamPdf(
+          objeto!,
+          maximo: maxBytesInfladoTotalPdf - infladoTotal,
+        );
         if (datos == null) {
           fiable = false;
           continue;
         }
         infladoTotal += datos.length;
-        if (infladoTotal > maxBytesInfladoTotalPdf) {
-          return const ExtraccionPdf(
-            paginasTexto: [],
-            total: 0,
-            error: 'El PDF descomprimido supera el tamaño permitido.',
-          );
-        }
-        final (texto, ok) = _textoDeContenidoPdf(datos, fuentes);
+        final (texto, ok) = _textoDeContenidoPdf(
+          datos,
+          fuentes,
+          objetos: objetos,
+          recursos: recursos,
+        );
         if (!ok) fiable = false;
         buffer.writeln(texto);
+        // RA3-IA-11/17: imagen relevante por ÁREA COLOCADA en el folio
+        // (matriz cm + MediaBox), no por píxeles del XObject: un logo
+        // de alta resolución colocado pequeño no rasteriza el folio.
+        if (_contenidoConImagenRelevante(
+            objetos, recursos, datos, diccionario)) {
+          imagenRelevante = true;
+        }
       }
+      // RA3-IA-12: anotaciones visibles (FreeText, sello con apariencia)
+      // también son contenido del folio.
+      final (textoAnotaciones, anotacionesOk, hayAnotaciones) =
+          _textoAnotacionesPdf(objetos, diccionario);
+      if (textoAnotaciones.trim().isNotEmpty) {
+        buffer.writeln(textoAnotaciones);
+      }
+      if (!anotacionesOk) fiable = false;
+      conImagen.add(imagenRelevante || (hayAnotaciones && !anotacionesOk));
       final texto = buffer.toString().trim();
       if (!fiable) {
         // Texto no demostrable: folio a rasterizar, nunca texto dudoso.
@@ -760,7 +881,13 @@ Map<int, _ObjetoPdf> _objetosPdf(Uint8List bytes) {
   final raw = latin1.decode(bytes, allowInvalid: true);
   final objetos = <int, _ObjetoPdf>{};
   final re = RegExp(r'(\d+)\s+\d+\s+obj\b');
+  var bytesStreams = 0;
   for (final m in re.allMatches(raw)) {
+    // RA3-IA-13: topes de objetos/streams antes de copiar nada; por
+    // encima, la correspondencia no es demostrable y se rasteriza.
+    if (objetos.length > 30000) {
+      throw const FormatException('demasiados objetos PDF');
+    }
     final id = int.parse(m.group(1)!);
     final fin = raw.indexOf('endobj', m.end);
     if (fin < 0) continue;
@@ -785,6 +912,10 @@ Map<int, _ObjetoPdf> _objetosPdf(Uint8List bytes) {
       if (hasta > desde && bytes[hasta - 1] == 0x0A) hasta--;
       if (hasta > desde && bytes[hasta - 1] == 0x0D) hasta--;
       datos = bytes.sublist(desde, hasta);
+    }
+    bytesStreams += datos.length;
+    if (bytesStreams > 128 * 1024 * 1024) {
+      throw const FormatException('streams PDF demasiado grandes');
     }
     objetos[id] = _ObjetoPdf(diccionario, datos);
   }
@@ -859,34 +990,187 @@ String? _recursosPdf(Map<int, _ObjetoPdf> objetos, String diccionario) {
   return diccionario.substring(desde);
 }
 
-bool _paginaConImagenPdf(Map<int, _ObjetoPdf> objetos, String recursos) {
+/// Mapa nombre -> objeto de los XObject declarados en [recursos].
+Map<String, _ObjetoPdf> _xobjectsPdf(
+  Map<int, _ObjetoPdf> objetos,
+  String recursos,
+) {
   final ini = recursos.indexOf('/XObject');
-  if (ini < 0) return false;
+  if (ini < 0) return const {};
   final zona = recursos.substring(ini);
-  for (final ref
-      in RegExp(r'/[A-Za-z0-9]+\s+(\d+)\s+\d+\s+R').allMatches(zona)) {
-    final objeto = objetos[int.parse(ref.group(1)!)];
-    if (objeto == null ||
-        !RegExp(r'/Subtype\s*/Image\b').hasMatch(objeto.diccionario)) {
+  return {
+    for (final ref
+        in RegExp(r'/([A-Za-z0-9_\-\.]+)\s+(\d+)\s+\d+\s+R').allMatches(zona))
+      if (objetos[int.parse(ref.group(2)!)] != null)
+        ref.group(1)!: objetos[int.parse(ref.group(2)!)]!,
+  };
+}
+
+double _areaPaginaPdf(String diccionario) {
+  final m = RegExp(
+    r'/MediaBox\s*\[\s*([\d.\-]+)\s+([\d.\-]+)\s+([\d.\-]+)\s+([\d.\-]+)\s*\]',
+  ).firstMatch(diccionario);
+  if (m == null) return 595.0 * 842.0; // A4 por defecto
+  final w = (double.parse(m.group(3)!) - double.parse(m.group(1)!)).abs();
+  final h = (double.parse(m.group(4)!) - double.parse(m.group(2)!)).abs();
+  return w > 0 && h > 0 ? w * h : 595.0 * 842.0;
+}
+
+/// RA3-IA-11/17: ¿el contenido coloca alguna imagen con área relevante
+/// (>= 2 % del folio)? Se sigue la matriz `cm` vigente en cada `Do`.
+/// Sin colocación demostrable se conserva el criterio conservador por
+/// píxeles; una imagen declarada pero nunca colocada no cuenta.
+bool _contenidoConImagenRelevante(
+  Map<int, _ObjetoPdf> objetos,
+  String recursos,
+  Uint8List contenidoDatos,
+  String diccionarioPagina,
+) {
+  final xobjects = _xobjectsPdf(objetos, recursos);
+  if (xobjects.isEmpty) return false;
+  final areaPagina = _areaPaginaPdf(diccionarioPagina);
+  final contenido = latin1.decode(contenidoDatos, allowInvalid: true);
+  // Tokens: números, nombres y operadores q/Q/cm/Do.
+  final tokens = RegExp(r"/[A-Za-z0-9_\-\.]+|-?\d+(?:\.\d+)?|[A-Za-z']+")
+      .allMatches(contenido)
+      .map((m) => m.group(0)!)
+      .toList();
+  final pilaMatrices = <List<double>>[];
+  var matriz = <double>[1, 0, 0, 1, 0, 0];
+  final operandos = <String>[];
+  for (final token in tokens) {
+    if (token == 'q') {
+      pilaMatrices.add(List.of(matriz));
+      operandos.clear();
+    } else if (token == 'Q') {
+      if (pilaMatrices.isNotEmpty) matriz = pilaMatrices.removeLast();
+      operandos.clear();
+    } else if (token == 'cm') {
+      final nums = operandos.map(double.tryParse).whereType<double>().toList();
+      if (nums.length >= 6) matriz = nums.sublist(nums.length - 6);
+      operandos.clear();
+    } else if (token == 'Do') {
+      final nombre = operandos.lastWhere(
+        (o) => o.startsWith('/'),
+        orElse: () => '',
+      );
+      operandos.clear();
+      if (nombre.isEmpty) continue;
+      final objeto = xobjects[nombre.substring(1)];
+      if (objeto == null) continue;
+      if (!RegExp(r'/Subtype\s*/Image\b').hasMatch(objeto.diccionario)) {
+        continue;
+      }
+      final a = matriz[0], b = matriz[1], c = matriz[2], d = matriz[3];
+      final anchoColocado = (a * a + b * b);
+      final altoColocado = (c * c + d * d);
+      // Área colocada en puntos² (determinante de la parte lineal).
+      final areaColocada = (a * d - b * c).abs();
+      if (areaColocada >= areaPagina * 0.02 &&
+          anchoColocado >= 40 * 40 * 0.25 &&
+          altoColocado >= 40 * 40 * 0.25) {
+        return true;
+      }
+      if (areaColocada == 0) {
+        // Colocación no demostrable: criterio conservador por píxeles.
+        final w =
+            RegExp(r'/Width\s+(\d+)').firstMatch(objeto.diccionario)?.group(1);
+        final h =
+            RegExp(r'/Height\s+(\d+)').firstMatch(objeto.diccionario)?.group(1);
+        if (w == null || h == null) return true;
+        final wi = int.parse(w), hi = int.parse(h);
+        if (wi * hi >= 300000 && (wi < hi ? wi : hi) >= 250) return true;
+      }
+    } else if (RegExp(r'^-?\d').hasMatch(token) || token.startsWith('/')) {
+      operandos.add(token);
+    } else {
+      operandos.clear();
+    }
+  }
+  // Declarada pero nunca colocada: no es contenido visible del folio.
+  return false;
+}
+
+/// RA3-IA-12: texto de anotaciones visibles del folio: /Contents y
+/// apariencia /AP /N (con sus recursos). Devuelve (texto, fiable,
+/// hayAnotaciones). Una anotación visible ilegible marca no fiable
+/// para rasterizar, nunca se ignora en silencio.
+(String, bool, bool) _textoAnotacionesPdf(
+  Map<int, _ObjetoPdf> objetos,
+  String diccionarioPagina,
+) {
+  final refs = <int>[];
+  final unico = _referenciaPdf(diccionarioPagina, 'Annots');
+  if (unico != null) {
+    final lista = objetos[unico]?.diccionario ?? '';
+    refs.addAll([
+      for (final r in RegExp(r'(\d+)\s+\d+\s+R').allMatches(lista))
+        int.parse(r.group(1)!),
+    ]);
+  } else {
+    final lista = RegExp(r'/Annots\s*\[(.*?)\]', dotAll: true)
+        .firstMatch(diccionarioPagina);
+    if (lista != null) {
+      refs.addAll([
+        for (final r in RegExp(r'(\d+)\s+\d+\s+R').allMatches(lista.group(1)!))
+          int.parse(r.group(1)!),
+      ]);
+    }
+  }
+  if (refs.isEmpty) return ('', true, false);
+  final buffer = StringBuffer();
+  var fiable = true;
+  var visibles = 0;
+  for (final ref in refs.take(100)) {
+    final anotacion = objetos[ref];
+    if (anotacion == null) continue;
+    final dict = anotacion.diccionario;
+    final subtipo =
+        RegExp(r'/Subtype\s*/([A-Za-z]+)').firstMatch(dict)?.group(1);
+    if (subtipo == 'Link' || subtipo == 'Popup' || subtipo == 'Widget') {
       continue;
     }
-    // IA2-01: un logo/membrete pequeño no convierte el folio en mixto.
-    // Antes cualquier XObject de imagen (el logo del laboratorio en
-    // cada folio) obligaba a rasterizar a 200 dpi, pasar OCR y, si el
-    // OCR del logo era corto, a una inferencia de visión por folio
-    // pese a tener el texto digital completo. Solo cuentan imágenes
-    // con tamaño de contenido (foto, escaneo, gráfico); sin
-    // dimensiones declaradas se conserva el criterio conservador.
-    final ancho =
-        RegExp(r'/Width\s+(\d+)').firstMatch(objeto.diccionario)?.group(1);
-    final alto =
-        RegExp(r'/Height\s+(\d+)').firstMatch(objeto.diccionario)?.group(1);
-    if (ancho == null || alto == null) return true;
-    final w = int.parse(ancho);
-    final h = int.parse(alto);
-    if (w * h >= 300000 && (w < h ? w : h) >= 250) return true;
+    visibles++;
+    // /Contents literal o hexadecimal.
+    final contenidoLiteral =
+        RegExp(r'/Contents\s*\((.*?)\)', dotAll: true).firstMatch(dict);
+    if (contenidoLiteral != null) {
+      buffer.writeln(
+        _windows1252([
+          for (final c in contenidoLiteral.group(1)!.codeUnits) c & 0xFF,
+        ]),
+      );
+    }
+    // Apariencia /AP << /N ref >>.
+    final apRef = RegExp(r'/AP\s*<<[^>]*?/N\s+(\d+)\s+\d+\s+R', dotAll: true)
+        .firstMatch(dict);
+    if (apRef != null) {
+      final apariencia = objetos[int.parse(apRef.group(1)!)];
+      if (apariencia?.stream == null) {
+        fiable = false;
+        continue;
+      }
+      final datos = _inflarStreamPdf(apariencia!);
+      if (datos == null) {
+        fiable = false;
+        continue;
+      }
+      final recursosAp = _recursosPdf(objetos, apariencia.diccionario) ?? '';
+      final (texto, ok) = _textoDeContenidoPdf(
+        datos,
+        _fuentesPdf(objetos, recursosAp),
+        objetos: objetos,
+        recursos: recursosAp,
+      );
+      if (!ok) fiable = false;
+      buffer.writeln(texto);
+    } else if (contenidoLiteral == null &&
+        (subtipo == 'FreeText' || subtipo == 'Stamp' || subtipo == 'Square')) {
+      // Visible pero sin texto ni apariencia legibles: rasterizar.
+      fiable = false;
+    }
   }
-  return false;
+  return (buffer.toString(), fiable, visibles > 0);
 }
 
 List<int> _referenciasContenidoPdf(String diccionario) {
@@ -903,15 +1187,22 @@ List<int> _referenciasContenidoPdf(String diccionario) {
 
 /// Infla un stream con topes (IA-37). null si el filtro no es FlateDecode
 /// o se supera el tamaño: el folio se rasteriza, no se adivina.
-Uint8List? _inflarStreamPdf(_ObjetoPdf objeto) {
+Uint8List? _inflarStreamPdf(_ObjetoPdf objeto, {int? maximo}) {
   final datos = objeto.stream!;
   if (datos.length > maxBytesStreamPdf) return null;
+  final tope = maximo == null || maximo > maxBytesInfladoPdf
+      ? maxBytesInfladoPdf
+      : maximo;
+  if (tope <= 0) return null;
   if (!objeto.diccionario.contains('/FlateDecode')) {
-    return objeto.diccionario.contains('/Filter') ? null : datos;
+    if (objeto.diccionario.contains('/Filter')) return null;
+    return datos.length > tope ? null : datos;
   }
   try {
-    final inflado = const ZLibDecoder().decodeBytes(datos);
-    if (inflado.length > maxBytesInfladoPdf) return null;
+    // RA3-IA-13: el tope se aplica DURANTE la inflación
+    // (maxOutputSize), no tras materializar el stream inflado.
+    final inflado = const ZLibDecoder().decodeBytes(datos, maxOutputSize: tope);
+    if (inflado.length > tope) return null;
     return Uint8List.fromList(inflado);
   } on Object {
     return null;
@@ -1023,10 +1314,16 @@ Map<String, _FuentePdf> _fuentesPdf(
 }
 
 /// Texto de un stream de contenido: Tj, TJ, ', " y saltos Td/TD/T*/ET.
+/// RA3-IA-12: sigue Form XObject (`Do`) recursivamente con los
+/// recursos del formulario; un formulario ilegible marca no fiable.
 (String, bool) _textoDeContenidoPdf(
   Uint8List datos,
-  Map<String, _FuentePdf> fuentes,
-) {
+  Map<String, _FuentePdf> fuentes, {
+  Map<int, _ObjetoPdf> objetos = const {},
+  String recursos = '',
+  int profundidad = 0,
+  Set<int>? visitados,
+}) {
   final contenido = latin1.decode(datos, allowInvalid: true);
   final out = StringBuffer();
   var fiable = true;
@@ -1177,6 +1474,41 @@ Map<String, _FuentePdf> _fuentesPdf(
         out.writeln();
       case 'Td' || 'TD' || 'T*' || 'ET':
         out.writeln();
+      case 'Do':
+        final nombre = operandos.whereType<String>().lastOrNull;
+        if (nombre != null && objetos.isNotEmpty) {
+          final objeto = _xobjectsPdf(objetos, recursos)[nombre.substring(1)];
+          if (objeto == null) {
+            fiable = false;
+          } else if (RegExp(r'/Subtype\s*/Form\b')
+              .hasMatch(objeto.diccionario)) {
+            final vistos = visitados ?? <int>{};
+            if (profundidad >= 3 || !vistos.add(objeto.hashCode)) {
+              fiable = false;
+            } else if (objeto.stream == null) {
+              fiable = false;
+            } else {
+              final datosForm = _inflarStreamPdf(objeto);
+              if (datosForm == null) {
+                fiable = false;
+              } else {
+                final recursosForm =
+                    _recursosPdf(objetos, objeto.diccionario) ?? recursos;
+                final (textoForm, okForm) = _textoDeContenidoPdf(
+                  datosForm,
+                  {...fuentes, ..._fuentesPdf(objetos, recursosForm)},
+                  objetos: objetos,
+                  recursos: recursosForm,
+                  profundidad: profundidad + 1,
+                  visitados: vistos,
+                );
+                if (!okForm) fiable = false;
+                out.writeln(textoForm);
+              }
+            }
+          }
+          // Image XObject: sin texto; su relevancia la decide el área.
+        }
     }
     operandos.clear();
   }

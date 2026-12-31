@@ -1,6 +1,8 @@
 # Gobierno del repositorio y CI (QA-05…QA-09, QA-23)
 
-Estado tras la Fase 6D (26 dic 2026). Producción: **0.1.363**.
+Estado tras la reauditoría RA3 (30 dic 2026). Producción: **0.1.366**
+(publicada y verificada por manifiesto/APK; la versión de `pubspec.yaml`
+es la base local y CI deriva la siguiente del manifiesto remoto).
 
 ## Protección de `main` (QA-05)
 

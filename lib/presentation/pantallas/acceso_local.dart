@@ -216,7 +216,7 @@ class _PantallaAccesoLocalState extends State<PantallaAccesoLocal> {
                 // la descarga opcional de la IA, sin sorpresas.
                 const Text(
                   'Pasos: 1) tu acceso, 2) tu perfil nutricional, '
-                  '3) tu primera dieta. La IA local (Gemma, unos 3,66 GB) '
+                  '3) tu primera dieta. La IA local (unos 3,66 GB) '
                   'se descarga una sola vez y puedes pausarla; con datos '
                   'móviles la app te avisa antes. En modo local todo queda '
                   'cifrado en este dispositivo; con Google, tus datos van '

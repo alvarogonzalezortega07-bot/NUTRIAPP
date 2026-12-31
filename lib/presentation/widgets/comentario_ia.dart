@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../application/asistente/servicio_asistente.dart';
+import 'estilo.dart';
 
 /// Da acceso al asistente Gemma en cualquier pantalla.
 class AmbitoAsistente extends InheritedWidget {
@@ -76,7 +77,7 @@ class _ComentarioIaState extends State<ComentarioIa> {
           key: Key('consultar_ia_${widget.clave}'),
           onPressed: _consultar,
           icon: const Icon(Icons.auto_awesome_rounded),
-          label: const Text('Consultar a Gemma'),
+          label: const Text('Consultar a la IA local'),
         ),
       );
     }
@@ -86,11 +87,12 @@ class _ComentarioIaState extends State<ComentarioIa> {
       future: f,
       builder: (context, s) {
         if (s.connectionState != ConnectionState.done) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(vertical: 6),
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
             child: Text(
               'Redactando…',
-              style: TextStyle(fontSize: 11, color: Color(0xFF6B2FD1)),
+              style: TextStyle(
+                  fontSize: 11, color: acentoTexto(const Color(0xFF6B2FD1))),
             ),
           );
         }
@@ -101,7 +103,8 @@ class _ComentarioIaState extends State<ComentarioIa> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Flexible(child: Text('Gemma no está disponible ahora.')),
+                const Flexible(
+                    child: Text('La IA local no está disponible ahora.')),
                 TextButton(
                   onPressed: _reintentar,
                   child: const Text('Reintentar'),
@@ -133,11 +136,14 @@ class _ComentarioIaState extends State<ComentarioIa> {
               Expanded(
                 child: Container(
                   padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     gradient: LinearGradient(
-                      colors: [Color(0xFFF3EEFF), Color(0xFFEAF3FF)],
+                      colors: [
+                        fondoSuave(const Color(0xFFF3EEFF)),
+                        fondoSuave(const Color(0xFFEAF3FF)),
+                      ],
                     ),
-                    borderRadius: BorderRadius.only(
+                    borderRadius: const BorderRadius.only(
                       topLeft: Radius.circular(20),
                       topRight: Radius.circular(20),
                       bottomRight: Radius.circular(20),
@@ -152,11 +158,11 @@ class _ComentarioIaState extends State<ComentarioIa> {
                         style: const TextStyle(fontSize: 13, height: 1.35),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'Gemma 4 · orientativo, sobre datos validados por el motor',
+                      Text(
+                        'IA local · orientativo, sobre datos validados por el motor',
                         style: TextStyle(
                           fontSize: 11.5,
-                          color: Color(0xFF7A6BA8),
+                          color: colorTextoPanelSecundario,
                         ),
                       ),
                     ],

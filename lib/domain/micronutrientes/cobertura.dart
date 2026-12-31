@@ -167,6 +167,8 @@ List<Cobertura> coberturaPlan(
   Set<String> alimentosExcluidos = const {},
   Set<Alergeno> alergenosExcluidos = const {},
   bool evitarPotasioAlto = false,
+  bool embarazo = false,
+  bool lactancia = false,
 }) {
   final refs = referenciasEfsa(sexo: sexo, edad: edad);
   return [
@@ -178,6 +180,8 @@ List<Cobertura> coberturaPlan(
         alimentosExcluidos: alimentosExcluidos,
         alergenosExcluidos: alergenosExcluidos,
         evitarPotasioAlto: evitarPotasioAlto,
+        embarazo: embarazo,
+        lactancia: lactancia,
       ),
   ];
 }
@@ -189,6 +193,8 @@ Cobertura _cobertura(
   Set<String> alimentosExcluidos = const {},
   Set<Alergeno> alergenosExcluidos = const {},
   bool evitarPotasioAlto = false,
+  bool embarazo = false,
+  bool lactancia = false,
 }) {
   var total = 0.0;
   var completo = true;
@@ -224,6 +230,9 @@ Cobertura _cobertura(
           !(evitarPotasioAlto &&
               (r.clave == 'potasio_mg' ||
                   (a.micros['potasio_mg'] ?? 0) > 600)) &&
+          // RA3-ARQ-21: en embarazo no se sugiere hígado como
+          // fuente (vitamina A preformada en exceso).
+          !(embarazo && a.id.contains('higado')) &&
           (r.clave == 'fibra_g' ? a.por100g.fibraG : a.micros[r.clave]) != null)
         a,
   ];

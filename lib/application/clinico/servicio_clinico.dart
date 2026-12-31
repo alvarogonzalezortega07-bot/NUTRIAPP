@@ -69,6 +69,13 @@ class _AnalisisObsoleto implements Exception {
   const _AnalisisObsoleto();
 }
 
+/// RA3-IA-04: presupuesto de sesión agotado DENTRO de un folio
+/// fragmentado o de una consulta de visión: pausa recuperable, el
+/// folio no se marca analizado y se reanuda desde el checkpoint.
+class _PausaSesion implements Exception {
+  const _PausaSesion();
+}
+
 class FormatoNoCompatible implements Exception {
   const FormatoNoCompatible(this.mensaje);
   final String mensaje;
@@ -311,6 +318,22 @@ class ServicioClinico {
   int? _preparacionIa;
   bool _procesando = false;
   bool _iniciado = false;
+
+  /// RA3-IA-05: la última sesión terminó en pausa (presupuesto/térmica)
+  /// o cancelación: no se infiere la narrativa hasta reanudar y terminar.
+  bool _pausaSesionActiva = false;
+
+  /// RA3-IA-04: límite de la sesión en curso, comprobado también dentro
+  /// de folios fragmentados y antes de cada consulta de visión.
+  DateTime? _limiteSesionActual;
+
+  void _comprobarLimiteSesion() {
+    final limite = _limiteSesionActual;
+    if (limite != null && !reloj().isBefore(limite)) {
+      throw const _PausaSesion();
+    }
+  }
+
   Completer<void>? _finProcesado;
 
   /// IA-21: token del análisis en curso; cancelar lo invalida y ningún
@@ -337,6 +360,18 @@ class ServicioClinico {
     _epocaCuenta++;
     _tokenAnalisis.cancelar();
     _abiertosCache.clear();
+    // RA3-ARQ-04: la caché de documentos/perfil también es de la
+    // cuenta anterior; antes sobrevivía al cambio y se leían datos
+    // clínicos de la otra cuenta (5 s de caché + perfil por
+    // identidad). La lectura en curso tampoco puede poblarla al
+    // completar: documentos() comprueba la época al volver.
+    _cacheDocumentos = null;
+    _cachePerfil = null;
+    _docsDelPerfil = null;
+    _cacheSexo = null;
+    _cacheEn = null;
+    _documentosEnCurso = null;
+    _avisos.clear();
     unawaited(ia.cancelarFondo());
   }
 
@@ -348,7 +383,8 @@ class ServicioClinico {
   /// es el mismo archivo.
   final Map<String, ({DocumentoAbierto abierto, String huella, int coste})>
       _abiertosCache = {};
-  static const _maxCacheAbiertosBytes = 96 * 1024 * 1024;
+  // RA3-IA-18: caché acotada a 48 MB reales (ver _costeAbierto).
+  static const _maxCacheAbiertosBytes = 48 * 1024 * 1024;
   static const _maxCacheAbiertosDocs = 2;
 
   void _guardarEnCacheAbiertos(
@@ -369,13 +405,14 @@ class ServicioClinico {
   }
 
   static int _costeAbierto(DocumentoAbierto abierto, int bytesOriginal) {
+    // RA3-IA-18: coste real retenido: original + imágenes + texto
+    // (UTF-16 en memoria, 2 bytes/carácter). Antes el texto contaba
+    // 1 byte/carácter y el original no sumaba si había páginas.
     var coste = bytesOriginal;
     if (abierto is DocumentoEnMemoria) {
-      var suma = 0;
       for (final p in abierto.paginas) {
-        suma += (p.imagen?.length ?? 0) + (p.texto?.length ?? 0);
+        coste += (p.imagen?.length ?? 0) + (p.texto?.length ?? 0) * 2;
       }
-      if (suma > coste) coste = suma;
     }
     return coste;
   }
@@ -414,10 +451,19 @@ class ServicioClinico {
 
   bool get procesando => _procesando;
 
+  /// RA3-ARQ-18: generación de la caché de lectura. Cada aviso la
+  /// incrementa; una lectura en curso que completa después de un
+  /// borrado/purga no puede repoblar la caché con el documento
+  /// purgado (resurrección por caché).
+  int _generacionCache = 0;
+
   void _avisar() {
     // PERF-ARQ-05: cualquier cambio invalida la caché de lectura.
     // PERF2-05: el perfil se invalida por identidad de documentos.
+    _generacionCache++;
     _cacheDocumentos = null;
+    _cachePerfil = null;
+    _docsDelPerfil = null;
     if (!_cambios.isClosed) _cambios.add(null);
   }
 
@@ -455,11 +501,27 @@ class ServicioClinico {
   Future<List<DocumentoClinico>> documentos() {
     final cache = _cacheDocumentos;
     if (cache != null && _cacheVigente) return Future.value(cache);
-    return _documentosEnCurso ??= repositorio.listar().then((docs) {
-      _cacheDocumentos = docs;
-      _cacheEn = DateTime.now();
+    final epoca = _epocaCuenta;
+    final generacion = _generacionCache;
+    final enCurso = _documentosEnCurso;
+    if (enCurso != null) return enCurso;
+    late final Future<List<DocumentoClinico>> lectura;
+    lectura = repositorio.listar().then((docs) {
+      // RA3-ARQ-04/18: si la cuenta cambió o hubo un aviso
+      // (borrado/purga) mientras se leía, el resultado es de antes:
+      // se devuelve a quien lo pidió pero no pobla la caché.
+      if (epoca == _epocaCuenta && generacion == _generacionCache) {
+        _cacheDocumentos = docs;
+        _cacheEn = DateTime.now();
+      }
       return docs;
-    }).whenComplete(() => _documentosEnCurso = null);
+    }).whenComplete(() {
+      if (identical(_documentosEnCurso, lectura)) {
+        _documentosEnCurso = null;
+      }
+    });
+    _documentosEnCurso = lectura;
+    return lectura;
   }
 
   Sexo? _cacheSexo;
@@ -601,7 +663,10 @@ class ServicioClinico {
   /// Guarda cada archivo cifrado y pone su análisis en cola. Devuelve los
   /// errores (formato no compatible, documento vacío…) por archivo.
   static const maxArchivosAdjuntos = 20;
-  static const maxBytesLoteAdjuntos = 160 * 1024 * 1024;
+  // RA3-IA-18: lote acotado a 96 MB en memoria (antes 160 MB, que
+  // sumados a la caché de abiertos y al cifrado presionaban la RAM
+  // junto a Gemma). El selector comprueba antes de leer bytes.
+  static const maxBytesLoteAdjuntos = 96 * 1024 * 1024;
 
   Future<List<String>> adjuntar(List<ArchivoAdjunto> archivos) async {
     final errores = <String>[];
@@ -614,7 +679,7 @@ class ServicioClinico {
     final totalBytes = archivos.fold<int>(0, (s, a) => s + a.bytes.length);
     if (totalBytes > maxBytesLoteAdjuntos) {
       return [
-        'El lote supera 160 MB en total. Adjunta menos documentos cada vez.',
+        'El lote supera 96 MB en total. Adjunta menos documentos cada vez.',
       ];
     }
     // IA2-05: una sola lectura de la colección por lote (antes una por
@@ -693,12 +758,16 @@ class ServicioClinico {
         );
         await repositorio.guardar(nuevo);
         existentes.add(nuevo);
-        _guardarEnCacheAbiertos(
-          id,
-          abierto,
-          huella,
-          _costeAbierto(abierto, a.bytes.length),
-        );
+        // RA3-IA-18: en lotes grandes no se retiene el documento
+        // abierto; se reabre al analizar desde el original cifrado.
+        if (totalBytes <= 32 * 1024 * 1024) {
+          _guardarEnCacheAbiertos(
+            id,
+            abierto,
+            huella,
+            _costeAbierto(abierto, a.bytes.length),
+          );
+        }
       } on FormatoNoCompatible catch (e) {
         errores.add('«${a.nombre}»: ${e.mensaje}');
       } on Object catch (e) {
@@ -893,8 +962,10 @@ class ServicioClinico {
     if (_procesando) return;
     _procesando = true;
     _tokenAnalisis = TokenCancelacion();
+    _pausaSesionActiva = false;
     _avisos.clear();
     var hubo = false;
+    var pausado = false;
     final inicioSesion = reloj();
     try {
       while (true) {
@@ -908,9 +979,13 @@ class ServicioClinico {
             .toList()
           ..sort((a, b) => a.subido.compareTo(b.subido));
         if (pendientes.isEmpty) break;
-        if (_cancelado) break;
+        if (_cancelado) {
+          pausado = true;
+          break;
+        }
         if (hubo &&
             reloj().difference(inicioSesion) >= presupuestoSesionAnalisis) {
+          pausado = true;
           _anotarAviso(
             'Pausa por temperatura: el análisis continúa solo tras '
             'enfriar el dispositivo, desde el último folio guardado.',
@@ -932,18 +1007,26 @@ class ServicioClinico {
           info.modelo,
           limiteSesion: inicioSesion.add(presupuestoSesionAnalisis),
         );
-        if (!continuable) break;
+        if (!continuable) {
+          pausado = true;
+          break;
+        }
         hubo = true;
       }
     } finally {
       _procesando = false;
+      _limiteSesionActual = null;
       _finProcesado?.complete();
       _finProcesado = null;
       _progreso = null;
       _avisarActividad();
       _avisar();
     }
-    if (hubo) await _actualizarNarrativa();
+    // RA3-IA-05: tras pausa por presupuesto/térmica o cancelación no
+    // se gasta otra inferencia en la narrativa: sería calentar justo
+    // cuando se pausó para enfriar, o inferir tras cancelar.
+    _pausaSesionActiva = pausado || _cancelado;
+    if (hubo && !_pausaSesionActiva) await _actualizarNarrativa();
   }
 
   Future<bool> _analizar(
@@ -951,6 +1034,7 @@ class ServicioClinico {
     String modelo, {
     DateTime? limiteSesion,
   }) async {
+    _limiteSesionActual = limiteSesion;
     final generacion = _generacion(doc.id);
     final epoca = _epocaCuenta;
     bool obsoleto() =>
@@ -1120,6 +1204,7 @@ class ServicioClinico {
       // Resultados que la lectura rápida del motor ya leyó en esos folios.
       final rapidos = <Hallazgo>[];
       final bloqueFuentes = <int, String>{};
+      final bloqueFuentesOcr = <int>{};
 
       // IA2-15: cabida estimada sin construir el prompt completo ni
       // reenvolver el texto en cada folio (antes hasta 3 construcciones
@@ -1169,9 +1254,11 @@ class ServicioClinico {
         final hasta = bloqueHasta;
         final leidos = List.of(rapidos);
         final fuentes = Map<int, String>.of(bloqueFuentes);
+        final fuentesOcr = Set<int>.of(bloqueFuentesOcr);
         bloque.clear();
         rapidos.clear();
         bloqueFuentes.clear();
+        bloqueFuentesOcr.clear();
         bloqueDesde = 0;
         bloqueCaracteres = 0;
         bloqueTokens = 0;
@@ -1182,6 +1269,7 @@ class ServicioClinico {
           hasta,
           total,
           yaLeidos: yaLeidosDe(leidos),
+          yaLeidosResultados: leidos.length,
         );
         if (r == null) {
           throw StateError(
@@ -1189,9 +1277,10 @@ class ServicioClinico {
           );
         }
         // IA-29/IA-28/IA-30: fundamentar contra el texto de cada folio.
+        // RA3-IA-09: folios cuya fuente es OCR sin verificar.
         final fundamentado = _conHallazgos(
-          r,
-          fundamentarHallazgos(r.hallazgos, fuentes),
+          _conFechaFundamentada(r, fuentes.values.join('\n')),
+          fundamentarHallazgos(r.hallazgos, fuentes, paginasOcr: fuentesOcr),
         );
         await registrar(_combinar(fundamentado, leidos)!, desde, hasta);
       }
@@ -1273,6 +1362,9 @@ class ServicioClinico {
         }
         var forzarVision = false;
         var fuenteVision = texto ?? '';
+        // RA3-IA-09: origen OCR del texto del folio y su confianza.
+        var textoEsOcr = false;
+        double? ocrConfianza;
         if (imagen != null && ocr != null) {
           String? ocrTexto;
           var ocrDudoso = false;
@@ -1282,6 +1374,7 @@ class ServicioClinico {
                 ? await lector.leerConConfianza(imagen)
                 : ResultadoOcr(await lector.leer(imagen));
             ocrTexto = rOcr.texto.trim();
+            ocrConfianza = rOcr.confianza;
             ocrDudoso = rOcr.requiereVision; // IA-38
           } on Object {
             ocrTexto = null; // si falla el OCR, la IA mira la imagen
@@ -1291,9 +1384,11 @@ class ServicioClinico {
             forzarVision = true;
             fuenteVision = ocrTexto;
             texto = ocrTexto;
+            textoEsOcr = true;
           } else if (texto == null) {
             texto = ocrTexto;
             fuenteVision = ocrTexto ?? '';
+            textoEsOcr = true;
           } else if (ocrTexto != null && ocrTexto.length >= 40) {
             // IA-33: texto digital + OCR de la imagen del mismo folio.
             texto = _combinarLineas(texto, ocrTexto);
@@ -1324,9 +1419,28 @@ class ServicioClinico {
           // alineada (o nada útil para la dieta), no hace falta la IA.
           // IA-45: folios grandes fuera del isolate de UI.
           final textoRapida = texto;
-          final rapida = textoRapida.length > 4000
+          var rapida = textoRapida.length > 4000
               ? await _lecturaRapidaAislada(textoRapida, n)
               : lecturaRapida(textoRapida, n);
+          // RA3-IA-09: la lectura rápida sobre OCR no verificado no
+          // produce certeza literal: sin confianza alta del OCR, cada
+          // resultado queda pendiente de confirmación.
+          final ocrSinVerificar =
+              textoEsOcr && (ocrConfianza == null || ocrConfianza < 0.90);
+          if (ocrSinVerificar && rapida.resultados.isNotEmpty) {
+            rapida = LecturaRapida(
+              [
+                for (final h in rapida.resultados)
+                  h.copiar(
+                    pendienteRevision: true,
+                    certeza: CertezaHallazgo.incertidumbre,
+                    motivoRevision: 'Leído por OCR sin confianza suficiente '
+                        '(RA3-IA-09): confírmalo antes de usarlo en la dieta.',
+                  ),
+              ],
+              necesitaIa: rapida.necesitaIa,
+            );
+          }
           // Un folio OCR muy extenso no se descarta por no coincidir con el
           // formato de analítica rápida: puede contener narrativa o tablas;
           // Gemma debe revisar todos sus fragmentos.
@@ -1350,6 +1464,7 @@ class ServicioClinico {
             if (bloqueDesde != 0) {
               rapidos.addAll(rapida.resultados);
               bloqueFuentes[n] = texto;
+              if (textoEsOcr) bloqueFuentesOcr.add(n);
               bloqueHasta = n;
             } else {
               await registrar(
@@ -1390,8 +1505,10 @@ class ServicioClinico {
             await enviarBloque();
             // Fragmento adaptativo: si el folio es una tabla densa, se
             // parte por filas para que la salida JSON no trunque.
+            // RA3-IA-03: el suelo de 600 caracteres metía >22 filas
+            // cortas por fragmento y la salida truncaba por diseño.
             final maximoFragmento = filasNetas > 20
-                ? (texto.length * 20 ~/ filasNetas).clamp(600, 4200)
+                ? (texto.length * 20 ~/ filasNetas).clamp(200, 4200)
                 : maxCaracteresFragmento;
             final partes = _fragmentosTexto(texto, maximo: maximoFragmento);
             final respuestas = <AnalisisPagina>[];
@@ -1404,6 +1521,7 @@ class ServicioClinico {
                 n,
                 total,
                 yaLeidos: yaLeidosDe(rapida.resultados),
+                yaLeidosResultados: rapida.resultados.length,
               );
               if (resultado == null) {
                 throw StateError(
@@ -1412,8 +1530,12 @@ class ServicioClinico {
               }
               respuestas.add(
                 _conHallazgos(
-                  resultado,
-                  fundamentarHallazgos(resultado.hallazgos, {n: texto}),
+                  _conFechaFundamentada(resultado, texto),
+                  fundamentarHallazgos(
+                    resultado.hallazgos,
+                    {n: texto},
+                    paginasOcr: textoEsOcr ? {n} : const {},
+                  ),
                 ),
               );
             }
@@ -1426,6 +1548,7 @@ class ServicioClinico {
           }
           rapidos.addAll(rapida.resultados);
           bloqueFuentes[n] = texto;
+          if (textoEsOcr) bloqueFuentesOcr.add(n);
           if (bloqueDesde == 0) bloqueDesde = n;
           bloqueHasta = n;
           bloqueCaracteres += texto.length + 24;
@@ -1443,6 +1566,7 @@ class ServicioClinico {
           n,
           total,
           fuenteOcr: fuenteVision.isNotEmpty ? fuenteVision : texto,
+          fuenteEsOcr: textoEsOcr,
         );
         if (r == null) {
           throw StateError(
@@ -1498,6 +1622,21 @@ class ServicioClinico {
         );
       });
       return true;
+    } on _PausaSesion {
+      // RA3-IA-04: pausa dentro del folio; checkpoint intacto.
+      if (_epocaCuenta != epoca) return false;
+      final actual = await repositorio.obtener(doc.id);
+      if (actual != null) {
+        await repositorio.guardar(
+          actual.copiar(estado: EstadoAnalisis.pendiente),
+        );
+      }
+      _anotarAviso(
+        'Pausa por temperatura: el análisis continúa solo tras '
+        'enfriar el dispositivo, desde el último folio guardado.',
+      );
+      _avisar();
+      return false;
     } on _AnalisisObsoleto {
       // IA-43: borrado/reanalizado durante el análisis; no guardar nada y
       // dejar que la cola siga con el estado actual del repositorio.
@@ -1632,15 +1771,83 @@ class ServicioClinico {
   static const _soloJson =
       'IMPORTANTE: responde SOLO con el objeto JSON, sin texto antes ni después.\n';
 
+  /// RA3-IA-01: cobertura mínima de la respuesta frente a la fuente.
+  /// Una respuesta vacía («sin datos») sobre un folio con filas de
+  /// resultados o diagnósticos no marca el folio como analizado:
+  /// se parte/reintenta y, si persiste, el folio queda en error.
+  static bool _coberturaInsuficiente(
+    String fuente,
+    AnalisisPagina r, {
+    int yaLeidosResultados = 0,
+  }) {
+    final unidad = RegExp(
+      r'\d\s*(mg/dl|g/dl|mmol/l|ng/ml|µg/l|μg/l|mcg|pg/ml|meq/l|ui/l|'
+      r'mui/l|ml/min|mg/l|g/l|%|x10|/µl|/μl)',
+      caseSensitive: false,
+    );
+    var filasResultado = 0;
+    var lineasClinicas = 0;
+    for (final linea in fuente.split('\n')) {
+      if (unidad.hasMatch(linea)) filasResultado++;
+      final l = linea.toLowerCase();
+      if (l.contains('diagnóst') ||
+          l.contains('diagnost') ||
+          l.contains('juicio clínico') ||
+          l.contains('medicación') ||
+          l.contains('medicacion') ||
+          l.contains('tratamiento:') ||
+          l.contains('alergia')) {
+        lineasClinicas++;
+      }
+    }
+    final obtenidos =
+        r.hallazgos.where((h) => h.tipo == TipoHallazgo.resultado).length +
+            yaLeidosResultados;
+    if (filasResultado >= 3 && obtenidos == 0) return true;
+    if (filasResultado >= 6 && obtenidos * 3 < filasResultado) return true;
+    if (lineasClinicas > 0 && r.hallazgos.isEmpty && yaLeidosResultados == 0) {
+      return true;
+    }
+    return false;
+  }
+
+  /// RA3-IA-08: la fecha del documento debe aparecer en la fuente;
+  /// una fecha inventada no ordena la clínica.
+  static AnalisisPagina _conFechaFundamentada(
+    AnalisisPagina r,
+    String fuente,
+  ) {
+    final f = r.fecha;
+    if (f == null) return r;
+    final dd = f.day.toString().padLeft(2, '0');
+    final mm = f.month.toString().padLeft(2, '0');
+    final variantes = [
+      '${f.year}-$mm-$dd',
+      '$dd/$mm/${f.year}',
+      '$dd-$mm-${f.year}',
+      '$dd.$mm.${f.year}',
+      '${f.day}/$mm/${f.year}',
+      '$dd/${f.month}/${f.year}',
+    ];
+    if (variantes.any(fuente.contains)) return r;
+    return AnalisisPagina(
+      tipo: r.tipo,
+      resumen: r.resumen,
+      hallazgos: r.hallazgos,
+      descartados: r.descartados,
+      truncado: r.truncado,
+      fechaDescartada: true,
+    );
+  }
+
   /// Consulta de texto con un reintento si la respuesta no es JSON válido.
   /// IA-17: sin reinicio de sesión externo; cada redactar abre la suya.
   /// IA-21: el token se comprueba antes de cada reintento y tras esperar.
   Future<AnalisisPagina?> _consultar(
     String Function() instruccion,
     int desde,
-    int hasta, {
-    bool reintentarTruncado = false,
-  }) async {
+    int hasta,
+  ) async {
     final token = _tokenAnalisis;
     for (var intento = 0; intento < 2; intento++) {
       token.comprobar();
@@ -1658,17 +1865,10 @@ class ServicioClinico {
           hasta: hasta,
           subida: reloj(),
         );
-        // IA-27/IA2-04: truncado con cuarentena. En texto, reintentar el
-        // mismo bloque truncaba igual (otra inferencia completa): el
-        // llamador parte el bloque por la mitad. En imagen no se puede
-        // partir: un reintento pidiendo solo JSON.
-        if (r != null &&
-            r.truncado &&
-            r.descartados > 0 &&
-            intento == 0 &&
-            reintentarTruncado) {
-          continue;
-        }
+        // IA-27/IA2-04 + RA3-IA-02: el truncado lo resuelve el llamador
+        // (texto: partir; imagen: reintentar una vez y, si persiste,
+        // no aceptar lo parcial). Aquí no hay reintento del mismo
+        // bloque: truncaría igual gastando otra inferencia completa.
         if (r != null) return r;
       } on InferenciaCancelada {
         rethrow;
@@ -1690,9 +1890,14 @@ class ServicioClinico {
     int total, {
     int profundidad = 0,
     List<String> yaLeidos = const [],
+    int yaLeidosResultados = 0,
+    bool reintentadoCobertura = false,
   }) async {
     final token = _tokenAnalisis;
     token.comprobar();
+    // RA3-IA-04: el presupuesto corta también dentro del folio
+    // fragmentado y en cada mitad de la partición.
+    _comprobarLimiteSesion();
 
     Future<AnalisisPagina?> partir() async {
       final (izq, der) = partirPorMitad(texto);
@@ -1705,6 +1910,7 @@ class ServicioClinico {
         total,
         profundidad: profundidad + 1,
         yaLeidos: yaLeidos,
+        yaLeidosResultados: yaLeidosResultados ~/ 2,
       );
       token.comprobar();
       final b = await _consultarTexto(
@@ -1714,6 +1920,7 @@ class ServicioClinico {
         total,
         profundidad: profundidad + 1,
         yaLeidos: yaLeidos,
+        yaLeidosResultados: yaLeidosResultados - yaLeidosResultados ~/ 2,
       );
       token.comprobar();
       if (a == null || b == null) return null;
@@ -1732,20 +1939,48 @@ class ServicioClinico {
         desde,
         hasta,
       );
-      // IA2-04: salida truncada con elementos en cuarentena: partir el
-      // bloque (cada mitad genera menos JSON) en vez de reintentar el
-      // mismo bloque y truncar otra vez. Si ya no se puede partir, se
-      // acepta lo recuperado en cuarentena (IA-27).
+      // IA2-04 + RA3-IA-01/02: salida truncada (con o sin cuarentena)
+      // o cobertura insuficiente frente a la fuente: partir el bloque
+      // (cada mitad genera menos JSON) en vez de aceptar lo parcial o
+      // lo vacío en silencio. Si ya no se puede partir, null: el folio
+      // queda en error y NO se marca analizado.
       if (r != null &&
-          r.truncado &&
-          r.descartados > 0 &&
-          texto.length > minCaracteresRecuperacion * 2 &&
-          profundidad < 8) {
-        return await partir();
+          (r.truncado ||
+              _coberturaInsuficiente(
+                texto,
+                r,
+                yaLeidosResultados: yaLeidosResultados,
+              ))) {
+        if (texto.length > minCaracteresRecuperacion * 2 && profundidad < 8) {
+          return await partir();
+        }
+        // Folio pequeño que no se puede partir: un reintento (la
+        // respuesta vacía puede ser transitoria) y después error.
+        if (!reintentadoCobertura) {
+          return await _consultarTexto(
+            texto,
+            desde,
+            hasta,
+            total,
+            profundidad: profundidad,
+            yaLeidos: yaLeidos,
+            yaLeidosResultados: yaLeidosResultados,
+            reintentadoCobertura: true,
+          );
+        }
+        return null;
       }
       return r;
+    } on _PausaSesion {
+      rethrow;
     } on Object catch (e) {
       token.comprobar();
+      // RA3-IA-07: recursos agotados no se resuelve partiendo.
+      if (esRecursosAgotados(e)) {
+        throw AnalisisPausadoPorRecursos(
+          const RecursosAgotadosIa().toString(),
+        );
+      }
       if (!esLimiteContexto(e)) rethrow;
       if (texto.length <= minCaracteresRecuperacion || profundidad >= 8) {
         throw const LimiteContextoIa();
@@ -1759,10 +1994,13 @@ class ServicioClinico {
     int pagina,
     int total, {
     String? fuenteOcr,
+    bool fuenteEsOcr = false,
   }) async {
     final token = _tokenAnalisis;
     for (var intento = 0; intento < 2; intento++) {
       token.comprobar();
+      // RA3-IA-04: la visión también respeta el presupuesto de sesión.
+      _comprobarLimiteSesion();
       final previo = intento == 0 ? '' : _soloJson;
       try {
         final respuesta = await ZonaInferencia.fondo(
@@ -1775,20 +2013,42 @@ class ServicioClinico {
         token.comprobar();
         final r = interpretarPagina(respuesta, pagina, subida: reloj());
         if (r != null) {
+          final fuente = fuenteOcr?.trim() ?? '';
+          // RA3-IA-02: imagen truncada no se acepta como leída. Un
+          // reintento pidiendo solo JSON; si persiste el truncado o la
+          // cobertura frente a la fuente es insuficiente (RA3-IA-01),
+          // null: el folio queda en error, no analizado a medias.
+          if (r.truncado ||
+              (fuente.length >= 10 && _coberturaInsuficiente(fuente, r))) {
+            if (intento == 0) continue;
+            return null;
+          }
           // IA-29: fundamentar contra OCR/texto digital si lo hay; si no,
           // todo queda pendiente de confirmación del usuario.
-          final fuente = fuenteOcr?.trim() ?? '';
+          // RA3-IA-09: si la fuente es OCR sin verificar, fundamentar
+          // contra él es circular: queda pendiente.
           return _conHallazgos(
-            r,
+            _conFechaFundamentada(r, fuente),
             fuente.length >= 10
-                ? fundamentarHallazgos(r.hallazgos, {pagina: fuente})
+                ? fundamentarHallazgos(
+                    r.hallazgos,
+                    {pagina: fuente},
+                    paginasOcr: fuenteEsOcr ? {pagina} : const {},
+                  )
                 : hallazgosSinFuenteVerificable(r.hallazgos),
           );
         }
       } on InferenciaCancelada {
         rethrow;
+      } on _PausaSesion {
+        rethrow;
       } on Object catch (e) {
         token.comprobar();
+        if (esRecursosAgotados(e)) {
+          throw AnalisisPausadoPorRecursos(
+            const RecursosAgotadosIa().toString(),
+          );
+        }
         if (esLimiteContexto(e)) throw const LimiteContextoIa();
         rethrow;
       }
@@ -1854,6 +2114,9 @@ class ServicioClinico {
   }
 
   Future<void> _actualizarNarrativa() async {
+    // RA3-IA-05: ni tras pausa/cancelación ni durante un análisis.
+    if (_pausaSesionActiva || _cancelado || _procesando) return;
+    final token = _tokenAnalisis;
     try {
       final p = await perfil();
       final info = await ia.info();
@@ -1872,6 +2135,7 @@ class ServicioClinico {
         () => ia.redactar(acotada, casoUso: CasoUsoIa.redaccion),
       ))
           .trim();
+      if (token.cancelado || _pausaSesionActiva) return;
       // IA-25/IA2-17: grounding contra el prompt realmente enviado.
       if (texto.isNotEmpty && narrativaValida(texto, fuente: acotada)) {
         await repositorio.guardarNarrativa(texto, reloj(), huella: huella);

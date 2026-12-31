@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:cryptography/cryptography.dart';
 
+import '../../application/copias/compresion_copia.dart';
+
 /// Cifrado autenticado de las copias que viajan a Drive `appDataFolder`.
 ///
 /// ## Diseño de clave y sobre (NUTRIAPP-DRIVE v2, SEG-02)
@@ -193,7 +195,8 @@ class CifradorDriveAesGcm {
 
   String? huellaSobre(List<int> sobre) {
     final j = _json(sobre, appSobre, versiones: const {1, 2});
-    return j['dek_huella'] as String?;
+    final h = j['dek_huella'];
+    return h is String ? h : null;
   }
 
   Future<List<int>> desenvolverDek({
@@ -209,6 +212,19 @@ class CifradorDriveAesGcm {
     }
     final v = (j['v'] as num).toInt();
     try {
+      // RA3-SEG-26: campos validados; nunca TypeError al importar.
+      List<int> campo(String clave, int longitud) {
+        final valor = j[clave];
+        if (valor is! String || valor.isEmpty) {
+          throw const CopiaDriveAlterada();
+        }
+        final bytes = base64Decode(valor);
+        if (bytes.length != longitud) {
+          throw const CopiaDriveAlterada();
+        }
+        return bytes;
+      }
+
       final List<int> claro;
       if (v == versionLegada) {
         if (j['kdf'] != 'HKDF-SHA256' || j['info'] != infoKek) {
@@ -218,11 +234,11 @@ class CifradorDriveAesGcm {
         }
         claro = await _aes.decrypt(
           SecretBox(
-            base64Decode(j['datos']! as String),
-            nonce: base64Decode(j['nonce']! as String),
-            mac: Mac(base64Decode(j['mac']! as String)),
+            campo('datos', 32),
+            nonce: campo('nonce', 12),
+            mac: Mac(campo('mac', 16)),
           ),
-          secretKey: await _kek(uid, base64Decode(j['sal']! as String)),
+          secretKey: await _kek(uid, campo('sal', 16)),
         );
       } else {
         if (frase == null || frase.isEmpty) {
@@ -243,15 +259,15 @@ class CifradorDriveAesGcm {
         }
         final kek = await _kekFrase(
           frase,
-          base64Decode(j['sal']! as String),
+          campo('sal', 16),
           memoria,
           pasadasSobre,
         );
         claro = await _aes.decrypt(
           SecretBox(
-            base64Decode(j['datos']! as String),
-            nonce: base64Decode(j['nonce']! as String),
-            mac: Mac(base64Decode(j['mac']! as String)),
+            campo('datos', 32),
+            nonce: campo('nonce', 12),
+            mac: Mac(campo('mac', 16)),
           ),
           secretKey: SecretKeyData(kek),
           aad: utf8.encode('NUTRIAPP-SOBRE-v2:$uid'),
@@ -265,7 +281,9 @@ class CifradorDriveAesGcm {
       throw const CopiaDriveAlterada(
         'La frase de copia no es correcta o el sobre está alterado.',
       );
-    } on FormatException {
+    } on CopiaDriveAlterada {
+      rethrow;
+    } on Object {
       throw const CopiaDriveAlterada();
     }
   }
@@ -315,6 +333,9 @@ class CifradorDriveAesGcm {
           'v': version,
           'uid': uid,
           'creada': creadaIso,
+          // RA3-SEG-20: compresión señalizada fuera del criptograma.
+          if (senalCompresionDe(claro) != null)
+            'compresion': senalCompresionDe(claro),
           'dek_huella': await huellaDek(dek),
           'nonce': base64Encode(caja.nonce),
           'mac': base64Encode(caja.mac.bytes),
@@ -333,8 +354,11 @@ class CifradorDriveAesGcm {
       final bytes = Uint8List.fromList(archivo);
       final dekCopia = List<int>.of(dek);
       return Isolate.run(
-        () => CifradorDriveAesGcm()
-            ._descifrarCopiaEnHilo(uid: uid, dek: dekCopia, archivo: bytes),
+        () => CifradorDriveAesGcm()._descifrarCopiaEnHilo(
+          uid: uid,
+          dek: dekCopia,
+          archivo: bytes,
+        ),
       );
     }
     return _descifrarCopiaEnHilo(uid: uid, dek: dek, archivo: archivo);
@@ -353,24 +377,40 @@ class CifradorDriveAesGcm {
     }
     final v = (j['v'] as num).toInt();
     try {
+      List<int> campo(String clave, {int? longitud}) {
+        final valor = j[clave];
+        if (valor is! String || valor.isEmpty) {
+          throw const CopiaDriveAlterada();
+        }
+        final bytes = base64Decode(valor);
+        if (longitud != null && bytes.length != longitud) {
+          throw const CopiaDriveAlterada();
+        }
+        return bytes;
+      }
+
+      final creadaCruda = j['creada'];
+      final creada =
+          creadaCruda is String ? DateTime.tryParse(creadaCruda) : null;
+      if (creada == null) throw const CopiaDriveAlterada();
       final claro = await _aes.decrypt(
         SecretBox(
-          base64Decode(j['datos']! as String),
-          nonce: base64Decode(j['nonce']! as String),
-          mac: Mac(base64Decode(j['mac']! as String)),
+          campo('datos'),
+          nonce: campo('nonce', longitud: 12),
+          mac: Mac(campo('mac', longitud: 16)),
         ),
         secretKey: SecretKey(dek),
         aad: v == versionLegada
             ? const <int>[]
-            : utf8.encode('NUTRIAPP-DRIVE-v2:$uid:${j['creada']}'),
+            : utf8.encode('NUTRIAPP-DRIVE-v2:$uid:$creadaCruda'),
       );
-      return (
-        creada: DateTime.parse(j['creada']! as String),
-        claro: Uint8List.fromList(claro),
-      );
-    } on SecretBoxAuthenticationError {
-      throw const CopiaDriveAlterada();
-    } on FormatException {
+      if (!senalCompresionValida(j['compresion'], claro)) {
+        throw const CopiaDriveAlterada();
+      }
+      return (creada: creada, claro: Uint8List.fromList(claro));
+    } on CopiaDriveAlterada {
+      rethrow;
+    } on Object {
       throw const CopiaDriveAlterada();
     }
   }
@@ -380,9 +420,10 @@ class CifradorDriveAesGcm {
     final j = _json(archivo, appCopia, versiones: const {1, 2});
     return {
       'v': j['v'],
-      'uid': j['uid'],
-      'creada': j['creada'],
-      'dek_huella': j['dek_huella'],
+      'uid': j['uid'] is String ? j['uid'] : null,
+      'creada': j['creada'] is String ? j['creada'] : null,
+      'dek_huella': j['dek_huella'] is String ? j['dek_huella'] : null,
+      'compresion': j['compresion'] is String ? j['compresion'] : null,
     };
   }
 

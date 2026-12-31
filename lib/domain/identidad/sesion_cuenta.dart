@@ -53,8 +53,16 @@ class SesionCuenta {
       if (uid is! String || uid.isEmpty) {
         return const SesionCuenta.corrupta();
       }
+      final String uidSeguro;
+      try {
+        uidSeguro = RutasCopia.uidGoogleSeguro(uid);
+      } on ArgumentError {
+        // RA3-SEG-27: uid «.»/con rutas = sesión corrupta declarada,
+        // nunca una excepción ni el espacio compartido `cuentas/google`.
+        return const SesionCuenta.corrupta();
+      }
       return SesionCuenta.google(
-        uid: RutasCopia.uidGoogleSeguro(uid),
+        uid: uidSeguro,
         correo: j['correo'] is String ? j['correo'] as String : null,
         nombre: j['nombre'] is String ? j['nombre'] as String : null,
       );

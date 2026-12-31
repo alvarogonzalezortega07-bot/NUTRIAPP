@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../widgets/estado_async.dart';
 
 import '../../application/sistema/servicio_sistema.dart';
-import '../tema/carpetas.dart';
+import '../widgets/estilo.dart';
 
 /// Preparación opcional del sistema: Android requiere el permiso para instalar
 /// actualizaciones descargadas por NUTRIAPP. Las comprobaciones en
@@ -31,6 +31,7 @@ class PantallaPreparacion extends StatefulWidget {
 class _PantallaPreparacionState extends State<PantallaPreparacion>
     with WidgetsBindingObserver {
   EstadoSistema? _e;
+  Object? _error;
 
   @override
   void initState() {
@@ -56,10 +57,13 @@ class _PantallaPreparacionState extends State<PantallaPreparacion>
       if (mounted) {
         setState(() {
           _e = e;
+          _error = null;
         });
       }
-    } on Object {
-      // Plataforma sin requisitos del sistema.
+    } on Object catch (e) {
+      // RA3-UX-03: error visible con reintento y salida; antes _e
+      // quedaba null y el spinner no terminaba nunca.
+      if (mounted) setState(() => _error = e);
     }
   }
 
@@ -76,7 +80,7 @@ class _PantallaPreparacionState extends State<PantallaPreparacion>
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: colorSuperficieFicha,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: hecho ? const Color(0xFF14A05A) : const Color(0xFFF08C00),
@@ -95,9 +99,9 @@ class _PantallaPreparacionState extends State<PantallaPreparacion>
                       style: const TextStyle(fontWeight: FontWeight.w900)),
                   Text(
                     texto,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
-                      color: ColoresApp.textoSecundario,
+                      color: colorTextoPanelSecundario,
                     ),
                   ),
                 ],
@@ -120,7 +124,18 @@ class _PantallaPreparacionState extends State<PantallaPreparacion>
     return Scaffold(
       appBar: AppBar(title: const Text('ACTUALIZACIONES AUTOMÁTICAS')),
       body: e == null
-          ? const EstadoCarga(mensaje: 'Comprobando permisos…')
+          ? (_error != null
+              ? EstadoError(
+                  accion: 'No se pudieron comprobar los permisos',
+                  error: _error,
+                  alReintentar: () {
+                    setState(() => _error = null);
+                    unawaited(_leer());
+                  },
+                  alSalir: () => Navigator.of(context).pop(),
+                  etiquetaSalir: 'Continuar sin comprobar',
+                )
+              : const EstadoCarga(mensaje: 'Comprobando permisos…'))
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [

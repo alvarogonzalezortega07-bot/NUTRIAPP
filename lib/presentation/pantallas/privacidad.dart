@@ -54,7 +54,7 @@ class PantallaPrivacidad extends StatelessWidget {
           ),
           _Apartado(
             'Inteligencia artificial local',
-            'Gemma se descarga al dispositivo (unos 3,66 GB desde '
+            'La IA local se descarga al dispositivo (unos 3,66 GB desde '
                 'Hugging Face) y analiza en el propio teléfono. Tus '
                 'documentos no se envían a un servidor de IA. Solo '
                 'salen del dispositivo si activas la copia en Drive o '

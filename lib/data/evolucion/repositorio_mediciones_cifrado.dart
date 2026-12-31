@@ -22,6 +22,7 @@ class RepositorioMedicionesCifrado implements RepositorioMediciones {
     if (_cache != null && _cacheVersion == _almacen.versionDatos) {
       return _cache!;
     }
+    final version = _almacen.versionDatos;
     final d = await _almacen.leer(_nombre);
     final cruda = d?['mediciones'];
     final l = cruda is List ? cruda : const <Object?>[];
@@ -35,7 +36,7 @@ class RepositorioMedicionesCifrado implements RepositorioMediciones {
       for (final e in l)
         if (Medicion.deJsonTolerante(e) == null) e,
     ];
-    _cacheVersion = _almacen.versionDatos;
+    _cacheVersion = version;
     return _cache!;
   }
 

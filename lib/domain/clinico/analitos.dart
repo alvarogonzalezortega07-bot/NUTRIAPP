@@ -175,6 +175,16 @@ const analitos = <Analito>[
     sinonimos: ['potasio', 'k'],
     conversiones: {'meq/l': 1.0},
   ),
+  // RA3-ARQ-08: el fósforo no estaba en el catálogo: un fósforo alto
+  // (contexto renal) quedaba sin identificar y no influía ni avisaba.
+  Analito(
+    clave: 'fosforo',
+    nombre: 'Fósforo en sangre',
+    unidad: 'mg/dl',
+    sinonimos: ['fosforo', 'fosfato', 'phosphorus', 'phosphate'],
+    // 1 mmol/L de fósforo = 3,097 mg/dL (masa atómica 30,97).
+    conversiones: {'mmol/l': 3.097},
+  ),
   Analito(
     clave: 'tsh',
     nombre: 'TSH (tirotropina)',

@@ -26,10 +26,14 @@ class BarraInferior extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final alto = altoPara(MediaQuery.sizeOf(context));
+    final tamano = MediaQuery.sizeOf(context);
+    // RA3-UX-07: la barra crece con la escala de texto para que las
+    // etiquetas no se truncen (a escala 1, alto idéntico al diseño).
+    final escala = MediaQuery.textScalerOf(context).scale(1);
+    final alto = altoPara(tamano) * escala.clamp(1.0, 1.8);
     final portada = activa == Carpeta.inicio;
-    Widget elemento(Carpeta c) => Expanded(
-          flex: 10,
+    Widget elemento(Carpeta c, double ancho) => SizedBox(
+          width: ancho,
           child: _Elemento(
             key: Key('barra_${c.name}'),
             carpeta: c,
@@ -58,27 +62,46 @@ class BarraInferior extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(2, alto * 0.10, 2, 6),
           child: SizedBox(
             height: alto,
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Positioned.fill(
-                  child: CustomPaint(painter: _PintorBarra(alto)),
-                ),
-                Row(
-                  children: [
-                    for (final c in Carpeta.barraIzquierda) elemento(c),
-                    Expanded(
-                      flex: 10,
-                      child: _BotonInicio(
-                        alto: alto,
-                        activa: portada,
-                        alPulsar: () => alSeleccionar(Carpeta.inicio),
+            child: LayoutBuilder(
+              builder: (context, r) {
+                // RA3-UX-07: ocho destinos a ≥48 dp. Si la pantalla no
+                // da para 8×48, la barra se desplaza en horizontal en
+                // vez de encoger los objetivos por debajo de 48 dp.
+                final ancho = (r.maxWidth / 8).clamp(48.0, double.infinity);
+                final fila = SizedBox(
+                  width: ancho * 8,
+                  height: alto,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: CustomPaint(painter: _PintorBarra(alto)),
                       ),
-                    ),
-                    for (final c in Carpeta.barraDerecha) elemento(c),
-                  ],
-                ),
-              ],
+                      Row(
+                        children: [
+                          for (final c in Carpeta.barraIzquierda)
+                            elemento(c, ancho),
+                          SizedBox(
+                            width: ancho,
+                            child: _BotonInicio(
+                              alto: alto,
+                              activa: portada,
+                              alPulsar: () => alSeleccionar(Carpeta.inicio),
+                            ),
+                          ),
+                          for (final c in Carpeta.barraDerecha)
+                            elemento(c, ancho),
+                        ],
+                      ),
+                    ],
+                  ),
+                );
+                if (ancho * 8 <= r.maxWidth + 0.5) return fila;
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: fila,
+                );
+              },
             ),
           ),
         ),

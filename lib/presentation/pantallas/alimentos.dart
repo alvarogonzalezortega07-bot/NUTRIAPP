@@ -13,6 +13,7 @@ import '../../application/asistente/instrucciones.dart';
 import '../widgets/comentario_ia.dart';
 import '../widgets/tarjeta_valoracion.dart';
 import '../tema/tokens.dart';
+import '../widgets/estilo.dart';
 
 /// Buscador de la base nutricional completa (módulo 10) con análisis de
 /// cualquier alimento para la cantidad indicada.
@@ -105,7 +106,7 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
   Widget build(BuildContext context) {
     final b = _buscador;
     return Scaffold(
-      backgroundColor: ColoresApp.fondo,
+      backgroundColor: esNocturno ? const Color(0xFF071A3A) : ColoresApp.fondo,
       appBar: AppBar(
         title: const Text('ANALIZAR ALIMENTOS'),
         actions: [
@@ -188,7 +189,7 @@ class _PantallaAlimentosState extends State<PantallaAlimentos> {
                             ).veredicto;
                             final conflicto = _conflicto(a);
                             return Card(
-                              color: Colors.white,
+                              color: colorSuperficieFicha,
                               margin: EdgeInsets.zero,
                               child: ListTile(
                                 key: Key('alimento_${a.fdcId}'),
@@ -249,15 +250,15 @@ class _Ayuda extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.all(24),
+    return Padding(
+      padding: const EdgeInsets.all(24),
       child: Text(
         'Escribe al menos dos letras para analizar cualquier alimento: verás '
         'si es recomendable para la salud y por qué, con valores por 100 g. '
         'Busca en español (pollo, arroz integral, judía verde). Los datos '
         'proceden de USDA FoodData Central (SR Legacy, dominio público CC0).',
         textAlign: TextAlign.center,
-        style: TextStyle(color: ColoresApp.textoSecundario),
+        style: TextStyle(color: colorTextoPanelSecundario),
       ),
     );
   }
@@ -316,7 +317,7 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
       if (d != null) (grupos[d.grupo] ??= []).add(d);
     }
     return Scaffold(
-      backgroundColor: ColoresApp.fondo,
+      backgroundColor: esNocturno ? const Color(0xFF071A3A) : ColoresApp.fondo,
       appBar: AppBar(title: const Text('ANÁLISIS NUTRICIONAL')),
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -329,13 +330,13 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
           if (a.nombreEs != null)
             Text(
               a.descripcion,
-              style: const TextStyle(color: ColoresApp.textoSecundario),
+              style: TextStyle(color: colorTextoPanelSecundario),
             ),
           Text(
             a.categoria,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: ColoresApp.textoSecundario,
+              color: colorTextoPanelSecundario,
             ),
           ),
           if (widget.conflictoAlergenos == null ||
@@ -392,7 +393,7 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
             ),
           for (final e in grupos.entries)
             Card(
-              color: Colors.white,
+              color: colorSuperficieFicha,
               margin: const EdgeInsets.only(bottom: 10),
               child: Padding(
                 padding: const EdgeInsets.all(14),
@@ -401,11 +402,11 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
                   children: [
                     Text(
                       e.key.toUpperCase(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
                         letterSpacing: 1.3,
                         fontWeight: FontWeight.w800,
-                        color: ColoresApp.textoSecundario,
+                        color: colorTextoPanelSecundario,
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -441,9 +442,9 @@ class _PantallaFichaAlimentoState extends State<PantallaFichaAlimento> {
           Text(
             'Fuente: ${base.fuente}. «Sin dato» significa que la fuente no lo '
             'aporta; no equivale a cero.',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 11,
-              color: ColoresApp.textoSecundario,
+              color: colorTextoPanelSecundario,
             ),
           ),
         ],

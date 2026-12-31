@@ -60,9 +60,15 @@ class _HojaAvisosState extends State<_HojaAvisos> {
   bool _iaResueltaSinFila = false;
   bool _planResueltoSinFila = false;
 
+  StreamSubscription<void>? _subActualizacion;
+
   @override
   void initState() {
     super.initState();
+    // RA3-UX-05/06: la hoja refleja cambios en vivo (antes foto fija).
+    _subActualizacion = widget.actualizacion.cambios.listen((_) {
+      if (mounted) setState(() {});
+    });
     unawaited(_infoIa.then((i) {
       final sinFila = i.estado != EstadoIa.descargando &&
           i.estado != EstadoIa.verificando &&
@@ -80,6 +86,12 @@ class _HojaAvisosState extends State<_HojaAvisos> {
     }, onError: (_) {}));
   }
 
+  @override
+  void dispose() {
+    unawaited(_subActualizacion?.cancel() ?? Future<void>.value());
+    super.dispose();
+  }
+
   ServicioActualizacion get actualizacion => widget.actualizacion;
   Future<PlanMensual?> get planDelMes => widget.planDelMes;
   ValueChanged<Carpeta> get alAbrir => widget.alAbrir;
@@ -91,22 +103,22 @@ class _HojaAvisosState extends State<_HojaAvisos> {
         FaseActualizacion.desactivada || FaseActualizacion.alDia => null,
         FaseActualizacion.descargando => (
             Icons.downloading_rounded,
-            const Color(0xFF1252C4),
+            acentoTexto(const Color(0xFF1252C4)),
             'Descargando la versión nueva${actualizacion.progreso != null ? ' (${actualizacion.progreso} %)' : ''}.',
           ),
         FaseActualizacion.lista => (
             Icons.new_releases_rounded,
-            const Color(0xFFE2580B),
+            acentoTexto(const Color(0xFFE2580B)),
             'Versión nueva lista: se instala sola al salir de la app.',
           ),
         FaseActualizacion.requiereToque => (
             Icons.lock_open_rounded,
-            Tokens.colorError,
+            acentoTexto(Tokens.colorError),
             'Falta conceder el permiso de actualizaciones (Ajustes).',
           ),
         FaseActualizacion.error => (
             Icons.error_outline_rounded,
-            Tokens.colorError,
+            acentoTexto(Tokens.colorError),
             'No se pudo comprobar si hay versión nueva. Se reintentará sola.',
           ),
       };
@@ -114,149 +126,160 @@ class _HojaAvisosState extends State<_HojaAvisos> {
   @override
   Widget build(BuildContext context) {
     final avisoActualizacion = _actualizacion();
-    return Container(
-      key: const Key('hoja_avisos'),
-      margin: const EdgeInsets.all(10),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      decoration: decoracionCristal(neonCian, radio: 26),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: const Color(0x330B2A5B),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Row(
+    // RA3-UX-06: hoja con scroll y alto máximo; con escala de texto
+    // grande o muchos avisos antes desbordaba sin poder desplazar.
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+      ),
+      child: Container(
+        key: const Key('hoja_avisos'),
+        margin: const EdgeInsets.all(10),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+        decoration: decoracionCristal(neonCian, radio: 26),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Icon(Icons.notifications_rounded, color: Color(0xFFE2580B)),
-                SizedBox(width: 8),
-                Text(
-                  'AVISOS',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 17,
-                    color: Color(0xFF092A43),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: colorTextoPanelSecundario.withValues(alpha: 0.4),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    const Icon(Icons.notifications_rounded,
+                        color: Color(0xFFE2580B)),
+                    const SizedBox(width: 8),
+                    Text(
+                      'AVISOS',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 17,
+                        color: colorTextoPanel,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                if (avisoActualizacion == null &&
+                    _iaResueltaSinFila &&
+                    _planResueltoSinFila)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text(
+                      'Sin avisos.',
+                      key: const Key('sin_avisos'),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: colorTextoPanelSecundario,
+                      ),
+                    ),
+                  ),
+                if (avisoActualizacion != null)
+                  _Aviso(
+                    icono: avisoActualizacion.$1,
+                    color: avisoActualizacion.$2,
+                    texto: avisoActualizacion.$3,
+                    alPulsar:
+                        actualizacion.fase == FaseActualizacion.requiereToque
+                            ? () {
+                                Navigator.pop(context);
+                                alAjustes();
+                              }
+                            : null,
+                  ),
+                FutureBuilder<InfoIa>(
+                  future: _infoIa,
+                  builder: (context, s) {
+                    // UX2-03: error de estado IA visible en avisos.
+                    if (s.hasError) {
+                      return _Aviso(
+                        icono: Icons.memory_rounded,
+                        color: acentoTexto(Tokens.colorError),
+                        texto: 'No se pudo comprobar el estado de la IA local.',
+                      );
+                    }
+                    final i = s.data;
+                    if (i == null) return const SizedBox.shrink();
+                    // Solo actividad real o error accionable: lista, espera,
+                    // carga en memoria o sin conexión no ocupan fila.
+                    final aviso = switch (i.estado) {
+                      EstadoIa.descargando => (
+                          Icons.memory_rounded,
+                          acentoTexto(const Color(0xFF1252C4)),
+                          'Descargando la IA local${i.progreso != null ? ' (${i.progreso} %)' : ''}.',
+                        ),
+                      EstadoIa.verificando => (
+                          Icons.memory_rounded,
+                          acentoTexto(const Color(0xFF1252C4)),
+                          'Comprobando que la descarga de la IA local es auténtica.',
+                        ),
+                      EstadoIa.sinEspacio => (
+                          Icons.memory_rounded,
+                          acentoTexto(Tokens.colorError),
+                          i.detalle ?? 'Espacio insuficiente para la IA local.',
+                        ),
+                      EstadoIa.error => (
+                          Icons.memory_rounded,
+                          acentoTexto(Tokens.colorError),
+                          'La IA local tuvo un error: ${i.detalle ?? 'se reintentará'}.',
+                        ),
+                      EstadoIa.enPausa => (
+                          Icons.memory_rounded,
+                          acentoTexto(const Color(0xFFE2580B)),
+                          'Descarga de la IA local en pausa.',
+                        ),
+                      _ => null,
+                    };
+                    if (aviso == null) return const SizedBox.shrink();
+                    return _Aviso(
+                        icono: aviso.$1, color: aviso.$2, texto: aviso.$3);
+                  },
+                ),
+                FutureBuilder<PlanMensual?>(
+                  future: planDelMes,
+                  builder: (context, s) {
+                    if (s.connectionState != ConnectionState.done) {
+                      return const SizedBox.shrink();
+                    }
+                    // UX2-03: error ≠ «dieta pendiente de generar».
+                    if (s.hasError) {
+                      return _Aviso(
+                        icono: Icons.restaurant_menu_rounded,
+                        color: acentoTexto(Tokens.colorError),
+                        texto: 'No se pudo comprobar tu dieta de este mes.',
+                        alPulsar: () {
+                          Navigator.pop(context);
+                          alAbrir(Carpeta.dietaActual);
+                        },
+                      );
+                    }
+                    // Dieta vigente: sin fila; solo pendiente es accionable.
+                    if (s.data != null) return const SizedBox.shrink();
+                    return _Aviso(
+                      icono: Icons.restaurant_menu_rounded,
+                      color: acentoTexto(const Color(0xFFE2580B)),
+                      texto: 'La dieta de este mes está pendiente de generar.',
+                      alPulsar: () {
+                        Navigator.pop(context);
+                        alAbrir(Carpeta.dietaActual);
+                      },
+                    );
+                  },
                 ),
               ],
             ),
-            const SizedBox(height: 12),
-            if (avisoActualizacion == null &&
-                _iaResueltaSinFila &&
-                _planResueltoSinFila)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 8),
-                child: Text(
-                  'Sin avisos.',
-                  key: Key('sin_avisos'),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: ColoresApp.textoSecundario,
-                  ),
-                ),
-              ),
-            if (avisoActualizacion != null)
-              _Aviso(
-                icono: avisoActualizacion.$1,
-                color: avisoActualizacion.$2,
-                texto: avisoActualizacion.$3,
-                alPulsar: actualizacion.fase == FaseActualizacion.requiereToque
-                    ? () {
-                        Navigator.pop(context);
-                        alAjustes();
-                      }
-                    : null,
-              ),
-            FutureBuilder<InfoIa>(
-              future: _infoIa,
-              builder: (context, s) {
-                // UX2-03: error de estado IA visible en avisos.
-                if (s.hasError) {
-                  return const _Aviso(
-                    icono: Icons.memory_rounded,
-                    color: Tokens.colorError,
-                    texto: 'No se pudo comprobar el estado de la IA local.',
-                  );
-                }
-                final i = s.data;
-                if (i == null) return const SizedBox.shrink();
-                // Solo actividad real o error accionable: lista, espera,
-                // carga en memoria o sin conexión no ocupan fila.
-                final aviso = switch (i.estado) {
-                  EstadoIa.descargando => (
-                      Icons.memory_rounded,
-                      const Color(0xFF1252C4),
-                      'Descargando la IA local${i.progreso != null ? ' (${i.progreso} %)' : ''}.',
-                    ),
-                  EstadoIa.verificando => (
-                      Icons.memory_rounded,
-                      const Color(0xFF1252C4),
-                      'Comprobando que la descarga de la IA local es auténtica.',
-                    ),
-                  EstadoIa.sinEspacio => (
-                      Icons.memory_rounded,
-                      Tokens.colorError,
-                      i.detalle ?? 'Espacio insuficiente para la IA local.',
-                    ),
-                  EstadoIa.error => (
-                      Icons.memory_rounded,
-                      Tokens.colorError,
-                      'La IA local tuvo un error: ${i.detalle ?? 'se reintentará'}.',
-                    ),
-                  EstadoIa.enPausa => (
-                      Icons.memory_rounded,
-                      const Color(0xFFE2580B),
-                      'Descarga de la IA local en pausa.',
-                    ),
-                  _ => null,
-                };
-                if (aviso == null) return const SizedBox.shrink();
-                return _Aviso(
-                    icono: aviso.$1, color: aviso.$2, texto: aviso.$3);
-              },
-            ),
-            FutureBuilder<PlanMensual?>(
-              future: planDelMes,
-              builder: (context, s) {
-                if (s.connectionState != ConnectionState.done) {
-                  return const SizedBox.shrink();
-                }
-                // UX2-03: error ≠ «dieta pendiente de generar».
-                if (s.hasError) {
-                  return _Aviso(
-                    icono: Icons.restaurant_menu_rounded,
-                    color: Tokens.colorError,
-                    texto: 'No se pudo comprobar tu dieta de este mes.',
-                    alPulsar: () {
-                      Navigator.pop(context);
-                      alAbrir(Carpeta.dietaActual);
-                    },
-                  );
-                }
-                // Dieta vigente: sin fila; solo pendiente es accionable.
-                if (s.data != null) return const SizedBox.shrink();
-                return _Aviso(
-                  icono: Icons.restaurant_menu_rounded,
-                  color: const Color(0xFFE2580B),
-                  texto: 'La dieta de este mes está pendiente de generar.',
-                  alPulsar: () {
-                    Navigator.pop(context);
-                    alAbrir(Carpeta.dietaActual);
-                  },
-                );
-              },
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -281,7 +304,7 @@ class _Aviso extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: Colors.white,
+        color: colorSuperficieFicha,
         borderRadius: BorderRadius.circular(14),
         child: ListTile(
           onTap: alPulsar,
@@ -294,10 +317,15 @@ class _Aviso extends StatelessWidget {
           ),
           title: Text(
             texto,
-            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: colorTextoPanel,
+            ),
           ),
-          trailing:
-              alPulsar == null ? null : const Icon(Icons.chevron_right_rounded),
+          trailing: alPulsar == null
+              ? null
+              : Icon(Icons.chevron_right_rounded, color: colorTextoPanel),
         ),
       ),
     );

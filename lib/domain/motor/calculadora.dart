@@ -94,6 +94,11 @@ class CalculadoraNutricional {
     if (alturaCm <= 0) {
       throw ArgumentError.value(alturaCm, 'alturaCm', 'Debe ser positiva.');
     }
+    // RA3-ARQ-20: peso no positivo daba un IMC negativo clasificado
+    // como bajo peso en vez de un error de entrada.
+    if (pesoKg <= 0) {
+      throw ArgumentError.value(pesoKg, 'pesoKg', 'Debe ser positivo.');
+    }
     final m = alturaCm / 100;
     return pesoKg / (m * m);
   }
@@ -102,6 +107,9 @@ class CalculadoraNutricional {
   /// clasifica como «saludable» por accidente: lanza [ArgumentError].
   CategoriaImc categoriaImc(double valor) {
     _exigirFinito(valor, 'imc');
+    if (valor <= 0) {
+      throw ArgumentError.value(valor, 'imc', 'Debe ser positivo.');
+    }
     return categoriaImcOms(valor);
   }
 
@@ -246,6 +254,9 @@ class CalculadoraNutricional {
   /// Gasto energético total = TMB × factor de actividad.
   double gastoEnergeticoTotal(double tmbKcal, NivelActividad actividad) {
     _exigirFinito(tmbKcal, 'tmbKcal');
+    if (tmbKcal <= 0) {
+      throw ArgumentError.value(tmbKcal, 'tmbKcal', 'Debe ser positivo.');
+    }
     return tmbKcal * actividad.factor;
   }
 
@@ -270,7 +281,14 @@ class CalculadoraNutricional {
         ),
       ]);
     }
-    return Resultado.ok(getKcal * (1 + ajustePct / 100));
+    final objetivo = getKcal * (1 + ajustePct / 100);
+    // RA3-ARQ-20: un GET enorme pero finito desbordaba a Infinity.
+    if (!objetivo.isFinite) {
+      return const Resultado.error([
+        ErrorValidacion('get', 'El gasto energético no es plausible.'),
+      ]);
+    }
+    return Resultado.ok(objetivo);
   }
 
   /// Convierte kcal y porcentajes en gramos de cada macronutriente.
@@ -280,9 +298,14 @@ class CalculadoraNutricional {
         ErrorValidacion('kcal', 'Las calorías deben ser positivas.'),
       ]);
     }
-    if (r.pctProteina < 0 || r.pctGrasa < 0 || r.pctCarbohidratos < 0) {
+    if (r.pctProteina < 0 ||
+        r.pctGrasa < 0 ||
+        r.pctCarbohidratos < 0 ||
+        r.pctProteina > 100 ||
+        r.pctGrasa > 100 ||
+        r.pctCarbohidratos > 100) {
       return const Resultado.error([
-        ErrorValidacion('reparto', 'Los porcentajes no pueden ser negativos.'),
+        ErrorValidacion('reparto', 'Cada porcentaje debe estar entre 0 y 100.'),
       ]);
     }
     if (r.suma != 100) {
@@ -306,6 +329,15 @@ class CalculadoraNutricional {
   /// Reparte las kcal diarias entre comidas según pesos relativos.
   /// Redondea a kcal enteras conservando el total exacto (resto mayor).
   Resultado<List<int>> repartoComidas(int kcalDia, List<double> pesos) {
+    // RA3-ARQ-20: menos kcal que comidas dejaba comidas a 0 kcal.
+    if (kcalDia < pesos.length) {
+      return const Resultado.error([
+        ErrorValidacion(
+          'kcal',
+          'Las calorías no alcanzan para repartir entre las comidas.',
+        ),
+      ]);
+    }
     if (kcalDia <= 0) {
       return const Resultado.error([
         ErrorValidacion('kcal', 'Las calorías deben ser positivas.'),

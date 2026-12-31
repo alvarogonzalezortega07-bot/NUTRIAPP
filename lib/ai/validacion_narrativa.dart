@@ -40,10 +40,17 @@ List<(double, int)> _cifras(String texto) => [
           ),
     ];
 
+/// RA3-IA-19: contexto clínico alrededor de una cifra pequeña. Un
+/// entero pequeño de redacción («comentario 1», «2 o 3 emojis») no es
+/// un dato; «tu glucosa es 5» o «pierde 8 kg» sí y deben fundamentar.
+final _contextoClinicoCifra = RegExp(
+  r'glucosa|colesterol|triglic|ferritina|hemoglobina|creatinina|potasio|'
+  r'sodio|vitamina|imc|peso|kg|mg|mcg|µg|μg|mmol|ng/ml|g/dl|kcal|'
+  r'dosis|comprimido|cápsula|capsula|pastilla|gramos?\b|%|por ciento',
+  caseSensitive: false,
+);
+
 bool _cifraFundamentada(double valor, int decimales, List<double> fuente) {
-  // Enteros pequeños de redacción («2 a 4 frases», «1 o 2 emojis») no son
-  // datos clínicos; las dosis se controlan aparte.
-  if (decimales == 0 && valor >= 0 && valor <= 10) return true;
   final tolerancia = decimales == 0
       ? 0.51
       : 0.5 * (1 / [1, 10, 100, 1000][decimales.clamp(0, 3)]) + 0.001;
@@ -86,7 +93,11 @@ final _prescripcion = RegExp(
   r'|\b(aumenta|reduce|suspende|interrumpe)\s+(la\s+)?dosis\b'
   r'|\btoma\s+\d'
   r'|\b(empieza|comienza|inicia)\s+(con|a tomar)\b'
-  r'|\bse\s+te\s+recomienda\s+(tomar|un\s+medicamento)',
+  r'|\bse\s+te\s+recomienda\s+(tomar|un\s+medicamento)'
+  // RA3-IA-19: imperativos y recomendaciones sin «debes» delante.
+  r'|\b(te recomiendo|te aconsejo|sería bueno que|convendría)\b[^.]{0,40}\b(tomar|medicamento|suplemento|comprimido|cápsula|capsula)\b'
+  r'|\b(deja de tomar|suspende|interrumpe|duplica|triplica|reduce a la mitad)\b[^.]{0,30}\b(dosis|medicamento|tratamiento|comprimidos?|cápsulas?|capsulas?)\b'
+  r'|\b(sin receta|por tu cuenta)\b[^.]{0,30}\b(toma|tomar|medicamento|suplemento)\b',
   caseSensitive: false,
 );
 
@@ -138,16 +149,37 @@ ResultadoValidacionNarrativa validarNarrativa(
   }
   for (final m in _diagnostico.allMatches(t)) {
     final condicion = (m.group(2) ?? '').trim().toLowerCase();
-    final primera = condicion.split(' ').first;
-    if (primera.isNotEmpty && !fuenteMinuscula.contains(primera)) {
+    // RA3-IA-19: todos los tokens de contenido de la condición deben
+    // estar en la fuente; antes bastaba la primera palabra («diabetes»
+    // en la fuente fundamentaba «diabetes insípida» inventada).
+    const vacias = {'de', 'la', 'el', 'en', 'con', 'a', 'una', 'un'};
+    // La condición termina en la primera conjunción («diabetes y debes
+    // cuidarte» no exige «debes» en la fuente).
+    final segmento =
+        condicion.split(RegExp(r'\s+(y|pero|que|porque)\s+')).first;
+    final tokens = segmento
+        .split(RegExp(r'[^a-záéíóúñ]+'))
+        .where((w) => w.length >= 3 && !vacias.contains(w));
+    if (tokens.any((w) => !fuenteMinuscula.contains(w))) {
       motivos.add('diagnóstico no fundamentado: $condicion');
     }
   }
   final cifrasFuente = [for (final (v, _) in _cifras(fuente)) v];
-  for (final (valor, decimales) in _cifras(t)) {
-    if (!_cifraFundamentada(valor, decimales, cifrasFuente)) {
-      motivos.add('cifra no presente en la fuente: $valor');
+  for (final m in _numero.allMatches(t)) {
+    final valor = _valorCifra(m.group(0)!);
+    if (valor == null) continue;
+    final decimales =
+        m.group(0)!.contains(',') ? m.group(0)!.split(',').last.length : 0;
+    if (_cifraFundamentada(valor, decimales, cifrasFuente)) continue;
+    // Entero pequeño sin contexto clínico: conteo de redacción.
+    if (decimales == 0 && valor >= 0 && valor <= 10) {
+      final desde = (m.start - 40).clamp(0, t.length);
+      final hasta = (m.end + 40).clamp(0, t.length);
+      if (!_contextoClinicoCifra.hasMatch(t.substring(desde, hasta))) {
+        continue;
+      }
     }
+    motivos.add('cifra no presente en la fuente: $valor');
   }
   return ResultadoValidacionNarrativa(motivos);
 }

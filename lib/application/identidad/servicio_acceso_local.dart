@@ -36,7 +36,22 @@ class ServicioAccesoLocal {
     CredencialLocal? credencial,
     this.claveDatos,
     this.reloj = DateTime.now,
+    this.esSesionLocal,
   }) : credencial = credencial ?? const CredencialLocal();
+
+  /// RA3-SEG-06: la puerta local solo actúa en sesión local. Sin esta
+  /// aserción, un fallo parcial (sesión Google aún activa al resolver
+  /// la puerta) podía fijar la clave local sobre el espacio Google o
+  /// retirar su clave del Keystore.
+  final bool Function()? esSesionLocal;
+
+  void _asertarSesionLocal() {
+    if (esSesionLocal != null && !esSesionLocal!()) {
+      throw StateError(
+        'El acceso local no puede actuar sobre una sesión de Google.',
+      );
+    }
+  }
 
   final AlmacenCredencialLocal almacen;
   final CredencialLocal credencial;
@@ -57,7 +72,9 @@ class ServicioAccesoLocal {
   /// Prepara el almacén al arrancar: si hay credencial v2, la clave solo
   /// puede venir de la contraseña.
   Future<void> prepararArranque() async {
+    _asertarSesionLocal();
     final registro = await almacen.leer();
+    _asertarSesionLocal();
     if (registro?.claveEnvuelta != null) {
       claveDatos?.requiereContrasenaParaClave = true;
     }
@@ -68,6 +85,7 @@ class ServicioAccesoLocal {
     String contrasena, {
     bool confirmarDatosExistentes = false,
   }) async {
+    _asertarSesionLocal();
     if (await almacen.leer() != null) {
       throw StateError('Ya existe un acceso local en este dispositivo.');
     }
@@ -80,11 +98,23 @@ class ServicioAccesoLocal {
     final RegistroCredencialLocal registro;
     if (datos != null) {
       final clave = await datos.claveActualBytes();
+      _asertarSesionLocal();
       registro = await credencial.crearConClave(usuario, contrasena, clave);
+      _asertarSesionLocal();
       await almacen.guardar(registro);
+      _asertarSesionLocal();
       datos.requiereContrasenaParaClave = true;
       datos.fijarClaveEnMemoria(clave);
-      await datos.retirarClaveDeKeystore();
+      try {
+        await datos.retirarClaveDeKeystore();
+        _asertarSesionLocal();
+      } on Object {
+        // RA3-SEG-07: si retirar del Keystore falla, la clave no
+        // queda fijada en memoria como desbloqueada.
+        datos.olvidarClave();
+        estadoDesbloqueo.value = false;
+        rethrow;
+      }
     } else {
       registro = await credencial.crear(usuario, contrasena);
       await almacen.guardar(registro);
@@ -93,7 +123,9 @@ class ServicioAccesoLocal {
   }
 
   Future<bool> entrar(String usuario, String contrasena) async {
+    _asertarSesionLocal();
     final registro = await almacen.leer();
+    _asertarSesionLocal();
     if (registro == null) return false;
     final ahora = reloj();
     final hasta = registro.bloqueadoHasta;
@@ -112,16 +144,15 @@ class ServicioAccesoLocal {
       final bloqueo = intentos >= maxIntentosAntesDeBloqueo
           ? ahora.add(
               Duration(
-                seconds: (30 << (intentos - maxIntentosAntesDeBloqueo))
-                    .clamp(30, 900),
+                seconds: (30 << (intentos - maxIntentosAntesDeBloqueo)).clamp(
+                  30,
+                  900,
+                ),
               ),
             )
           : null;
       await almacen.guardar(
-        registro.copiar(
-          intentosFallidos: intentos,
-          bloqueadoHasta: bloqueo,
-        ),
+        registro.copiar(intentosFallidos: intentos, bloqueadoHasta: bloqueo),
       );
       return false;
     }
@@ -132,8 +163,11 @@ class ServicioAccesoLocal {
         // del Keystore. La migración SEG-01 (rotación) corre antes al
         // pedir la clave actual.
         clave = await datos.claveActualBytes();
-        final envuelta =
-            await credencial.envolverClave(registro.usuario, contrasena, clave);
+        final envuelta = await credencial.envolverClave(
+          registro.usuario,
+          contrasena,
+          clave,
+        );
         await almacen.guardar(
           registro.copiar(
             claveEnvuelta: envuelta,
@@ -164,14 +198,23 @@ class ServicioAccesoLocal {
           ),
         );
       };
+      _asertarSesionLocal();
       try {
         datos.fijarClaveEnMemoria(clave);
         // Dispara la migración SEG-01 si quedaba llave_auto/diario.
         await datos.claveActualBytes();
+        _asertarSesionLocal();
+        await datos.retirarClaveDeKeystore();
+        _asertarSesionLocal();
+      } on Object {
+        // RA3-SEG-06/07: fallo a mitad (o cambio de sesión) no deja
+        // la clave local fijada sobre el espacio vigente.
+        datos.olvidarClave();
+        estadoDesbloqueo.value = false;
+        rethrow;
       } finally {
         datos.alRotarClave = null;
       }
-      await datos.retirarClaveDeKeystore();
     } else {
       await almacen.guardar(
         registro.copiar(intentosFallidos: 0, limpiarBloqueo: true),
@@ -189,6 +232,7 @@ class ServicioAccesoLocal {
 
   /// Borra la credencial (al eliminar los datos locales, SEG-08).
   Future<void> borrarCredencial() async {
+    _asertarSesionLocal();
     bloquear();
     claveDatos?.requiereContrasenaParaClave = false;
     await almacen.borrar();

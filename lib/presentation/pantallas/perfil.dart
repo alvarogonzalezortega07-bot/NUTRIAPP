@@ -781,11 +781,12 @@ class _PantallaPerfilState extends State<PantallaPerfil>
               ],
             ),
             if (ultima == null || ultima.grasaPct == null)
-              const Padding(
-                padding: EdgeInsets.only(top: 8),
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   'Grasa, masa muscular y grasa visceral salen de tus mediciones (báscula de bioimpedancia): añádelas en Evolución.',
-                  style: TextStyle(fontSize: 11.5, color: Color(0xFF28536A)),
+                  style: TextStyle(
+                      fontSize: 11.5, color: colorTextoPanelSecundario),
                 ),
               ),
           ],
@@ -1020,9 +1021,9 @@ class _PantallaPerfilState extends State<PantallaPerfil>
       key: clave,
       controller: c,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      style: const TextStyle(
+      style: TextStyle(
         fontWeight: FontWeight.w800,
-        color: Color(0xFF092A43),
+        color: colorTextoPanel,
       ),
       decoration: InputDecoration(
         labelText: etiqueta,
@@ -1068,7 +1069,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
           for (final e in tmb.errores)
             Text(
               '• ${e.mensaje}',
-              style: const TextStyle(color: Color(0xFF9E1F4B)),
+              style: TextStyle(color: acentoTexto(const Color(0xFF9E1F4B))),
             ),
         ],
       );
@@ -1108,9 +1109,9 @@ class _PantallaPerfilState extends State<PantallaPerfil>
         for (final s in valor.supuestos)
           Text(
             '• $s',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: ColoresApp.textoSecundario,
+              color: colorTextoPanelSecundario,
             ),
           ),
       ],
@@ -1204,9 +1205,9 @@ class _PantallaPerfilState extends State<PantallaPerfil>
               label: const Text('Añadir instrucción'),
             ),
             const SizedBox(height: 8),
-            const Text(
+            Text(
               'Las alergias confirmadas se respetarán siempre como restricción estricta.',
-              style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario),
+              style: TextStyle(fontSize: 12, color: colorTextoPanelSecundario),
             ),
           ],
         ),
@@ -1217,10 +1218,10 @@ class _PantallaPerfilState extends State<PantallaPerfil>
         _tarjeta(
           titulo: 'ALERGIAS CONFIRMADAS',
           hijos: [
-            const Text(
+            Text(
               'Restricción estricta: estos alérgenos nunca aparecerán en tus planes.',
               style:
-                  TextStyle(fontSize: 12.5, color: ColoresApp.textoSecundario),
+                  TextStyle(fontSize: 12.5, color: colorTextoPanelSecundario),
             ),
             const SizedBox(height: 8),
             _selectorAlergenos(
@@ -1234,10 +1235,10 @@ class _PantallaPerfilState extends State<PantallaPerfil>
         _tarjeta(
           titulo: 'INTOLERANCIAS DIAGNOSTICADAS',
           hijos: [
-            const Text(
+            Text(
               'También se excluyen del plan. Por ejemplo, la intolerancia a la lactosa se marca en «Leche».',
               style:
-                  TextStyle(fontSize: 12.5, color: ColoresApp.textoSecundario),
+                  TextStyle(fontSize: 12.5, color: colorTextoPanelSecundario),
             ),
             const SizedBox(height: 8),
             _selectorAlergenos(
@@ -1248,10 +1249,10 @@ class _PantallaPerfilState extends State<PantallaPerfil>
           ],
         ),
         const SizedBox(height: 8),
-        const Text(
+        Text(
           'Los 14 alérgenos de declaración obligatoria en la UE. Revisa siempre la etiqueta de cada producto: '
           'un plan no garantiza la ausencia de trazas.',
-          style: TextStyle(fontSize: 12, color: ColoresApp.textoSecundario),
+          style: TextStyle(fontSize: 12, color: colorTextoPanelSecundario),
         ),
       ];
 

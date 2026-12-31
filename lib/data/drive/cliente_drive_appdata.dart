@@ -56,6 +56,12 @@ class ErrorDrive implements Exception {
 
 /// Cliente de Drive limitado a `appDataFolder` (alcance `drive.appdata`).
 abstract interface class ClienteDriveAppData {
+  /// RA3-SEG-01: cliente ligado a UN token ya verificado para la
+  /// cuenta de la operación. Sin esto, cada petición pedía token a
+  /// la sesión vigente y un cambio de cuenta a mitad de la copia
+  /// hacía aterrizar las siguientes peticiones en la otra cuenta.
+  ClienteDriveAppData conToken(String token);
+
   Future<ArchivoDrive?> buscar(String nombre);
 
   /// RA-16: TODOS los archivos con ese nombre (duplicados incluidos),
@@ -70,6 +76,10 @@ abstract interface class ClienteDriveAppData {
     /// cambió entretanto, la subida se rechaza con código 412.
     String? versionEsperada,
     Map<String, String> propiedades = const {},
+
+    /// RA3-SEG-03: la creación exige que no exista ya un archivo con
+    /// ese nombre (apareció tras la lectura de conflicto = 412).
+    bool esperarAusente = false,
   });
   Future<Uint8List> descargar(String id);
 
@@ -84,7 +94,7 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
     http.Client? cliente,
     this.limitePeticion = const Duration(seconds: 30),
     this.limiteTransferencia = const Duration(minutes: 5),
-    this.maxBytesDescarga = 512 * 1024 * 1024,
+    this.maxBytesDescarga = 256 * 1024 * 1024,
   }) : _cliente = cliente ?? http.Client();
 
   final Future<String> Function() tokenAcceso;
@@ -98,6 +108,15 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
   static const _alcanceEspacio = 'appDataFolder';
   static const _base = 'https://www.googleapis.com/drive/v3';
   static const _subida = 'https://www.googleapis.com/upload/drive/v3';
+
+  @override
+  ClienteDriveAppData conToken(String token) => ClienteDriveAppDataHttp(
+        tokenAcceso: () async => token,
+        cliente: _cliente,
+        limitePeticion: limitePeticion,
+        limiteTransferencia: limiteTransferencia,
+        maxBytesDescarga: maxBytesDescarga,
+      );
 
   Future<Map<String, String>> _cabeceras({String? tipo}) async {
     final t = await tokenAcceso();
@@ -128,28 +147,46 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
       final r = await _enviar(
         () async => _cliente.get(uri, headers: await _cabeceras()),
       );
-      final j = jsonDecode(r.body);
-      if (j is! Map || j['files'] is! List) return archivos;
-      archivos.addAll([
-        for (final f in (j['files'] as List).whereType<Map<Object?, Object?>>())
-          if (f['id'] is String && f['name'] is String)
-            ArchivoDrive(
-              id: f['id']! as String,
-              nombre: f['name']! as String,
-              modificado: f['modifiedTime'] is String
-                  ? DateTime.tryParse(f['modifiedTime']! as String)
-                  : null,
-              version: f['version']?.toString(),
-              propiedades: f['appProperties'] is Map
-                  ? {
-                      for (final e in (f['appProperties'] as Map).entries)
-                        if (e.key is String && e.value is String)
-                          e.key as String: e.value as String,
-                    }
-                  : const {},
-            ),
-      ]);
-      pagina = j['nextPageToken'] as String?;
+      // RA3-SEG-17: una respuesta malformada NO es «no hay copia».
+      // Antes se devolvía la lista vacía y el flujo creía que Drive
+      // estaba vacío: duplicados, conflicto saltado y «borrada»
+      // declarado sin borrar nada.
+      final Object? j;
+      try {
+        j = jsonDecode(r.body);
+      } on Object {
+        throw const ErrorDrive('Drive devolvió una respuesta no válida.');
+      }
+      if (j is! Map || j['files'] is! List) {
+        throw const ErrorDrive('Drive devolvió una respuesta no válida.');
+      }
+      for (final f in j['files'] as List) {
+        if (f is! Map || f['id'] is! String || f['name'] is! String) {
+          throw const ErrorDrive('Drive devolvió una respuesta no válida.');
+        }
+        archivos.add(
+          ArchivoDrive(
+            id: f['id'] as String,
+            nombre: f['name'] as String,
+            modificado: f['modifiedTime'] is String
+                ? DateTime.tryParse(f['modifiedTime'] as String)
+                : null,
+            version: f['version']?.toString(),
+            propiedades: f['appProperties'] is Map
+                ? {
+                    for (final e in (f['appProperties'] as Map).entries)
+                      if (e.key is String && e.value is String)
+                        e.key as String: e.value as String,
+                  }
+                : const {},
+          ),
+        );
+      }
+      final tokenPagina = j['nextPageToken'];
+      if (tokenPagina != null && tokenPagina is! String) {
+        throw const ErrorDrive('Drive devolvió una respuesta no válida.');
+      }
+      pagina = tokenPagina as String?;
     } while (pagina != null && pagina.isNotEmpty);
     return archivos;
   }
@@ -161,18 +198,38 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
     String? idExistente,
     String? versionEsperada,
     Map<String, String> propiedades = const {},
+    bool esperarAusente = false,
   }) async {
+    if (esperarAusente && idExistente == null) {
+      // RA3-SEG-03: releer justo antes de crear; si otro dispositivo
+      // creó la copia tras nuestra lectura, conflicto, no duplicado
+      // silencioso que luego gana por fecha.
+      if ((await listarTodos(nombre)).isNotEmpty) {
+        throw const ErrorDrive(
+          'La copia de Drive cambió en otro dispositivo. '
+          'Restáurala o vuelve a intentarlo para sustituirla.',
+          codigo: 412,
+        );
+      }
+    }
     if (idExistente != null && versionEsperada != null) {
       // SEG-09: precondición — releer metadatos justo antes de escribir.
       final uriMeta = Uri.parse(
-        '$_base/files/$idExistente?fields=id,name,modifiedTime,version',
+        '$_base/files/${Uri.encodeComponent(idExistente)}?fields=id,name,modifiedTime,version',
       );
       final rm = await _enviar(
         () async => _cliente.get(uriMeta, headers: await _cabeceras()),
       );
-      final jm = jsonDecode(rm.body);
+      final Object? jm;
+      try {
+        jm = jsonDecode(rm.body);
+      } on Object {
+        throw const ErrorDrive('Drive devolvió una respuesta no válida.');
+      }
       final actual = jm is Map ? jm['version']?.toString() : null;
-      if (actual != null && actual != versionEsperada) {
+      // RA3-SEG-03: sin versión legible no hay precondición que
+      // valga; antes `actual == null` dejaba sobrescribir a ciegas.
+      if (actual == null || actual != versionEsperada) {
         throw const ErrorDrive(
           'La copia de Drive cambió en otro dispositivo. '
           'Restáurala o vuelve a intentarlo para sustituirla.',
@@ -212,7 +269,7 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
       );
     } else {
       final uri = Uri.parse(
-        '$_subida/files/$idExistente?uploadType=multipart&fields=id,name,modifiedTime,version',
+        '$_subida/files/${Uri.encodeComponent(idExistente)}?uploadType=multipart&fields=id,name,modifiedTime,version',
       );
       r = await _enviar(
         limite: limiteTransferencia,
@@ -223,12 +280,20 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
         ),
       );
     }
-    final j = jsonDecode(r.body) as Map<String, Object?>;
+    final Object? j;
+    try {
+      j = jsonDecode(r.body);
+    } on Object {
+      throw const ErrorDrive('Drive devolvió una respuesta no válida.');
+    }
+    if (j is! Map || j['id'] is! String) {
+      throw const ErrorDrive('Drive devolvió una respuesta no válida.');
+    }
     return ArchivoDrive(
-      id: j['id']! as String,
-      nombre: (j['name'] as String?) ?? nombre,
+      id: j['id'] as String,
+      nombre: j['name'] is String ? j['name'] as String : nombre,
       modificado: j['modifiedTime'] is String
-          ? DateTime.tryParse(j['modifiedTime']! as String)
+          ? DateTime.tryParse(j['modifiedTime'] as String)
           : null,
       version: j['version']?.toString(),
     );
@@ -238,7 +303,7 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
   Future<Uint8List> descargar(String id) async {
     // RA-17: streaming con cota y timeout total; un appDataFolder
     // manipulado no agota la memoria ni cuelga la cola.
-    final uri = Uri.parse('$_base/files/$id?alt=media');
+    final uri = Uri.parse('$_base/files/${Uri.encodeComponent(id)}?alt=media');
     try {
       final peticion = http.Request('GET', uri)
         ..headers.addAll(await _cabeceras());
@@ -250,8 +315,10 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
         );
       }
       if (r.statusCode < 200 || r.statusCode >= 300) {
-        throw ErrorDrive('Drive respondió ${r.statusCode}.',
-            codigo: r.statusCode);
+        throw ErrorDrive(
+          'Drive respondió ${r.statusCode}.',
+          codigo: r.statusCode,
+        );
       }
       if (r.contentLength != null && r.contentLength! > maxBytesDescarga) {
         throw const ErrorDrive(
@@ -286,7 +353,7 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
 
   @override
   Future<void> borrar(String id) async {
-    final uri = Uri.parse('$_base/files/$id');
+    final uri = Uri.parse('$_base/files/${Uri.encodeComponent(id)}');
     await _enviar(
       () async => _cliente.delete(uri, headers: await _cabeceras()),
     );
@@ -329,6 +396,9 @@ class ClienteDriveAppDataHttp implements ClienteDriveAppData {
 
 /// Drive en memoria para pruebas (sin red).
 class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
+  @override
+  ClienteDriveAppData conToken(String token) => this;
+
   final Map<
       String,
       ({
@@ -336,13 +406,18 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
         Uint8List bytes,
         DateTime modificado,
         int version,
-        Map<String, String> propiedades
+        Map<String, String> propiedades,
       })> archivos = {};
   int _n = 0;
   bool fallarSiguiente = false;
   bool sinRed = false;
   int subidas = 0;
   int descargas = 0;
+
+  /// Descargas por nombre de archivo (guardas PERF2-03/RA3-SEG-04:
+  /// el dedupe descarga el sobre pequeño para probar el emparejado,
+  /// nunca la copia entera).
+  final Map<String, int> descargasPorNombre = {};
 
   void _red() {
     if (sinRed) throw const ErrorDrive('Sin conexión con Drive.', sinRed: true);
@@ -379,12 +454,28 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
     String? idExistente,
     String? versionEsperada,
     Map<String, String> propiedades = const {},
+    bool esperarAusente = false,
   }) async {
     _red();
+    if (esperarAusente &&
+        idExistente == null &&
+        archivos.values.any((a) => a.nombre == nombre)) {
+      throw const ErrorDrive(
+        'La copia de Drive cambió en otro dispositivo.',
+        codigo: 412,
+      );
+    }
     final previo = idExistente == null ? null : archivos[idExistente];
+    // RA3-SEG-17: el doble se comporta como el cliente real; un id
+    // inexistente con precondición es conflicto, no creación encubierta.
+    if (idExistente != null && previo == null) {
+      throw const ErrorDrive(
+        'La copia de Drive cambió en otro dispositivo.',
+        codigo: 412,
+      );
+    }
     if (versionEsperada != null &&
-        previo != null &&
-        '${previo.version}' != versionEsperada) {
+        (previo == null || '${previo.version}' != versionEsperada)) {
       throw const ErrorDrive(
         'La copia de Drive cambió en otro dispositivo.',
         codigo: 412,
@@ -415,6 +506,9 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
     _red();
     descargas++;
     final a = archivos[id];
+    if (a != null) {
+      descargasPorNombre[a.nombre] = (descargasPorNombre[a.nombre] ?? 0) + 1;
+    }
     if (a == null) {
       throw const ErrorDrive('El archivo de Drive no existe.', codigo: 404);
     }
@@ -424,6 +518,8 @@ class ClienteDriveAppDataMemoria implements ClienteDriveAppData {
   @override
   Future<void> borrar(String id) async {
     _red();
-    archivos.remove(id);
+    if (archivos.remove(id) == null) {
+      throw const ErrorDrive('El archivo de Drive no existe.', codigo: 404);
+    }
   }
 }

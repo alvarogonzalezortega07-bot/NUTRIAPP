@@ -15,6 +15,7 @@ class PropuestaSustitucion {
     required this.diferenciaKcal,
     required this.diferenciaProteinaG,
     required this.puntuacion,
+    this.diferenciaSodioMg,
   });
 
   final Alimento alimento;
@@ -24,6 +25,10 @@ class PropuestaSustitucion {
   final Nutrientes nutrientes;
   final double diferenciaKcal;
   final double diferenciaProteinaG;
+
+  /// RA3-ARQ-12: diferencia de sodio frente a la ración original;
+  /// null si falta el dato en alguno de los dos alimentos.
+  final double? diferenciaSodioMg;
 
   /// Menor = más equivalente.
   final double puntuacion;
@@ -60,6 +65,15 @@ class SustitucionInteligente {
     TipoComida tipo, {
     int maximo = 8,
   }) {
+    // RA3-ARQ-12/20: bordes que antes producían propuestas absurdas
+    // o coste sin tope.
+    if (maximo <= 0 ||
+        !original.gramos.isFinite ||
+        original.gramos <= 0 ||
+        !original.nutrientes.kcal.isFinite ||
+        original.nutrientes.kcal < 0) {
+      return const [];
+    }
     final actual = base.porId(original.alimentoId);
     final delMomento = GeneradorDietas.rolesDe(tipo);
     var roles = (actual?.roles ?? const <RolCulinario>{}).intersection(
@@ -84,6 +98,18 @@ class SustitucionInteligente {
       if (g > max) g = max;
       if (g <= 0) continue;
       final n = a.paraGramos(g);
+      // RA3-ARQ-12: la puntuación ya no es ciega a sodio/proteína:
+      // una equivalencia en kcal/macros que multiplica el sodio o
+      // dispara la proteína (contexto renal) deja de encabezar la
+      // lista. El sodio se mide en mg por ración frente al original.
+      final sodioOriginal = actual?.micros['sodio_mg'];
+      final sodioNuevo = a.micros['sodio_mg'];
+      final difSodio = (sodioOriginal == null || sodioNuevo == null)
+          ? null
+          : sodioNuevo * g / 100 - sodioOriginal * original.gramos / 100;
+      final penalizacionSodio =
+          difSodio == null ? 0.05 : (difSodio > 0 ? difSodio / 1000 : 0.0);
+      final penalizacionProteina = (n.proteinaG - o.proteinaG).abs() / 50;
       propuestas.add(
         PropuestaSustitucion(
           alimento: a,
@@ -91,7 +117,11 @@ class SustitucionInteligente {
           nutrientes: n,
           diferenciaKcal: n.kcal - o.kcal,
           diferenciaProteinaG: n.proteinaG - o.proteinaG,
-          puntuacion: _distancia(o, n) + (3 - a.frecuencia) * 0.05,
+          diferenciaSodioMg: difSodio,
+          puntuacion: _distancia(o, n) +
+              (3 - a.frecuencia) * 0.05 +
+              penalizacionSodio +
+              penalizacionProteina,
         ),
       );
     }

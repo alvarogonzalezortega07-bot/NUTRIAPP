@@ -57,7 +57,7 @@ class SelectorDocumentosSistema implements SelectorDocumentos {
       total += longitud;
       if (total > ServicioClinico.maxBytesLoteAdjuntos) {
         throw const FormatoNoCompatible(
-          'El lote supera 160 MB en total. Adjunta menos documentos.',
+          'El lote supera 96 MB en total. Adjunta menos documentos.',
         );
       }
     }

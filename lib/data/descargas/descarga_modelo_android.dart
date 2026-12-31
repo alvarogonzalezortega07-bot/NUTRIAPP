@@ -74,9 +74,18 @@ class DescargaModeloAndroid implements Descarga {
   static int? bytesTotales;
 
   @override
-  Future<bool> listo() {
+  Future<bool> listo() async {
     final clave = '${destino.path}|$sha256|$tamano';
-    if (_listoConfirmado.contains(clave)) return Future.value(true);
+    if (_listoConfirmado.contains(clave)) {
+      // RA3-IA-15: confirmado en sesión, pero si el archivo desapareció
+      // o cambió de tamaño ya no está listo (antes: true para siempre).
+      try {
+        if (await destino.length() == tamano) return true;
+      } on Object {
+        // Cae a la comprobación completa.
+      }
+      _listoConfirmado.remove(clave);
+    }
     return _listoEnCurso ??= _listoGlobal
         .putIfAbsent(
           clave,
@@ -116,15 +125,19 @@ class DescargaModeloAndroid implements Descarga {
       return false;
     }
     final ruta = destino.path;
-    final huella = await Isolate.run(() async {
-      final sink = Sha256().newHashSink();
-      await for (final b in File(ruta).openRead()) {
-        sink.add(b);
-      }
-      sink.close();
-      final h = await sink.hash();
-      return h.bytes.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
-    });
+    final mtimePrevio = (await destino.lastModified()).millisecondsSinceEpoch;
+    final huellaCacheada = CacheHuellaModelo.obtener(ruta, tamano, mtimePrevio);
+    final String huella = huellaCacheada ??
+        await Isolate.run<String>(() async {
+          final sink = Sha256().newHashSink();
+          await for (final b in File(ruta).openRead()) {
+            sink.add(b);
+          }
+          sink.close();
+          final h = await sink.hash();
+          return h.bytes.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
+        });
+    CacheHuellaModelo.guardar(ruta, tamano, mtimePrevio, huella);
     if (huella != sha256) {
       if (await _marca.exists()) await _marca.delete();
       return false;

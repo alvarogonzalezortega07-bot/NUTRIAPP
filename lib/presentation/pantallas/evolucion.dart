@@ -15,6 +15,7 @@ import '../widgets/estado_async.dart';
 import '../widgets/cabecera_carpeta.dart';
 import '../../domain/perfil/perfil.dart' show Objetivo;
 import '../tema/tokens.dart';
+import '../widgets/estilo.dart';
 
 String _n(double v, [int d = 1]) => formatoDecimalEs(v, d); // UX-17
 String _f(DateTime f) => formatoFechaEs(f); // UX-17
@@ -221,7 +222,7 @@ class _PantallaEvolucionState extends State<PantallaEvolucion> {
 /// favorable solo si se busca bajar; subir, si se busca subir/ganar.
 /// Sin objetivo o mantenimiento: neutro (no se juzga).
 Color colorVariacionPeso(double cambio, Objetivo? objetivo) {
-  if (cambio == 0) return ColoresApp.textoSecundario;
+  if (cambio == 0) return colorTextoPanelSecundario;
   final favorable = switch (objetivo) {
     Objetivo.bajarPeso => cambio < 0,
     Objetivo.subirPeso || Objetivo.ganarMusculo => cambio > 0,
@@ -268,10 +269,10 @@ class _Cifras extends StatelessWidget {
               children: [
                 Text(
                   titulo,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: ColoresApp.textoSecundario,
+                    color: colorTextoPanelSecundario,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -359,7 +360,7 @@ class _Indicadores extends StatelessWidget {
       key: const Key('indicadores_evolucion'),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colorSuperficieFicha,
         borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
@@ -404,7 +405,7 @@ class _Indicadores extends StatelessWidget {
               margin: const EdgeInsets.only(top: 8),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF3E0),
+                color: fondoSuave(const Color(0xFFFFF3E0)),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
@@ -416,11 +417,11 @@ class _Indicadores extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'IMC: OMS (< 18,5 · 18,5–24,9 · 25–29,9 · ≥ 30). Cintura/altura: NICE '
             '(0,40–0,49 · 0,50–0,59 · ≥ 0,60). Cintura/cadera: OMS (≥ 0,90 hombres, '
             '≥ 0,85 mujeres). Orientativo.',
-            style: TextStyle(fontSize: 11.5, color: ColoresApp.textoSecundario),
+            style: TextStyle(fontSize: 11.5, color: colorTextoPanelSecundario),
           ),
         ],
       ),
@@ -568,8 +569,9 @@ class _LineaTiempo extends StatefulWidget {
 }
 
 class _LineaTiempoState extends State<_LineaTiempo> {
-  static const _iniciales = 100;
-  bool _todas = false;
+  // RA3-UX-11: historial por tandas (antes 100 filas de golpe).
+  static const _iniciales = 20;
+  int _visibles = _iniciales;
 
   List<Medicion> get mediciones => widget.mediciones;
   Future<void> Function(Medicion) get alBorrar => widget.alBorrar;
@@ -581,12 +583,11 @@ class _LineaTiempoState extends State<_LineaTiempo> {
   Widget build(BuildContext context) {
     final ordenCompleto = [...mediciones]
       ..sort((a, b) => b.fecha.compareTo(a.fecha));
-    final orden =
-        _todas ? ordenCompleto : ordenCompleto.take(_iniciales).toList();
+    final orden = ordenCompleto.take(_visibles).toList();
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 12, 4, 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: colorSuperficieFicha,
         borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
@@ -610,7 +611,7 @@ class _LineaTiempoState extends State<_LineaTiempo> {
                   i + 1 < ordenCompleto.length ? ordenCompleto[i + 1] : null;
               final d = previa == null ? null : x.pesoKg - previa.pesoKg;
               final cd = d == null
-                  ? ColoresApp.textoSecundario
+                  ? colorTextoPanelSecundario
                   : colorVariacionPeso(d, objetivo);
               return Row(
                 key: Key('medicion_${x.id}'),
@@ -650,9 +651,9 @@ class _LineaTiempoState extends State<_LineaTiempo> {
                             if (x.grasaPct != null)
                               'grasa ${_n(x.grasaPct!)} %',
                           ].join(' · '),
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 11,
-                            color: ColoresApp.textoSecundario,
+                            color: colorTextoPanelSecundario,
                           ),
                         ),
                       ],
@@ -691,12 +692,12 @@ class _LineaTiempoState extends State<_LineaTiempo> {
                 ],
               );
             }(),
-          if (!_todas && ordenCompleto.length > _iniciales)
+          if (ordenCompleto.length > _visibles)
             TextButton(
               key: const Key('mostrar_todas_mediciones'),
-              onPressed: () => setState(() => _todas = true),
+              onPressed: () => setState(() => _visibles += 50),
               child: Text(
-                'Mostrar las ${ordenCompleto.length} mediciones',
+                'Mostrar más mediciones (${ordenCompleto.length - _visibles} restantes)',
               ),
             ),
         ],
@@ -732,19 +733,19 @@ class _GraficaState extends State<_Grafica> {
             'máximo ${_n(pesos.reduce(math.max))} kg.';
     return Card(
       key: const Key('grafica_peso'),
-      color: Colors.white,
+      color: colorSuperficieFicha,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               'PESO (kg) · toca un punto para verlo',
               style: TextStyle(
                 fontSize: 11.5,
                 letterSpacing: 1.3,
                 fontWeight: FontWeight.w800,
-                color: ColoresApp.textoSecundario,
+                color: colorTextoPanelSecundario,
               ),
             ),
             const SizedBox(height: 8),
@@ -804,9 +805,9 @@ class _GraficaState extends State<_Grafica> {
                     ? resumen
                     : '${_n(_tocada!.pesoKg)} kg · ${_f(_tocada!.fecha)}',
                 key: const Key('grafica_peso_resumen'),
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: ColoresApp.textoSecundario,
+                  color: colorTextoPanelSecundario,
                 ),
               ),
             ),
@@ -854,9 +855,9 @@ class _PintorPeso extends CustomPainter {
       texto
         ..text = TextSpan(
           text: _n(hi - (hi - lo) * i / 3),
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 11.5,
-            color: ColoresApp.textoSecundario,
+            color: colorTextoPanelSecundario,
           ),
         )
         ..layout();
@@ -902,8 +903,7 @@ class _PintorPeso extends CustomPainter {
     texto
       ..text = TextSpan(
         text: '${_f(m.first.fecha)}  –  ${_f(m.last.fecha)}',
-        style:
-            const TextStyle(fontSize: 11.5, color: ColoresApp.textoSecundario),
+        style: TextStyle(fontSize: 11.5, color: colorTextoPanelSecundario),
       )
       ..layout();
     texto.paint(canvas, Offset(izq, size.height - 14));
@@ -1138,10 +1138,10 @@ class _SerieImc extends StatelessWidget {
           Text(
             'Evolución del IMC (${puntos.length} mediciones): '
             '${_n(p)} → ${_n(u)} (${d >= 0 ? '+' : ''}${_n(d)})',
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF092A43),
+              color: colorTextoPanel,
             ),
           ),
           const SizedBox(height: 4),

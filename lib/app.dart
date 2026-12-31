@@ -38,6 +38,10 @@ import 'data/plataforma/privacidad_visual.dart';
 
 bool? _privacidadAplicada;
 
+/// RA3-UX-09: construcciones reales de paneles del armazón (guarda
+/// medida en tests: navegar no reconstruye paneles ocultos).
+int construccionesPanelesArmazon = 0;
+
 class NutriApp extends StatelessWidget {
   const NutriApp({super.key, required this.dependencias, this.reloj});
 
@@ -80,11 +84,13 @@ class NutriApp extends StatelessWidget {
               }
               return MediaQuery(
                 data: MediaQuery.of(context).copyWith(
-                  // UX-02: escala del sistema combinada con el ajuste
-                  // interno, nunca sustituida; tope para no desbordar.
+                  // UX-02 + RA3-UX-07: escala del sistema combinada con
+                  // el ajuste interno, nunca sustituida ni capada por
+                  // debajo de lo pedido (antes 0,85–2,2 recortaba la
+                  // accesibilidad). Solo un tope amplio de seguridad.
                   textScaler: TextScaler.linear(
                     (MediaQuery.textScalerOf(context).scale(10) / 10 * escala)
-                        .clamp(0.85, 2.2),
+                        .clamp(0.5, 4.0),
                   ),
                   disableAnimations: !visual.animaciones ||
                       MediaQuery.of(context).disableAnimations,
@@ -151,10 +157,23 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   late DateTime _diaMontado;
   Timer? _temporizadorDia;
 
+  StreamSubscription<void>? _subAvisos;
+  bool _avisosPrevios = false;
+
   @override
   void initState() {
     super.initState();
     _diaMontado = widget.reloj();
+    // RA3-UX-05: el punto de avisos sigue el estado real; antes solo
+    // se recalculaba si el armazón se reconstruía por otro motivo.
+    _avisosPrevios = _hayAvisos;
+    _subAvisos = widget.dependencias.actualizacion.cambios.listen((_) {
+      final ahora = _hayAvisos;
+      if (mounted && ahora != _avisosPrevios) {
+        _avisosPrevios = ahora;
+        setState(() {});
+      }
+    });
     // ARQ-32: vigila el cambio de día con la app abierta.
     // PERF2-09: un temporizador hasta pasada la medianoche en vez
     // de despertar cada minuto durante toda la sesión.
@@ -271,6 +290,8 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   }
 
   Timer? _temporizador;
+  DateTime? _ultimaVuelta;
+  bool _recursosLiberados = false;
 
   /// ARQ-32: si cambió el día, las carpetas se remontan con la
   /// fecha nueva (plan/compra/hidratación dejan de mostrar ayer).
@@ -305,6 +326,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    unawaited(_subAvisos?.cancel() ?? Future<void>.value());
     widget.dependencias.red?.removeListener(_reintentarDrive);
     WidgetsBinding.instance.removeObserver(this);
     _temporizador?.cancel();
@@ -320,6 +342,15 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     if (estado == AppLifecycleState.paused) unawaited(a.alPasarASegundoPlano());
     if (estado == AppLifecycleState.resumed) {
       _comprobarCambioDia();
+      _recursosLiberados = false;
+      // RA3-UX-13: ráfagas de resumed (diálogos del sistema, permisos)
+      // no relanzan todo el trabajo de vuelta cada vez.
+      final ahora = DateTime.now();
+      if (_ultimaVuelta != null &&
+          ahora.difference(_ultimaVuelta!) < const Duration(seconds: 30)) {
+        return;
+      }
+      _ultimaVuelta = ahora;
       a.alVolver();
       unawaited(a.comprobar());
       unawaited(_mantenimiento());
@@ -331,7 +362,12 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
     if (estado == AppLifecycleState.paused ||
         estado == AppLifecycleState.hidden ||
         estado == AppLifecycleState.detached) {
-      unawaited(widget.dependencias.clinico.liberarRecursos());
+      // RA3-UX-13: paused+hidden+detached llegan en cadena; liberar
+      // recursos una sola vez por salida.
+      if (!_recursosLiberados) {
+        _recursosLiberados = true;
+        unawaited(widget.dependencias.clinico.liberarRecursos());
+      }
     }
   }
 
@@ -340,8 +376,10 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   /// Datos de la portada: se leen UNA vez al entrar en ella (antes se
   /// releían y descifraban en cada reconstrucción, lo que frenaba la app).
   /// ARQ-33: el fallo de lectura no queda cacheado para siempre.
-  final _planInicio = CacheFuturo<PlanMensual?>();
-  final _perfilInicio = CacheFuturo<PerfilNutricional?>();
+  final _planInicio =
+      CacheFuturo<PlanMensual?>(ttl: const Duration(minutes: 5));
+  final _perfilInicio =
+      CacheFuturo<PerfilNutricional?>(ttl: const Duration(minutes: 5));
 
   void _abrir(Carpeta c) {
     if (c == _activa) return;
@@ -442,6 +480,27 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
         ),
       ),
     );
+  }
+
+  /// RA3-UX-09: paneles ya construidos por carpeta. El IndexedStack
+  /// reconstruía TODAS las carpetas visitadas en cada rebuild del
+  /// armazón (navegar, punto de avisos…): «se ralentiza al rato».
+  /// Ahora cada panel se construye una vez por generación y solo se
+  /// reconstruye cuando cambia su visibilidad (visible true/false).
+  final _paneles = <Carpeta, (int, bool, Widget)>{};
+
+  Widget _panelDe(Carpeta carpeta) {
+    final visible = carpeta == _activa;
+    final previo = _paneles[carpeta];
+    if (previo != null && previo.$1 == _generacion && previo.$2 == visible) {
+      return previo.$3;
+    }
+    construccionesPanelesArmazon++;
+    final panel = carpeta == Carpeta.inicio || carpeta == Carpeta.perfil
+        ? _contenidoDe(carpeta)
+        : MarcoApartado(carpeta: carpeta, child: _contenidoDe(carpeta));
+    _paneles[carpeta] = (_generacion, visible, panel);
+    return panel;
   }
 
   Widget _contenidoDe(Carpeta carpeta) {
@@ -583,13 +642,7 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
                                 // (spinners/animaciones no programan frames).
                                 child: TickerMode(
                                   enabled: carpeta == _activa,
-                                  child: carpeta == Carpeta.inicio ||
-                                          carpeta == Carpeta.perfil
-                                      ? _contenidoDe(carpeta)
-                                      : MarcoApartado(
-                                          carpeta: carpeta,
-                                          child: _contenidoDe(carpeta),
-                                        ),
+                                  child: _panelDe(carpeta),
                                 ),
                               ),
                         ],

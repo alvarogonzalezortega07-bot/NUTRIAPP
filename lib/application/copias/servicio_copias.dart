@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../../domain/motor/modelos.dart';
@@ -32,6 +33,25 @@ abstract interface class AlmacenHuellasAdjuntos {
   Future<Map<String, (int, DateTime)>> huellasAdjuntosCopia();
 }
 
+/// RA3-SEG-19: versión de contenido para fotos consistentes. Crece
+/// con cada mutación; una copia que lee documentos y adjuntos en
+/// varios pasos compara la versión al principio y al final y repite
+/// si cambió, en vez de mezclar estados de instantes distintos.
+abstract interface class AlmacenVersionContenido {
+  int get versionContenido;
+}
+
+/// Ejecuta [trabajo] en otro isolate si la plataforma lo permite
+/// (RA3-SEG-18: empaquetar/comprimir no congela la interfaz); en web
+/// o si el isolate falla, en línea.
+Future<R> ejecutarFueraDeInterfaz<R>(R Function() trabajo) async {
+  try {
+    return await Isolate.run(trabajo);
+  } on Object {
+    return trabajo();
+  }
+}
+
 /// A storage adapter that can apply an entire restore as a recoverable unit.
 abstract interface class AlmacenRestauracionAtomica {
   /// RA-15: la sustitución entera es una unidad recuperable: también
@@ -47,8 +67,14 @@ abstract interface class AlmacenRestauracionAtomica {
 }
 
 class AlmacenDocumentosMemoria
-    implements AlmacenDocumentos, AlmacenRestauracionAtomica {
+    implements
+        AlmacenDocumentos,
+        AlmacenRestauracionAtomica,
+        AlmacenVersionContenido {
   final Map<String, Map<String, Object?>> documentos = {};
+  int _versionContenido = 0;
+  @override
+  int get versionContenido => _versionContenido;
 
   @override
   Future<List<String>> nombres() async => documentos.keys.toList()..sort();
@@ -57,12 +83,16 @@ class AlmacenDocumentosMemoria
   Future<Map<String, Object?>?> leer(String nombre) async => documentos[nombre];
 
   @override
-  Future<void> guardar(String nombre, Map<String, Object?> datos) async =>
-      documentos[nombre] =
-          jsonDecode(jsonEncode(datos)) as Map<String, Object?>;
+  Future<void> guardar(String nombre, Map<String, Object?> datos) async {
+    documentos[nombre] = jsonDecode(jsonEncode(datos)) as Map<String, Object?>;
+    _versionContenido++;
+  }
 
   @override
-  Future<void> borrar(String nombre) async => documentos.remove(nombre);
+  Future<void> borrar(String nombre) async {
+    documentos.remove(nombre);
+    _versionContenido++;
+  }
 
   @override
   Future<void> restaurarAtomico({
@@ -87,6 +117,7 @@ class AlmacenDocumentosMemoria
     this.documentos
       ..clear()
       ..addAll(siguientes);
+    _versionContenido++;
   }
 }
 
@@ -140,7 +171,25 @@ class ServicioCopias {
     this.reloj = DateTime.now,
     this.gestor,
     this.antesRestaurar,
+    this.identidadEspacio,
+    this.ejecutor = ejecutarFueraDeInterfaz,
   });
+
+  /// RA3-SEG-18: empaquetar/parsear fuera de la interfaz (isolate en
+  /// producción; en línea en pruebas widget, donde el isolate no
+  /// entrega bajo el reloj falso).
+  final Future<R> Function<R>(R Function()) ejecutor;
+
+  /// RA3-SEG-01: identidad del espacio activo; crear/restaurar fijan
+  /// la suya y abortan si la sesión cambia a mitad del flujo.
+  final String Function()? identidadEspacio;
+
+  void _verificarIdentidad(String? esperada) {
+    final actual = identidadEspacio?.call();
+    if (esperada != null && actual != null && esperada != actual) {
+      throw const SesionCambiada();
+    }
+  }
 
   /// Gestor de la clave local. `protegida()` indica respaldo con contraseña
   /// en el dispositivo, no Auto Backup.
@@ -163,13 +212,17 @@ class ServicioCopias {
   /// RA-14: cotas de importación (DoS de memoria con un archivo de
   /// terceros). Coherentes con el adjunto clínico máximo (80 MiB) y
   /// con la inflación base64 de los originales en la copia.
-  static const maxBytesArchivoCopia = 512 * 1024 * 1024;
+  // RA3-SEG-18: cotas coherentes entre sí (archivo, descomprimido y
+  // adjuntos en base64): 512 MiB de archivo + 512 descomprimidos +
+  // JSON + base64 era OOM seguro en el móvil. Una copia legítima con
+  // adjuntos clínicos (≤80 MiB cada uno) cabe en 256 MiB comprimida;
+  // por encima se rechaza antes de asignar, no a mitad del parseo.
+  static const maxBytesArchivoCopia = 256 * 1024 * 1024;
   static const maxDocumentosCopia = 10000;
   static const maxAdjuntosCopia = 2000;
   static const maxBytesAdjuntoCopia = 80 * 1024 * 1024;
-  static const maxBytesAdjuntosCopia = 384 * 1024 * 1024;
+  static const maxBytesAdjuntosCopia = 160 * 1024 * 1024;
   static const _meta = 'meta_copias';
-  static const _formato = 2;
 
   /// Documentos internos y secretos que NUNCA salen en una copia ni se
   /// aceptan al restaurar (SEG-05): la DEK de Drive es un secreto de esta
@@ -199,21 +252,24 @@ class ServicioCopias {
     'interpretacion_imc',
   };
 
+  // RA3-SEG-27: el id tras el prefijo debe empezar por alfanumérico;
+  // `clinico_doc_.`/`clinico_original_..` no son documentos válidos.
   static bool esDocumentoUsuario(String nombre) =>
       documentosUsuario.contains(nombre) ||
-      RegExp(r'^clinico_original_[A-Za-z0-9._-]+$').hasMatch(nombre) ||
+      RegExp(r'^clinico_original_[A-Za-z0-9][A-Za-z0-9._-]*$')
+          .hasMatch(nombre) ||
       // ARQ-28: cada plan vive en su documento `plan_<id>`.
       RegExp(r'^plan_\d{4}_\d{2}_v\d+$').hasMatch(nombre) ||
       // IA-46: cada documento clínico vive en `clinico_doc_<id>`.
-      RegExp(r'^clinico_doc_[A-Za-z0-9._-]+$').hasMatch(nombre);
+      RegExp(r'^clinico_doc_[A-Za-z0-9][A-Za-z0-9._-]*$').hasMatch(nombre);
 
   static bool esAdjuntoUsuario(String nombre) =>
-      RegExp(r'^clinico_original_[A-Za-z0-9._-]+$').hasMatch(nombre);
+      RegExp(r'^clinico_original_[A-Za-z0-9][A-Za-z0-9._-]*$').hasMatch(nombre);
 
   Future<DateTime?> ultimaCopia() async {
     final m = await almacen.leer(_meta);
-    final t = m?['ultima'] as String?;
-    return t == null ? null : DateTime.parse(t);
+    final t = m?['ultima'];
+    return t is String ? DateTime.tryParse(t) : null;
   }
 
   Future<List<String>> _datos() async => (await almacen.nombres())
@@ -242,42 +298,75 @@ class ServicioCopias {
     return 'NUTRIAPP_COPIA_${f.year}-${d(f.month)}-${d(f.day)}_${d(f.hour)}${d(f.minute)}.nutriapp';
   }
 
-  /// Formato 2 incluye también los originales binarios; abrir() admite v1.
-  Future<Uint8List> crear(String contrasena) async {
-    final documentos = <String, Object?>{};
-    for (final n in await _datos()) {
-      documentos[n] = await almacen.leer(n);
-    }
-    final adjuntos = <String, String>{};
-    final almacenaAdjuntos = almacen;
-    if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
-      final proveedor = almacenaAdjuntos as AlmacenAdjuntosCopia;
-      for (final n in await proveedor.nombresAdjuntosCopia()) {
-        if (!esAdjuntoUsuario(n)) continue;
-        final bytes = await proveedor.leerAdjuntoCopia(n);
-        if (bytes == null) {
-          throw StateError('No se pudo leer el adjunto "$n"; copia cancelada.');
-        }
-        adjuntos[n] = base64Encode(bytes);
+  /// Lee documentos+adjuntos como foto consistente (RA3-SEG-19):
+  /// si el contenido cambia mientras se lee, se repite (máx. 3) y si
+  /// no se estabiliza se cancela, en vez de mezclar estados.
+  Future<(Map<String, Object?>, Map<String, Uint8List>)> fotoConsistente(
+    String? identidad,
+  ) async {
+    for (var intento = 0; intento < 3; intento++) {
+      _verificarIdentidad(identidad);
+      final versionAntes = almacen is AlmacenVersionContenido
+          ? (almacen as AlmacenVersionContenido).versionContenido
+          : null;
+      final documentos = <String, Object?>{};
+      for (final n in await _datos()) {
+        _verificarIdentidad(identidad);
+        documentos[n] = await almacen.leer(n);
       }
+      final adjuntos = <String, Uint8List>{};
+      var totalAdjuntos = 0;
+      final almacenaAdjuntos = almacen;
+      if (almacenaAdjuntos is AlmacenAdjuntosCopia) {
+        final proveedor = almacenaAdjuntos as AlmacenAdjuntosCopia;
+        for (final n in await proveedor.nombresAdjuntosCopia()) {
+          if (!esAdjuntoUsuario(n)) continue;
+          _verificarIdentidad(identidad);
+          final bytes = await proveedor.leerAdjuntoCopia(n);
+          if (bytes == null) {
+            throw StateError(
+              'No se pudo leer el adjunto "$n"; copia cancelada.',
+            );
+          }
+          totalAdjuntos += bytes.length;
+          if (bytes.length > maxBytesAdjuntoCopia ||
+              totalAdjuntos > maxBytesAdjuntosCopia) {
+            throw StateError('Los adjuntos superan el tamaño máximo de copia.');
+          }
+          adjuntos[n] = bytes;
+        }
+      }
+      _verificarIdentidad(identidad);
+      final versionDespues = almacen is AlmacenVersionContenido
+          ? (almacen as AlmacenVersionContenido).versionContenido
+          : null;
+      if (versionAntes == versionDespues) return (documentos, adjuntos);
     }
-    final claro = utf8.encode(
-      jsonEncode({
-        'app': 'NUTRIAPP',
-        'formato': _formato,
-        'creada': reloj().toIso8601String(),
-        'documentos': documentos,
-        'adjuntos': adjuntos,
-      }),
+    throw StateError(
+      'Los datos cambiaron mientras se hacía la copia; inténtalo de nuevo.',
     );
-    // PERF2-04: paquete comprimido antes de cifrar (las copias
-    // anteriores sin comprimir se siguen abriendo).
-    return cifrador.cifrar(comprimirPaquete(claro), contrasena);
+  }
+
+  /// Formato 2 incluye los originales binarios; si el paquete va
+  /// comprimido se señaliza como formato 3 (RA3-SEG-20). abrir()
+  /// admite v1/v2/v3.
+  Future<Uint8List> crear(String contrasena) async {
+    final identidad = identidadEspacio?.call();
+    final (documentos, adjuntos) = await fotoConsistente(identidad);
+    final creada = reloj().toIso8601String();
+    // RA3-SEG-18: base64+JSON+gzip de todo el paquete fuera de la
+    // interfaz; antes congelaba la pantalla con adjuntos grandes.
+    final paquete = await ejecutor(
+      () => empaquetarCopia(documentos, adjuntos, creada),
+    );
+    _verificarIdentidad(identidad);
+    return cifrador.cifrar(paquete, contrasena);
   }
 
   /// Crea la copia, comprueba que se puede abrir de nuevo (verificación de
   /// ida y vuelta) y la entrega al usuario para guardarla donde elija.
   Future<Resultado<String>> crearYExportar(String contrasena) async {
+    final identidad = identidadEspacio?.call();
     final bytes = await crear(contrasena);
     final prueba = await abrir(bytes, contrasena);
     final total = (await _datos()).length;
@@ -305,6 +394,9 @@ class ServicioCopias {
         ),
       ]);
     }
+    // RA3-SEG-01: si la sesión cambió durante la exportación, la
+    // marca de última copia no aterriza en la cuenta nueva.
+    _verificarIdentidad(identidad);
     await almacen.guardar(_meta, {'ultima': reloj().toIso8601String()});
     return Resultado.ok(nombre);
   }
@@ -327,97 +419,15 @@ class ServicioCopias {
       if (descifrado.length > maxBytesArchivoCopia) {
         throw const CopiaNoValida('La copia descifrada es demasiado grande.');
       }
-      final Uint8List claro;
-      try {
-        claro = descomprimirPaquete(descifrado);
-      } on Object {
-        throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
-      }
-      if (claro.length > maxBytesArchivoCopia) {
-        throw const CopiaNoValida('La copia descifrada es demasiado grande.');
-      }
-      final j = jsonDecode(utf8.decode(claro));
-      if (j is! Map || j['app'] != 'NUTRIAPP' || j['documentos'] is! Map) {
-        throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
-      }
-      if ((j['formato'] as num? ?? 0) > _formato) {
-        throw const CopiaNoValida(
-          'Copia creada con una versión más reciente: actualiza la aplicación.',
-        );
-      }
-      if ((j['documentos'] as Map).length > maxDocumentosCopia) {
-        throw const CopiaNoValida('La copia contiene demasiados documentos.');
-      }
-      final docs = <String, Map<String, Object?>>{};
-      for (final e in (j['documentos'] as Map).entries) {
-        final nombre = e.key;
-        if (nombre is! String || !esDocumentoUsuario(nombre)) {
-          // SEG-05/SEG-10: secretos e internos (drive_dek…) y documentos
-          // desconocidos invalidan la copia entera, no se ignoran en
-          // silencio ni se restauran.
-          throw const CopiaNoValida(
-            'La copia contiene documentos no admitidos y no se restaurará.',
-          );
-        }
-        if (e.value is! Map) {
-          throw const CopiaNoValida('Un documento de la copia no es válido.');
-        }
-        docs[nombre] = (e.value as Map).cast<String, Object?>();
-      }
-      final rawAdjuntos = j['adjuntos'];
-      if (rawAdjuntos != null && rawAdjuntos is! Map) {
-        throw const CopiaNoValida('La sección de adjuntos no es válida.');
-      }
-      final adjuntos = <String, Uint8List>{};
-      if (rawAdjuntos is Map) {
-        // RA-14: contadores incrementales; se aborta en cuanto se
-        // supera una cota, sin decodificar el resto.
-        if (rawAdjuntos.length > maxAdjuntosCopia) {
-          throw const CopiaNoValida('La copia contiene demasiados adjuntos.');
-        }
-        var totalAdjuntos = 0;
-        for (final e in rawAdjuntos.entries) {
-          if (e.key is! String || e.value is! String) {
-            throw const CopiaNoValida('Un adjunto de la copia no es válido.');
-          }
-          final nombre = e.key as String;
-          if (!esAdjuntoUsuario(nombre)) {
-            throw const CopiaNoValida('El nombre de un adjunto no es válido.');
-          }
-          final b64 = e.value as String;
-          // Longitud base64 → cota de bytes sin decodificar aún.
-          if (b64.length > (maxBytesAdjuntoCopia * 4 ~/ 3) + 4) {
-            throw const CopiaNoValida(
-              'Un adjunto de la copia supera el tamaño máximo.',
-            );
-          }
-          final Uint8List bytesAdjunto;
-          try {
-            bytesAdjunto = Uint8List.fromList(base64Decode(b64));
-          } on FormatException {
-            throw const CopiaNoValida('Los bytes de un adjunto están dañados.');
-          }
-          if (bytesAdjunto.length > maxBytesAdjuntoCopia) {
-            throw const CopiaNoValida(
-              'Un adjunto de la copia supera el tamaño máximo.',
-            );
-          }
-          totalAdjuntos += bytesAdjunto.length;
-          if (totalAdjuntos > maxBytesAdjuntosCopia) {
-            throw const CopiaNoValida(
-              'Los adjuntos de la copia superan el tamaño máximo total.',
-            );
-          }
-          adjuntos[nombre] = bytesAdjunto;
-        }
-      }
-      return Resultado.ok(
-        ContenidoCopia(
-          DateTime.parse(j['creada'] as String),
-          docs,
-          adjuntos: adjuntos,
-        ),
+      // RA3-SEG-18/26 + RA3-ARQ-16 (integración RA3): descomprimir+
+      // parsear+base64 fuera de la interfaz y con validación estricta
+      // campo a campo (tipos, cotas, JSON finito con tope de
+      // profundidad); cualquier forma inesperada es CopiaNoValida,
+      // nunca TypeError.
+      final contenido = await ejecutor(
+        () => parsearPaqueteCopia(descifrado),
       );
+      return Resultado.ok(contenido);
     } on ContrasenaIncorrecta {
       return const Resultado.error([
         ErrorValidacion(
@@ -427,7 +437,7 @@ class ServicioCopias {
       ]);
     } on CopiaNoValida catch (e) {
       return Resultado.error([ErrorValidacion('copia', e.motivo)]);
-    } on FormatException {
+    } on Object {
       return const Resultado.error([
         ErrorValidacion('copia', 'El archivo no es una copia de NUTRIAPP.'),
       ]);
@@ -440,6 +450,11 @@ class ServicioCopias {
   /// (con su historial), y los internos/secretos de esta sesión
   /// (`drive_dek`, estado de Drive…) se conservan intactos.
   Future<int> restaurar(ContenidoCopia c) async {
+    final identidad = identidadEspacio?.call();
+    // RA3-SEG-16: una copia vacía no borra los datos actuales.
+    if (c.documentos.isEmpty && c.adjuntos.isEmpty) {
+      throw const CopiaNoValida('La copia está vacía y no se restaurará.');
+    }
     for (final n in c.documentos.keys) {
       if (!esDocumentoUsuario(n)) {
         throw const CopiaNoValida(
@@ -460,9 +475,11 @@ class ServicioCopias {
     }
     // Copia previa: si no se puede guardar el estado actual, no se toca
     // nada. Solo se exige cuando hay datos que sustituir.
+    _verificarIdentidad(identidad);
     if ((await _datos()).isNotEmpty) {
       await antesRestaurar?.call();
     }
+    _verificarIdentidad(identidad);
     final borrarDocs = {
       for (final n in await _datos())
         if (!c.documentos.containsKey(n)) n,
@@ -476,6 +493,7 @@ class ServicioCopias {
         }
       }
     }
+    _verificarIdentidad(identidad);
     final atomica = almacen;
     if (atomica is AlmacenRestauracionAtomica) {
       await (atomica as AlmacenRestauracionAtomica).restaurarAtomico(
@@ -512,4 +530,178 @@ class ServicioCopias {
     }
     return c.documentos.length;
   }
+}
+
+/// Serializa y comprime el paquete de copia (función pura para
+/// isolate). Formato 3 = comprimido señalizado; 2 = en claro.
+Uint8List empaquetarCopia(
+  Map<String, Object?> documentos,
+  Map<String, Uint8List> adjuntos,
+  String creada,
+) {
+  Map<String, Object?> paquete(int formato) => {
+        'app': 'NUTRIAPP',
+        'formato': formato,
+        'creada': creada,
+        'documentos': documentos,
+        'adjuntos': {
+          for (final e in adjuntos.entries) e.key: base64Encode(e.value),
+        },
+      };
+  final claro = utf8.encode(jsonEncode(paquete(2)));
+  final comprimido = comprimirPaquete(claro);
+  if (!esPaqueteComprimido(comprimido)) return comprimido;
+  // Reempaquetar declarando formato 3 dentro del paquete comprimido.
+  return comprimirPaquete(utf8.encode(jsonEncode(paquete(3))));
+}
+
+/// Parsea un paquete de copia descifrado (posiblemente comprimido)
+/// con validación estricta. Función pura para isolate
+/// (RA3-SEG-18/20/26).
+ContenidoCopia parsearPaqueteCopia(List<int> descifrado) {
+  final Uint8List claro;
+  try {
+    claro = descomprimirPaquete(descifrado);
+  } on Object {
+    throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+  }
+  if (claro.length > ServicioCopias.maxBytesArchivoCopia) {
+    throw const CopiaNoValida('La copia descifrada es demasiado grande.');
+  }
+  final Object? crudo;
+  try {
+    crudo = jsonDecode(utf8.decode(claro));
+  } on Object {
+    throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+  }
+  if (crudo is! Map || crudo['app'] != 'NUTRIAPP') {
+    throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+  }
+  final j = crudo.cast<String, Object?>();
+  final formatoCrudo = j['formato'];
+  if (formatoCrudo != null && formatoCrudo is! num) {
+    throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+  }
+  final formato = (formatoCrudo as num?)?.toInt() ?? 1;
+  if (formato < 1 || formato > 3) {
+    throw const CopiaNoValida(
+      'Copia creada con una versión más reciente: actualiza la aplicación.',
+    );
+  }
+  // RA3-SEG-20: formato 3 declara compresión; si el paquete no venía
+  // comprimido hay contradicción y se rechaza.
+  if (formato == 3 && !esPaqueteComprimido(descifrado)) {
+    throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+  }
+  final creadaCruda = j['creada'];
+  final creada = creadaCruda is String ? DateTime.tryParse(creadaCruda) : null;
+  if (creada == null) {
+    throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+  }
+  final documentosCrudos = j['documentos'];
+  if (documentosCrudos is! Map) {
+    throw const CopiaNoValida('El archivo no es una copia de NUTRIAPP.');
+  }
+  if (documentosCrudos.length > ServicioCopias.maxDocumentosCopia) {
+    throw const CopiaNoValida('La copia contiene demasiados documentos.');
+  }
+  final docs = <String, Map<String, Object?>>{};
+  for (final e in documentosCrudos.entries) {
+    final nombre = e.key;
+    if (nombre is! String || !ServicioCopias.esDocumentoUsuario(nombre)) {
+      throw const CopiaNoValida(
+        'La copia contiene documentos no admitidos y no se restaurará.',
+      );
+    }
+    if (e.value is! Map) {
+      throw const CopiaNoValida('Un documento de la copia no es válido.');
+    }
+    // Copia profunda validando claves String en todo el árbol.
+    docs[nombre] = _mapaEstricto(e.value as Map);
+  }
+  final rawAdjuntos = j['adjuntos'];
+  if (rawAdjuntos != null && rawAdjuntos is! Map) {
+    throw const CopiaNoValida('La sección de adjuntos no es válida.');
+  }
+  final adjuntos = <String, Uint8List>{};
+  if (rawAdjuntos is Map) {
+    if (rawAdjuntos.length > ServicioCopias.maxAdjuntosCopia) {
+      throw const CopiaNoValida('La copia contiene demasiados adjuntos.');
+    }
+    var totalAdjuntos = 0;
+    var totalBase64 = 0;
+    for (final e in rawAdjuntos.entries) {
+      if (e.key is! String || e.value is! String) {
+        throw const CopiaNoValida('Un adjunto de la copia no es válido.');
+      }
+      final nombre = e.key as String;
+      if (!ServicioCopias.esAdjuntoUsuario(nombre)) {
+        throw const CopiaNoValida('El nombre de un adjunto no es válido.');
+      }
+      final b64 = e.value as String;
+      totalBase64 += b64.length;
+      if (totalBase64 >
+          (ServicioCopias.maxBytesAdjuntosCopia * 4 ~/ 3) + 4096) {
+        throw const CopiaNoValida(
+          'Los adjuntos de la copia superan el tamaño máximo total.',
+        );
+      }
+      if (b64.length > (ServicioCopias.maxBytesAdjuntoCopia * 4 ~/ 3) + 4) {
+        throw const CopiaNoValida(
+          'Un adjunto de la copia supera el tamaño máximo.',
+        );
+      }
+      final Uint8List bytesAdjunto;
+      try {
+        bytesAdjunto = Uint8List.fromList(base64Decode(b64));
+      } on Object {
+        throw const CopiaNoValida('Los bytes de un adjunto están dañados.');
+      }
+      if (bytesAdjunto.length > ServicioCopias.maxBytesAdjuntoCopia) {
+        throw const CopiaNoValida(
+          'Un adjunto de la copia supera el tamaño máximo.',
+        );
+      }
+      totalAdjuntos += bytesAdjunto.length;
+      if (totalAdjuntos > ServicioCopias.maxBytesAdjuntosCopia) {
+        throw const CopiaNoValida(
+          'Los adjuntos de la copia superan el tamaño máximo total.',
+        );
+      }
+      adjuntos[nombre] = bytesAdjunto;
+    }
+  }
+  return ContenidoCopia(creada, docs, adjuntos: adjuntos);
+}
+
+// RA3-ARQ-16 (integración RA3): además de claves cadena y copia
+// profunda, números finitos y tope de profundidad; un JSON con
+// 1e999 (Infinity) o anidamiento extremo se rechaza como copia no
+// válida en vez de explotar a mitad de restauración.
+Map<String, Object?> _mapaEstricto(Map<dynamic, dynamic> m,
+    [int profundidad = 0]) {
+  if (profundidad > 32) {
+    throw const CopiaNoValida('Un documento de la copia no es válido.');
+  }
+  final salida = <String, Object?>{};
+  for (final e in m.entries) {
+    if (e.key is! String) {
+      throw const CopiaNoValida('Un documento de la copia no es válido.');
+    }
+    salida[e.key as String] = _valorEstricto(e.value, profundidad + 1);
+  }
+  return salida;
+}
+
+Object? _valorEstricto(Object? v, [int profundidad = 0]) {
+  if (profundidad > 32) {
+    throw const CopiaNoValida('Un documento de la copia no es válido.');
+  }
+  return switch (v) {
+    Map<dynamic, dynamic>() => _mapaEstricto(v, profundidad),
+    List<dynamic>() => [for (final x in v) _valorEstricto(x, profundidad + 1)],
+    String() || bool() || null => v,
+    num() when v.isFinite => v,
+    _ => throw const CopiaNoValida('Un documento de la copia no es válido.'),
+  };
 }

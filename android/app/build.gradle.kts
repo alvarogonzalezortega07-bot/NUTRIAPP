@@ -43,8 +43,18 @@ android {
         versionName = flutter.versionName
         // Solo la prueba E2E define otro manifiesto de actualizaciones.
         manifestPlaceholders["urlActualizaciones"] = System.getenv("NUTRIAPP_URL_ACTUALIZACIONES") ?: ""
+        manifestPlaceholders["actualizacionesE2e"] =
+            if (System.getenv("NUTRIAPP_URL_ACTUALIZACIONES").isNullOrBlank()) "false" else "true"
         // Solo las pruebas en emulador desactivan Impeller (su GPU por software se cae con él).
         manifestPlaceholders["impeller"] = System.getenv("NUTRIAPP_IMPELLER") ?: "true"
+        // RA3-QA: cleartext loopback solo si la compilación E2E lo pide
+        // explícitamente; producción siempre sin cleartext.
+        manifestPlaceholders["redConfig"] =
+            if (System.getenv("NUTRIAPP_RED_E2E") == "si") {
+                "@xml/network_security_config_e2e"
+            } else {
+                "@xml/network_security_config"
+            }
     }
 
     signingConfigs {
@@ -58,6 +68,14 @@ android {
         }
     }
 
+    // RA3-QA: lint de release bloqueante para :app (antes solo
+    // lintVital implícito y parcial).
+    lint {
+        abortOnError = true
+        checkReleaseBuilds = true
+        warningsAsErrors = false
+    }
+
     buildTypes {
         release {
             signingConfig = if (archivoFirma.exists()) {
@@ -66,7 +84,8 @@ android {
                 signingConfigs.getByName("debug")
             }
             // QA-21: R8 + reducción de recursos para bajar el tamaño de la
-            // APK universal (~136 MB en 0.1.363). Las reglas de
+            // APK universal (~140 MB en 0.1.366; una sola APK para el
+            // actualizador). Las reglas de
             // proguard-rules.pro conservan Firebase/ML Kit/LiteRT-LM y el
             // código propio; CI compila release en cada PR para ejercerlo.
             isMinifyEnabled = true

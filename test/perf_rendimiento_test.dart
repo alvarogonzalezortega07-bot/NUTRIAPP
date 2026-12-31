@@ -117,7 +117,7 @@ void main() {
       leerFuente('lib/presentation/widgets/portada/carpeta_holografica.dart'),
       contains('ResizeImage'),
     );
-    expect(leerFuente('lib/main.dart'), contains('64 << 20'));
+    expect(leerFuente('lib/main.dart'), contains('32 << 20'));
   });
 
   test('PERF-IA-01/03/05 presupuesto, single-flight y coalescing', () {

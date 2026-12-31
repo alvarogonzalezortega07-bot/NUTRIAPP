@@ -19,11 +19,12 @@ class CacheAsistenteCifrada implements CacheAsistente {
     if (_cache != null && _cacheVersion == _almacen.versionDatos) {
       return _cache!;
     }
+    final version = _almacen.versionDatos;
     final d = await _almacen.leer(_nombre);
     _cache = Map<String, Object?>.from(
       (d?['entradas'] as Map<Object?, Object?>?)?.cast<String, Object?>() ?? {},
     );
-    _cacheVersion = _almacen.versionDatos;
+    _cacheVersion = version;
     return _cache!;
   }
 

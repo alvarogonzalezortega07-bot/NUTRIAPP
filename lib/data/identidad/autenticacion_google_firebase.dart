@@ -4,6 +4,27 @@ import 'package:google_sign_in/google_sign_in.dart';
 import '../../application/identidad/autenticacion_google.dart';
 import 'arranque_firebase.dart';
 
+/// RA3-SEG-15: vínculo token↔sesión por identidad del proveedor
+/// Google, no por correo. Pura para poder probarla: exige proveedor
+/// `google.com` cuyo uid (sub de Google) sea el id de la cuenta de
+/// Google Sign-In que dio el token; el correo solo es control extra.
+bool vinculoTokenGoogleValido({
+  required Iterable<({String providerId, String? uid})> proveedores,
+  required String idCuentaGoogle,
+  String? correoCuenta,
+  String? correoEsperado,
+}) {
+  final proveedor =
+      proveedores.where((p) => p.providerId == 'google.com').firstOrNull;
+  if (proveedor == null || proveedor.uid != idCuentaGoogle) return false;
+  if (correoEsperado != null &&
+      (correoCuenta == null ||
+          correoCuenta.toLowerCase() != correoEsperado.toLowerCase())) {
+    return false;
+  }
+  return true;
+}
+
 /// Firebase Authentication + Google Sign-In. Solo identidad: ningún dato
 /// personal se escribe en el proyecto Firebase (plan Spark).
 class AutenticacionGoogleFirebase implements AutenticacionGoogle {
@@ -115,11 +136,12 @@ class AutenticacionGoogleFirebase implements AutenticacionGoogle {
     }
     final u = _auth.currentUser;
     if (u == null) throw StateError('No hay una sesión de Google activa.');
-    // Revocar OAuth primero; si Firebase exige reautenticación reciente,
-    // el error sube a la UI para que la persona vuelva a entrar.
-    await revocarAcceso();
+    // RA3-SEG-08: eliminar el usuario primero. Revocar OAuth antes
+    // dejaba sin permiso para borrar la copia de Drive si Firebase
+    // exigía reautenticación y había que reintentar el borrado.
     await u.delete();
     _cuentaGoogle = null;
+    await revocarAcceso();
   }
 
   @override
@@ -161,18 +183,21 @@ class AutenticacionGoogleFirebase implements AutenticacionGoogle {
       throw StateError('No hay una sesión de Google activa.');
     }
     if (uidEsperado != null && firebase.uid != uidEsperado) {
-      throw StateError(
-        'La sesión de Google no coincide con la cuenta activa.',
-      );
+      throw StateError('La sesión de Google no coincide con la cuenta activa.');
     }
-    final correoFirebase = firebase.email?.toLowerCase();
-    if (correoFirebase != null && c.email.toLowerCase() != correoFirebase) {
-      throw StateError(
-        'El permiso de Drive pertenece a otra cuenta de Google.',
-      );
-    }
-    if (correoEsperado != null &&
-        c.email.toLowerCase() != correoEsperado.toLowerCase()) {
+    // RA3-SEG-15: vínculo por identidad del proveedor Google
+    // (`providerData.uid` = sub de Google = id de la cuenta de
+    // Google Sign-In), no por correo: el correo puede cambiar o
+    // reutilizarse y no identifica la cuenta. Sin proveedor Google
+    // en la sesión Firebase no hay vínculo demostrable: se para.
+    if (!vinculoTokenGoogleValido(
+      proveedores: firebase.providerData.map(
+        (p) => (providerId: p.providerId, uid: p.uid),
+      ),
+      idCuentaGoogle: c.id,
+      correoCuenta: c.email,
+      correoEsperado: correoEsperado,
+    )) {
       throw StateError(
         'El permiso de Drive pertenece a otra cuenta de Google.',
       );

@@ -45,6 +45,55 @@ object VerificacionActualizacion {
     fun sesionVigente(build: Int, sesionBuild: Int, sesionExiste: Boolean, edadMs: Long): Boolean =
         sesionExiste && build > 0 && sesionBuild == build && edadMs in 0..SESION_VIGENTE_MS
 
+    /**
+     * RA3-SEG-05: sesión registrada y aún viva en PackageInstaller, con
+     * confirmación exigida, pero sin Intent de confirmación en memoria
+     * ni sesión creada por este proceso = el proceso murió con el
+     * diálogo abierto. Esa sesión no se puede reabrir (el Intent se
+     * perdió): hay que abandonarla y crear una nueva para que Android
+     * vuelva a pedir confirmación, en vez de dejar «Instalar ahora»
+     * muerto hasta caducar la sesión (30 min).
+     */
+    fun sesionHuerfana(
+        necesitaConfirmar: Boolean,
+        confirmacionEnMemoria: Boolean,
+        sesionDeEsteProceso: Boolean,
+        sesionExiste: Boolean,
+    ): Boolean =
+        necesitaConfirmar && !confirmacionEnMemoria &&
+            !sesionDeEsteProceso && sesionExiste
+
+    /**
+     * RA3-SEG-21: la APK pendiente solo se instala al salir si el
+     * manifiesto persistido sigue describiéndola entera: build mayor
+     * que el instalado, tamaño exacto y SHA-256 recalculado igual.
+     */
+    fun pendienteReverificada(
+        buildPendiente: Int,
+        buildInstalado: Int,
+        tamanoArchivo: Long,
+        tamanoManifiesto: Long,
+        sha256Recalculado: String?,
+        sha256Manifiesto: String?,
+    ): Boolean =
+        buildPendiente > buildInstalado && tamanoArchivo == tamanoManifiesto &&
+            esHex64(sha256Recalculado) && esHex64(sha256Manifiesto) &&
+            sha256Recalculado!!.lowercase() == sha256Manifiesto!!.lowercase()
+
+    /**
+     * RA3-SEG-23: al descargar una versión nueva no se borra la APK
+     * pendiente de instalar (ni su marca `.ok`) hasta que la nueva
+     * esté verificada; si la descarga falla, la pendiente sigue
+     * instalable al salir.
+     */
+    fun archivosABorrar(
+        existentes: Collection<String>,
+        conservar: Collection<String>,
+    ): List<String> {
+        val quedan = conservar.toSet()
+        return existentes.filter { it !in quedan }
+    }
+
     private val HEX64 = Regex("^[0-9a-f]{64}$")
 
     fun esHex64(s: String?): Boolean = s != null && HEX64.matches(s.lowercase())
@@ -60,21 +109,24 @@ object VerificacionActualizacion {
     }
 
     /**
-     * URL aceptable para manifiesto/APK: https con host fijado, o http solo
-     * hacia loopback (E2E). Cualquier otro host se rechaza aunque el
-     * manifiesto lo declare (QA-10).
+     * URL aceptable para manifiesto/APK (QA-10 + RA3-SEG-28): https con
+     * host fijado, puerto ausente o 443, sin credenciales ni fragmento.
+     * Http hacia loopback SOLO si la compilación es E2E explícita
+     * ([permitirLoopback], meta-data generada solo en ese build): en
+     * producción una URL http, aunque apunte a 127.0.0.1/10.0.2.2, se
+     * rechaza, también como destino de una redirección.
      */
-    fun urlPermitida(url: String): Boolean {
+    fun urlPermitida(url: String, permitirLoopback: Boolean = false): Boolean {
         val uri = try {
             URI(url)
         } catch (e: Exception) {
             return false
         }
         val host = uri.host ?: return false
-        if (uri.userInfo != null) return false
+        if (uri.userInfo != null || uri.fragment != null) return false
         return when (uri.scheme) {
-            "https" -> host in HOSTS_PERMITIDOS
-            "http" -> esLoopback(url)
+            "https" -> host in HOSTS_PERMITIDOS && (uri.port == -1 || uri.port == 443)
+            "http" -> permitirLoopback && esLoopback(url)
             else -> false
         }
     }
@@ -102,7 +154,7 @@ object VerificacionActualizacion {
         manifiestoLoopback: Boolean,
     ): Manifiesto? {
         if (build <= 0) return null
-        if (apk == null || !urlPermitida(apk)) return null
+        if (apk == null || !urlPermitida(apk, manifiestoLoopback)) return null
         if (tamano <= 0 || tamano > MAX_APK_BYTES) return null
         if (!esHex64(sha256)) return null
         if (firmaSha256 != null && !esHex64(firmaSha256)) return null

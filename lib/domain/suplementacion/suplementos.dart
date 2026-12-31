@@ -189,9 +189,7 @@ List<Evaluacion> evaluarSuplementos(
     for (final c in plan.comidas) {
       proteinaRealDia += c.alternativas[k].totales.proteinaG;
       for (final r in c.alternativas[k].raciones) {
-        if (base.porId(r.alimentoId)?.alergenos.contains(
-                  Alergeno.pescado,
-                ) ??
+        if (base.porId(r.alimentoId)?.alergenos.contains(Alergeno.pescado) ??
             false) {
           pescadoHoy = true;
           gramosPescado += r.gramos;
@@ -225,6 +223,24 @@ List<Evaluacion> evaluarSuplementos(
   };
   final renal =
       clinico?.ajustes.containsKey(AjusteDietetico.proteinaRenal) ?? false;
+  // RA3-ARQ-21: contexto especial que antes no cambiaba nada en
+  // suplementos (embarazo/lactancia/menor/diálisis/potasio alto).
+  final embarazo = perfil.embarazo || (clinico?.embarazoDetectado ?? false);
+  final lactancia = perfil.lactancia || (clinico?.lactanciaDetectada ?? false);
+  final menor = (perfil.edadEn() ?? 99) < 18;
+  final dialisis = clinico?.dialisisDetectada ?? false;
+  final potasioAlto =
+      clinico?.ajustes.containsKey(AjusteDietetico.limitarPotasio) ?? false;
+  final contextoEspecial = embarazo || lactancia || menor || dialisis;
+  String notaContexto() => embarazo
+      ? ' En embarazo, cualquier suplemento debe comentarlo tu profesional sanitario.'
+      : lactancia
+          ? ' En lactancia, cualquier suplemento debe comentarlo tu profesional sanitario.'
+          : menor
+              ? ' En menores, cualquier suplemento debe comentarlo un profesional sanitario/pediátrico.'
+              : dialisis
+                  ? ' En diálisis, cualquier suplemento debe comentarlo tu nefrólogo o dietista renal.'
+                  : '';
   final medicaciones = clinico?.medicaciones ?? const <String>[];
   String notaMedicacion(String suplemento) => medicaciones.isEmpty
       ? ''
@@ -283,7 +299,7 @@ List<Evaluacion> evaluarSuplementos(
       '$motivo (analítica, folio ${r.pagina}).'
       '${caducada ? ' Analítica de hace ${hoy.difference(f).inDays ~/ 30} meses: no decide; repítela antes de suplementar.' : notaAntiguedad(r)}'
       '${alergiaPescado ? ' Con alergia al pescado, la fuente debe ser de algas.' : ''}'
-      '${notaMedicacion(nombre.toLowerCase())}',
+      '${notaMedicacion(nombre.toLowerCase())}${notaContexto()}',
       dato: '${n(r.valor)} ${r.analito.unidad}',
     );
   }
@@ -291,15 +307,20 @@ List<Evaluacion> evaluarSuplementos(
   return [
     e(
       'creatina',
-      entrenaFuerza && perfil.sesionesSemana >= 3 && !renal,
+      entrenaFuerza &&
+          perfil.sesionesSemana >= 3 &&
+          !renal &&
+          !contextoEspecial,
       'Entrenas fuerza ${perfil.sesionesSemana} días/semana: la creatina '
           'tiene declaración autorizada para series muy intensas y cortas.'
           '${notaMedicacion('la creatina')}',
-      renal
-          ? 'Con ajuste renal en tus informes, no se valora creatina sin tu médico.'
-          : 'Útil sobre todo en entrenamiento de fuerza frecuente '
-              '(tu entrenamiento: ${perfil.tipoEntrenamiento?.etiqueta ?? 'sin indicar'}, '
-              '${perfil.sesionesSemana} sesiones/semana).',
+      contextoEspecial
+          ? 'Con tu contexto actual no se valora creatina sin tu profesional sanitario.${notaContexto()}'
+          : renal
+              ? 'Con ajuste renal en tus informes, no se valora creatina sin tu médico.'
+              : 'Útil sobre todo en entrenamiento de fuerza frecuente '
+                  '(tu entrenamiento: ${perfil.tipoEntrenamiento?.etiqueta ?? 'sin indicar'}, '
+                  '${perfil.sesionesSemana} sesiones/semana).',
     ),
     if (labTg != null && labTg.valor >= 150)
       conLab(
@@ -409,7 +430,7 @@ List<Evaluacion> evaluarSuplementos(
       final cubre = proteinaRealDia >= objetivoG * 0.9;
       return e(
         'proteina',
-        !cubre && !renal,
+        !cubre && !renal && !dialisis,
         'Proteína real del plan: ${proteinaRealDia.round()} g/día frente '
             'al objetivo de ${objetivoG.round()} g/día '
             '(${plan.pctProteina} % de ${plan.kcalObjetivo} kcal): un '
@@ -427,7 +448,9 @@ List<Evaluacion> evaluarSuplementos(
       'electrolitos',
       false,
       '',
-      'No necesarios con tu dieta salvo ejercicio prolongado con mucho sudor.',
+      (renal || dialisis || potasioAlto)
+          ? 'Con tu contexto renal/potasio, no uses electrolitos con potasio sin comentarlo con tu médico.${notaContexto()}'
+          : 'No necesarios con tu dieta salvo ejercicio prolongado con mucho sudor.${notaContexto()}',
     ),
   ];
 }

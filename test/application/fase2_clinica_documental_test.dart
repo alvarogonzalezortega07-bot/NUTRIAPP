@@ -50,7 +50,8 @@ void main() {
         4: _stream('BT (Segundo folio glucosa 99) Tj ET'),
         5: '<< /Type /Page /Parent 2 0 R /Contents 6 0 R '
             '/Resources << /XObject << /Im1 8 0 R >> >> >>',
-        6: _stream('BT (Primer folio ferritina 11) Tj ET'),
+        6: _stream('q 400 0 0 300 0 0 cm /Im1 Do Q '
+            'BT (Primer folio ferritina 11) Tj ET'),
         7: _stream('BT (NO DEBE APARECER) Tj ET'),
         // IA2-01: imagen de contenido (un logo pequeño no contaría).
         8: '<< /Type /XObject /Subtype /Image /Width 1200 /Height 900 >>',

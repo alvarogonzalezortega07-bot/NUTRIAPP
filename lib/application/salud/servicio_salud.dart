@@ -220,11 +220,15 @@ class ServicioSalud {
         )
         .toList()
       ..sort((a, b) => b.fecha.compareTo(a.fecha));
-    final p = await perfiles.cargar();
-    if (p != null && alturas.isNotEmpty && p.alturaCm == null) {
+    if (alturas.isNotEmpty) {
       final cm = double.parse((alturas.first.valor * 100).toStringAsFixed(1));
-      await perfiles.guardar(p.copiar(alturaCm: () => cm));
-      altura = true;
+      // RA3-ARQ-05: atómico; solo rellena si sigue sin altura.
+      final guardado = await perfiles.actualizar(
+        (actual) => actual == null || actual.alturaCm != null
+            ? null
+            : actual.copiar(alturaCm: () => cm),
+      );
+      altura = guardado != null;
     }
     return ResultadoImportacion(
       nuevas: nuevas.length,

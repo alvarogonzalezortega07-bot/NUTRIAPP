@@ -178,10 +178,30 @@ class MotorGemma implements MotorAnalisis {
     );
   }
 
+  /// RA3-IA-15: una sola resolución de especificación por variante y
+  /// sesión (single-flight + caché). Antes cada info()/preparación
+  /// re-resolvía candidatos y podía re-verificar el archivo de
+  /// 3,66 GB; la especificación activa no cambia a mitad de sesión.
+  final _descargaCache = <bool, (Descarga, EspecModelo)>{};
+  final _descargaEnCurso = <bool, Future<Descarga>>{};
+
+  Future<Descarga> _descarga({bool? e2b}) {
+    final usar = e2b ?? _usarE2b;
+    final enCache = _descargaCache[usar];
+    if (enCache != null) {
+      if (usar == _usarE2b) _especActiva = enCache.$2;
+      return Future.value(enCache.$1);
+    }
+    return _descargaEnCurso[usar] ??=
+        _resolverDescarga(e2b: usar).whenComplete(() {
+      final _ = _descargaEnCurso.remove(usar);
+    });
+  }
+
   /// Descarga de la variante en uso: si un candidato aceptado ya está
   /// completo y verificado en el dispositivo se usa ese (no se descarga de
   /// nuevo); si no, el fijado.
-  Future<Descarga> _descarga({bool? e2b}) async {
+  Future<Descarga> _resolverDescarga({bool? e2b}) async {
     final usar = e2b ?? _usarE2b;
     final fijado = usar ? gemma4E2b : gemma4E4b;
     _trazaE2e('ruta de descarga solicitada: ${fijado.nombre}');
@@ -198,11 +218,13 @@ class MotorGemma implements MotorAnalisis {
       _trazaE2e('comprobando archivo candidato');
       if (await lista[i].listo()) {
         _trazaE2e('archivo candidato completo');
+        _descargaCache[usar] = (lista[i], especs[i]);
         if ((e2b ?? _usarE2b) == _usarE2b) _especActiva = especs[i];
         return lista[i];
       }
     }
     _trazaE2e('ningun candidato completo');
+    _descargaCache[usar] = (lista.first, fijado);
     if ((e2b ?? _usarE2b) == _usarE2b) _especActiva = fijado;
     return lista.first;
   }
@@ -264,7 +286,16 @@ class MotorGemma implements MotorAnalisis {
     try {
       final f = _archivoIntento(await _carpeta());
       if (!await f.exists()) return;
+      final contenido = await f.readAsString();
       await f.delete();
+      // RA3-IA-14: un intento de otra especificación (modelo cambiado)
+      // no cuenta como fallo de la actual.
+      if (!intentoE4bCuentaComoFallo(contenido, {
+        gemma4E4b.sha256,
+        _deCatalogo(_e4bRuntime, gemma4E4b.nombre).sha256,
+      })) {
+        return;
+      }
       if (!_fallaContada) {
         _fallaContada = true;
         await _anotarFallosE4b(await _fallosE4b() + 1);
@@ -603,11 +634,15 @@ class MotorGemma implements MotorAnalisis {
       vision: vision,
     );
     await _iniciar();
-    await _registrarIntentoE4b(); // IA-11 antes de cargar
     final d = await _descarga();
+    // RA3-IA-14: sin modelo listo no hay intento que contar. Antes el
+    // intento se registraba antes de esta comprobación y el archivo
+    // huérfano contaba como fallo de E4B al reiniciar, aunque el
+    // modelo ni siquiera estaba descargado.
     if (!await d.listo()) {
       throw StateError('La IA local aún se está preparando.');
     }
+    await _registrarIntentoE4b(); // IA-11 antes de cargar
     final reloj = Stopwatch()..start();
     try {
       // Gemma carga el codificador visual en GPU al habilitar imágenes. La
@@ -1160,6 +1195,17 @@ class MotorGemma implements MotorAnalisis {
         fase: 'completar la respuesta',
         limite: limite,
         alVencer: detener,
+        // RA3-IA-06: si stopGeneration no mata lo nativo, se cierra la
+        // sesión a la fuerza tras el plazo de gracia; la cola no queda
+        // colgada para siempre.
+        alEscalar: () async {
+          try {
+            await s.close().timeout(const Duration(seconds: 5));
+          } on Object {
+            // Cierre de mejor esfuerzo; la cota de finReal manda.
+          }
+        },
+        plazoGracia: const Duration(seconds: 15),
       );
       final String respuesta;
       try {
@@ -1222,6 +1268,33 @@ class MotorGemma implements MotorAnalisis {
                 }
               }
             },
+            // RA3-IA-06: escalada final: cerrar sesión y modelo e
+            // invalidar el motor; la siguiente inferencia recarga.
+            alEscalar: () async {
+              _generacionCarga++;
+              final activa = _sesionActiva;
+              _sesionActiva = null;
+              if (activa != null) {
+                try {
+                  await activa.sesion
+                      .close()
+                      .timeout(const Duration(seconds: 5));
+                } on Object {
+                  // Mejor esfuerzo.
+                }
+              }
+              final m = _modelo;
+              _modelo = null;
+              _visionCargada = false;
+              if (m != null && !m.isClosed) {
+                try {
+                  await m.close().timeout(const Duration(seconds: 5));
+                } on Object {
+                  // Mejor esfuerzo.
+                }
+              }
+            },
+            plazoGracia: const Duration(seconds: 30),
           );
           try {
             resultado.complete(await vigilada.resultado);
@@ -1284,6 +1357,13 @@ class MotorGemma implements MotorAnalisis {
       throw e;
     }
     if (esLimiteContexto(e)) throw const LimiteContextoIa();
+    // RA3-IA-07: RESOURCE_EXHAUSTED sin contexto = pausa por recursos,
+    // no partición ni error terminal del documento.
+    if (esRecursosAgotados(e)) {
+      throw AnalisisPausadoPorRecursos(
+        const RecursosAgotadosIa().toString(),
+      );
+    }
     throw e;
   }
 

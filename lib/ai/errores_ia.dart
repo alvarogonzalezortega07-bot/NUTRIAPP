@@ -20,15 +20,48 @@ final _nativoIngles = RegExp(
   caseSensitive: false,
 );
 
+/// RA3-IA-07: recursos del dispositivo agotados (RAM/GPU), NO un
+/// desbordamiento de contexto. Partir el texto no lo resuelve y solo
+/// multiplica inferencias sobre un dispositivo sin recursos: se trata
+/// como pausa recuperable por recursos.
+class RecursosAgotadosIa implements Exception {
+  const RecursosAgotadosIa();
+
+  @override
+  String toString() => 'El dispositivo se quedó sin recursos para la IA local. '
+      'El análisis se reanudará cuando Android libere memoria.';
+}
+
 /// Verdadero si el fallo es un desbordamiento de la ventana de contexto.
+/// RA3-IA-07: `RESOURCE_EXHAUSTED` a secas es el código genérico de
+/// LiteRT-LM para falta de recursos; solo es contexto si el mensaje
+/// habla de tokens/ventana o trae la comparación numérica de la
+/// ventana («RESOURCE_EXHAUSTED: 6292 >= 4096»).
 bool esLimiteContexto(Object error) {
   if (error is LimiteContextoIa) return true;
+  if (error is RecursosAgotadosIa) return false;
   final t = error.toString();
-  return t.contains('ContextLimitException') ||
-      t.contains('RESOURCE_EXHAUSTED') ||
+  if (t.contains('ContextLimitException') ||
       t.contains('Input token ids are too long') ||
       t.contains('context window space left') ||
-      t.contains('maximum number of tokens allowed');
+      t.contains('maximum number of tokens allowed')) {
+    return true;
+  }
+  if (!t.contains('RESOURCE_EXHAUSTED')) return false;
+  return RegExp(r'RESOURCE_EXHAUSTED:?\s*\d+\s*>=?\s*\d+').hasMatch(t) ||
+      t.toLowerCase().contains('token');
+}
+
+/// RA3-IA-07: verdadero si el fallo es agotamiento de recursos del
+/// dispositivo (no de contexto): pausa, nunca partición.
+bool esRecursosAgotados(Object error) {
+  if (error is RecursosAgotadosIa) return true;
+  if (esLimiteContexto(error)) return false;
+  final t = error.toString();
+  return t.contains('RESOURCE_EXHAUSTED') ||
+      t.contains('OutOfMemory') ||
+      t.contains('out of memory') ||
+      t.contains('Failed to allocate');
 }
 
 /// Mensaje apto para la interfaz (IA-47): mapa cerrado a español.
@@ -36,7 +69,11 @@ bool esLimiteContexto(Object error) {
 /// (inglés nativo, excepciones, códigos) se sustituye por el genérico.
 String mensajeIaParaUsuario(Object error) {
   if (error is LimiteContextoIa) return error.toString();
+  if (error is RecursosAgotadosIa) return error.toString();
   if (esLimiteContexto(error)) return const LimiteContextoIa().toString();
+  if (esRecursosAgotados(error)) {
+    return const RecursosAgotadosIa().toString();
+  }
   final bruto = error.toString().trim();
   final limpio = bruto.replaceFirst(
       RegExp(r'^(Exception|StateError|Error|Bad state):\s*'), '');

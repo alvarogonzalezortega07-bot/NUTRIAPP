@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 
 import '../motor_analisis.dart';
@@ -101,7 +103,15 @@ class EstadoRecursos {
 typedef LectorRecursos = Future<EstadoRecursos?> Function();
 
 class ProteccionRecursos {
-  ProteccionRecursos({LectorRecursos? leer}) : _leer = leer ?? _leerAndroid;
+  ProteccionRecursos({LectorRecursos? leer, bool? exigirLectura})
+      : _leer = leer ?? _leerAndroid,
+        // RA3-IA-16: en Android, sin lectura de RAM/batería no se
+        // infiere a ciegas (antes: fallo del canal = permiso, y los
+        // valores por defecto eran batería 100 y 4 096 MB libres).
+        _exigirLectura = exigirLectura ??
+            (!kIsWeb && defaultTargetPlatform == TargetPlatform.android);
+
+  final bool _exigirLectura;
 
   static const _canal = MethodChannel('nutriapp/rendimiento');
   final LectorRecursos _leer;
@@ -112,10 +122,16 @@ class ProteccionRecursos {
         'estadoRecursos',
       );
       if (r == null) return null;
+      final bateria = (r['bateria'] as num?)?.toInt();
+      final ram = (r['ramDisponibleMb'] as num?)?.toInt();
+      // RA3-IA-16: campos ausentes o imposibles = lectura desconocida,
+      // nunca valores optimistas inventados.
+      if (bateria == null || bateria < 0 || bateria > 100) return null;
+      if (ram == null || ram < 0) return null;
       return EstadoRecursos(
-        bateria: (r['bateria'] as num?)?.toInt() ?? 100,
+        bateria: bateria,
         cargando: r['cargando'] == true,
-        ramDisponibleMb: (r['ramDisponibleMb'] as num?)?.toInt() ?? 4096,
+        ramDisponibleMb: ram,
         ramBaja: r['ramBaja'] == true,
       );
     } on Object {
@@ -133,6 +149,12 @@ class ProteccionRecursos {
     bool modeloYaCargado = false,
   }) async {
     final e = await _leer();
+    if (e == null && _exigirLectura) {
+      throw const AnalisisPausadoPorRecursos(
+        'No se pudo comprobar la memoria y la batería del dispositivo. '
+        'Gemma se pausa y reanudará cuando la comprobación responda.',
+      );
+    }
     final motivo = e?.motivoPausaPara(
       variante: variante,
       backend: backend,

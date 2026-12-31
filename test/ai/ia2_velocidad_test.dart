@@ -104,7 +104,12 @@ ServicioClinico _svc({
     );
 
 Uint8List _pdfConImagen(int ancho, int alto) {
-  final stream = 'BT /F1 12 Tf 10 700 Td '
+  // RA3-IA-11/17: la imagen se COLOCA con cm/Do como en un PDF real;
+  // el logo se coloca pequeño y el escaneo a página completa.
+  final colocacion = ancho < 500
+      ? 'q 100 0 0 33 10 780 cm /Im1 Do Q '
+      : 'q 595 0 0 842 0 0 cm /Im1 Do Q ';
+  final stream = '${colocacion}BT /F1 12 Tf 10 700 Td '
       '(Glucosa 112 mg/dL en ayunas con texto digital completo) Tj ET';
   final cuerpo = StringBuffer('%PDF-1.1\n')
     ..writeln('1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj')

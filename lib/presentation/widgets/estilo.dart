@@ -27,6 +27,43 @@ Color get colorTextoPanelSecundario => estiloActual.modo == ModoVisual.nocturno
     ? const Color(0xFFB9D9EE)
     : const Color(0xFF28536A);
 
+/// RA3-UX-01: ¿estamos en nocturno? Una sola fuente para superficies.
+bool get esNocturno => estiloActual.modo == ModoVisual.nocturno;
+
+/// RA3-UX-01: superficie pastel clara del diseño diurno convertida a su
+/// equivalente nocturno (mismo matiz, oscurecida hacia el azul noche).
+/// El texto [colorTextoPanel] sobre el resultado supera AA (≥4,5:1);
+/// antes estas superficies quedaban blancas/pastel con texto blanco.
+Color fondoSuave(Color claro) =>
+    esNocturno ? Color.lerp(claro, const Color(0xFF0E2042), 0.84)! : claro;
+
+/// RA3-UX-01: superficie principal de ficha/tarjeta interior.
+Color get colorSuperficieFicha =>
+    esNocturno ? const Color(0xFF142A52) : Colors.white;
+
+/// RA3-UX-01: borde de ficha interior legible en ambos modos.
+Color get colorBordeFicha =>
+    esNocturno ? const Color(0xFF2E5A8C) : const Color(0xFFC9DCF0);
+
+/// RA3-UX-01: color de acento (grupo, estado) oscurecido/aclarado para
+/// que como TEXTO sobre [fondoSuave]/ficha supere AA en ambos modos.
+Color acentoTexto(Color acento) => esNocturno
+    ? Color.lerp(acento, Colors.white, 0.45)!
+    : Color.lerp(acento, Colors.black, 0.28)!;
+
+/// RA3-UX-11: lista virtualizada de verdad: los elementos se
+/// construyen solo cuando entran en pantalla (ListView.builder con
+/// cierres), no todos al abrir la carpeta.
+Widget listaVirtualizada({
+  required List<Widget Function()> elementos,
+  EdgeInsetsGeometry padding = const EdgeInsets.all(16),
+}) =>
+    ListView.builder(
+      padding: padding,
+      itemCount: elementos.length,
+      itemBuilder: (context, i) => elementos[i](),
+    );
+
 double get _brillo =>
     estiloActual.resplandor ? 0.35 + 0.65 * estiloActual.intensidad : 0.0;
 
@@ -735,9 +772,9 @@ class PanelConfort extends StatelessWidget {
                     if (subtitulo != null)
                       Text(
                         subtitulo!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11.5,
-                          color: Color(0xFF28536A),
+                          color: colorTextoPanelSecundario,
                         ),
                       ),
                   ],
@@ -866,10 +903,10 @@ class FichaDato extends StatelessWidget {
                   etiqueta,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF2B3F5C),
+                    color: colorTextoPanelSecundario,
                   ),
                 ),
               ),
@@ -1436,9 +1473,9 @@ class MarcoApartado extends StatelessWidget {
                           const SizedBox(height: 10),
                           Text(
                             c.descripcion,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 13,
-                              color: Color(0xFF28536A),
+                              color: colorTextoPanelSecundario,
                             ),
                           ),
                         ],
@@ -1619,9 +1656,9 @@ class FilaAjuste extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
                     nota!,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: Color(0xFF28536A),
+                      color: colorTextoPanelSecundario,
                     ),
                   ),
                 ),
