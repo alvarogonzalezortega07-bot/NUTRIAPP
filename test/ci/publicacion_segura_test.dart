@@ -86,6 +86,20 @@ void main() {
     );
   });
 
+  test('RA3-QA-01: Kotlin tras compilar depuración en main', () {
+    // Run 416 de main (61a9375): «Pruebas Kotlin» como primera
+    // invocación Gradle del job falló; en ci-pr.yml el mismo comando
+    // pasa tras `flutter build apk --debug`, que materializa el
+    // entorno Android completo. ci.yml debe seguir ese orden probado.
+    final ci = workflow('ci.yml');
+    final depuracion = ci.indexOf('flutter build apk --debug');
+    final kotlin = ci.indexOf(':app:testDebugUnitTest');
+    final manifiesto = ci.indexOf(':app:processReleaseMainManifest');
+    expect(depuracion, greaterThanOrEqualTo(0));
+    expect(kotlin, greaterThan(depuracion));
+    expect(manifiesto, greaterThan(kotlin));
+  });
+
   test('rollback documentado como build nuevo', () {
     final doc = File('docs/PUBLICACION_Y_ROLLBACK.md').readAsStringSync();
     expect(doc, contains('build nuevo'));
