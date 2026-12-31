@@ -36,9 +36,13 @@ jobs:
       - name: Generar keystore de laboratorio
         run: |
           mkdir -p lab
+          # RA3-QA: clave de laboratorio aleatoria por ejecución (antes
+          # compartida y conocida: cualquiera podía firmar como E2E).
+          CLAVE_LAB=$(openssl rand -hex 24)
+          printf '%s' "$CLAVE_LAB" > lab/clave.txt
           keytool -genkeypair -v -keystore lab/nutriapp-lab.jks \
             -alias nutriapp-lab -keyalg RSA -keysize 2048 -validity 3650 \
-            -storepass laboratorio-e2e -keypass laboratorio-e2e \
+            -storepass $CLAVE_LAB -keypass $CLAVE_LAB \
             -dname "CN=NUTRIAPP E2E laboratorio, O=NUTRIAPP, C=ES"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -63,6 +67,8 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost /opt/hostedtoolcache/CodeQL || true
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       # QA-06: la subida web deja gradlew en 100644; sin bit ejecutable
       # flutter build y ./gradlew fallan con Permission denied.
@@ -87,7 +93,8 @@ jobs:
       - name: Firma de laboratorio (nunca la de producción)
         run: |
           cp lab/nutriapp-lab.jks android/app/nutriapp-lab.jks
-          printf 'storePassword=laboratorio-e2e\nkeyPassword=laboratorio-e2e\nkeyAlias=nutriapp-lab\nstoreFile=nutriapp-lab.jks\n' > android/key.properties
+          CLAVE_LAB=$(cat lab/clave.txt)
+          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=nutriapp-lab\nstoreFile=nutriapp-lab.jks\n' "$CLAVE_LAB" "$CLAVE_LAB" > android/key.properties
       - name: Compilar ${{ matrix.version }}
         run: |
           mkdir -p e2e-apk
@@ -100,6 +107,7 @@ jobs:
             flutter build apk --release --build-name=0.1.$B --build-number=$B --dart-define=NUTRIAPP_VERSION=0.1.$B --dart-define=NUTRIAPP_E2E=true --dart-define=NUTRIAPP_E2E_MODELO=true --dart-define=NUTRIAPP_SIN_PREPARACION=true --dart-define=NUTRIAPP_MODELO_URL=http://10.0.2.2:8765/modelo.litertlm --dart-define=NUTRIAPP_MODELO_TAMANO=33554432 --dart-define=NUTRIAPP_MODELO_SHA=$FIXTURE_SHA 2>&1 | tail -n 30
           else
             export NUTRIAPP_URL_ACTUALIZACIONES=http://10.0.2.2:8765/version.json
+          export NUTRIAPP_RED_E2E=si # RA3-QA cleartext solo E2E
             export NUTRIAPP_IMPELLER=false
             flutter build apk --release --build-name=0.1.$V --build-number=$V --dart-define=NUTRIAPP_VERSION=0.1.$V --dart-define=NUTRIAPP_E2E=true --dart-define=NUTRIAPP_SIN_PREPARACION=true 2>&1 | tail -n 30
           fi
@@ -119,7 +127,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [30, 33, 34, 35] # QA-17 minSdk 30 y API 33 incluidos
+        api: [30, 33, 34, 35, 36] # QA-17 minSdk 30 y API 33 incluidos
     steps:
       - name: Liberar espacio en disco
         run: |
@@ -127,6 +135,8 @@ jobs:
           sudo docker image prune -af >/dev/null 2>&1 || true
           df -h /
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: e2e-apk-*
@@ -171,6 +181,8 @@ jobs:
           sudo docker image prune -af >/dev/null 2>&1 || true
           df -h /
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: e2e-apk-*

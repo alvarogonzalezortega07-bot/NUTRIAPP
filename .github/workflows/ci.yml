@@ -12,7 +12,7 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -24,6 +24,12 @@ concurrency:
 
 jobs:
   calidad:
+    # RA3-QA-03: escritura solo en este job de main y environment de
+    # producción (crear en Settings → Environments → produccion, solo
+    # rama main; mover ahí los secretos de firma/token/google-services).
+    permissions:
+      contents: write
+    environment: produccion
     # Solo main puede compilar/publicar la release de producción «actual».
     # Evita que workflow_dispatch desde una rama de trabajo la sobrescriba.
     if: github.ref == 'refs/heads/main'
@@ -42,6 +48,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # RA3-QA-03: ningún token persistido mientras corre código del repo.
+          persist-credentials: false
 
       # QA-06: la subida web deja gradlew en 100644; sin bit ejecutable
       # flutter build y ./gradlew fallan con Permission denied.
@@ -62,10 +71,18 @@ jobs:
         run: mkdir -p ci-logs && flutter --version 2>&1 | tee ci-logs/00-version.log
 
       # QA-06: android/ versionada; CI no regenera la plataforma.
-      - name: Inyectar google-services.json si hay secreto
+      - name: Inyectar google-services.json (obligatorio al publicar)
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
-        run: bash .github/scripts/inyectar_google_services.sh 2>&1 | tee ci-logs/01b-google-services.log
+          PUBLICANDO: ${{ (contains(github.event.head_commit.message, '[apk]') || github.event_name == 'workflow_dispatch') && 'si' || 'no' }}
+        # RA3-QA-02: publicar sin Firebase/Google Sign-In debe FALLAR,
+        # nunca salir una APK firmada silenciosamente sin google-services.
+        run: |
+          bash .github/scripts/inyectar_google_services.sh 2>&1 | tee ci-logs/01b-google-services.log
+          if [ "$PUBLICANDO" = "si" ] && [ ! -f android/app/google-services.json ]; then
+            echo "Publicación cancelada: falta google-services.json (GOOGLE_SERVICES_JSON_BASE64)."
+            exit 1
+          fi
 
       - name: Dependencias
         id: deps
@@ -90,6 +107,18 @@ jobs:
       - name: Pruebas
         id: test
         run: flutter test --reporter expanded 2>&1 | tee ci-logs/05-test.log
+
+      # RA3-QA-01: tests Kotlin sobre el commit exacto que se publica.
+      - name: Pruebas Kotlin
+        run: cd android && ./gradlew :app:testDebugUnitTest 2>&1 | tee ../ci-logs/05b-kotlin.log
+
+      # RA3-QA: manifiesto fusionado asertado (permisos/exportados/red).
+      - name: Manifiesto fusionado
+        run: |
+          cd android && ./gradlew :app:processReleaseMainManifest 2>&1 | tail -20
+          python3 ../tools/verificar_manifiesto.py \
+            app/build/intermediates/merged_manifests/release/processReleaseMainManifest/AndroidManifest.xml \
+            2>&1 | tee ../ci-logs/05c-manifiesto.log
 
       # QA-16: el golden versionado se compara dentro de `flutter test`;
       # CI ya no regenera capturas con --update-goldens ni las ignora.
@@ -171,6 +200,16 @@ jobs:
           path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 30
 
+      # RA3-QA: mapping R8 como artefacto para desofuscar trazas.
+      - name: Subir mapping R8
+        if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: nutriapp-mapping-${{ steps.version.outputs.version }}
+          path: android/app/build/outputs/mapping/release/mapping.txt
+          retention-days: 90
+          if-no-files-found: error
+
       # Actualización automática: la app instalada consulta un repositorio
       # PÚBLICO que solo contiene la APK firmada y su manifiesto (nunca el
       # código). Requiere el secreto ACTUALIZACIONES_TOKEN; sin él se omite.
@@ -243,7 +282,7 @@ jobs:
           else
             gh release create "$TAG_INMUTABLE" -R "$REPO" --latest=false \
               --title "NUTRIAPP 0.1.$N" \
-              --notes "Artefacto inmutable de la versión 0.1.$N (commit $GITHUB_SHA). La app instalada se actualiza desde la release fija actual." \
+              --notes "Artefacto inmutable de la versión 0.1.$N (commit $GITHUB_SHA). ${{ inputs.notas }} La app instalada se actualiza desde la release fija actual." \
               "$APK" build/version.json
             verificar_remoto "$TAG_INMUTABLE"
           fi
