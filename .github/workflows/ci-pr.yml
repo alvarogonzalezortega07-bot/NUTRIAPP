@@ -22,6 +22,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       # QA-06: la subida web deja gradlew en 100644; sin bit ejecutable
       # flutter build y ./gradlew fallan con Permission denied.
