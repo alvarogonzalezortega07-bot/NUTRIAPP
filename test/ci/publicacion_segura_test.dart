@@ -130,8 +130,7 @@ void main() {
     expect(r.stdout, contains('Manifiesto OK'));
   });
 
-  test('RA3-QA-02b: build redirigido por Flutter fuera de android/',
-      () async {
+  test('RA3-QA-02b: build redirigido por Flutter fuera de android/', () async {
     // main 1317956: el paso corre desde android/ y pasa
     // app/build/intermediates, pero android/build.gradle.kts redirige
     // el build a <repo>/build/app; la ruta dada no existe y el script
