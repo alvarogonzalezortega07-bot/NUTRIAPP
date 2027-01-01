@@ -72,7 +72,12 @@ void main() {
         Carpeta.compra,
       ]) {
         await _irA(t, c);
-        expect(find.text(c.titulo), findsWidgets, reason: c.name);
+        // UX-23: título visible en líneas y completo por semántica.
+        expect(
+          find.bySemanticsLabel(c.titulo),
+          findsWidgets,
+          reason: c.name,
+        );
         expect(find.byKey(const Key('boton_atras')), findsOneWidget);
         expect(t.takeException(), isNull, reason: c.name);
         await _pautas(t, c.name);

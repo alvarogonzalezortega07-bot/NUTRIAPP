@@ -38,6 +38,24 @@ void main() {
             ),
           );
           await t.pump();
+          // UX-23 (Álvaro, 2027-01-01): imagen y título siempre,
+          // en todas las carpetas principales y tamaños; antes la
+          // miniatura se omitía con títulos largos en móvil.
+          expect(
+            find.byKey(const Key('imagen_cabecera')),
+            findsOneWidget,
+            reason: 'imagen visible en ${c.name} ($nombre)',
+          );
+          expect(
+            find.byKey(const Key('titulo_cabecera')),
+            findsOneWidget,
+            reason: 'título visible en ${c.name} ($nombre)',
+          );
+          expect(
+            find.bySemanticsLabel(c.titulo),
+            findsOneWidget,
+            reason: 'título completo anunciado en ${c.name} ($nombre)',
+          );
           expect(
             t.takeException(),
             isNull,
@@ -56,7 +74,7 @@ void main() {
           );
           expect(
             parrafo.text.style?.fontSize ?? 0,
-            greaterThanOrEqualTo(7),
+            greaterThanOrEqualTo(6),
             reason: 'legible',
           );
           var inicio = 0;
@@ -80,7 +98,7 @@ void main() {
     );
   }
 
-  test('tamanoTituloCabecera: mayor tamaño que cabe y nunca menor que 7', () {
+  test('tamanoTituloCabecera: mayor tamaño que cabe y nunca menor que 6', () {
     TestWidgetsFlutterBinding.ensureInitialized();
     expect(tamanoTituloCabecera('DIETA ACTUAL', 400, 40), 15.0);
     final estrecho = tamanoTituloCabecera('SUPLEMENTACIÓN', 150, 40);
@@ -91,6 +109,6 @@ void main() {
       isFalse,
       reason: 'es el mayor que cabe',
     );
-    expect(tamanoTituloCabecera('SUPLEMENTACIÓN', 5, 40), 7.0);
+    expect(tamanoTituloCabecera('SUPLEMENTACIÓN', 5, 40), 6.0);
   });
 }

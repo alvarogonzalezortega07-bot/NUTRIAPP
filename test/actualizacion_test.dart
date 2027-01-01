@@ -1,5 +1,7 @@
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutriapp/application/actualizacion/servicio_actualizacion.dart';
+import 'package:nutriapp/presentation/widgets/oferta_actualizacion.dart';
 
 class _Fuente implements FuenteActualizaciones {
   _Fuente(this.v);
@@ -74,8 +76,10 @@ void main() {
       'firma_sha256': 'c' * 64,
     };
     expect(VersionDisponible.deJson(ok)!.build, 70);
-    expect(VersionDisponible.deJson({...ok, 'apk': 'http://github.com/a.apk'}),
-        isNull);
+    expect(
+      VersionDisponible.deJson({...ok, 'apk': 'http://github.com/a.apk'}),
+      isNull,
+    );
     expect(VersionDisponible.deJson({...ok, 'sha256': 'corta'}), isNull);
     expect(VersionDisponible.deJson({...ok}..remove('firma_sha256')), isNull);
   });
@@ -176,27 +180,29 @@ void main() {
     expect(i.instaladas, isEmpty);
   });
 
-  test('ACT-01 nativo: versión nueva visible y botón instala por vía nativa',
-      () async {
-    final i = _Instalador(nativo: true)
-      ..estado = {
-        'publicada': 364,
-        'permiso': true,
-        'necesitaConfirmar': true,
-        'confirmacionPendiente': true,
-      };
-    final s = ServicioActualizacion(
-      buildInstalado: 363,
-      fuente: _Fuente(null),
-      instalador: i,
-    );
-    await s.comprobar();
-    // Antes: fase alDia y sin disponible; el botón nunca aparecía.
-    expect(s.fase, FaseActualizacion.requiereToque);
-    expect(s.disponible?.build, 364);
-    await s.actualizarAhora();
-    expect(i.instalacionesNativas, 1);
-  });
+  test(
+    'ACT-01 nativo: versión nueva visible y botón instala por vía nativa',
+    () async {
+      final i = _Instalador(nativo: true)
+        ..estado = {
+          'publicada': 364,
+          'permiso': true,
+          'necesitaConfirmar': true,
+          'confirmacionPendiente': true,
+        };
+      final s = ServicioActualizacion(
+        buildInstalado: 363,
+        fuente: _Fuente(null),
+        instalador: i,
+      );
+      await s.comprobar();
+      // Antes: fase alDia y sin disponible; el botón nunca aparecía.
+      expect(s.fase, FaseActualizacion.requiereToque);
+      expect(s.disponible?.build, 364);
+      await s.actualizarAhora();
+      expect(i.instalacionesNativas, 1);
+    },
+  );
 
   test('ACT-06 nativo: publicada sin descargar no es lista', () async {
     final i = _Instalador(nativo: true)
@@ -208,6 +214,84 @@ void main() {
     );
     await s.comprobar();
     expect(s.fase, FaseActualizacion.descargando);
+  });
+
+  testWidgets(
+    'ACT-07 al entrar ofrece la última versión y Actualizar instala',
+    (tester) async {
+      final i = _Instalador(nativo: true)
+        ..estado = {'publicada': 367, 'permiso': true, 'descargada': true};
+      final s = ServicioActualizacion(
+        buildInstalado: 366,
+        fuente: _Fuente(null),
+        instalador: i,
+      );
+      await s.comprobar(); // comprobación de arranque
+      expect(s.fase, FaseActualizacion.lista);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OfertaActualizacionAlEntrar(
+            servicio: s,
+            child: const Scaffold(body: Text('Inicio')),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Se le pide al entrar, sin pasar por Ajustes.
+      expect(find.byKey(const Key('oferta_actualizacion')), findsOneWidget);
+      expect(find.textContaining('0.1.367'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('actualizacion_actualizar_ahora')));
+      await tester.pumpAndSettle();
+      expect(i.instalacionesNativas, 1);
+      expect(find.byKey(const Key('oferta_actualizacion')), findsNothing);
+    },
+  );
+
+  testWidgets('ACT-07 Ahora no no persigue en la misma sesión', (tester) async {
+    final i = _Instalador(nativo: true)
+      ..estado = {'publicada': 367, 'permiso': true, 'descargada': true};
+    final s = ServicioActualizacion(
+      buildInstalado: 366,
+      fuente: _Fuente(null),
+      instalador: i,
+    );
+    await s.comprobar();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OfertaActualizacionAlEntrar(
+          servicio: s,
+          child: const Scaffold(body: Text('Inicio')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('actualizacion_ahora_no')));
+    await tester.pumpAndSettle();
+    await s.comprobar();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('oferta_actualizacion')), findsNothing);
+    expect(i.instalacionesNativas, 0);
+  });
+
+  testWidgets('ACT-07 al día no ofrece nada al entrar', (tester) async {
+    final i = _Instalador(nativo: true)
+      ..estado = {'publicada': 366, 'permiso': true, 'descargada': false};
+    final s = ServicioActualizacion(
+      buildInstalado: 366,
+      fuente: _Fuente(null),
+      instalador: i,
+    );
+    await s.comprobar();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: OfertaActualizacionAlEntrar(
+          servicio: s,
+          child: const Scaffold(body: Text('Inicio')),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('oferta_actualizacion')), findsNothing);
   });
 
   test('ACT-01 nativo: al día limpia disponible', () async {

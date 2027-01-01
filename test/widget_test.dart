@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nutriapp/app.dart';
+import 'package:nutriapp/application/actualizacion/servicio_actualizacion.dart';
 import 'package:nutriapp/application/copias/gestor_clave.dart';
 import 'package:nutriapp/application/copias/servicio_copias.dart';
 import 'package:nutriapp/application/dieta/repositorio_planes.dart';
@@ -27,8 +28,48 @@ NutriApp _app({
   RepositorioPerfil? perfil,
   RepositorioPlanes? planes,
   ExportadorPdf? exportador,
+  ServicioActualizacion? actualizacion,
 }) =>
-    appPrueba(perfil: perfil, planes: planes, exportador: exportador);
+    appPrueba(
+      perfil: perfil,
+      planes: planes,
+      exportador: exportador,
+      actualizacion: actualizacion,
+    );
+
+class _InstaladorContador implements InstaladorApk {
+  int comprobaciones = 0;
+  @override
+  bool get nativo => true;
+  @override
+  Future<void> comprobarNativo() async => comprobaciones++;
+  @override
+  Future<Map<String, Object?>?> estadoNativo() async => null;
+  @override
+  Future<void> instalarAhoraNativo() async {}
+  @override
+  Future<bool> permisoConcedido() async => true;
+  @override
+  Future<void> pedirPermiso() async {}
+  @override
+  Future<bool> silenciosa() async => true;
+  @override
+  Future<String> descargar(
+    VersionDisponible v,
+    void Function(int) progreso,
+  ) async =>
+      '/tmp/x.apk';
+  @override
+  Future<void> instalar(String ruta) async {}
+  @override
+  Future<String?> diagnostico() async => null;
+}
+
+class _FuenteNula implements FuenteActualizaciones {
+  @override
+  Future<VersionDisponible?> ultima() async => null;
+}
+
 const _perfilCompleto = perfilCompletoPrueba;
 Future<void> _tamano(WidgetTester tester, Size logico) =>
     tamanoPrueba(tester, logico);
@@ -72,6 +113,28 @@ void main() {
     expect(find.byKey(const Key('boton_atras')), findsNothing);
   });
 
+  testWidgets('ACT-07: al entrar, la app comprueba la última versión', (
+    tester,
+  ) async {
+    // Requisito de Álvaro (2027-01-01): según entra en la app debe
+    // pedir actualizar sola hasta la última versión. La comprobación
+    // arranca en initState sin ningún toque.
+    final instalador = _InstaladorContador();
+    await _tamano(tester, const Size(390, 844));
+    await tester.pumpWidget(
+      _app(
+        actualizacion: ServicioActualizacion(
+          buildInstalado: 366,
+          fuente: _FuenteNula(),
+          instalador: instalador,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(instalador.comprobaciones, greaterThanOrEqualTo(1));
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('portada en móvil sin desbordamientos', (tester) async {
     await _tamano(tester, const Size(390, 844));
     await tester.pumpWidget(_app());
@@ -87,7 +150,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('portada_compra')));
     await tester.pumpAndSettle();
-    expect(find.text(Carpeta.compra.titulo), findsWidgets);
+    expect(find.text(Carpeta.compra.tituloPortada), findsWidgets);
     expect(find.byKey(const Key('boton_atras')), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('boton_atras')));
@@ -98,10 +161,10 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('barra_informes')));
     await tester.pumpAndSettle();
-    expect(find.text(Carpeta.informes.titulo), findsWidgets);
+    expect(find.text(Carpeta.informes.tituloPortada), findsWidgets);
     await tester.tap(find.byKey(const Key('boton_atras')));
     await tester.pumpAndSettle();
-    expect(find.text(Carpeta.perfil.titulo), findsWidgets);
+    expect(find.text(Carpeta.perfil.tituloPortada), findsWidgets);
 
     await tester.tap(find.byKey(const Key('boton_inicio')));
     await tester.pumpAndSettle();
@@ -115,7 +178,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('barra_dietaActual')));
     await tester.pumpAndSettle();
-    expect(find.text(Carpeta.dietaActual.titulo), findsWidgets);
+    expect(find.text(Carpeta.dietaActual.tituloPortada), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 

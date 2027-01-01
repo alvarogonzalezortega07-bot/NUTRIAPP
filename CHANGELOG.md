@@ -3,6 +3,47 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — CI PR #80: título completo por semántica — 1 de enero de 2027
+
+UX-23 reparte el título visible en líneas y tres guardas buscaban
+el texto en una sola línea (903 pasan, 4 fallan). La cabecera
+anuncia ahora el título completo por semántica y los finders lo
+exigen así, sin debilitarlas. Ratchet QA-22 recalibrado a lo
+medido exacto 58753 (ACT-07 + UX-23, documentado en el test).
+
+## [Sin publicar] — UX-23 cabeceras con imagen y título — 1 de enero de 2027
+
+La miniatura de la cabecera interior se omitía con títulos
+largos en móvil: unas carpetas salían solo con título. Ahora
+imagen y título siempre en las siete carpetas principales,
+con guarda renderizada por carpeta y tamaño (UX-23).
+
+## [Sin publicar] — Manifiesto fusionado: ruta AGP 9 — 1 de enero de 2027
+
+PR #79 fusionado en `main` `f65cbf9` sin publicar; producción
+0.1.366. Run 417: «Pruebas Kotlin» ya pasa, pero «Manifiesto
+fusionado» murió FileNotFoundError: AGP 9 escribe
+`merged_manifest` (singular) y el paso fijaba `merged_manifests`.
+`verificar_manifiesto.py` localiza ahora el manifiesto bajo
+`intermediates` sin ruta fija, con guarda RA3-QA-02
+(falla antes/pasa después). Guarda ACT-07: al entrar, la app
+comprueba sola la última versión (requisito de Álvaro). El
+`ci.yml` corregido se sube por web a `cachorro/manifiesto-ruta`.
+## [Sin publicar] — ACT-07 actualización ofrecida al entrar — 1 de enero de 2027
+
+Requisito de Álvaro: al entrar en la app debe pedirle actualizar sola
+hasta la última versión. La comprobación de arranque ya existía
+(nativa en `onResume` y Dart en el armazón), pero la versión nueva se
+descargaba en silencio y se instalaba al salir, con solo punto de
+avisos/Ajustes si requería toque. Ahora, en cuanto la última publicada
+es accionable (`lista`/`requiereToque`), se ofrece al entrar con
+«Actualizar ahora» / «Ahora no», una vez por versión y sesión, sin
+buscarla en Ajustes. Guardas de comportamiento ACT-07 en
+`test/actualizacion_test.dart` (ofrece e instala, «Ahora no» no
+persigue, al día no ofrece). Rama local
+`cachorro/actualizacion-al-entrar` sobre `main` `f65cbf9`, sin subir ni
+publicar en este segmento; validación física pendiente.
+
 ## [Sin publicar] — Corrección CI Kotlin en main — 31 de diciembre de 2026
 
 PR #76 fusionado en `main` `53a2f15` y PR #77 (workflows QA RA3)

@@ -125,10 +125,12 @@ enum FaseActualizacion {
   error,
 }
 
-/// Actualización automática y silenciosa (sin avisos en la app): al abrir
-/// la app comprueba si hay versión nueva, la descarga en segundo plano,
-/// verifica su huella y la instala al dejar la app en segundo plano (sin
-/// preguntar desde la segunda vez:
+/// Actualización automática: al abrir la app comprueba si hay versión
+/// nueva, la descarga en segundo plano y verifica su huella. ACT-07:
+/// en cuanto es accionable se ofrece al entrar con «Actualizar ahora»
+/// (sin buscarla en Ajustes); si no se acepta, queda lista para
+/// instalarse al dejar la app en segundo plano (sin preguntar desde la
+/// segunda vez:
 /// Android solo pide confirmación la primera, porque la versión instalada a
 /// mano tiene como instalador al navegador). Android comprueba además que la
 /// firma coincide antes de reemplazar la app, así que tus datos se conservan.

@@ -390,7 +390,11 @@ void main() {
       await tester.tap(find.byKey(const Key('portada_informes')));
       await tester.pumpAndSettle();
       // Un único título: el de la cabecera fija con Inicio y Atrás.
-      expect(find.text('INFORMES CLÍNICOS PERSONALES'), findsOneWidget);
+      // UX-23: visible en líneas, anunciado completo por semántica.
+      expect(
+        find.bySemanticsLabel('INFORMES CLÍNICOS PERSONALES'),
+        findsOneWidget,
+      );
       expect(find.byKey(const Key('boton_inicio')), findsOneWidget);
       expect(find.byKey(const Key('boton_atras')), findsOneWidget);
       expect(find.byKey(const Key('resumen_clinico_vacio')), findsOneWidget);

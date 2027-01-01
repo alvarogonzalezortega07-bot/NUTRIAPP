@@ -225,6 +225,7 @@ NutriApp appPrueba({
   ValueListenable<EstadoRed>? red,
   ServicioCuenta? cuenta,
   ServicioCopiaDrive? copiaDrive,
+  ServicioActualizacion? actualizacion,
 }) {
   final perfiles = perfil ?? RepositorioPerfilMemoria();
   final dietas = servicioDietasPrueba(
@@ -266,13 +267,14 @@ NutriApp appPrueba({
         ia: const MotorAnalisisNoDisponible(),
         cache: CacheAsistenteMemoria(),
       ),
-      actualizacion: ServicioActualizacion(
-        buildInstalado: 0,
-        fuente: const FuenteActualizacionesWeb(
-          'https://ejemplo.invalido/version.json',
-        ),
-        instalador: const InstaladorApkNulo(),
-      ),
+      actualizacion: actualizacion ??
+          ServicioActualizacion(
+            buildInstalado: 0,
+            fuente: const FuenteActualizacionesWeb(
+              'https://ejemplo.invalido/version.json',
+            ),
+            instalador: const InstaladorApkNulo(),
+          ),
       cargarBaseCompleta: () async => BuscadorAlimentos(baseCompletaPrueba),
       ajustes: ajustes,
       sistema: sistema,
