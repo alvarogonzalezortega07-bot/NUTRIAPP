@@ -3,6 +3,12 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## Publicación siguiente versión — 1 de enero de 2027
+
+Se publica con manifiesto fusionado corregido (RA3-QA-02/02b/02c),
+actualización ofrecida al entrar (ACT-07) y cabeceras de carpeta
+con imagen y título siempre (UX-23). CI de `main` en verde.
+
 ## [Sin publicar] — RA3-QA-02c permisos del manifiesto fusionado
 
 Revisado el origen de los cuatro permisos no previstos en

@@ -1,5 +1,13 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Publicación siguiente versión — 1 de enero de 2027
+
+- PR #82 fusionado sin marca en `main` `90f205d`; CI de `main`
+  en verde incluido «Manifiesto fusionado». Álvaro ordenó
+  publicar: este PR se fusiona con la marca solo en el merge.
+- Verificar manifiesto actual/inmutable y APK descargada
+  tamaño/SHA-256/firma. Validación física ACT-07/UX-23 pendiente.
+
 ## Permisos manifiesto RA3-QA-02c — 1 de enero de 2027
 
 - `main` `4d5c04b`: «Manifiesto fusionado» ya localiza el archivo
