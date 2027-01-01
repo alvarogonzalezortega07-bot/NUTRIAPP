@@ -122,11 +122,13 @@ jobs:
         run: cd android && ./gradlew :app:testDebugUnitTest 2>&1 | tee ../ci-logs/05b-kotlin.log
 
       # RA3-QA: manifiesto fusionado asertado (permisos/exportados/red).
+      # RA3-QA-02: sin ruta fija; AGP 9 escribe merged_manifest
+      # (singular) y el script lo localiza bajo intermediates.
       - name: Manifiesto fusionado
         run: |
           cd android && ./gradlew :app:processReleaseMainManifest 2>&1 | tail -20
           python3 ../tools/verificar_manifiesto.py \
-            app/build/intermediates/merged_manifests/release/processReleaseMainManifest/AndroidManifest.xml \
+            app/build/intermediates \
             2>&1 | tee ../ci-logs/05c-manifiesto.log
 
       # QA-16: el golden versionado se compara dentro de `flutter test`;
