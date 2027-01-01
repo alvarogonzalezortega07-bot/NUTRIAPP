@@ -1,5 +1,16 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Permisos manifiesto RA3-QA-02c — 1 de enero de 2027
+
+- `main` `4d5c04b`: «Manifiesto fusionado» ya localiza el archivo
+  y rechaza 4 permisos no previstos. Origen: USE_BIOMETRIC y
+  USE_FINGERPRINT de flutter_secure_storage (biometría opcional
+  no usada) eliminados con tools:node remove; READ_GSERVICES de
+  Firebase y DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION de
+  AndroidX permitidos y documentados. Guarda RA3-QA-02c.
+- Rama `cachorro/manifiesto-permisos`. Pendiente: CI verde rama
+  y `main`, publicación siguiente versión verificada.
+
 ## Manifiesto build redirigido RA3-QA-02b — 1 de enero de 2027
 
 - `main` `1317956` (PR #80): «Manifiesto fusionado» murió

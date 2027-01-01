@@ -3,6 +3,14 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — RA3-QA-02c permisos del manifiesto fusionado
+
+Revisado el origen de los cuatro permisos no previstos en
+`main` `4d5c04b`: biometría de `flutter_secure_storage` no usada
+se elimina con `tools:node="remove"`; `READ_GSERVICES`
+(Firebase) y el permiso de firma dinámico de AndroidX quedan
+permitidos y documentados. Guarda RA3-QA-02c.
+
 ## [Sin publicar] — RA3-QA-02b manifiesto en build redirigido
 
 El verificador buscaba el manifiesto fusionado en

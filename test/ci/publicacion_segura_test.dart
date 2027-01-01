@@ -160,6 +160,46 @@ void main() {
     expect(r.stdout, contains('Manifiesto OK'));
   });
 
+  test('RA3-QA-02c: permisos de complementos revisados uno a uno',
+      () async {
+    // main 4d5c04b: USE_BIOMETRIC/USE_FINGERPRINT de
+    // flutter_secure_storage (no usados) se eliminan con
+    // tools:node remove; READ_GSERVICES (Firebase) y el permiso
+    // de firma dinamico de AndroidX quedan permitidos.
+    final manifiesto =
+        File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    expect(manifiesto, contains('USE_BIOMETRIC'));
+    expect(manifiesto, contains('USE_FINGERPRINT'));
+    expect('tools:node="remove"'.allMatches(manifiesto).length, 2);
+    Future<int> verificar(String permisos) async {
+      final tmp = await Directory.systemTemp.createTemp('manifiesto_qa02c');
+      addTearDown(() => tmp.delete(recursive: true));
+      final f = File('${tmp.path}/AndroidManifest.xml');
+      await f.writeAsString(
+        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+        '$permisos<application/></manifest>',
+      );
+      final r = await Process.run(
+          'python3', ['tools/verificar_manifiesto.py', f.path]);
+      return r.exitCode;
+    }
+
+    expect(
+      await verificar(
+        '<uses-permission android:name="android.permission.INTERNET"/>'
+        '<uses-permission android:name="com.google.android.providers.gsf.permission.READ_GSERVICES"/>'
+        '<uses-permission android:name="es.nutriapp.nutriapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>',
+      ),
+      0,
+    );
+    expect(
+      await verificar(
+        '<uses-permission android:name="android.permission.USE_BIOMETRIC"/>',
+      ),
+      1,
+    );
+  });
+
   test('rollback documentado como build nuevo', () {
     final doc = File('docs/PUBLICACION_Y_ROLLBACK.md').readAsStringSync();
     expect(doc, contains('build nuevo'));
