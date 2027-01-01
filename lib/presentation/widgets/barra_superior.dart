@@ -180,10 +180,12 @@ class _CabeceraInterior extends StatelessWidget {
                               Expanded(
                                 child: Semantics(
                                   header: true,
-                                  // Título que se reparte en dos o tres líneas
-                                  // cuando no cabe en una (como «PERFIL /
-                                  // NUTRICIONAL» en la referencia).
-                                  child: Align(
+                                  // UX-23: el título visible se reparte en
+                                  // líneas; la semántica anuncia el título
+                                  // completo en una sola frase.
+                                  label: c.titulo,
+                                  child: ExcludeSemantics(
+                                      child: Align(
                                     alignment: Alignment.centerLeft,
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
@@ -206,7 +208,7 @@ class _CabeceraInterior extends StatelessWidget {
                                         ),
                                       ),
                                     ),
-                                  ),
+                                  )),
                                 ),
                               ),
                             ],

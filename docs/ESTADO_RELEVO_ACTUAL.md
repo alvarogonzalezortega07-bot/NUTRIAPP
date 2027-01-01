@@ -1,5 +1,14 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## CI PR #80 corregida — 1 de enero de 2027
+
+- PR #80 (`cachorro/manifiesto-ruta`): 903 pasan, 4 fallan por
+  UX-23 (título en líneas) y ratchet QA-22. Cabecera anuncia el
+  título completo por semántica; finders clínicos/interacción y
+  guarda de cabeceras lo exigen así. Ratchet a 58753 medido.
+- Batería afectada en verde local; pendiente CI verde, fusión
+  sin `[apk]` y verificación de `main`.
+
 ## Manifiesto fusionado RA3-QA-02 — 1 de enero de 2027
 
 - `main` `f65cbf9` (PR #79 fusionado sin publicar); producción

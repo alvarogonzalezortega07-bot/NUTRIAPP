@@ -3,6 +3,14 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — CI PR #80: título completo por semántica — 1 de enero de 2027
+
+UX-23 reparte el título visible en líneas y tres guardas buscaban
+el texto en una sola línea (903 pasan, 4 fallan). La cabecera
+anuncia ahora el título completo por semántica y los finders lo
+exigen así, sin debilitarlas. Ratchet QA-22 recalibrado a lo
+medido exacto 58753 (ACT-07 + UX-23, documentado en el test).
+
 ## [Sin publicar] — UX-23 cabeceras con imagen y título — 1 de enero de 2027
 
 La miniatura de la cabecera interior se omitía con títulos

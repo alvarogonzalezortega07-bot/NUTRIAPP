@@ -52,6 +52,11 @@ void main() {
             reason: 'título visible en ${c.name} ($nombre)',
           );
           expect(
+            find.bySemanticsLabel(c.titulo),
+            findsOneWidget,
+            reason: 'título completo anunciado en ${c.name} ($nombre)',
+          );
+          expect(
             t.takeException(),
             isNull,
             reason: 'sin desbordamientos en ${c.name}',
