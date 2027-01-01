@@ -3,6 +3,19 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Corrección CI Kotlin en main — 31 de diciembre de 2026
+
+PR #76 fusionado en `main` `53a2f15` y PR #77 (workflows QA RA3)
+en `main` `61a9375`, sin publicar; producción 0.1.366. El run 416
+de `main` falló en «Pruebas Kotlin» como primera invocación
+Gradle del job, mientras el mismo comando pasa en PR tras compilar
+depuración. `ci.yml` adopta ese orden probado (build debug →
+tests Kotlin → manifiesto fusionado) con guarda de orden
+RA3-QA-01; el workflow corregido se sube por web a la rama
+`cachorro/ci-kotlin-orden` (sin permiso de workflows en la GitHub
+App). Pendiente: CI verde en rama y en `main`, settings del
+propietario y publicación verificada.
+
 ## [Sin publicar] — Integración RA3 IA + UX/QA + clínico + seguridad — 30 de diciembre de 2026
 
 Merge local en `cachorro/ra3-integracion` desde `main` `40fdb9d`

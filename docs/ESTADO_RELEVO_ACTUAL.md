@@ -1,5 +1,34 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Corrección CI Kotlin en main — 31 de diciembre de 2026
+
+- PR #76 fusionado en `main` `53a2f15` y PR #77 (workflows QA RA3)
+  fusionado en `main` `61a9375`, sin marca de publicación;
+  producción sigue en 0.1.366 verificada.
+- Run 416 de `main` (`61a9375`): `calidad` failure en el paso nuevo
+  «Pruebas Kotlin» (`./gradlew :app:testDebugUnitTest`, 2m50s, exit
+  code 1), primera invocación Gradle del job. El mismo comando pasa
+  en `ci-pr.yml` tras `flutter build apk --debug` (34 s en el PR
+  #77). Log detallado en el artefacto `ci-estado-416` (descarga con
+  autenticación); causa raíz exacta dentro de Gradle sin confirmar
+  por esa vía. Descartado: `android/local.properties` ausente
+  (`flutter pub get` lo crea, verificado en checkout limpio) y
+  environment `produccion` inexistente (se creó automáticamente,
+  sin reglas de protección; secretos del repo disponibles).
+- Corrección: `ci.yml` compila depuración antes de «Pruebas Kotlin»
+  y «Manifiesto fusionado», mismo orden probado que `ci-pr.yml`,
+  con log completo en `ci-logs/05a-debug.log`. Guarda de orden
+  RA3-QA-01 en `test/ci/publicacion_segura_test.dart` (falla con el
+  `ci.yml` anterior, pasa con el corregido).
+- Rama `cachorro/ci-kotlin-orden` desde `main` `61a9375`: guarda,
+  relevo y changelog por conector; `ci.yml` corregido preparado
+  fuera de rama para subida web a esa misma rama (la GitHub App no
+  tiene permiso de workflows). Hasta subirlo, la guarda deja la CI
+  de la rama en rojo a propósito. Después: CI verde, fusión sin
+  `[apk]`, verificar `calidad` en verde en `main` y solo entonces
+  settings del propietario (environment/ruleset) y publicación
+  verificada. Validación física Xiaomi/Pad sigue pendiente.
+
 ## Integración RA3 (IA + UX/QA + clínico + seguridad) — 30 de diciembre de 2026
 
 - Rama local `cachorro/ra3-integracion` desde `main` `40fdb9d`

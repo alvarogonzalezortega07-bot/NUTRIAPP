@@ -108,6 +108,15 @@ jobs:
         id: test
         run: flutter test --reporter expanded 2>&1 | tee ci-logs/05-test.log
 
+      # RA3-QA-01: compilar depuración antes de los tests Kotlin, como
+      # en ci-pr.yml. En el run 416 de main (61a9375) «Pruebas Kotlin»
+      # como primera invocación Gradle del job falló; tras el build de
+      # depuración el mismo comando pasa en PR (34 s). El build
+      # materializa el entorno Android completo (SDK/NDK, local.properties
+      # con sdk.dir, plugins) antes de invocar Gradle directamente.
+      - name: Compilar APK de depuración
+        run: flutter build apk --debug 2>&1 | tee ci-logs/05a-debug.log
+
       # RA3-QA-01: tests Kotlin sobre el commit exacto que se publica.
       - name: Pruebas Kotlin
         run: cd android && ./gradlew :app:testDebugUnitTest 2>&1 | tee ../ci-logs/05b-kotlin.log
