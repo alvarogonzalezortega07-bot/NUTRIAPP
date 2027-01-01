@@ -29,6 +29,7 @@ import 'presentation/tema/version.dart';
 import 'presentation/widgets/barra_inferior.dart';
 import 'presentation/widgets/comentario_ia.dart';
 import 'presentation/widgets/insignia_ia.dart';
+import 'presentation/widgets/oferta_actualizacion.dart';
 import 'presentation/widgets/banner_agente_ia.dart';
 import 'presentation/widgets/barra_superior.dart';
 import 'presentation/widgets/estilo.dart';
@@ -376,10 +377,12 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
   /// Datos de la portada: se leen UNA vez al entrar en ella (antes se
   /// releían y descifraban en cada reconstrucción, lo que frenaba la app).
   /// ARQ-33: el fallo de lectura no queda cacheado para siempre.
-  final _planInicio =
-      CacheFuturo<PlanMensual?>(ttl: const Duration(minutes: 5));
-  final _perfilInicio =
-      CacheFuturo<PerfilNutricional?>(ttl: const Duration(minutes: 5));
+  final _planInicio = CacheFuturo<PlanMensual?>(
+    ttl: const Duration(minutes: 5),
+  );
+  final _perfilInicio = CacheFuturo<PerfilNutricional?>(
+    ttl: const Duration(minutes: 5),
+  );
 
   void _abrir(Carpeta c) {
     if (c == _activa) return;
@@ -584,79 +587,83 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: _historial.length == 1,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _atras();
-      },
-      // Fondo único del ecosistema detrás de todo (barra de estado, contenido
-      // y barra inferior): el mismo recurso en la portada y en los interiores.
-      child: Stack(
-        children: [
-          // RepaintBoundary: el fondo no se repinta al cambiar el contenido.
-          Positioned.fill(
-            child: RepaintBoundary(
-              child: FondoEcosistema(interior: _activa != Carpeta.inicio),
+    // ACT-07: oferta de actualización nada más entrar (una por versión).
+    return OfertaActualizacionAlEntrar(
+      servicio: widget.dependencias.actualizacion,
+      child: PopScope(
+        canPop: _historial.length == 1,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _atras();
+        },
+        // Fondo único del ecosistema detrás de todo (barra de estado, contenido
+        // y barra inferior): el mismo recurso en la portada y en los interiores.
+        child: Stack(
+          children: [
+            // RepaintBoundary: el fondo no se repinta al cambiar el contenido.
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: FondoEcosistema(interior: _activa != Carpeta.inicio),
+              ),
             ),
-          ),
-          Scaffold(
-            backgroundColor: Colors.transparent,
-            // En la portada el contenido continúa bajo la barra inferior.
-            extendBody: _activa == Carpeta.inicio,
-            body: Stack(
-              children: [
-                Column(
-                  children: [
-                    BarraSuperior(
-                      carpeta: _activa,
-                      alInicio: () => _abrir(Carpeta.inicio),
-                      alAtras: _atras,
-                      alAjustes: _abrirAjustes,
-                      alAvisos: _abrirAvisos,
-                      hayAvisos: _hayAvisos,
-                      insignia: _activa == Carpeta.informes
-                          ? InsigniaIa(servicio: widget.dependencias.clinico)
-                          : null,
-                    ),
-                    // Interfaz limpia: el banner solo aparece con actividad
-                    // real o error accionable (descarga con progreso y
-                    // pausa, análisis con folio y cancelación, pausa con
-                    // reanudación o error). Sin conexión, «lista» o espera
-                    // no ocupan espacio en ninguna carpeta ni en portada.
-                    if (widget.dependencias.agente != null)
-                      BannerAgenteIa(agente: widget.dependencias.agente!),
-                    Expanded(
-                      // ARQ-35: IndexedStack perezoso: cada carpeta se
-                      // monta al visitarla y conserva su estado; las
-                      // no visitadas no se montan (sin precargas).
-                      child: IndexedStack(
-                        index: _activa.index,
-                        children: [
-                          for (final carpeta in Carpeta.values)
-                            if (!_visitadas.contains(carpeta))
-                              const SizedBox.shrink()
-                            else
-                              KeyedSubtree(
-                                key: ValueKey('$carpeta-$_generacion'),
-                                // PERF-UI-02: paneles ocultos sin tickers
-                                // (spinners/animaciones no programan frames).
-                                child: TickerMode(
-                                  enabled: carpeta == _activa,
-                                  child: _panelDe(carpeta),
-                                ),
-                              ),
-                        ],
+            Scaffold(
+              backgroundColor: Colors.transparent,
+              // En la portada el contenido continúa bajo la barra inferior.
+              extendBody: _activa == Carpeta.inicio,
+              body: Stack(
+                children: [
+                  Column(
+                    children: [
+                      BarraSuperior(
+                        carpeta: _activa,
+                        alInicio: () => _abrir(Carpeta.inicio),
+                        alAtras: _atras,
+                        alAjustes: _abrirAjustes,
+                        alAvisos: _abrirAvisos,
+                        hayAvisos: _hayAvisos,
+                        insignia: _activa == Carpeta.informes
+                            ? InsigniaIa(servicio: widget.dependencias.clinico)
+                            : null,
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                      // Interfaz limpia: el banner solo aparece con actividad
+                      // real o error accionable (descarga con progreso y
+                      // pausa, análisis con folio y cancelación, pausa con
+                      // reanudación o error). Sin conexión, «lista» o espera
+                      // no ocupan espacio en ninguna carpeta ni en portada.
+                      if (widget.dependencias.agente != null)
+                        BannerAgenteIa(agente: widget.dependencias.agente!),
+                      Expanded(
+                        // ARQ-35: IndexedStack perezoso: cada carpeta se
+                        // monta al visitarla y conserva su estado; las
+                        // no visitadas no se montan (sin precargas).
+                        child: IndexedStack(
+                          index: _activa.index,
+                          children: [
+                            for (final carpeta in Carpeta.values)
+                              if (!_visitadas.contains(carpeta))
+                                const SizedBox.shrink()
+                              else
+                                KeyedSubtree(
+                                  key: ValueKey('$carpeta-$_generacion'),
+                                  // PERF-UI-02: paneles ocultos sin tickers
+                                  // (spinners/animaciones no programan frames).
+                                  child: TickerMode(
+                                    enabled: carpeta == _activa,
+                                    child: _panelDe(carpeta),
+                                  ),
+                                ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              bottomNavigationBar: RepaintBoundary(
+                child: BarraInferior(activa: _activa, alSeleccionar: _abrir),
+              ),
             ),
-            bottomNavigationBar: RepaintBoundary(
-              child: BarraInferior(activa: _activa, alSeleccionar: _abrir),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -124,7 +124,7 @@ class _CabeceraInterior extends StatelessWidget {
                     flex: 5,
                     child: Container(
                       height: 46,
-                      padding: const EdgeInsets.fromLTRB(4, 3, 12, 3),
+                      padding: const EdgeInsets.fromLTRB(4, 3, 8, 3),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(23),
                         gradient: const LinearGradient(
@@ -142,17 +142,13 @@ class _CabeceraInterior extends StatelessWidget {
                         builder: (context, r) {
                           // Título medido de verdad (TextPainter): ninguna
                           // palabra se parte (antes «SUPLEMENTACIÓ / N» en
-                          // móviles de 390 dp). Si con la miniatura el título
-                          // no cabe legible (≥ 9), se prescinde de ella.
+                          // móviles de 390 dp). UX-23: la miniatura va
+                          // SIEMPRE (antes se omitía con títulos largos y
+                          // unas carpetas salían solo con título); el
+                          // título se reduce hasta caber junto a ella.
                           final alto = r.maxHeight - 2;
-                          final conMiniatura = tituloCabeceraCabe(
-                            c.titulo,
-                            r.maxWidth - 52,
-                            alto,
-                            9,
-                          );
-                          final anchoTexto =
-                              conMiniatura ? r.maxWidth - 52 : r.maxWidth;
+                          final anchoTexto = r.maxWidth -
+                              68; // miniatura 44 + hueco 8 + relleno 16
                           final tam = tamanoTituloCabecera(
                             c.titulo,
                             anchoTexto,
@@ -160,28 +156,27 @@ class _CabeceraInterior extends StatelessWidget {
                           );
                           return Row(
                             children: [
-                              if (conMiniatura) ...[
-                                // La misma ilustración que la carpeta de la portada
-                                // (identidad visual entre exterior e interior).
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: SizedBox(
-                                    width: 44,
-                                    height: 38,
-                                    child: Image.asset(
-                                      'assets/portada/esc_${c.name}.jpg',
-                                      // Decodificada al tamaño del icono (no a 1280 px).
-                                      cacheWidth: 176,
-                                      fit: BoxFit.cover,
-                                      filterQuality: FilterQuality.medium,
-                                      excludeFromSemantics: true,
-                                      errorBuilder: (context, error, pila) =>
-                                          Icon(c.icono, color: Colors.white),
-                                    ),
+                              // La misma ilustración que la carpeta de la portada
+                              // (identidad visual entre exterior e interior).
+                              ClipRRect(
+                                key: const Key('imagen_cabecera'),
+                                borderRadius: BorderRadius.circular(10),
+                                child: SizedBox(
+                                  width: 32,
+                                  height: 34,
+                                  child: Image.asset(
+                                    'assets/portada/esc_${c.name}.jpg',
+                                    // Decodificada al tamaño del icono (no a 1280 px).
+                                    cacheWidth: 176,
+                                    fit: BoxFit.cover,
+                                    filterQuality: FilterQuality.medium,
+                                    excludeFromSemantics: true,
+                                    errorBuilder: (context, error, pila) =>
+                                        Icon(c.icono, color: Colors.white),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                              ],
+                              ),
+                              const SizedBox(width: 6),
                               Expanded(
                                 child: Semantics(
                                   header: true,
@@ -190,19 +185,25 @@ class _CabeceraInterior extends StatelessWidget {
                                   // NUTRICIONAL» en la referencia).
                                   child: Align(
                                     alignment: Alignment.centerLeft,
-                                    child: Text(
-                                      c.titulo,
-                                      key: const Key('titulo_cabecera'),
-                                      maxLines: 3,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: estiloTituloCabecera(tam).copyWith(
-                                        color: Colors.white,
-                                        shadows: const [
-                                          Shadow(
-                                            color: Color(0x88000000),
-                                            blurRadius: 4,
-                                          ),
-                                        ],
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        c.tituloPortada,
+                                        softWrap: false,
+                                        key: const Key('titulo_cabecera'),
+                                        maxLines: 3,
+                                        overflow: TextOverflow.ellipsis,
+                                        style:
+                                            estiloTituloCabecera(tam).copyWith(
+                                          color: Colors.white,
+                                          shadows: const [
+                                            Shadow(
+                                              color: Color(0x88000000),
+                                              blurRadius: 4,
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -272,7 +273,7 @@ TextStyle estiloTituloCabecera(double tam) => TextStyle(
       fontWeight: FontWeight.w800,
       fontSize: tam,
       height: 1.02,
-      letterSpacing: 0.2,
+      letterSpacing: 0,
     );
 
 /// ¿Cabe [titulo] a tamaño [tam] en [ancho]×[alto] sin partir ninguna
@@ -300,11 +301,12 @@ bool tituloCabeceraCabe(String titulo, double ancho, double alto, double tam) {
   return cabe;
 }
 
-/// Mayor tamaño (15 → 7, en pasos de 0,5) con el que el título de la
-/// cabecera cabe sin partir palabras; 7 como mínimo absoluto.
+/// Mayor tamaño (15 → 6, en pasos de 0,5) con el que el título de la
+/// cabecera cabe sin partir palabras junto a la miniatura (UX-23);
+/// 6 como mínimo absoluto en móvil estrecho.
 double tamanoTituloCabecera(String titulo, double ancho, double alto) {
-  for (var tam = 15.0; tam > 7.0; tam -= 0.5) {
+  for (var tam = 15.0; tam > 6.0; tam -= 0.5) {
     if (tituloCabeceraCabe(titulo, ancho, alto, tam)) return tam;
   }
-  return 7.0;
+  return 6.0;
 }

@@ -1,11 +1,17 @@
 #!/usr/bin/env python3
 """RA3-QA: aserciones sobre el manifiesto fusionado (merged manifest).
 
-Uso: verificar_manifiesto.py <ruta/AndroidManifest.xml fusionado>
+Uso: verificar_manifiesto.py <AndroidManifest.xml fusionado|directorio>
+Si se pasa un directorio (p. ej. app/build/intermediates), localiza el
+manifiesto fusionado release sea cual sea la ruta de la versión de AGP
+(merged_manifest en AGP 9, merged_manifests en anteriores): run 417 de
+main murió FileNotFoundError por fijar la ruta plural.
 Falla si aparecen permisos nuevos, componentes exportados no previstos
 o cleartext en producción. Se copia a tools/ del repo al subir los
 workflows preparados (ver README de esta carpeta).
 """
+import glob
+import os
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -30,6 +36,24 @@ NS = "{http://schemas.android.com/apk/res/android}"
 
 def main() -> int:
     ruta = sys.argv[1]
+    if os.path.isdir(ruta):
+        candidatos = sorted(
+            glob.glob(
+                os.path.join(
+                    ruta,
+                    "merged_manifest*",
+                    "release",
+                    "**",
+                    "AndroidManifest.xml",
+                ),
+                recursive=True,
+            )
+        )
+        if not candidatos:
+            print(f"Sin manifiesto fusionado release bajo {ruta}")
+            return 1
+        ruta = candidatos[0]
+        print(f"Manifiesto fusionado: {ruta}")
     texto = open(ruta, encoding="utf-8").read()
     raiz = ET.fromstring(texto)
     permisos = {
