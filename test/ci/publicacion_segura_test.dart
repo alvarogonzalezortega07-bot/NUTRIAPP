@@ -187,8 +187,10 @@ void main() {
     expect(
       await verificar(
         '<uses-permission android:name="android.permission.INTERNET"/>'
-        '<uses-permission android:name="com.google.android.providers.gsf.permission.READ_GSERVICES"/>'
-        '<uses-permission android:name="es.nutriapp.nutriapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>',
+        '<uses-permission android:name="com.google.android.providers'
+        '.gsf.permission.READ_GSERVICES"/>'
+        '<uses-permission android:name="es.nutriapp.nutriapp'
+        '.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"/>',
       ),
       0,
     );
