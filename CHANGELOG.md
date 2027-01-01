@@ -3,6 +3,12 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — RA3-QA-02b manifiesto en build redirigido
+
+El verificador buscaba el manifiesto fusionado en
+`android/app/build` y Flutter lo escribe en `build/app` de la
+raíz. Ahora localiza la ruta real; guarda RA3-QA-02b.
+
 ## [Sin publicar] — CI PR #80: título completo por semántica — 1 de enero de 2027
 
 UX-23 reparte el título visible en líneas y tres guardas buscaban
