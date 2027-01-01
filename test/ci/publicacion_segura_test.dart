@@ -160,8 +160,7 @@ void main() {
     expect(r.stdout, contains('Manifiesto OK'));
   });
 
-  test('RA3-QA-02c: permisos de complementos revisados uno a uno',
-      () async {
+  test('RA3-QA-02c: permisos de complementos revisados uno a uno', () async {
     // main 4d5c04b: USE_BIOMETRIC/USE_FINGERPRINT de
     // flutter_secure_storage (no usados) se eliminan con
     // tools:node remove; READ_GSERVICES (Firebase) y el permiso
