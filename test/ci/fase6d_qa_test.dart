@@ -171,8 +171,14 @@ void main() {
     });
     test('RA3-QA manifiesto: permisos y exportados exactos, sin cleartext', () {
       final manifiesto = _leer('android/app/src/main/AndroidManifest.xml');
+      // RA3-QA-02c: los nodos tools:node="remove" nombran permisos
+      // de complementos para eliminarlos, no para pedirlos.
+      final pedidos = manifiesto
+          .split('\n')
+          .where((l) => !l.contains('tools:node="remove"'))
+          .join('\n');
       final permisos = RegExp(r'android\.permission\.[A-Za-z_.]+')
-          .allMatches(manifiesto)
+          .allMatches(pedidos)
           .map((m) => m.group(0))
           .toSet();
       expect(permisos, {

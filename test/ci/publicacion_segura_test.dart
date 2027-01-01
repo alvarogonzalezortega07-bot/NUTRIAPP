@@ -7,8 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// de laboratorio, la publicación no se cancela ni acepta otra huella, y
 /// cada versión deja una release inmutable con rollback documentado.
 void main() {
-  String workflow(String nombre) =>
-      File('.github/workflows/$nombre').readAsStringSync();
+  String leer(String ruta) => File(ruta).readAsStringSync();
+  String workflow(String nombre) => leer('.github/workflows/$nombre');
 
   const secretosProduccion = [
     'ANDROID_KEYSTORE_BASE64',
@@ -165,8 +165,7 @@ void main() {
     // flutter_secure_storage (no usados) se eliminan con
     // tools:node remove; READ_GSERVICES (Firebase) y el permiso
     // de firma dinamico de AndroidX quedan permitidos.
-    final manifiesto =
-        File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    final manifiesto = leer('android/app/src/main/AndroidManifest.xml');
     expect(manifiesto, contains('USE_BIOMETRIC'));
     expect(manifiesto, contains('USE_FINGERPRINT'));
     expect('tools:node="remove"'.allMatches(manifiesto).length, 2);
