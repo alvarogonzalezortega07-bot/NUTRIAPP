@@ -34,13 +34,31 @@ PERMISOS = {
 NS = "{http://schemas.android.com/apk/res/android}"
 
 
-def main() -> int:
-    ruta = sys.argv[1]
-    if os.path.isdir(ruta):
+def localizar(ruta: str) -> str | None:
+    # Flutter redirige el build de Gradle fuera de android/:
+    # android/build.gradle.kts fija rootProject en ../../build y cada
+    # subproyecto en build/<nombre>, así que el manifiesto fusionado
+    # release vive en <repo>/build/app/intermediates, NO en
+    # android/app/build/intermediates. El paso de CI corre desde
+    # android/ y pasa app/build/intermediates: esa ruta no existe y
+    # el script moría FileNotFoundError (main 1317956). Se prueban la
+    # ruta dada y las ubicaciones reales conocidas, sin fijar AGP.
+    raices = [
+        ruta,
+        os.path.join("..", "build", "app", "intermediates"),
+        os.path.join("build", "app", "intermediates"),
+        os.path.join("app", "build", "intermediates"),
+        os.path.join("..", "build", "intermediates"),
+    ]
+    for raiz in raices:
+        if os.path.isfile(raiz):
+            return raiz
+        if not os.path.isdir(raiz):
+            continue
         candidatos = sorted(
             glob.glob(
                 os.path.join(
-                    ruta,
+                    raiz,
                     "merged_manifest*",
                     "release",
                     "**",
@@ -49,11 +67,18 @@ def main() -> int:
                 recursive=True,
             )
         )
-        if not candidatos:
-            print(f"Sin manifiesto fusionado release bajo {ruta}")
-            return 1
-        ruta = candidatos[0]
-        print(f"Manifiesto fusionado: {ruta}")
+        if candidatos:
+            return candidatos[0]
+    print(f"Sin manifiesto fusionado release; buscado en: {raices}")
+    return None
+
+
+def main() -> int:
+    localizada = localizar(sys.argv[1])
+    if localizada is None:
+        return 1
+    ruta = localizada
+    print(f"Manifiesto fusionado: {ruta}")
     texto = open(ruta, encoding="utf-8").read()
     raiz = ET.fromstring(texto)
     permisos = {

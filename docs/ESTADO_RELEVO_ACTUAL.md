@@ -1,5 +1,16 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Manifiesto build redirigido RA3-QA-02b — 1 de enero de 2027
+
+- `main` `1317956` (PR #80): «Manifiesto fusionado» murió
+  FileNotFoundError `app/build/intermediates`: el paso corre desde
+  `android/` pero `android/build.gradle.kts` redirige el build a
+  `<repo>/build/app`. Script resuelve la ruta real sin tocar
+  workflows; guarda RA3-QA-02b reproduce el fallo exacto.
+- Pendiente: CI verde rama y `main`, publicación siguiente
+  versión en segmento aparte con marca solo en el merge y
+  verificación manifiesto/APK. Validación física pendiente.
+
 ## CI PR #80 corregida — 1 de enero de 2027
 
 - PR #80 (`cachorro/manifiesto-ruta`): 903 pasan, 4 fallan por
