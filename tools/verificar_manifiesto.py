@@ -30,6 +30,16 @@ PERMISOS = {
     "android.permission.health.READ_WEIGHT",
     "android.permission.health.READ_BODY_FAT",
     "android.permission.health.READ_HEIGHT",
+    # RA3-QA-02c, origen revisado en main 4d5c04b:
+    # Firebase/Google Play services (firebase_core/auth): permiso
+    # normal de lectura de configuración GServices.
+    "com.google.android.providers.gsf.permission.READ_GSERVICES",
+    # AndroidX Core: permiso de firma propio de la app para
+    # receptores dinámicos no exportados; no concede acceso a datos.
+    "es.nutriapp.nutriapp.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+    # USE_BIOMETRIC/USE_FINGERPRINT (flutter_secure_storage, biometría
+    # opcional no usada) se eliminan en AndroidManifest.xml con
+    # tools:node="remove": si reaparecen, esta guarda debe fallar.
 }
 NS = "{http://schemas.android.com/apk/res/android}"
 
