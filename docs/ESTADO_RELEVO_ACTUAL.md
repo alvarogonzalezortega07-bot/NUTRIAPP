@@ -6,10 +6,13 @@
   (0.1.367 publicada). Álvaro: barra Guardar+PDF fuera, lentitud
   1–2 min, idiomas solo es-ES/en, IA visible perfecta al entrar
   sin espacios reservados.
-- UX-24/25/26/27 + PERF3 (ver CHANGELOG). UX-27: imagen Dieta actual centrada (punto focal superior, guarda renderizada). Pendiente: batería
-  completa, PR CI verde, fusión sin marca, publicación siguiente
-  versión verificada y validación física (ventana actualización
-  desde 367, fluidez/térmica, IA al entrar).
+- UX-24/25/26/27 + PERF3 (ver CHANGELOG). UX-27: imagen Dieta
+  actual centrada (punto focal superior, guarda renderizada).
+- PR #86 fusionado sin marca en `main` `fc746c9`, CI verde en
+  push y PR. Este PR de publicación se fusiona con la marca solo
+  en el merge; verificar manifiesto/APK. Validación física
+  pendiente: ventana actualización desde 367, fluidez/térmica,
+  IA al entrar.
 
 ## Publicación — 2 de enero de 2027
 
