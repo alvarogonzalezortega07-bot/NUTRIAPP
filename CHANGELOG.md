@@ -3,7 +3,7 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
-## [Sin publicar] — Fluidez, sin barra, idiomas e IA visible
+## Publicación — 2 de enero de 2027 (fluidez)
 
 UX-24: eliminada la barra horizontal Guardar+PDF de Perfil;
 guardado automático (también al salir de carpeta), PDF integrado
