@@ -100,37 +100,35 @@ void main() {
     expect(manifiesto, greaterThan(kotlin));
   });
 
-  test(
-    'RA3-QA-02: manifiesto fusionado localizado sin ruta fija AGP',
-    () async {
-      // Run 417 de main (f65cbf9): processReleaseMainManifest OK pero
-      // verificar_manifiesto.py murió FileNotFoundError con la ruta
-      // merged_manifests/... (plural); AGP 9 escribe merged_manifest
-      // (singular). El paso debe localizar el archivo, no fijar la ruta,
-      // y el script debe resolver la ruta singular dado el directorio.
-      final ci = workflow('ci.yml');
-      expect(ci, isNot(contains('merged_manifests/release')));
-      expect(ci, contains('merged_manifest'));
-      final tmp = await Directory.systemTemp.createTemp('manifiesto_qa02');
-      addTearDown(() => tmp.delete(recursive: true));
-      final dir = Directory(
-        '${tmp.path}/app/build/intermediates/merged_manifest/release/'
-        'processReleaseMainManifest',
-      );
-      await dir.create(recursive: true);
-      await File('${dir.path}/AndroidManifest.xml').writeAsString(
-        '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
-        '<uses-permission android:name="android.permission.INTERNET"/>'
-        '<application android:exported="true"/></manifest>',
-      );
-      final r = await Process.run('python3', [
-        'tools/verificar_manifiesto.py',
-        '${tmp.path}/app/build/intermediates',
-      ]);
-      expect(r.exitCode, 0, reason: '${r.stdout} ${r.stderr}');
-      expect(r.stdout, contains('Manifiesto OK'));
-    },
-  );
+  test('RA3-QA-02: manifiesto fusionado localizado sin ruta fija AGP',
+      () async {
+    // Run 417 de main (f65cbf9): processReleaseMainManifest OK pero
+    // verificar_manifiesto.py murió FileNotFoundError con la ruta
+    // merged_manifests/... (plural); AGP 9 escribe merged_manifest
+    // (singular). El paso debe localizar el archivo, no fijar la ruta,
+    // y el script debe resolver la ruta singular dado el directorio.
+    final ci = workflow('ci.yml');
+    expect(ci, isNot(contains('merged_manifests/release')));
+    expect(ci, contains('merged_manifest'));
+    final tmp = await Directory.systemTemp.createTemp('manifiesto_qa02');
+    addTearDown(() => tmp.delete(recursive: true));
+    final dir = Directory(
+      '${tmp.path}/app/build/intermediates/merged_manifest/release/'
+      'processReleaseMainManifest',
+    );
+    await dir.create(recursive: true);
+    await File('${dir.path}/AndroidManifest.xml').writeAsString(
+      '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
+      '<uses-permission android:name="android.permission.INTERNET"/>'
+      '<application android:exported="true"/></manifest>',
+    );
+    final r = await Process.run('python3', [
+      'tools/verificar_manifiesto.py',
+      '${tmp.path}/app/build/intermediates',
+    ]);
+    expect(r.exitCode, 0, reason: '${r.stdout} ${r.stderr}');
+    expect(r.stdout, contains('Manifiesto OK'));
+  });
 
   test('RA3-QA-02b: build redirigido por Flutter fuera de android/', () async {
     // main 1317956: el paso corre desde android/ y pasa
@@ -150,10 +148,14 @@ void main() {
       '<application android:exported="true"/></manifest>',
     );
     await Directory('${tmp.path}/android').create();
-    final r = await Process.run('python3', [
-      File('tools/verificar_manifiesto.py').absolute.path,
-      'app/build/intermediates',
-    ], workingDirectory: '${tmp.path}/android');
+    final r = await Process.run(
+      'python3',
+      [
+        File('tools/verificar_manifiesto.py').absolute.path,
+        'app/build/intermediates',
+      ],
+      workingDirectory: '${tmp.path}/android',
+    );
     expect(r.exitCode, 0, reason: '${r.stdout} ${r.stderr}');
     expect(r.stdout, contains('Manifiesto OK'));
   });
@@ -175,10 +177,8 @@ void main() {
         '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
         '$permisos<application/></manifest>',
       );
-      final r = await Process.run('python3', [
-        'tools/verificar_manifiesto.py',
-        f.path,
-      ]);
+      final r = await Process.run(
+          'python3', ['tools/verificar_manifiesto.py', f.path]);
       return r.exitCode;
     }
 
