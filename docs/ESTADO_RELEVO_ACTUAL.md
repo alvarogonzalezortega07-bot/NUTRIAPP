@@ -1,5 +1,14 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Mapping R8 RA3-QA-02d — 1 de enero de 2027
+
+- Publicación `main` `b856dd5` run 53216429341: manifiesto,
+  Kotlin, firma y APK OK; fallo en «Subir mapping R8» por ruta
+  `android/app/build/outputs/mapping` inexistente (build
+  redirigido a `build/app`). No se publicó: manifiesto sigue
+  0.1.366. Rama `cachorro/mapping-ruta`, guarda RA3-QA-02d,
+  `ci.yml` corregido preparado para subida web a esa rama.
+
 ## Publicación siguiente versión — 1 de enero de 2027
 
 - PR #82 fusionado sin marca en `main` `90f205d`; CI de `main`
