@@ -217,7 +217,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: nutriapp-mapping-${{ steps.version.outputs.version }}
-          path: android/app/build/outputs/mapping/release/mapping.txt
+          path: build/app/outputs/mapping/release/mapping.txt
           retention-days: 90
           if-no-files-found: error
 

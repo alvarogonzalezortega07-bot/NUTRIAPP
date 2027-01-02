@@ -200,6 +200,15 @@ void main() {
     );
   });
 
+  test('RA3-QA-02d: mapping R8 en build redirigido', () {
+    // Publicacion main b856dd5: Subir mapping R8 fallo buscando
+    // android/app/build/outputs/mapping; Flutter redirige el build
+    // a <repo>/build/app, igual que el manifiesto fusionado.
+    final ci = workflow('ci.yml');
+    expect(ci, contains('build/app/outputs/mapping/release/mapping.txt'));
+    expect(ci, isNot(contains('android/app/build/outputs/mapping')));
+  });
+
   test('rollback documentado como build nuevo', () {
     final doc = File('docs/PUBLICACION_Y_ROLLBACK.md').readAsStringSync();
     expect(doc, contains('build nuevo'));
