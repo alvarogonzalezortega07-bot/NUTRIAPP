@@ -56,75 +56,80 @@ class NutriApp extends StatelessWidget {
     // UX2-11: el modo nocturno de Ajustes aplica el tema oscuro real
     // (antes themeMode era siempre claro y solo cambiaban los paneles).
     return ValueListenableBuilder(
-      valueListenable: dependencias.ajustes.visual,
-      builder: (context, visual, _) => MaterialApp(
-        title: 'NUTRIAPP',
-        // UX-01: Material, menús de texto y TalkBack siempre en español.
-        locale: const Locale('es', 'ES'),
-        supportedLocales: const [Locale('es', 'ES')],
-        localizationsDelegates: GlobalMaterialLocalizations.delegates,
-        debugShowCheckedModeBanner: false,
-        theme: temaClaro(),
-        darkTheme: temaOscuro(),
-        themeMode: visual.modo == ModoVisual.nocturno
-            ? ThemeMode.dark
-            : ThemeMode.light,
-        // El asistente Gemma está disponible en todas las pantallas.
-        // Tamaño de texto elegido en Ajustes (se aplica al instante).
-        builder: (context, child) => ValueListenableBuilder<double>(
-          valueListenable: dependencias.ajustes.escalaTexto,
-          builder: (context, escala, _) => ValueListenableBuilder(
-            valueListenable: dependencias.ajustes.visual,
-            builder: (context, visual, _) {
-              // Apariencia elegida en Ajustes: modo, brillo, animaciones y contraste.
-              estiloActual = visual;
-              // SEG-14: FLAG_SECURE según la opción guardada (solo al cambiar).
-              if (_privacidadAplicada != visual.privacidadVisual) {
-                _privacidadAplicada = visual.privacidadVisual;
-                unawaited(PrivacidadVisual.aplicar(visual.privacidadVisual));
-              }
-              return MediaQuery(
-                data: MediaQuery.of(context).copyWith(
-                  // UX-02 + RA3-UX-07: escala del sistema combinada con
-                  // el ajuste interno, nunca sustituida ni capada por
-                  // debajo de lo pedido (antes 0,85–2,2 recortaba la
-                  // accesibilidad). Solo un tope amplio de seguridad.
-                  textScaler: TextScaler.linear(
-                    (MediaQuery.textScalerOf(context).scale(10) / 10 * escala)
-                        .clamp(0.5, 4.0),
+      valueListenable: dependencias.ajustes.general,
+      builder: (context, general, _) => ValueListenableBuilder(
+        valueListenable: dependencias.ajustes.visual,
+        builder: (context, visual, _) => MaterialApp(
+          title: 'NUTRIAPP',
+          // Solo dos idiomas: castellano (España) o inglés.
+          locale: general.idioma == 'en'
+              ? const Locale('en')
+              : const Locale('es', 'ES'),
+          supportedLocales: const [Locale('es', 'ES'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          debugShowCheckedModeBanner: false,
+          theme: temaClaro(),
+          darkTheme: temaOscuro(),
+          themeMode: visual.modo == ModoVisual.nocturno
+              ? ThemeMode.dark
+              : ThemeMode.light,
+          // El asistente Gemma está disponible en todas las pantallas.
+          // Tamaño de texto elegido en Ajustes (se aplica al instante).
+          builder: (context, child) => ValueListenableBuilder<double>(
+            valueListenable: dependencias.ajustes.escalaTexto,
+            builder: (context, escala, _) => ValueListenableBuilder(
+              valueListenable: dependencias.ajustes.visual,
+              builder: (context, visual, _) {
+                // Apariencia elegida en Ajustes: modo, brillo, animaciones y contraste.
+                estiloActual = visual;
+                // SEG-14: FLAG_SECURE según la opción guardada (solo al cambiar).
+                if (_privacidadAplicada != visual.privacidadVisual) {
+                  _privacidadAplicada = visual.privacidadVisual;
+                  unawaited(PrivacidadVisual.aplicar(visual.privacidadVisual));
+                }
+                return MediaQuery(
+                  data: MediaQuery.of(context).copyWith(
+                    // UX-02 + RA3-UX-07: escala del sistema combinada con
+                    // el ajuste interno, nunca sustituida ni capada por
+                    // debajo de lo pedido (antes 0,85–2,2 recortaba la
+                    // accesibilidad). Solo un tope amplio de seguridad.
+                    textScaler: TextScaler.linear(
+                      (MediaQuery.textScalerOf(context).scale(10) / 10 * escala)
+                          .clamp(0.5, 4.0),
+                    ),
+                    disableAnimations: !visual.animaciones ||
+                        MediaQuery.of(context).disableAnimations,
+                    highContrast: visual.altoContraste ||
+                        MediaQuery.of(context).highContrast,
+                    boldText:
+                        visual.altoContraste || MediaQuery.of(context).boldText,
                   ),
-                  disableAnimations: !visual.animaciones ||
-                      MediaQuery.of(context).disableAnimations,
-                  highContrast: visual.altoContraste ||
-                      MediaQuery.of(context).highContrast,
-                  boldText:
-                      visual.altoContraste || MediaQuery.of(context).boldText,
-                ),
-                child: AmbitoAsistente(
-                  servicio: dependencias.asistente,
-                  child: child!,
-                ),
-              );
-            },
+                  child: AmbitoAsistente(
+                    servicio: dependencias.asistente,
+                    child: child!,
+                  ),
+                );
+              },
+            ),
           ),
-        ),
-        // SEG-04: primero sesión y contraseña local; después el estado de
-        // la clave del espacio activo (un local dañado no bloquea Google).
-        home: PuertaAcceso(
-          acceso: dependencias.accesoLocal,
-          cuenta: dependencias.cuenta,
-          omitir: omitirAccesoLocalEnE2e(),
-          app: Arranque(
-            gestor: dependencias.gestorClave,
-            esGoogle: dependencias.cuenta?.sesion.esGoogle ?? false,
-            alCerrarSesion: dependencias.cuenta == null
-                ? null
-                : () async {
-                    await dependencias.cuenta!.continuarSinCuenta();
-                  },
-            app: Armazon(
-              reloj: reloj ?? DateTime.now,
-              dependencias: dependencias,
+          // SEG-04: primero sesión y contraseña local; después el estado de
+          // la clave del espacio activo (un local dañado no bloquea Google).
+          home: PuertaAcceso(
+            acceso: dependencias.accesoLocal,
+            cuenta: dependencias.cuenta,
+            omitir: omitirAccesoLocalEnE2e(),
+            app: Arranque(
+              gestor: dependencias.gestorClave,
+              esGoogle: dependencias.cuenta?.sesion.esGoogle ?? false,
+              alCerrarSesion: dependencias.cuenta == null
+                  ? null
+                  : () async {
+                      await dependencias.cuenta!.continuarSinCuenta();
+                    },
+              app: Armazon(
+                reloj: reloj ?? DateTime.now,
+                dependencias: dependencias,
+              ),
             ),
           ),
         ),
@@ -443,9 +448,10 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
         _perfilInicio.invalidar();
       });
     } else if (_activa == Carpeta.inicio) {
-      // Refresca avisos de la portada (p. ej. copia automática activada).
+      // PERF3-UI-02: solo se invalida la portada; antes _generacion++
+      // remontaba todas las carpetas visitadas al volver de Ajustes.
       setState(() {
-        _generacion++;
+        _paneles.remove(Carpeta.inicio);
         _planInicio.invalidar();
         _perfilInicio.invalidar();
       });
@@ -620,9 +626,10 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
                         alAjustes: _abrirAjustes,
                         alAvisos: _abrirAvisos,
                         hayAvisos: _hayAvisos,
-                        insignia: _activa == Carpeta.informes
-                            ? InsigniaIa(servicio: widget.dependencias.clinico)
-                            : null,
+                        // IA visible con actividad real en toda carpeta;
+                        // en reposo no ocupa espacio (sin reserva).
+                        insignia:
+                            InsigniaIa(servicio: widget.dependencias.clinico),
                       ),
                       // Interfaz limpia: el banner solo aparece con actividad
                       // real o error accionable (descarga con progreso y
@@ -648,7 +655,12 @@ class _ArmazonState extends State<Armazon> with WidgetsBindingObserver {
                                   // (spinners/animaciones no programan frames).
                                   child: TickerMode(
                                     enabled: carpeta == _activa,
-                                    child: _panelDe(carpeta),
+                                    // PERF3-UI-01: repintado aislado por
+                                    // carpeta; el fondo y la barra no se
+                                    // re-rasterizan al desplazar.
+                                    child: RepaintBoundary(
+                                      child: _panelDe(carpeta),
+                                    ),
                                   ),
                                 ),
                           ],

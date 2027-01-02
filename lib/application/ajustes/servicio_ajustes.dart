@@ -191,7 +191,7 @@ class PreferenciasGenerales {
   final String correo;
   final String region;
 
-  /// Idioma de la app (hoy solo castellano).
+  /// Idioma de la app: solo castellano (España) o inglés.
   final String idioma;
 
   /// Notificaciones (desactivadas hasta que el usuario las active y Android
@@ -213,7 +213,7 @@ class PreferenciasGenerales {
     'España (Baleares)',
     'España (Ceuta y Melilla)',
   ];
-  static const idiomas = {'es': 'Español'};
+  static const idiomas = {'es': 'Castellano (España)', 'en': 'English'};
 
   static const horasPorDefecto = {
     'desayuno': '08:00',

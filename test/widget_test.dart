@@ -241,7 +241,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('campo_peso')), '80');
     await tester.pump();
     expect(find.text('Guardando cambios…'), findsNothing);
-    await tester.tap(find.byKey(const Key('boton_guardar')));
+    // UX-24: sin barra ni botón Guardar; autoguardado.
+    expect(find.byKey(const Key('boton_guardar')), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect(find.text('Guardado en este dispositivo'), findsNothing);
 
@@ -402,8 +404,7 @@ void main() {
     await tester.tap(find.text('PREFERENCIAS'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('alergia_pescado')));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('boton_guardar')));
+    await tester.pump(const Duration(seconds: 1));
     await tester.pumpAndSettle();
     expect((await perfiles.cargar())!.alergias, {Alergeno.pescado});
 
@@ -579,7 +580,7 @@ void main() {
     );
   });
 
-  testWidgets('PERFIL: botón inferior DESCARGAR INFORME NUTRICIONAL COMPLETO', (
+  testWidgets('UX-24 PERFIL: PDF integrado sin barra Guardar', (
     tester,
   ) async {
     await _tamano(tester, const Size(390, 844));
@@ -595,13 +596,8 @@ void main() {
     await tester.pumpAndSettle();
     final boton = find.byKey(const Key('boton_informe_completo'));
     expect(boton, findsOneWidget);
-    // Está en la barra inferior de la carpeta, junto al botón Guardar.
-    expect(
-      (tester.getCenter(boton).dy -
-              tester.getCenter(find.byKey(const Key('boton_guardar'))).dy)
-          .abs(),
-      lessThan(30),
-    );
+    expect(find.byKey(const Key('boton_guardar')), findsNothing);
+    expect(find.text('Guardar'), findsNothing);
     await tester.runAsync(() async {
       await tester.tap(boton);
       await Future<void>.delayed(const Duration(seconds: 2));

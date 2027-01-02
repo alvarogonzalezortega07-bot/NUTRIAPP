@@ -52,7 +52,7 @@ const xiaomi18Pro = PresupuestoDispositivo(
   ramModeloCargadoMb: 5500,
   humoP95Ms: 90000,
   inferenciaFolioP95Ms: 45000,
-  liberacionInactividad: Duration(seconds: 150),
+  liberacionInactividad: Duration(seconds: 45),
 );
 
 const xiaomiPad6sPro = PresupuestoDispositivo(
@@ -65,7 +65,7 @@ const xiaomiPad6sPro = PresupuestoDispositivo(
   ramModeloCargadoMb: 4500,
   humoP95Ms: 90000,
   inferenciaFolioP95Ms: 60000,
-  liberacionInactividad: Duration(seconds: 150),
+  liberacionInactividad: Duration(seconds: 45),
 );
 
 const dispositivosReferencia = [xiaomi18Pro, xiaomiPad6sPro];

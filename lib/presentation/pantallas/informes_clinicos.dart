@@ -91,7 +91,7 @@ class _PantallaInformesClinicosState extends State<PantallaInformesClinicos>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && mounted) {
+    if (state == AppLifecycleState.resumed && mounted && widget.visible) {
       unawaited(_reanudar());
     }
   }

@@ -87,7 +87,7 @@ class MotorDescargaControlada implements MotorAnalisis {
 
 void main() {
   test(
-    'al entrar, la descarga arranca sola y el humo precede a «Lista»',
+    'PERF3-IA-01 al entrar descarga sola; sin trabajo no hay humo',
     () async {
       final ia = MotorDescargaControlada();
       final clinico = clinicoPrueba(ia: ia);
@@ -98,7 +98,8 @@ void main() {
       expect(ia.humos, 0);
       ia.puedeTerminar.complete();
       await ciclo;
-      expect(ia.humos, 1);
+      expect(ia.humos, 0, reason: 'sin documentos no se carga Gemma');
+      expect(ia.inferencias, 0);
       expect(ia.lista, isTrue);
       await agente.refrescar();
       expect(agente.estado.fase, FaseAgente.lista);
@@ -201,7 +202,7 @@ void main() {
     expect(xiaomi18Pro.nombre, 'Xiaomi 18 Pro');
     expect(xiaomi18Pro.ramGb, 12);
     expect(xiaomiPad6sPro.ramGb, 8);
-    expect(xiaomi18Pro.liberacionInactividad, const Duration(seconds: 150));
+    expect(xiaomi18Pro.liberacionInactividad, const Duration(seconds: 45));
     final t = TelemetriaIa();
     t.registrar(EtapaIa.inferencia, 10);
     t.registrar(EtapaIa.inferencia, 20);

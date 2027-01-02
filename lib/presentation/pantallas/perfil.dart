@@ -26,7 +26,7 @@ import '../widgets/panel_imc_ia.dart';
 import '../widgets/resumen_clinico.dart';
 
 /// Carpeta 1 — PERFIL NUTRICIONAL: datos, objetivos y preferencias, con
-/// guardado explícito y cálculo visible mediante el motor autónomo.
+/// guardado automático y cálculo visible mediante el motor autónomo.
 class PantallaPerfil extends StatefulWidget {
   const PantallaPerfil({
     super.key,
@@ -55,7 +55,7 @@ class PantallaPerfil extends StatefulWidget {
   /// Resumen de los informes clínicos analizados por la IA.
   final ServicioClinico? clinico;
 
-  /// Informe nutricional completo (botón inferior de la carpeta).
+  /// Informe nutricional completo (acción integrada en el contenido).
   final ServicioInformes? informes;
   final Future<PlanMensual?> Function()? planVigente;
   final DateTime Function() reloj;
@@ -86,7 +86,6 @@ class _PantallaPerfilState extends State<PantallaPerfil>
   /// guardado) y error del autoguardado, visibles en la barra.
   final Map<String, String> _erroresCampo = {};
   String? _errorGuardado;
-  int _generacionImc = 0;
   String? _errorCarga;
 
   /// La lectura del perfil guardado falló: NO se guarda nada (un formulario
@@ -128,6 +127,11 @@ class _PantallaPerfilState extends State<PantallaPerfil>
   @override
   void didUpdateWidget(PantallaPerfil old) {
     super.didUpdateWidget(old);
+    if (!widget.visible && old.visible) {
+      // UX-24: sin botón Guardar, salir de la carpeta guarda ya
+      // (Dieta no debe leer el perfil anterior).
+      unawaited(_autoguardar(registrarHistorial: true));
+    }
     if (widget.visible && !old.visible && _cargaFallida) {
       unawaited(_cargar());
       unawaited(_cargarExtra());
@@ -156,7 +160,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
 
   /// Guarda en el dispositivo (cifrado) si hay cambios. Nunca con una carga
   /// fallida. Con [registrarHistorial] además anota peso/altura en EVOLUCIÓN
-  /// (solo al salir o al pulsar Guardar, no en cada tecla).
+  /// (al salir o cambiar de pestaña, no en cada tecla).
   Future<void> _autoguardar({bool registrarHistorial = false}) async {
     _autoguardado?.cancel();
     if (_cargaFallida || _cargando) return;
@@ -175,8 +179,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
           if (mounted) setState(() {});
         }
       } on Object catch (e) {
-        // ARQ-30: el fallo de autoguardado se ve; la barra ya no
-        // dice «Guardado» si no se guardó. Se reintenta al cambiar.
+        // ARQ-30: el fallo de autoguardado se ve en banner accionable.
         _errorGuardado = mensajeErrorUsuario(e, 'No se pudo guardar el perfil');
         if (mounted) setState(() {});
       } finally {
@@ -372,53 +375,6 @@ class _PantallaPerfilState extends State<PantallaPerfil>
     _modificar(nuevo);
   }
 
-  Future<void> _guardar() async {
-    if (_cargaFallida) return;
-    final mensajero = ScaffoldMessenger.of(context);
-    _autoguardado?.cancel();
-    final previo = _guardando;
-    if (previo != null) await previo;
-    if (!mounted) return;
-    _sincronizarCampos();
-    try {
-      await widget.repositorio.guardar(_perfil);
-      // El peso y la altura guardados pasan al historial (IMC de cada fecha
-      // con su altura): PERFIL, EVOLUCIÓN y la portada leen la misma fuente.
-      final peso = _perfil.pesoKg;
-      if (peso != null &&
-          evaluarImc(pesoKg: peso, alturaCm: _perfil.alturaCm).calculado) {
-        await widget.evolucion?.registrarDesdePerfil(
-          pesoKg: peso,
-          alturaCm: _perfil.alturaCm,
-          fecha: widget.reloj(),
-        );
-        _pesoRegistrado = peso;
-        _alturaRegistrada = _perfil.alturaCm;
-        final m = await widget.evolucion?.listar();
-        if (m != null && mounted) {
-          setState(
-            () => _mediciones = List.of(m)
-              ..sort((a, b) => a.fecha.compareTo(b.fecha)),
-          );
-        }
-      }
-      if (!mounted) return;
-      setState(() => _cambios = false);
-      _generacionImc++;
-      // Guardar basta: sin aviso de éxito (interfaz limpia).
-    } on Object catch (e) {
-      // ARQ-29: también Error (StateError/TypeError), no solo Exception.
-      // UX2-10: error accionable con reintento y tiempo para leerlo.
-      mensajero.showSnackBar(
-        SnackBar(
-          content: Text(mensajeErrorUsuario(e, 'No se pudo guardar el perfil')),
-          duration: const Duration(seconds: 8),
-          action: SnackBarAction(label: 'Reintentar', onPressed: _guardar),
-        ),
-      );
-    }
-  }
-
   bool _generandoInforme = false;
 
   Future<void> _descargarInforme() async {
@@ -461,7 +417,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
 
   /// Deslizar a izquierda/derecha cambia de pestaña.
   void _cambiarPestana(int i) {
-    unawaited(_autoguardar());
+    unawaited(_autoguardar(registrarHistorial: true));
     setState(() => _pestana = i);
   }
 
@@ -487,6 +443,23 @@ class _PantallaPerfilState extends State<PantallaPerfil>
               TextButton(
                 key: const Key('reintentar_perfil'),
                 onPressed: _cargar,
+                child: const Text('Reintentar'),
+              ),
+            ],
+          ),
+        if (_errorGuardado != null)
+          MaterialBanner(
+            content: Semantics(
+              liveRegion: true,
+              child: Text(
+                _errorGuardado!,
+                key: const Key('estado_guardado'),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () =>
+                    unawaited(_autoguardar(registrarHistorial: true)),
                 child: const Text('Reintentar'),
               ),
             ],
@@ -519,6 +492,25 @@ class _PantallaPerfilState extends State<PantallaPerfil>
                   key: ValueKey(_pestana),
                   padding: const EdgeInsets.all(16),
                   children: [
+                    if (widget.informes != null) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        key: const Key('boton_informe_completo'),
+                        onPressed: _generandoInforme ? null : _descargarInforme,
+                        icon: _generandoInforme
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2.5),
+                              )
+                            : const Icon(Icons.picture_as_pdf_rounded),
+                        label: const Text('Informe nutricional completo (PDF)'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size.fromHeight(48),
+                        ),
+                      ),
+                    ],
                     if (_pestana == 0) ..._pestanaDatos(),
                     if (_pestana == 0 && widget.clinico != null) ...[
                       const SizedBox(height: 6),
@@ -535,67 +527,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
             ),
           ),
         ),
-        _barraGuardar(),
       ],
-    );
-  }
-
-  Widget _barraGuardar() {
-    final c = Carpeta.perfil;
-    // Solo estados accionables ocupan texto: guardar (automático o con
-    // el botón) no se anuncia ni reserva espacio.
-    final aviso = _cargaFallida
-        ? 'Sin guardar: perfil no leído'
-        : _errorGuardado != null
-            ? 'No se pudo guardar: reintenta'
-            : _erroresCampo.isNotEmpty
-                ? 'Revisa los campos marcados'
-                : null;
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
-      decoration: decoracionCristal(c.colorOscuro, radio: 18),
-      child: Row(
-        children: [
-          if (aviso != null) ...[
-            const Icon(Icons.error_outline_rounded, color: Color(0xFFE2580B)),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                aviso,
-                key: const Key('estado_guardado'),
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: c.colorOscuro,
-                ),
-              ),
-            ),
-          ] else
-            const Spacer(),
-          if (widget.informes != null) ...[
-            IconButton.filledTonal(
-              key: const Key('boton_informe_completo'),
-              tooltip: 'Descargar informe nutricional completo (PDF)',
-              onPressed: _generandoInforme ? null : _descargarInforme,
-              icon: _generandoInforme
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2.5),
-                    )
-                  : const Icon(Icons.picture_as_pdf_rounded),
-            ),
-            const SizedBox(width: 6),
-          ],
-          FilledButton.icon(
-            key: const Key('boton_guardar'),
-            onPressed: _cargaFallida ? null : _guardar,
-            icon: const Icon(Icons.save_rounded),
-            label: const Text('Guardar'),
-            style: FilledButton.styleFrom(backgroundColor: c.colorOscuro),
-          ),
-        ],
-      ),
     );
   }
 
@@ -794,7 +726,7 @@ class _PantallaPerfilState extends State<PantallaPerfil>
       ),
       if (widget.interpretacionImc != null)
         PanelImcIa(
-          key: ValueKey('imc_$_generacionImc'),
+          key: ValueKey('imc_${_perfil.pesoKg}_${_perfil.alturaCm}'),
           servicio: widget.interpretacionImc!,
           color: c.colorOscuro,
         ),

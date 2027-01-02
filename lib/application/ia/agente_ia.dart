@@ -157,8 +157,11 @@ class AgenteIa {
     try {
       do {
         _refrescoPendiente = false;
-        _estado = await _calcular();
-        _avisar();
+        final nuevo = await _calcular();
+        if (nuevo != _estado) {
+          _estado = nuevo;
+          _avisar();
+        }
       } while (_refrescoPendiente);
     } finally {
       _refrescando = false;
@@ -238,7 +241,18 @@ class AgenteIa {
           await _reintentarSiProcede();
           return;
         }
-        await telemetria.medirAsync(EtapaIa.humo, ia.precalentar);
+        // PERF3-IA-01: ya comprobada y sin trabajo no se carga Gemma
+        // al entrar; el humo solo si falta comprobación o hay trabajo.
+        final docsPrevios = await clinico.documentos();
+        final hayTrabajo = docsPrevios.any(
+          (d) =>
+              d.estado != EstadoAnalisis.analizado &&
+              d.estado != EstadoAnalisis.error &&
+              !d.excluidoPorUsuario,
+        );
+        if (hayTrabajo || info.estado == EstadoIa.disponible) {
+          await telemetria.medirAsync(EtapaIa.humo, ia.precalentar);
+        }
         final foliosAntes = (await clinico.documentos())
             .fold<int>(0, (s, d) => s + d.paginasAnalizadas);
         await clinico.reanudarPendientes();
@@ -255,7 +269,8 @@ class AgenteIa {
         final quedan = docsTrasAnalisis.any(
           (d) =>
               d.estado != EstadoAnalisis.analizado &&
-              d.estado != EstadoAnalisis.error,
+              d.estado != EstadoAnalisis.error &&
+              !d.excluidoPorUsuario,
         );
         final pausaRecuperable = clinico.avisos.any(
           (a) =>
@@ -322,7 +337,8 @@ class AgenteIa {
     final pendientes = docs.any(
       (d) =>
           d.estado != EstadoAnalisis.analizado &&
-          d.estado != EstadoAnalisis.error,
+          d.estado != EstadoAnalisis.error &&
+          !d.excluidoPorUsuario,
     );
     final movil = red?.value.esMovil == true || info.datosMoviles;
     FaseAgente fase;

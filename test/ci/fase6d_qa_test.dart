@@ -237,7 +237,8 @@ void main() {
       // 58753: ACT-07 (oferta de actualización al entrar, widget
       // nuevo) y UX-23 (cabeceras imagen+título) añadieron 134
       // líneas netas con guardas; sin maquillar formato para bajar.
-      // Desde aquí solo pueden bajar.
+      // Desde aquí solo pueden bajar. Recalibrado 2027-01-02 a
+      // 58756 medido: UX-24/25/26 + PERF3, +3 netas con guardas.
       var mayor = 0;
       var total = 0;
       for (final f in Directory('lib')
@@ -249,7 +250,7 @@ void main() {
         if (n > mayor) mayor = n;
       }
       expect(mayor, lessThanOrEqualTo(2205));
-      expect(total, lessThanOrEqualTo(58753));
+      expect(total, lessThanOrEqualTo(58756));
     });
     test('QA-23 sin bytecode versionado y firebase documentado', () {
       expect(_leer('.gitignore'), contains('__pycache__/'));

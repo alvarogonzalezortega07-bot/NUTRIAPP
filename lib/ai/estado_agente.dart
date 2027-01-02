@@ -45,6 +45,37 @@ class EstadoAgente {
   final int? folio;
   final int? foliosTotales;
 
+  @override
+  bool operator ==(Object other) =>
+      other is EstadoAgente &&
+      fase == other.fase &&
+      modelo == other.modelo &&
+      progreso == other.progreso &&
+      bytes == other.bytes &&
+      bytesTotales == other.bytesTotales &&
+      restante == other.restante &&
+      detalle == other.detalle &&
+      datosMoviles == other.datosMoviles &&
+      tamanoGb == other.tamanoGb &&
+      inferencias == other.inferencias &&
+      folio == other.folio &&
+      foliosTotales == other.foliosTotales;
+
+  @override
+  int get hashCode => Object.hash(
+      fase,
+      modelo,
+      progreso,
+      bytes,
+      bytesTotales,
+      restante,
+      detalle,
+      datosMoviles,
+      tamanoGb,
+      inferencias,
+      folio,
+      foliosTotales);
+
   String get rotulo => switch (fase) {
         FaseAgente.noDisponible => 'No disponible',
         FaseAgente.descargando => 'Descargando',

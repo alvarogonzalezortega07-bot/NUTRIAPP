@@ -259,10 +259,11 @@ class ServicioClinico {
   /// se congela el pipeline ni se hashea un archivo enorme en la UI.
   static const maxBytesAdjunto = 80 * 1024 * 1024;
 
-  /// PERF-IA-01: presupuesto de sesión de análisis continuo. Pasado
+  /// PERF-IA-01/PERF3-IA-02: sesión continua máx. 3 min (el LLM local
+  /// dispara throttling térmico en 60–120 s). Pasado
   /// este tiempo se pausa para enfriar y el agente reprograma con
   /// backoff; antes la cola podía inferir durante horas seguidas.
-  static const presupuestoSesionAnalisis = Duration(minutes: 10);
+  static const presupuestoSesionAnalisis = Duration(minutes: 3);
 
   static List<String> _fragmentosTexto(
     String texto, {
@@ -597,7 +598,8 @@ class ServicioClinico {
     if (!pendientes.any(
       (d) =>
           d.estado != EstadoAnalisis.analizado &&
-          d.estado != EstadoAnalisis.error,
+          d.estado != EstadoAnalisis.error &&
+          !d.excluidoPorUsuario,
     )) {
       return;
     }

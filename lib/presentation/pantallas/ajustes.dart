@@ -1601,14 +1601,23 @@ class _PantallaAjustesState extends State<PantallaAjustes> {
         color: const Color(0xFF1252C4),
         child: Column(
           children: [
-            // UX-14: un solo idioma no es un desplegable.
-            const ListTile(
-              key: Key('ajuste_idioma'),
-              contentPadding: EdgeInsets.zero,
-              leading: Icon(Icons.translate_rounded),
-              title: Text('Idioma'),
-              subtitle: Text('Castellano (España). Es el único idioma '
-                  'disponible por ahora.'),
+            FilaAjuste(
+              icono: Icons.translate_rounded,
+              etiqueta: 'Idioma',
+              control: DropdownButtonFormField<String>(
+                key: const Key('ajuste_idioma'),
+                initialValue: g.idioma,
+                isExpanded: true,
+                items: [
+                  for (final e in PreferenciasGenerales.idiomas.entries)
+                    DropdownMenuItem(value: e.key, child: Text(e.value)),
+                ],
+                onChanged: (v) {
+                  if (v != null) {
+                    unawaited(_guardarGeneral((p) => p.copiar(idioma: v)));
+                  }
+                },
+              ),
             ),
             FilaAjuste(
               icono: Icons.place_rounded,

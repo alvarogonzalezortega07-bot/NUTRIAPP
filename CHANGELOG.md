@@ -3,6 +3,19 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
+## [Sin publicar] — Fluidez, sin barra, idiomas e IA visible
+
+UX-24: eliminada la barra horizontal Guardar+PDF de Perfil;
+guardado automático (también al salir de carpeta), PDF integrado
+arriba del contenido y error de guardado en banner accionable.
+UX-25: solo castellano (España) o inglés. UX-26: insignia IA con
+actividad real en toda carpeta, sin espacio reservado en reposo.
+PERF3: sin precalentar Gemma sin trabajo procesable, sesión de
+análisis máx. 3 min, liberación del modelo a 45 s, excluidos no
+reanudan, Informes oculto no reanuda, volver de Ajustes no remonta
+todas las carpetas y repintado aislado por carpeta. Guardas
+UX-24/25/26 y PERF3-IA-01. Validación física pendiente.
+
 ## Publicación — 2 de enero de 2027
 
 Se publica la siguiente versión: manifiesto fusionado y mapping

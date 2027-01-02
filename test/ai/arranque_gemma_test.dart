@@ -110,7 +110,7 @@ void main() {
     await clinico.infoIa();
     await clinico.perfil();
     expect(ia.lecturas, 0);
-    expect(ia.precalentamientos, 1);
+    expect(ia.precalentamientos, 0);
   });
 }
 

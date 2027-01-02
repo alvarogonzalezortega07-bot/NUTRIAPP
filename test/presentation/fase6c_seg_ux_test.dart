@@ -304,7 +304,7 @@ void main() {
           contains('grafica_peso_tactil'));
     });
 
-    test('UX-14 menú en orden del contenido e idioma fijo', () {
+    test('UX-14/25 menú en orden e idioma solo castellano/inglés', () {
       final t = leer('lib/presentation/pantallas/ajustes.dart');
       final menu = t.substring(t.indexOf('static const _menu'));
       final ordenMenu = [
@@ -320,7 +320,7 @@ void main() {
         'INFORMACIÓN'
       ].map(menu.indexOf).toList();
       expect(ordenMenu, orderedEquals([...ordenMenu]..sort()));
-      expect(t, contains('Castellano (España). Es el único idioma'));
+      expect(t, contains('PreferenciasGenerales.idiomas.entries'));
       expect(t, contains('1 · En este dispositivo'));
       expect(t, isNot(contains('appDataFolder')));
     });

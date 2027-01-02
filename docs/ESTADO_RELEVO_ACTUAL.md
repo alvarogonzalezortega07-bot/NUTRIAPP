@@ -1,5 +1,16 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Fluidez sin barra — 2 de enero de 2027
+
+- Rama `cachorro/fluidez-sin-barra` sobre `main` `4d55dc6`
+  (0.1.367 publicada). Álvaro: barra Guardar+PDF fuera, lentitud
+  1–2 min, idiomas solo es-ES/en, IA visible perfecta al entrar
+  sin espacios reservados.
+- UX-24/25/26 + PERF3 (ver CHANGELOG). Pendiente: batería
+  completa, PR CI verde, fusión sin marca, publicación siguiente
+  versión verificada y validación física (ventana actualización
+  desde 367, fluidez/térmica, IA al entrar).
+
 ## Publicación — 2 de enero de 2027
 
 - PR #84 fusionado sin marca en `main` `c019821`, CI en verde.
