@@ -239,6 +239,8 @@ void main() {
       // líneas netas con guardas; sin maquillar formato para bajar.
       // Desde aquí solo pueden bajar. Recalibrado 2027-01-02 a
       // 58756 medido: UX-24/25/26 + PERF3, +3 netas con guardas.
+      // Recalibrado 2027-01-02 a 58765 medido exacto: UX-27 punto
+      // focal de cabecera Dieta actual, +9 netas con guarda.
       var mayor = 0;
       var total = 0;
       for (final f in Directory('lib')
@@ -250,7 +252,7 @@ void main() {
         if (n > mayor) mayor = n;
       }
       expect(mayor, lessThanOrEqualTo(2205));
-      expect(total, lessThanOrEqualTo(58756));
+      expect(total, lessThanOrEqualTo(58765));
     });
     test('QA-23 sin bytecode versionado y firebase documentado', () {
       expect(_leer('.gitignore'), contains('__pycache__/'));
