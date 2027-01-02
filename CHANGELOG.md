@@ -14,7 +14,7 @@ PERF3: sin precalentar Gemma sin trabajo procesable, sesión de
 análisis máx. 3 min, liberación del modelo a 45 s, excluidos no
 reanudan, Informes oculto no reanuda, volver de Ajustes no remonta
 todas las carpetas y repintado aislado por carpeta. Guardas
-UX-24/25/26 y PERF3-IA-01. Validación física pendiente.
+UX-24/25/26/27 y PERF3-IA-01. UX-27: imagen de cabecera de Dieta actual centrada con punto focal superior (plato en el tercio superior de la ilustración). Validación física pendiente.
 
 ## Publicación — 2 de enero de 2027
 

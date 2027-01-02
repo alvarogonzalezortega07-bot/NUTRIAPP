@@ -51,6 +51,23 @@ void main() {
             findsOneWidget,
             reason: 'título visible en ${c.name} ($nombre)',
           );
+          // UX-27 (Álvaro, 2027-01-02): la imagen de Dieta actual no
+          // salía centrada (plato en el tercio superior de una imagen
+          // muy vertical); su punto focal es arriba, el resto centrado.
+          final imagen = t.widget<Image>(
+            find.descendant(
+              of: find.byKey(const Key('imagen_cabecera')),
+              matching: find.byType(Image),
+            ),
+          );
+          expect(
+            imagen.alignment,
+            c.alineacionImagenCabecera,
+            reason: 'punto focal de cabecera en ${c.name} ($nombre)',
+          );
+          if (c == Carpeta.dietaActual) {
+            expect(imagen.alignment, Alignment.topCenter);
+          }
           expect(
             find.bySemanticsLabel(c.titulo),
             findsOneWidget,

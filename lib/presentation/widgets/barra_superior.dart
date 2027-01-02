@@ -169,6 +169,9 @@ class _CabeceraInterior extends StatelessWidget {
                                     // Decodificada al tamaño del icono (no a 1280 px).
                                     cacheWidth: 176,
                                     fit: BoxFit.cover,
+                                    // UX-27: punto focal por carpeta
+                                    // (Dieta actual recorta desde arriba).
+                                    alignment: c.alineacionImagenCabecera,
                                     filterQuality: FilterQuality.medium,
                                     excludeFromSemantics: true,
                                     errorBuilder: (context, error, pila) =>

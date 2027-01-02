@@ -171,6 +171,13 @@ enum Carpeta {
       ? 'assets/iconos/inicio.png'
       : 'assets/portada/esc_$name.jpg';
 
+  /// UX-27: punto focal de la miniatura de cabecera. La ilustración de
+  /// Dieta actual es muy vertical (864×1408) con el plato en el tercio
+  /// superior; el recorte centrado lo dejaba fuera y mostraba el fondo
+  /// vacío. Se recorta desde arriba para centrar el plato.
+  Alignment get alineacionImagenCabecera =>
+      this == Carpeta.dietaActual ? Alignment.topCenter : Alignment.center;
+
   /// Degradado de tres tonos para los recuadros (más vivo y con brillo).
   LinearGradient get degradadoVivo => LinearGradient(
         begin: Alignment.topLeft,

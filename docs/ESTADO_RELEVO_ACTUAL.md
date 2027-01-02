@@ -6,7 +6,7 @@
   (0.1.367 publicada). Álvaro: barra Guardar+PDF fuera, lentitud
   1–2 min, idiomas solo es-ES/en, IA visible perfecta al entrar
   sin espacios reservados.
-- UX-24/25/26 + PERF3 (ver CHANGELOG). Pendiente: batería
+- UX-24/25/26/27 + PERF3 (ver CHANGELOG). UX-27: imagen Dieta actual centrada (punto focal superior, guarda renderizada). Pendiente: batería
   completa, PR CI verde, fusión sin marca, publicación siguiente
   versión verificada y validación física (ventana actualización
   desde 367, fluidez/térmica, IA al entrar).
