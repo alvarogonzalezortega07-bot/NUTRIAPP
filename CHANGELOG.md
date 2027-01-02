@@ -3,7 +3,14 @@
 Todas las versiones publicadas usan el canal fijo `actual`. El número de
 ejecución de GitHub Actions no es la versión del producto.
 
-## [Sin publicar] — RA3-QA-02d mapping R8 en build redirigido
+## Publicación — 2 de enero de 2027
+
+Se publica la siguiente versión: manifiesto fusionado y mapping
+R8 en el build redirigido (RA3-QA-02/02b/02c/02d), permisos
+revisados, actualización ofrecida al entrar (ACT-07) y
+cabeceras de carpeta con imagen y título siempre (UX-23).
+
+## RA3-QA-02d mapping R8 en build redirigido
 
 La publicación en `main` `b856dd5` superó manifiesto y firma pero
 falló subiendo el mapping desde `android/app/build`; vive en

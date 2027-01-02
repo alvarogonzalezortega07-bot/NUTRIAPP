@@ -1,5 +1,14 @@
 # NUTRIAPP — estado del relevo entre ChatGPT y Claude
 
+## Publicación — 2 de enero de 2027
+
+- PR #84 fusionado sin marca en `main` `c019821`, CI en verde.
+  Álvaro ordena publicar: este PR de relevo/changelog se fusiona
+  con la marca solo en el merge.
+- Verificar manifiesto `actual` e inmutable, APK descargada
+  tamaño/SHA-256/firma. Validación física ACT-07/UX-23 y
+  térmica/fluidez en Xiaomi 18 Pro / Pad 6S Pro pendiente.
+
 ## Mapping R8 RA3-QA-02d — 1 de enero de 2027
 
 - Publicación `main` `b856dd5` run 53216429341: manifiesto,
