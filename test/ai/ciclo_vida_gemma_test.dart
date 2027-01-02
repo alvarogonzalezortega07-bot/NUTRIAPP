@@ -5,14 +5,14 @@ import 'package:nutriapp/ai/presupuestos_rendimiento.dart';
 void main() {
   const politica = PoliticaLiberacionGemma();
 
-  test('en primer plano la sesión se libera tras 150 s de inactividad', () {
-    expect(politica.espera(segundoPlano: false), const Duration(seconds: 150));
+  test('en primer plano la sesión se libera tras 45 s de inactividad', () {
+    expect(politica.espera(segundoPlano: false), const Duration(seconds: 45));
     expect(
       PoliticaLiberacionGemma.inactividad.inSeconds,
-      inInclusiveRange(120, 180),
+      inInclusiveRange(30, 60),
     );
-    expect(xiaomi18Pro.liberacionInactividad, const Duration(seconds: 150));
-    expect(xiaomiPad6sPro.liberacionInactividad, const Duration(seconds: 150));
+    expect(xiaomi18Pro.liberacionInactividad, const Duration(seconds: 45));
+    expect(xiaomiPad6sPro.liberacionInactividad, const Duration(seconds: 45));
   });
 
   test('en segundo plano o detached la liberación es inmediata', () {

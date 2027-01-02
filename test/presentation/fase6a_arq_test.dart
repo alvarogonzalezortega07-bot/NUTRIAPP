@@ -94,8 +94,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('Peso entre 20 y 400'), findsOneWidget);
     expect((await repo.cargar())!.pesoKg, 80);
-    // La barra no dice «Guardado» con el campo en error.
-    expect(find.textContaining('Revisa los campos'), findsOneWidget);
+    // UX-24: sin barra; el error vive en el campo.
+    expect(find.byKey(const Key('boton_guardar')), findsNothing);
   });
 
   testWidgets('ARQ-12 perfil restaurado con 6 comidas no rompe la UI',

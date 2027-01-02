@@ -538,7 +538,7 @@ void main() {
       final ia = _Ia();
       var ahora = DateTime(2026, 12, 29, 10);
       ia.responderTexto = (_) {
-        ahora = ahora.add(const Duration(minutes: 6));
+        ahora = ahora.add(const Duration(minutes: 2));
         return '{"tipo":"informeMedico","fecha":null,"resumen":"ok",'
             '"resultados":[],"diagnosticos":[],"medicacion":[],'
             '"alergias":[],"intolerancias":[],"recomendaciones":[]}';
@@ -562,7 +562,7 @@ void main() {
       ]);
       await s.esperar();
       final doc = (await repo.listar()).single;
-      // Pausó por presupuesto (10 min) sin terminar ni perder folios.
+      // Pausó por presupuesto (3 min) sin terminar ni perder folios.
       expect(doc.estado, EstadoAnalisis.pendiente);
       expect(doc.paginasAnalizadas, greaterThan(0));
       expect(doc.paginasAnalizadas, lessThan(12));
